@@ -1,0 +1,244 @@
+// Procedural music + sound effects. Everything is synthesised with Web Audio; no audio files.
+export const A = { ctx: null, song: null, want: null, step: 0, next: 0, amb: [], vol: { music: .55, sfx: .8 }, muted: false };
+const PI = Math.PI;
+const mf = n => 440 * 2 ** ((n - 69) / 12);
+
+export function audioInit() {
+  if (A.ctx) { if (A.ctx.state === 'suspended') A.ctx.resume(); return; }
+  const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+  try { A.ctx = new C(); } catch (e) { return; }
+  const c = A.ctx;
+  A.master = c.createGain(); A.master.connect(c.destination);
+  const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 3; comp.connect(A.master);
+  A.mus = c.createGain(); A.fx = c.createGain(); A.ambG = c.createGain();
+  A.mus.connect(comp); A.fx.connect(comp); A.ambG.connect(comp);
+  const len = c.sampleRate * 2.6 | 0, ir = c.createBuffer(2, len, c.sampleRate);
+  for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3.2; }
+  A.rev = c.createConvolver(); A.rev.buffer = ir; A.rev.connect(comp);
+  A.sendM = c.createGain(); A.sendM.gain.value = .32; A.mus.connect(A.sendM); A.sendM.connect(A.rev);
+  A.sendF = c.createGain(); A.sendF.gain.value = .14; A.fx.connect(A.sendF); A.sendF.connect(A.rev);
+  const nb = c.createBuffer(1, c.sampleRate * 3, c.sampleRate), nd = nb.getChannelData(0);
+  for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+  A.noise = nb;
+  setVol();
+  setInterval(tick, 25);
+  document.addEventListener('visibilitychange', () => { if (!A.ctx) return; document.hidden ? A.ctx.suspend() : A.ctx.resume(); });
+  if (A.want) playSong(A.want);
+}
+
+export function setVol() {
+  if (!A.ctx) return;
+  const t = A.ctx.currentTime;
+  A.master.gain.setTargetAtTime(A.muted ? 0 : 1, t, .05);
+  A.mus.gain.setTargetAtTime(A.vol.music * .75, t, .1);
+  A.ambG.gain.setTargetAtTime(A.vol.sfx * .8, t, .1);
+  A.fx.gain.setTargetAtTime(A.vol.sfx, t, .05);
+}
+
+function tone(t, f, d, o = {}) {
+  const { type = 'sine', g = .15, a = .005, r = .25, lp = 0, q = .7, det = 0, out = A.mus, pluck = false, glide = 0 } = o;
+  const c = A.ctx, osc = c.createOscillator(), v = c.createGain();
+  osc.type = type; osc.frequency.setValueAtTime(f, t); osc.detune.value = det;
+  if (glide) osc.frequency.exponentialRampToValueAtTime(glide, t + d);
+  let n = osc;
+  if (lp) { const fl = c.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = lp; fl.Q.value = q; osc.connect(fl); n = fl; }
+  n.connect(v); v.connect(out);
+  v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(g, t + a);
+  if (pluck) v.gain.setTargetAtTime(0, t + a, d / 3);
+  else { v.gain.setValueAtTime(g, t + Math.max(a, d)); v.gain.setTargetAtTime(0, t + Math.max(a, d), r / 3); }
+  osc.start(t); osc.stop(t + a + d + r * 2 + .05);
+}
+function noiz(t, d, o = {}) {
+  const { g = .1, f = 1000, type = 'bandpass', q = 1, out = A.fx, a = .002 } = o;
+  const c = A.ctx, s = c.createBufferSource(), fl = c.createBiquadFilter(), v = c.createGain();
+  s.buffer = A.noise; fl.type = type; fl.frequency.value = f; fl.Q.value = q;
+  s.connect(fl); fl.connect(v); v.connect(out);
+  v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(g, t + a); v.gain.setTargetAtTime(0, t + a, d / 3);
+  s.start(t, Math.random() * 2); s.stop(t + a + d * 2 + .05);
+}
+const ep = (t, n, d, g) => { tone(t, mf(n), d, { g, pluck: 1 }); tone(t, mf(n) * 2, d * .5, { g: g * .22, pluck: 1 }); tone(t, mf(n) * 3.01, .09, { g: g * .07, pluck: 1, type: 'triangle' }); };
+const pad = (t, n, d, g, lp = 900) => { for (const det of [-9, 9]) tone(t, mf(n), d, { type: 'sawtooth', g, a: d * .3, r: d * .4, lp, det }); };
+const pl = (t, n, d, g, type = 'triangle', out) => tone(t, mf(n), d, { type, g, pluck: 1, out: out || A.mus });
+const bass = (t, n, d, g) => { tone(t, mf(n), d, { type: 'triangle', g: g * .6, lp: 600, pluck: 1 }); tone(t, mf(n), d, { g, pluck: 1 }); };
+const hat = (t, g = .02, f = 8000, d = .04) => noiz(t, d, { g, f, type: 'highpass', out: A.mus });
+const kick = (t, g = .5) => tone(t, 130, .3, { g, pluck: 1, glide: 42 });
+const snare = (t, g = .06) => noiz(t, .14, { g, f: 1800, type: 'bandpass', q: .8, out: A.mus });
+const piano = (t, n, d, g) => { tone(t, mf(n), d, { g, pluck: 1 }); tone(t, mf(n) * 2, d * .4, { g: g * .3, pluck: 1, type: 'triangle' }); };
+const lead = (t, n, d, g) => { tone(t, mf(n), d, { type: 'triangle', g, a: .04, r: .3, lp: 1600 }); tone(t, mf(n) * 2, d, { type: 'sine', g: g * .2, a: .05, r: .3 }); };
+
+const SONGS = {
+  lobby: { bpm: 96, play(s, t, sd) {
+    const bar = (s / 16 | 0) % 4, st = s % 16;
+    const C = [[48, 60, 64, 67, 71], [45, 57, 60, 64, 67], [41, 57, 60, 64, 65], [43, 55, 59, 62, 67]][bar];
+    if (st === 0) { pad(t, C[1], sd * 15.5, .016, 1100); pad(t, C[3], sd * 15.5, .012, 1100); }
+    if (st % 2 === 0) { const ar = [1, 2, 3, 4, 3, 2, 3, 2]; pl(t, C[ar[st / 2]] + 12, .4, .04); }
+    if (st === 0 || st === 6 || st === 10) bass(t, C[0], .5, .15);
+    if (st % 4 === 2) hat(t, .013);
+    if (st === 12 && bar % 2) pl(t, C[4] + 24, 1.4, .028, 'sine');
+  } },
+  study: { bpm: 84, swing: .64, play(s, t, sd) {
+    const bar = (s / 16 | 0) % 4, st = s % 16;
+    const C = [[38, 53, 57, 60, 64], [43, 53, 57, 59, 64], [36, 52, 55, 59, 62], [45, 55, 58, 61, 64]][bar];
+    const nx = [43, 36, 45, 38][bar];
+    if (st === 0 || st === 10) C.slice(1).forEach((n, i) => ep(t + i * .014, n, st ? .45 : 1.3, .032));
+    if (st % 4 === 0) { const w = [C[0], C[0] + (bar === 0 ? 3 : 4), C[0] + 7, nx - 1][st / 4]; bass(t, w + 12, sd * 3.4, .16); }
+    if (st % 4 === 0) hat(t, .014, 5000, .12);
+    if (st % 4 === 2) hat(t, .008, 6000, .05);
+    if (st === 4 || st === 12) noiz(t, .08, { g: .012, f: 2500, type: 'bandpass', q: .5, out: A.mus });
+    const ph = bar === 0 ? [[2, 69, 3], [6, 72, 2], [8, 69, 2], [10, 67, 5]] : bar === 2 ? [[2, 64, 2], [4, 65, 2], [6, 67, 3], [10, 62, 6]] : [];
+    for (const [p, n, l] of ph) if (p === st) lead(t, n, sd * l, .035);
+    if (Math.random() < .3) noiz(t + Math.random() * sd, .004, { g: .02, f: 5000, type: 'highpass', out: A.ambG });
+  } },
+  lab: { bpm: 116, play(s, t, sd) {
+    const bar = (s / 16 | 0) % 4, st = s % 16;
+    const C = [[45, 57, 60, 64], [41, 57, 60, 65], [48, 60, 64, 67], [40, 56, 59, 64]][bar];
+    const ar = [1, 2, 3, 2, 1, 3, 2, 3][st % 8];
+    const lp = 700 + 600 * Math.sin((s % 64) / 64 * PI * 2);
+    tone(t, mf(C[ar] + 12), .12, { type: 'sawtooth', g: .026, pluck: 1, lp, q: 6 });
+    if (st % 2 === 0) { tone(t, mf(C[0]), .16, { type: 'square', g: .03, lp: 320, pluck: 1 }); tone(t, mf(C[0] - 12), .2, { g: .1, pluck: 1 }); }
+    if (st === 0 || st === 8 || (st === 11 && bar === 3)) kick(t, .32);
+    if (st === 4 || st === 12) snare(t, .032);
+    hat(t, st % 4 === 2 ? .012 : .005, 9000, .03);
+    if (st === 0) { pad(t, C[1], sd * 16, .011, 700); pad(t, C[3], sd * 16, .009, 700); }
+    if (Math.random() < .12) tone(t + Math.random() * sd, 500 + Math.random() * 700, .07, { g: .018, pluck: 1, glide: 1500, out: A.ambG });
+  } },
+  gardens: { bpm: 78, play(s, t, sd) {
+    const bar = (s / 16 | 0) % 4, st = s % 16;
+    const C = [[41, 60, 64, 67, 72], [43, 59, 62, 67, 71], [45, 60, 64, 69, 72], [40, 59, 64, 67, 71]][bar];
+    if (st === 0) { pad(t, C[1], sd * 16, .014, 1400); pad(t, C[2], sd * 16, .012, 1400); pad(t, C[4], sd * 16, .008, 1800); tone(t, mf(C[0]), sd * 16, { g: .07, a: .8, r: 1.2 }); }
+    if (st % 3 === 0) pl(t, C[1 + (s * 7 % 4)] + 12, 1.2, .022, 'sine');
+    if (st === 8 && bar % 2 === 0) piano(t, C[4] + 12, 2.4, .03);
+    if (Math.random() < .08) tone(t + Math.random() * sd, mf(84 + (Math.random() * 12 | 0)), .5, { g: .008, pluck: 1, out: A.ambG });
+  } },
+  punggol: { bpm: 82, swing: .6, play(s, t, sd) {
+    const bar = (s / 16 | 0) % 4, st = s % 16;
+    const C = [[45, 57, 60, 64, 67], [38, 57, 60, 62, 65], [43, 55, 59, 62, 67], [48, 55, 60, 64, 67]][bar];
+    if (st === 0 || st === 7) C.slice(1).forEach((n, i) => ep(t + i * .012, n, st ? .5 : 1.4, .03));
+    if (st === 0 || st === 10) kick(t, .28); if (st === 4 || st === 12) snare(t, .028); if (st % 2 === 0) hat(t, .009, 7000, .05);
+    if (st % 4 === 0) bass(t, C[0] + (st === 8 ? 7 : 0), sd * 3, .14);
+    const mel = [[[2, 72], [6, 74], [10, 76]], [[4, 77], [12, 76]], [[2, 74], [6, 71], [10, 67]], [[4, 72]]][bar];
+    for (const [p, n] of mel) if (p === st) lead(t, n, sd * 3, .03);
+  } },
+  amk: { bpm: 104, play(s, t, sd) {
+    const bar = (s / 16 | 0) % 4, st = s % 16;
+    const C = [[48, 60, 64, 67], [45, 60, 64, 69], [41, 60, 65, 69], [43, 59, 62, 67]][bar];
+    if (st % 2 === 0) pl(t, C[1 + (st / 2) % 3] + 12, .25, .035, 'square');
+    if (st === 0 || st === 6 || st === 8 || st === 14) bass(t, C[0], .3, .16);
+    if (st === 0 || st === 8) kick(t, .3); if (st === 4 || st === 12) snare(t, .03); hat(t, st % 2 ? .006 : .011, 8000, .03);
+    const mel = [[[0, 76], [3, 79], [6, 81], [10, 79]], [[0, 76], [4, 72]], [[0, 77], [3, 81], [6, 84], [10, 81]], [[0, 79], [6, 74], [8, 71]]][bar];
+    for (const [p, n] of mel) if (p === st) tone(t, mf(n), sd * 2, { type: 'triangle', g: .035, a: .01, r: .15 });
+  } },
+  ecp: { bpm: 96, play(s, t, sd) {
+    const bar = (s / 16 | 0) % 4, st = s % 16;
+    const C = [[43, 62, 67, 71], [48, 64, 67, 72], [40, 64, 67, 71], [45, 64, 69, 72]][bar];
+    const pat = [1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1];
+    if (pat[st]) tone(t, mf(C[1 + (s * 5 % 3)] + 12), .18, { type: 'sine', g: .05, pluck: 1 });
+    if (pat[st]) tone(t, mf(C[1 + (s * 5 % 3)] + 24), .08, { type: 'sine', g: .012, pluck: 1 });
+    if (st === 0 || st === 10) bass(t, C[0], .4, .15); if (st === 6) bass(t, C[0] + 7, .3, .12);
+    if (st % 4 === 2) noiz(t, .05, { g: .02, f: 6000, type: 'highpass', out: A.mus });
+    if (st === 4 || st === 12) noiz(t, .03, { g: .03, f: 3000, type: 'bandpass', q: 3, out: A.mus });
+  } },
+  changi: { bpm: 70, play(s, t, sd) {
+    const bar = (s / 16 | 0) % 4, st = s % 16;
+    const C = [[40, 59, 64, 66, 71], [36, 59, 64, 67, 71], [43, 59, 62, 67, 74], [38, 57, 62, 66, 69]][bar];
+    if (st === 0) { pad(t, C[1], sd * 16, .013, 1000); pad(t, C[3], sd * 16, .011, 1200); tone(t, mf(C[0]), sd * 16, { g: .07, a: 1, r: 1.5 }); }
+    if (st === 0 || st === 6 || st === 12) piano(t, C[4] + 12 - (st === 6 ? 5 : 0), 2, .03);
+    if (st % 2 === 0) hat(t, .004, 9000, .03);
+  } },
+  tense: { bpm: 128, play(s, t, sd) {
+    const bar = (s / 16 | 0) % 4, st = s % 16;
+    const C = [[38, 50, 53, 57], [38, 50, 53, 58], [36, 48, 51, 55], [37, 49, 52, 56]][bar];
+    tone(t, mf(C[0] + (st % 2 ? 12 : 0)), .12, { type: 'sawtooth', g: .035, lp: 500, pluck: 1 });
+    if (st % 4 === 0) kick(t, .35); if (st === 4 || st === 12) snare(t, .035); hat(t, st % 2 ? .005 : .01, 9000, .025);
+    if (st % 4 === 3) tone(t, mf(C[1 + (s / 4 % 3 | 0)] + 24), .12, { type: 'square', g: .015, lp: 3000, pluck: 1 });
+    if (st === 0) pad(t, C[2] + 12, sd * 16, .01, 900);
+  } },
+
+  light: { bpm: 64, play(s, t, sd) {
+    const bar = (s / 16 | 0) % 4, st = s % 16;
+    const C = [[38, 50, 53, 57], [34, 50, 53, 58], [31, 50, 55, 58], [33, 49, 52, 57]][bar];
+    if (st === 0) { pad(t, C[1], sd * 16, .015, 600); pad(t, C[2], sd * 16, .013, 600); pad(t, C[3], sd * 16, .011, 700); tone(t, mf(C[0]), sd * 16, { g: .08, a: 1, r: 1.5 }); }
+    const mel = [[[0, 69], [6, 72], [10, 74]], [[2, 70], [8, 69]], [[0, 67], [4, 70], [8, 74], [12, 72]], [[4, 69], [10, 73]]][bar];
+    for (const [p, n] of mel) if (p === st) piano(t, n, 2.6, .045);
+    if (st === 8 && bar % 2) piano(t, C[1] + 12, 3, .03);
+  } }
+};
+
+export function playSong(name) {
+  A.want = name;
+  if (!A.ctx) return;
+  if (A.song === SONGS[name]) return;
+  A.song = SONGS[name] || null; A.step = 0; A.next = A.ctx.currentTime + .15;
+}
+function tick() {
+  if (!A.ctx || !A.song || A.ctx.state !== 'running') return;
+  const sd = 60 / A.song.bpm / 4;
+  if (A.next < A.ctx.currentTime - .5) A.next = A.ctx.currentTime + .05;
+  while (A.next < A.ctx.currentTime + .15) {
+    let t = A.next;
+    if (A.song.swing && A.step % 4 === 2) t += sd * (A.song.swing - .5) * 2;
+    try { A.song.play(A.step, t, sd); } catch (e) { }
+    A.next += sd; A.step++;
+  }
+}
+
+function loopNoise(type, f, q, g) {
+  const c = A.ctx, s = c.createBufferSource(), fl = c.createBiquadFilter(), v = c.createGain();
+  s.buffer = A.noise; s.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; v.gain.value = g;
+  s.connect(fl); fl.connect(v); v.connect(A.ambG); s.start();
+  return { s, fl, v };
+}
+function lfo(param, rate, depth) {
+  const c = A.ctx, o = c.createOscillator(), g = c.createGain();
+  o.frequency.value = rate; g.gain.value = depth; o.connect(g); g.connect(param); o.start(); return o;
+}
+export function startAmb(kind) {
+  stopAmb();
+  if (!A.ctx) { A.wantAmb = kind; return; }
+  const n = [];
+  if (kind === 'study') { const f = loopNoise('lowpass', 320, .8, .05); n.push(f.s, lfo(f.v.gain, .7, .02)); }
+  if (kind === 'lab') {
+    const o = A.ctx.createOscillator(), g = A.ctx.createGain(); o.frequency.value = 60; o.type = 'sawtooth'; g.gain.value = .006;
+    const fl = A.ctx.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = 300; o.connect(fl); fl.connect(g); g.connect(A.ambG); o.start(); n.push(o);
+  }
+  if (kind === 'light') {
+    const w = loopNoise('lowpass', 420, .7, .1); n.push(w.s, lfo(w.v.gain, .09, .07));
+    const wind = loopNoise('bandpass', 650, 3, .035); n.push(wind.s, lfo(wind.fl.frequency, .05, 300));
+    const rain = loopNoise('highpass', 5000, .5, .02); n.push(rain.s);
+  }
+  if (kind === 'night') { const f = loopNoise('bandpass', 4200, 6, .012); n.push(f.s, lfo(f.v.gain, 6, .01)); const w = loopNoise('lowpass', 300, .6, .03); n.push(w.s); }
+  if (kind === 'city') { const f = loopNoise('lowpass', 500, .7, .05); n.push(f.s, lfo(f.v.gain, .13, .02)); }
+  if (kind === 'beach') { const w = loopNoise('lowpass', 600, .7, .1); n.push(w.s, lfo(w.v.gain, .11, .08)); const h = loopNoise('highpass', 3000, .5, .01); n.push(h.s, lfo(h.v.gain, .11, .008)); }
+  if (kind === 'airport') { const f = loopNoise('lowpass', 260, .8, .06); n.push(f.s); const o = A.ctx.createOscillator(), g = A.ctx.createGain(); o.frequency.value = 110; g.gain.value = .004; o.connect(g); g.connect(A.ambG); o.start(); n.push(o); }
+  A.amb = n;
+}
+export function chime() { if (!A.ctx) return; const t = A.ctx.currentTime + .05; [76, 72, 79].forEach((n, i) => tone(t + i * .35, mf(n), .9, { g: .05, pluck: 1, out: A.fx })); }
+export function stopAmb() { for (const o of A.amb) try { o.stop(); } catch (e) { } A.amb = []; A.wantAmb = null; }
+
+const S0 = {
+  step(t) { noiz(t, .06, { g: .09, f: 260 + Math.random() * 140, type: 'lowpass', q: 1.5 }); noiz(t, .03, { g: .015, f: 2500, type: 'bandpass' }); },
+  pick(t) { tone(t, 660, .1, { type: 'triangle', g: .1, pluck: 1, out: A.fx }); tone(t + .07, 990, .16, { type: 'triangle', g: .09, pluck: 1, out: A.fx }); },
+  drop(t) { noiz(t, .16, { g: .3, f: 170, type: 'lowpass' }); tone(t, 95, .15, { g: .18, pluck: 1, glide: 50, out: A.fx }); },
+  click(t) { noiz(t, .015, { g: .14, f: 3800, type: 'bandpass', q: 3 }); },
+  wrong(t) { tone(t, 220, .14, { type: 'square', g: .05, lp: 900, out: A.fx }); tone(t + .16, 160, .28, { type: 'square', g: .05, lp: 700, out: A.fx }); },
+  unlock(t) { noiz(t, .05, { g: .3, f: 900, type: 'bandpass' }); noiz(t + .08, .04, { g: .25, f: 600, type: 'bandpass' }); tone(t + .1, 880, .3, { type: 'triangle', g: .07, pluck: 1, out: A.fx }); tone(t + .18, 1320, .5, { type: 'triangle', g: .06, pluck: 1, out: A.fx }); },
+  creak(t) { tone(t, 150, .9, { type: 'sawtooth', g: .045, lp: 600, q: 9, glide: 92, out: A.fx }); tone(t + .1, 210, .7, { type: 'sawtooth', g: .02, lp: 900, q: 9, glide: 130, out: A.fx }); },
+  coin(t) { tone(t, 1318, .09, { type: 'square', g: .035, pluck: 1, lp: 5000, out: A.fx }); tone(t + .08, 1760, .4, { type: 'square', g: .035, pluck: 1, lp: 5000, out: A.fx }); },
+  win(t) { [60, 64, 67, 72, 76, 79, 84].forEach((n, i) => pl(t + i * .09, n, .7, .06, 'triangle', A.fx)); [60, 64, 67, 72].forEach(n => tone(t + .7, mf(n), 1.6, { type: 'sawtooth', g: .02, lp: 2000, a: .05, r: 1, out: A.fx })); },
+  rank(t) { [72, 76, 79, 84, 88].forEach((n, i) => pl(t + i * .07, n, .9, .06, 'square', A.fx)); },
+  page(t) { noiz(t, .22, { g: .07, f: 2600, type: 'bandpass', q: .5 }); },
+  thunder(t) { noiz(t, 3.2, { g: .55, f: 130, type: 'lowpass', a: .08 }); noiz(t, .5, { g: .25, f: 700, type: 'lowpass' }); },
+  ignite(t) { noiz(t, .2, { g: .25, f: 2400, type: 'bandpass' }); noiz(t + .12, .7, { g: .16, f: 500, type: 'lowpass' }); },
+  scrape(t) { noiz(t, .16, { g: .07, f: 240, type: 'lowpass', q: 3 }); },
+  switch(t) { noiz(t, .02, { g: .2, f: 2000, type: 'bandpass', q: 2 }); },
+  buzz(t) { tone(t, 120, .1, { type: 'sawtooth', g: .012, lp: 2500, out: A.fx }); },
+  door(t) { S0.creak(t); noiz(t + .9, .2, { g: .3, f: 200, type: 'lowpass' }); },
+  glass(t) { tone(t, 2400, .3, { g: .03, pluck: 1, out: A.fx }); tone(t, 3610, .2, { g: .02, pluck: 1, out: A.fx }); },
+  jam(t) { tone(t, 90, .5, { type: 'square', g: .06, lp: 500, out: A.fx }); noiz(t, .3, { g: .2, f: 300, type: 'lowpass' }); },
+  tick(t) { tone(t, 1600, .03, { type: 'square', g: .02, pluck: 1, lp: 4000, out: A.fx }); },
+  whoosh(t) { noiz(t, .6, { g: .12, f: 800, type: 'bandpass', q: .7, a: .2 }); },
+  talk(t) { for (let i = 0; i < 4; i++) tone(t + i * .07, 300 + Math.random() * 250, .05, { type: 'triangle', g: .025, pluck: 1, out: A.fx }); },
+  spin(t) { noiz(t, .6, { g: .05, f: 900, type: 'bandpass', q: 4 }); }
+};
+export const sfx = {};
+for (const k in S0) sfx[k] = (...a) => { if (A.ctx && A.ctx.state === 'running') try { S0[k](A.ctx.currentTime + .005, ...a); } catch (e) { } };

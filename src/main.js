@@ -1,0 +1,848 @@
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { THREE, CTX, api, PI, V3, clamp, ease, esc, mkRng, fx, dispose } from './core.js';
+import { A, audioInit, setVol, playSong, startAmb, stopAmb, sfx, chime } from './audio.js';
+import * as P from './tex.js';
+import { DIFF, MISSIONS, ITEMS, itemModel, buildMissionRoom, hintFor, roomsFor, removeIt, refreshCol, light, anim, morseAt } from './rooms.js';
+import { connectSupabase, cleanWorld } from './net.js';
+import { ZONES, buildZone, blockedW, makeAvatar, SHIRTS, randomLook, updateNPCs, npcTalk } from './world.js';
+import * as WORLD from './world.js';
+
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const TOUCH = matchMedia('(pointer: coarse)').matches;
+const fmt = s => { s = Math.max(0, Math.round(s)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+const hash = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
+
+/* ================= ranks + save ================= */
+const RANKS = [[0, 'New Recruit'], [10, 'Lock Picker'], [20, 'Clue Hunter'], [30, 'Code Cracker'], [40, 'Puzzle Smith'], [50, 'Escape Artist'], [60, 'Shadow Walker'], [70, 'Vault Breaker'], [80, 'Mind Bender'], [90, 'Master of Keys'], [100, 'Legend of the Locks'], [150, 'Lion City Legend'], [200, 'Merlion Mastermind'], [300, 'Eternal Escapist']];
+const rankOf = t => { let i = 0; RANKS.forEach((r, j) => { if (t >= r[0]) i = j; }); return i; };
+const TIER = i => i === 0 ? ['#7d8c86', '#55625d'] : i <= 3 ? ['#d08a4a', '#8a5426'] : i <= 6 ? ['#d7dee4', '#8c99a4'] : i <= 9 ? ['#f2c04a', '#a87612'] : i <= 10 ? ['#8ff0ff', '#3a9fc0'] : ['#e7a8ff', '#8a3ac0'];
+function badge(i) {
+  const [a, b] = TIER(i), stars = i === 0 ? 0 : i >= 10 ? i - 9 : ((i - 1) % 3) + 1;
+  return `<svg class="badge" viewBox="0 0 100 116" aria-hidden="true"><path d="M50 4 92 20v36c0 28-19 46-42 56C27 102 8 84 8 56V20z" fill="${b}"/><path d="M50 11 85 25v31c0 24-16 40-35 49C31 96 15 80 15 56V25z" fill="${a}"/><path d="M50 11 85 25v31c0 24-16 40-35 49z" fill="#fff" opacity=".12"/>
+  <circle cx="50" cy="50" r="20" fill="${b}" opacity=".35"/><rect x="38" y="47" width="24" height="20" rx="3" fill="${b}"/><path d="M42 47v-6a8 8 0 0 1 16 0v6" fill="none" stroke="${b}" stroke-width="4"/><circle cx="50" cy="56" r="3" fill="${a}"/>
+  ${Array.from({ length: stars }, (_, k) => `<path transform="translate(${50 + (k - (stars - 1) / 2) * 13} 84) scale(.5)" d="M0-10 3 -3 10-3 4 2 6 9 0 5-6 9-4 2-10-3-3-3z" fill="${b}"/>`).join('')}</svg>`;
+}
+const coinSvg = (c = '#e9aa1f', cls = 'coin') => `<svg class="${cls}" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#9c6b06"/><circle cx="20" cy="19" r="18" fill="${c}"/><circle cx="20" cy="19" r="13.5" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.6"/><circle cx="20" cy="16" r="4.2" fill="#fff" fill-opacity=".9"/><path d="M17.6 18h4.8l1.4 8.4h-7.6z" fill="#fff" fill-opacity=".9"/></svg>`;
+
+const KEY = 'lockedin.v3';
+const newPage = () => ({ title: '', text: '', ink: '#3d3d3d', draw: '', made: Date.now(), edited: Date.now() });
+let S = { name: '', look: 0, tokens: 0, ms: {}, pages: [], pg: 0, vol: { music: .55, sfx: .8 }, sens: 1, muted: false, q: TOUCH ? 'low' : 'high', help: {}, rank: 0, zone: 'gardens', run: null, world: 'public' };
+try {
+  const d = JSON.parse(localStorage.getItem(KEY));
+  if (d) S = Object.assign(S, d);
+  else { const o = JSON.parse(localStorage.getItem('lockedin.v2')); if (o) { S.name = o.name || ''; S.pages = o.pages || []; S.pg = o.pg || 0; S.tokens = o.tokens || 0; S.vol = o.vol || S.vol; S.muted = !!o.muted; S.q = o.q || S.q; S.rank = rankOf(S.tokens); } }
+} catch (e) { }
+if (!S.pages.length) S.pages = [newPage()];
+if (S.pg >= S.pages.length) S.pg = 0;
+if (typeof S.help !== 'object' || !S.help) S.help = {};
+if (!ZONES[S.zone]) S.zone = 'gardens';
+try { const w = new URLSearchParams(location.search).get('world'); if (w) S.world = cleanWorld(w); } catch (e) { }
+S.world = cleanWorld(S.world);
+const NETCFG = (window.LOCKEDIN_CONFIG && /^https:\/\/[a-z0-9.-]+$/i.test(String(window.LOCKEDIN_CONFIG.supabaseUrl || '').replace(/\/$/, '')) && window.LOCKEDIN_CONFIG.supabaseKey) ? { supabaseUrl: String(window.LOCKEDIN_CONFIG.supabaseUrl).replace(/\/$/, ''), supabaseKey: String(window.LOCKEDIN_CONFIG.supabaseKey) } : null;
+let saveT; const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }, 250); };
+A.vol = S.vol; A.muted = S.muted; CTX.q = S.q;
+
+/* ================= renderer ================= */
+const cvEl = $('#cv');
+let renderer, composer, bloom, ENV, scene, camera, glOK = true;
+function initGL() {
+  try { renderer = new THREE.WebGLRenderer({ canvas: cvEl, antialias: true, powerPreference: 'high-performance' }); } catch (e) { glOK = false; return; }
+  CTX.renderer = renderer;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  camera = new THREE.PerspectiveCamera(70, 16 / 9, .1, 1000); camera.rotation.order = 'YXZ'; camera.layers.enable(1);
+  const pm = new THREE.PMREMGenerator(renderer); ENV = pm.fromScene(new RoomEnvironment(), .04).texture; pm.dispose();
+  scene = new THREE.Scene(); scene.add(camera);
+  bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), .45, .4, .92);
+  composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera)); composer.addPass(bloom); composer.addPass(new OutputPass());
+  applyQuality();
+}
+function applyQuality() {
+  if (!renderer) return; CTX.q = S.q;
+  const hi = S.q === 'high';
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, hi ? 1.75 : 1));
+  if (renderer.shadowMap.enabled !== hi) { renderer.shadowMap.enabled = hi; scene && scene.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.needsUpdate = true); }); }
+  if (WORLD.Z && WORLD.Z.sun) WORLD.Z.sun.castShadow = hi;
+  resize();
+}
+function resize() { if (!renderer) return; const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize);
+const render = () => { if (S.q === 'high') composer.render(); else renderer.render(scene, camera); };
+
+/* ================= modes ================= */
+let MODE = 'none'; // 'world' | 'room'
+let playing = false; // false while the start card is up
+let R = null, MS = null; // room runtime, mission state
+const Zr = () => WORLD.Z;
+
+/* ================= input: pointer lock + mouse look ================= */
+const keys = {};
+let lockOK = !TOUCH && 'requestPointerLock' in cvEl, lockBroken = false;
+const locked = () => document.pointerLockElement === cvEl;
+function wantLock() { if (!lockOK || lockBroken || locked() || overlayOpen()) return; try { const p = cvEl.requestPointerLock(); if (p && p.catch) p.catch(() => { lockBroken = true; updLockMsg(); }); } catch (e) { lockBroken = true; } }
+function freeLock() { if (locked()) document.exitPointerLock(); }
+document.addEventListener('pointerlockchange', updLockMsg);
+document.addEventListener('pointerlockerror', () => { lockBroken = true; updLockMsg(); });
+function updLockMsg() { $('#lockMsg').hidden = !(playing && lockOK && !lockBroken && !locked() && !overlayOpen() && !TOUCH); $('#lockMsg').textContent = MODE === 'room' ? 'Click to look around · Esc frees the mouse' : 'Click to look around · Esc frees the mouse'; }
+const look = { yaw: 0, pitch: 0 };
+function turn(dx, dy, k) { const s = k * S.sens; if (MODE === 'world') { WP.yaw -= dx * s; WP.pitch = clamp(WP.pitch + dy * s, -.35, 1.25); } else if (MODE === 'room') { PL.yaw -= dx * s; PL.pitch = clamp(PL.pitch - dy * s, -1.35, 1.35); } }
+document.addEventListener('mousemove', e => {
+  if (!playing || overlayOpen()) return;
+  if (locked()) turn(e.movementX, e.movementY, .0024);
+  else if (lockBroken && e.target === cvEl) turn(e.movementX, e.movementY, .004); // fallback: plain mouse movement turns
+  if (e.target === cvEl) { ptr.mx = e.clientX; ptr.my = e.clientY; ptr.mouse = true; }
+});
+cvEl.addEventListener('mouseleave', () => { ptr.mouse = false; });
+cvEl.addEventListener('wheel', e => { if (MODE === 'world') { WP.dist = clamp(WP.dist + Math.sign(e.deltaY) * .6, 2.6, 10); e.preventDefault(); } }, { passive: false });
+// touch / pointer
+const ptr = { id: null, x: 0, y: 0, sx: 0, sy: 0, t: 0, drag: false, mx: 0, my: 0, mouse: false };
+cvEl.addEventListener('pointerdown', e => {
+  audioInit(); if (!playing) return;
+  if (e.pointerType === 'mouse') {
+    if (e.button !== 0) return;
+    if (lockOK && !lockBroken && !locked()) { wantLock(); return; }
+    if (locked()) { primary(0, 0); return; }
+    // no pointer lock: click acts where the mouse is
+    if (MODE === 'room') act(...ndc(e.clientX, e.clientY)); else primary(0, 0);
+    return;
+  }
+  if (ptr.id !== null) return; ptr.id = e.pointerId; ptr.sx = ptr.x = e.clientX; ptr.sy = ptr.y = e.clientY; ptr.t = performance.now(); ptr.drag = false;
+  try { cvEl.setPointerCapture(e.pointerId); } catch (_) { }
+});
+cvEl.addEventListener('pointermove', e => {
+  if (e.pointerId !== ptr.id) return;
+  const dx = e.clientX - ptr.x, dy = e.clientY - ptr.y; ptr.x = e.clientX; ptr.y = e.clientY;
+  if (Math.hypot(e.clientX - ptr.sx, e.clientY - ptr.sy) > 8) ptr.drag = true;
+  if (ptr.drag) turn(dx, dy, .006);
+});
+const endPtr = e => { if (e.pointerId !== ptr.id) return; const wasDrag = ptr.drag; ptr.id = null; if (wasDrag || overlayOpen() || performance.now() - ptr.t > 500) return; if (MODE === 'room') act(...ndc(e.clientX, e.clientY)); };
+cvEl.addEventListener('pointerup', endPtr); cvEl.addEventListener('pointercancel', e => { if (e.pointerId === ptr.id) ptr.id = null; });
+cvEl.addEventListener('contextmenu', e => e.preventDefault());
+const ndc = (cx, cy) => { const r = cvEl.getBoundingClientRect(); return [(cx - r.left) / r.width * 2 - 1, -((cy - r.top) / r.height) * 2 + 1]; };
+function primary(nx, ny) { if (MODE === 'world') worldAct(); else if (MODE === 'room') act(nx, ny); }
+$('#actB').addEventListener('click', () => { audioInit(); primary(0, 0); });
+$('#jumpB').addEventListener('click', () => jump());
+$('#prompt').addEventListener('click', () => worldAct());
+// joystick
+const JOY = { x: 0, y: 0 };
+{ const j = $('#joy'), k = j.querySelector('i'); let id = null;
+  const mv = e => { const r = j.getBoundingClientRect(); let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2); const l = Math.hypot(dx, dy), m = 46; if (l > m) { dx *= m / l; dy *= m / l; } k.style.transform = `translate(${dx}px,${dy}px)`; JOY.x = dx / m; JOY.y = dy / m; };
+  j.addEventListener('pointerdown', e => { id = e.pointerId; j.setPointerCapture(id); mv(e); audioInit(); });
+  j.addEventListener('pointermove', e => { if (e.pointerId === id) mv(e); });
+  const end = e => { if (e.pointerId !== id) return; id = null; JOY.x = JOY.y = 0; k.style.transform = ''; };
+  j.addEventListener('pointerup', end); j.addEventListener('pointercancel', end); }
+function moveInput() { let f = 0, s = 0; if (keys.KeyW || keys.ArrowUp) f += 1; if (keys.KeyS || keys.ArrowDown) f -= 1; if (keys.KeyA) s -= 1; if (keys.KeyD) s += 1; f -= JOY.y; s += JOY.x; const l = Math.hypot(f, s); if (l > 1) { f /= l; s /= l; } return [f, s]; }
+function overlayOpen() { return !$('#md').hidden || !$('#nb').hidden || !$('#help').hidden || !$('#start').hidden || $('#fade').classList.contains('on'); }
+
+/* ================= WORLD ================= */
+const WP = { pos: new V3(), vy: 0, y: 0, yaw: 0, pitch: .32, ry: 0, dist: 5.2, speed: 0, av: null, near: null, stepAcc: 0 };
+let worldLook = null;
+function myLook() { const r = mkRng(hash(S.name || 'player')); const l = randomLook(r); l.shirt = SHIRTS[S.look % SHIRTS.length]; l.hat = null; return l; }
+function rebuildMe() { if (WP.av) { scene.remove(WP.av.g); dispose(WP.av.g); } WP.av = makeAvatar(myLook()); scene.add(WP.av.g); WP.av.g.visible = MODE === 'world' && playing; }
+function enterZone(id, at) {
+  if (!glOK) return;
+  if (R) leaveRoomScene();
+  if (WORLD.Z) { scene.remove(WORLD.Z.group); dispose(WORLD.Z.group); }
+  clearLabels(); clearPeers();
+  const Z = buildZone(id); S.zone = id; save();
+  scene.add(Z.group); scene.background = null; scene.environment = ENV; scene.environmentIntensity = Z.night ? .25 : .55;
+  scene.fog = new THREE.Fog(Z.fog[0], Z.fog[1], Z.fog[2]);
+  renderer.toneMappingExposure = Z.night ? 1.12 : 1.0; bloom.threshold = Z.night ? .82 : .95;
+  camera.near = .1; camera.far = 1000; camera.fov = 65; camera.updateProjectionMatrix();
+  const sp = at || Z.spawn; WP.pos.set(sp[0], 0, sp[1]); WP.yaw = sp[2]; WP.ry = sp[2] + PI; WP.vy = 0; WP.y = 0; WP.pitch = .3;
+  MODE = 'world'; if (!WP.av) rebuildMe(); else scene.add(WP.av.g); WP.av.g.visible = playing;
+  $('#zname').textContent = ZONES[id].name; $('#zsub').textContent = ZONES[id].sub;
+  showHud();
+  if (playing) { playSong(S.muted ? null : ZONES[id].song); startAmb(ZONES[id].amb); }
+  mpPush(true);
+}
+function showHud() {
+  const w = MODE === 'world';
+  $('#whud').hidden = !w || !playing; $('#rhud').hidden = w; $('#thought').hidden = w; $('#cross').hidden = w || !playing;
+  $('#joy').hidden = !TOUCH || !playing; $('#actB').hidden = !TOUCH || !playing; $('#jumpB').hidden = !TOUCH || !w || !playing;
+  $('#nbBtn').hidden = !playing; $('#setp').hidden = true; $('#tip').hidden = true; $('#hold').hidden = true;
+  renderTok(); updLockMsg();
+}
+function jump() { if (MODE === 'world' && WP.y <= 0.001) WP.vy = 6; }
+const camRay = new THREE.Raycaster();
+function updateWorld(dt, t) {
+  const Z = WORLD.Z; if (!Z) return;
+  for (const f of Z.upd) f(dt, t);
+  updateNPCs(dt, t, WP.pos.x, WP.pos.z);
+  if (!playing) { // attract mode: slow orbit
+    const a = t * .05; camera.position.set(Z.spawn[0] + Math.sin(a) * 38, 14, Z.spawn[1] - 20 + Math.cos(a) * 38); camera.lookAt(Z.spawn[0], 8, Z.spawn[1] - 22);
+    return;
+  }
+  // movement
+  let [f, s] = overlayOpen() || document.activeElement === $('#chatIn') ? [0, 0] : moveInput();
+  const run = keys.ShiftLeft || keys.ShiftRight || Math.hypot(JOY.x, JOY.y) > .95;
+  const sp = run ? 8 : 4.6;
+  const fw = new V3(-Math.sin(WP.yaw), 0, -Math.cos(WP.yaw)), rt = new V3(Math.cos(WP.yaw), 0, -Math.sin(WP.yaw));
+  const mv = new V3().addScaledVector(fw, f).addScaledVector(rt, s);
+  let moved = 0;
+  if (mv.lengthSq() > .001) {
+    const ox = WP.pos.x, oz = WP.pos.z;
+    const nx = WP.pos.x + mv.x * sp * dt; if (!blockedW(nx, WP.pos.z)) WP.pos.x = nx;
+    const nz = WP.pos.z + mv.z * sp * dt; if (!blockedW(WP.pos.x, nz)) WP.pos.z = nz;
+    moved = Math.hypot(WP.pos.x - ox, WP.pos.z - oz) / dt;
+    const ty = Math.atan2(mv.x, mv.z); let dr = ((ty - WP.ry + PI * 3) % (PI * 2)) - PI; WP.ry += dr * Math.min(1, dt * 10);
+  }
+  WP.speed = moved;
+  WP.vy -= 16 * dt; WP.y = Math.max(0, WP.y + WP.vy * dt); if (WP.y === 0) WP.vy = 0;
+  const av = WP.av; av.g.position.set(WP.pos.x, WP.y, WP.pos.z); av.g.rotation.y = WP.ry; av.anim(WP.y > 0 ? 0 : moved, dt);
+  if (moved > .5 && WP.y === 0) { WP.stepAcc += moved * dt; if (WP.stepAcc > (run ? 1.3 : .9)) { WP.stepAcc = 0; sfx.step(); } }
+  // camera
+  const tgt = new V3(WP.pos.x, WP.y + 1.65, WP.pos.z);
+  const dir = new V3(Math.sin(WP.yaw) * Math.cos(WP.pitch), Math.sin(WP.pitch), Math.cos(WP.yaw) * Math.cos(WP.pitch));
+  let dist = WP.dist;
+  camRay.set(tgt, dir); camRay.far = dist; const hit = camRay.intersectObjects(Z.camBlock, false)[0]; if (hit) dist = Math.max(.8, hit.distance - .3);
+  camera.position.copy(tgt).addScaledVector(dir, dist); if (camera.position.y < .3) camera.position.y = .3;
+  camera.lookAt(tgt.x, tgt.y + .1, tgt.z);
+  if (Z.sun) { Z.sun.position.copy(WP.pos).addScaledVector(Z.sunDir, 120); Z.sun.target.position.copy(WP.pos); }
+  if (Z.sky) Z.sky.position.set(camera.position.x, 0, camera.position.z);
+  // nearest thing to interact with
+  let near = null, nd = 3.4;
+  for (const m of Z.missions) { const d = Math.hypot(m.x - WP.pos.x, m.z - WP.pos.z); if (d < nd) { nd = d; near = { kind: 'mission', m }; } }
+  if (!near) { nd = 2.8; for (const n of Z.npcs) { const p = n.av.g.position, d = Math.hypot(p.x - WP.pos.x, p.z - WP.pos.z); if (d < nd) { nd = d; near = { kind: 'npc', n }; } } }
+  WP.near = near; setPrompt(near);
+}
+let promptKey = '';
+function setPrompt(n) {
+  const k = n ? (n.kind === 'mission' ? 'm' + n.m.id : 'n' + n.n.name) : '';
+  if (k === promptKey) return; promptKey = k; const p = $('#prompt');
+  if (!n || overlayOpen()) { p.hidden = true; return; }
+  p.hidden = false; $('#pKey').textContent = TOUCH ? 'Tap' : 'E';
+  if (n.kind === 'mission') { const m = MISSIONS[n.m.id], d = DIFF[m.diff]; $('#pTxt').textContent = 'Enter the room'; $('#pSub').textContent = `${m.name} · ${d.name} · ${roomRange(d)}`; }
+  else { $('#pTxt').textContent = `Talk to ${n.n.name}`; $('#pSub').textContent = ''; }
+}
+function worldAct() {
+  if (MODE !== 'world' || !playing || overlayOpen()) return;
+  const n = WP.near; if (!n) return;
+  if (n.kind === 'mission') openMission(n.m.id);
+  else { const line = npcTalk(n.n, performance.now() / 1000); sfx.talk(); chatLine(n.n.name, line, 'npc'); }
+}
+const roomRange = d => d.rooms[0] === d.rooms[1] ? `${d.rooms[0]} rooms` : `${d.rooms[0]}–${d.rooms[1]} room${d.rooms[1] > 1 ? 's' : ''}`;
+
+/* ================= labels (name tags, bubbles, token chips) ================= */
+const LBL = new Map(); let lblFrame = 0;
+function lab(key, cls, make) { let o = LBL.get(key); if (!o) { const el = document.createElement(cls === 'tokchip' ? 'button' : 'div'); el.className = cls; $('#labels').appendChild(el); o = { el, f: 0, txt: null }; make && make(el, o); LBL.set(key, o); } o.f = lblFrame; return o; }
+function clearLabels() { for (const o of LBL.values()) o.el.remove(); LBL.clear(); }
+const pv = new V3();
+function place(o, x, y, z, maxD = 60) {
+  pv.set(x, y, z); const d = pv.distanceTo(camera.position); pv.project(camera);
+  if (pv.z > 1 || d > maxD || Math.abs(pv.x) > 1.2 || Math.abs(pv.y) > 1.2) { o.el.style.display = 'none'; return false; }
+  o.el.style.display = ''; o.el.style.transform = `translate(${(pv.x * .5 + .5) * innerWidth}px,${(-pv.y * .5 + .5) * innerHeight}px) translate(-50%,-100%)`; return true;
+}
+function updateLabels(t) {
+  lblFrame++;
+  const Z = WORLD.Z;
+  if (MODE === 'world' && Z && playing) {
+    for (const m of Z.missions) {
+      const mm = MISSIONS[m.id], d = DIFF[mm.diff], st = S.ms[m.id];
+      const o = lab('tok' + m.id, 'tokchip', (el) => { el.style.setProperty('--dc', d.color); el.addEventListener('click', () => openMission(m.id)); });
+      const txt = `${coinSvg()}<span><small>${d.name}</small><br>${esc(mm.name)}${st ? ' ✓' : ''}</span>`; if (o.txt !== txt) { o.el.innerHTML = txt; o.txt = txt; o.el.classList.toggle('done', !!st); o.el.setAttribute('aria-label', `${mm.name}, ${d.name}. Open mission`); }
+      const wp = new V3(); m.tok.getWorldPosition(wp); place(o, wp.x, wp.y + .9, wp.z, 75);
+    }
+    for (const n of Z.npcs) {
+      if (!n.bubble) continue; const p = n.av.g.position;
+      const o = lab('npc' + n.name, 'bub'); if (o.txt !== n.bubble) { o.el.replaceChildren(); const b = document.createElement('b'); b.textContent = n.name; o.el.append(b, document.createTextNode(n.bubble)); o.txt = n.bubble; }
+      place(o, p.x, 2.25, p.z, 26);
+    }
+    if (chatMine && t < chatMine.until) { const o = lab('me-bub', 'bub'); if (o.txt !== chatMine.text) { o.el.replaceChildren(); const b = document.createElement('b'); b.textContent = S.name || 'You'; o.el.append(b, document.createTextNode(chatMine.text)); o.txt = chatMine.text; } place(o, WP.pos.x, WP.y + 2.3, WP.pos.z, 40); }
+    for (const [k, p] of PEERS) {
+      if (!p.av || !p.av.g.visible) continue; const g = p.av.g.position;
+      const o = lab('pn' + k, 'lbl'); if (o.txt !== p.name) { o.el.textContent = p.name; o.txt = p.name; } place(o, g.x, 2.15, g.z, 50);
+      if (p.say && t < p.sayUntil) { const ob = lab('pb' + k, 'bub'); if (ob.txt !== p.say) { ob.el.replaceChildren(); const b = document.createElement('b'); b.textContent = p.name; ob.el.append(b, document.createTextNode(p.say)); ob.txt = p.say; } place(ob, g.x, 2.55, g.z, 40); }
+    }
+  }
+  for (const [k, o] of LBL) if (o.f !== lblFrame) { o.el.remove(); LBL.delete(k); }
+}
+
+/* ================= minimap ================= */
+const mini = $('#mini'), mg = mini.getContext('2d'); let miniT = 0;
+function drawMini() {
+  const Z = WORLD.Z; if (!Z || MODE !== 'world' || !playing) return;
+  const W2 = mini.width, c = W2 / 2, sc = c / 70; mg.clearRect(0, 0, W2, W2);
+  mg.save(); mg.beginPath(); mg.arc(c, c, c - 2, 0, 7); mg.clip(); mg.fillStyle = '#0b1714cc'; mg.fillRect(0, 0, W2, W2);
+  const cs = Math.cos(WP.yaw), sn = Math.sin(WP.yaw);
+  const tr = (x, z) => { const dx = x - WP.pos.x, dz = z - WP.pos.z; const rx = dx * cs - dz * sn, rz = dx * sn + dz * cs; return [c + rx * sc, c + rz * sc]; };
+  mg.fillStyle = '#ffffff22'; for (const b of Z.boxes) { if (b.x1 - b.x0 > 60 || b.z1 - b.z0 > 60) continue; const pts = [tr(b.x0, b.z0), tr(b.x1, b.z0), tr(b.x1, b.z1), tr(b.x0, b.z1)]; mg.beginPath(); pts.forEach(([x, y], i) => i ? mg.lineTo(x, y) : mg.moveTo(x, y)); mg.fill(); }
+  for (const cc of Z.circs) { if (cc.r < 2) continue; const [x, y] = tr(cc.x, cc.z); mg.beginPath(); mg.arc(x, y, cc.r * sc, 0, 7); mg.fill(); }
+  mg.fillStyle = '#c9d6d0'; for (const n of Z.npcs) { const [x, y] = tr(n.av.g.position.x, n.av.g.position.z); mg.beginPath(); mg.arc(x, y, 3, 0, 7); mg.fill(); }
+  mg.fillStyle = '#3fd17a'; for (const p of PEERS.values()) if (p.av && p.av.g.visible) { const [x, y] = tr(p.av.g.position.x, p.av.g.position.z); mg.beginPath(); mg.arc(x, y, 5, 0, 7); mg.fill(); }
+  mg.restore();
+  for (const m of Z.missions) { let [x, y] = tr(m.x, m.z); const dx = x - c, dy = y - c, l = Math.hypot(dx, dy); if (l > c - 12) { x = c + dx / l * (c - 12); y = c + dy / l * (c - 12); } mg.fillStyle = DIFF[MISSIONS[m.id].diff].color; mg.beginPath(); mg.arc(x, y, 9, 0, 7); mg.fill(); mg.strokeStyle = '#fff'; mg.lineWidth = 3; mg.stroke(); }
+  mg.fillStyle = '#ffd76a'; mg.beginPath(); mg.moveTo(c, c - 12); mg.lineTo(c + 8, c + 9); mg.lineTo(c, c + 4); mg.lineTo(c - 8, c + 9); mg.closePath(); mg.fill();
+}
+
+/* ================= mission card ================= */
+function rules(d) {
+  return {
+    limit: d.limit ? `${fmt(d.limit)} total` : d.limitRoom ? `${d.limitRoom / 60} min per room` : 'No limit',
+    hints: d.hints === Infinity ? 'Unlimited' : `${d.hints} for the run${d.hintPen ? ` (+${d.hintPen}s each)` : ''}`,
+    wrong: !d.jam ? 'No penalty' : d.pen ? `+${d.pen}s each, jams ${d.jam}s after 3` : `Jams ${d.jam}s after 3 wrong`
+  };
+}
+function rewardRows(d) {
+  const r = [['First escape', d.first], ['Escaping again', d.repeat]];
+  r.push([d.par ? `Beat the expected time (${fmt(d.par)})` : `Beat the expected time (${fmt(d.parRoom)} per room)`, d.fast]);
+  if (d.lightning) r.push([`Lightning run, under ${fmt(d.lightning)}`, d.lightningBonus]);
+  r.push(['No hints used', d.nohint], ['Each lucky coin you find', 1]);
+  return r;
+}
+function openMission(id) {
+  const m = MISSIONS[id], d = DIFF[m.diff], st = S.ms[id], ru = rules(d); freeLock(); sfx.click();
+  const run = S.run && S.run.mid === id ? S.run : null;
+  modal(`<div class="mcard"><span class="dtag" style="--dc:${d.color}">${d.name}</span><h3 style="margin-top:8px">${esc(m.name)}</h3>
+  <p style="margin:0;color:var(--mute)">${esc(m.blurb)}</p>
+  <div class="mfacts"><div><b>${roomRange(d)}</b><span>to escape in a row</span></div><div><b>${ru.limit}</b><span>time limit</span></div><div><b>${d.hints === Infinity ? '∞' : d.hints}</b><span>hints${d.hintPen ? `, +${d.hintPen}s each` : ''}</span></div><div><b>${d.jam ? (d.pen ? `+${d.pen}s` : 'Jams') : 'None'}</b><span>wrong-code penalty</span></div></div>
+  <b>Rewards</b><ul class="rew">${rewardRows(d).map(([a, b]) => `<li><span>${a}</span><b>+${b} token${b > 1 ? 's' : ''}</b></li>`).join('')}</ul>
+  ${d.limit || d.limitRoom ? `<div class="warn">The clock counts down. Run out of time and the mission fails with no tokens. Wrong codes ${d.pen ? `add ${d.pen} seconds and ` : ''}jam the lock after 3 tries in a row.</div>` : d.jam ? `<div class="warn">Guess wrong 3 times in a row and the lock jams for ${d.jam} seconds.</div>` : ''}
+  <p style="margin:12px 0 0;color:var(--mute);font-size:14px">Codes change every run. ${st ? `You've escaped ${st.clears}× · best ${fmt(st.best)}.` : 'Not escaped yet.'}</p>
+  <div class="acts">${run ? `<button class="ghost" id="mRes">Resume at room ${run.idx + 1} of ${run.n}</button>` : ''}<button class="ghost" data-close>Not now</button><button class="pri" id="mGo">Enter the room</button></div></div>`);
+  $('#mGo').onclick = () => { closeModal(); startMission(id, null); };
+  if (run) $('#mRes').onclick = () => { closeModal(); startMission(id, run); };
+}
+
+/* ================= ROOM (first person) ================= */
+const PL = { pos: new V3(), yaw: 0, pitch: -.05, phase: 0, goto: null, stuckT: 0 };
+const REACH = 2.4, RAD = .28;
+function blocked(x, z) {
+  const b = R.bounds;
+  if (b.rect && (Math.abs(x) > b.rect[0] - RAD || Math.abs(z) > b.rect[1] - RAD)) return true;
+  for (const c of R.cols) { if (R.held && c.o === R.held.obj) continue; const cx = clamp(x, c.x0, c.x1), cz = clamp(z, c.z0, c.z1); if ((x - cx) ** 2 + (z - cz) ** 2 < RAD * RAD) return true; }
+  return false;
+}
+function updatePlayer(dt) {
+  if (overlayOpen()) { PL.goto = null; } else {
+    const [f, s] = moveInput();
+    if (keys.ArrowLeft) PL.yaw += 1.9 * dt; if (keys.ArrowRight) PL.yaw -= 1.9 * dt;
+    const fw = new V3(-Math.sin(PL.yaw), 0, -Math.cos(PL.yaw)), rt = new V3(Math.cos(PL.yaw), 0, -Math.sin(PL.yaw));
+    let mv = new V3().addScaledVector(fw, f).addScaledVector(rt, s);
+    if (mv.lengthSq() > .01) PL.goto = null;
+    if (PL.goto) { const g = PL.goto, d = Math.hypot(g.x - PL.pos.x, g.z - PL.pos.z); if (d < g.reach) { PL.goto = null; if (g.then) tryInteract(g.then); } else { mv.set(g.x - PL.pos.x, 0, g.z - PL.pos.z).normalize(); } }
+    const sp = (keys.ShiftLeft || keys.ShiftRight ? 3.2 : 2.1) * dt, ox = PL.pos.x, oz = PL.pos.z;
+    if (mv.lengthSq() > 0) {
+      const nx = PL.pos.x + mv.x * sp; if (!blocked(nx, PL.pos.z)) PL.pos.x = nx;
+      const nz = PL.pos.z + mv.z * sp; if (!blocked(PL.pos.x, nz)) PL.pos.z = nz;
+      const moved = Math.hypot(PL.pos.x - ox, PL.pos.z - oz);
+      if (PL.goto) { if (moved < sp * .2) { PL.stuckT += dt; if (PL.stuckT > .5) { const g = PL.goto; PL.goto = null; PL.stuckT = 0; if (g.then) say("Can't get closer from here. Let me walk around."); } } else PL.stuckT = 0; }
+      if (moved > 0) { const p0 = PL.phase; PL.phase += moved * 3.4; if (Math.floor(p0 / PI) !== Math.floor(PL.phase / PI)) sfx.step(); }
+    }
+  }
+  camera.position.set(PL.pos.x, 1.62 + (RM ? 0 : Math.sin(PL.phase) * .035), PL.pos.z);
+  camera.rotation.set(PL.pitch, PL.yaw, 0);
+}
+const ray = new THREE.Raycaster(); ray.layers.set(0);
+function pick(nx, ny) {
+  ray.setFromCamera({ x: nx, y: ny }, camera);
+  for (const h of ray.intersectObject(R.group, true)) {
+    if (h.object.userData.noRay) continue;
+    if (R.held) { let o = h.object, skip = false; while (o) { if (o === R.held.obj) { skip = true; break; } o = o.parent; } if (skip) continue; }
+    let o = h.object; while (o && !o.userData.it) o = o.parent;
+    return { hit: h, it: o ? o.userData.it : null };
+  }
+  return null;
+}
+function act(nx, ny) {
+  if (!R || R.done || overlayOpen()) return;
+  if (R.held) return drop();
+  const res = pick(nx, ny); if (!res) return;
+  const { hit, it } = res;
+  if (!it) { if (hit.object.userData.floor) PL.goto = { x: hit.point.x, z: hit.point.z, reach: .25 }; return; }
+  if (hit.distance > REACH) { PL.goto = { x: hit.point.x, z: hit.point.z, reach: REACH - .9, then: it }; return; }
+  tryInteract(it);
+}
+function tryInteract(it) {
+  if (!R || !R.inter.includes(it)) return;
+  if (R.eq && it.use && it.use[R.eq]) return it.use[R.eq](it);
+  if (it.grab) { if (it.on && it.on(it) === true) return; return grab(it); }
+  if (it.on) it.on(it); else say(`${it.label}. Nothing special.`);
+}
+function grab(it) {
+  const b = new THREE.Box3().setFromObject(it.obj), sz = b.getSize(new V3());
+  R.held = { it, obj: it.obj, type: it.grab, half: sz.y / 2, hx: sz.x / 2, hz: sz.z / 2 };
+  sfx.pick(); $('#hold').hidden = false; $('#holdTxt').textContent = 'Dragging: ' + it.label;
+}
+function updateHeld(dt) {
+  const h = R.held; if (!h) return; const o = h.obj, it = h.it;
+  const fw = new V3(-Math.sin(PL.yaw), 0, -Math.cos(PL.yaw));
+  const dd = .45 + Math.abs(fw.x) * h.hx + Math.abs(fw.z) * h.hz; const tx = PL.pos.x + fw.x * dd, tz = PL.pos.z + fw.z * dd;
+  // objects may sit in a rotated slot group: move in world space
+  const par = o.parent; const wp = new V3(); o.getWorldPosition(wp);
+  const nx = wp.x + (tx - wp.x) * Math.min(1, dt * 8), nz = wp.z + (tz - wp.z) * Math.min(1, dt * 8);
+  const bd = R.bounds, okAt = (x, z) => { if (Math.abs(x) > bd.rect[0] - h.hx || Math.abs(z) > bd.rect[1] - h.hz) return false; for (const c of R.cols) { if (c === it.col || c.o === o) continue; if (x + h.hx > c.x0 && x - h.hx < c.x1 && z + h.hz > c.z0 && z - h.hz < c.z1) return false; } return true; };
+  let fx2 = wp.x, fz = wp.z; if (okAt(nx, fz)) fx2 = nx; if (okAt(fx2, nz)) fz = nz;
+  const mvd = Math.hypot(fx2 - wp.x, fz - wp.z);
+  if (mvd > 0) { const lp = par.worldToLocal(new V3(fx2, wp.y, fz)); o.position.x = lp.x; o.position.z = lp.z; }
+  h.acc = (h.acc || 0) + mvd; if (h.acc > .25) { h.acc = 0; sfx.scrape(); }
+  if (it.col) refreshCol(it.col);
+  if (!it.moved) { const op = it.origin; if (Math.hypot(o.position.x - op.x, o.position.z - op.z) > .45) it.moved = true; }
+}
+function drop() { const h = R.held; if (!h) return; R.held = null; $('#hold').hidden = true; sfx.drop(); }
+$('#dropB').onclick = () => drop();
+
+/* ================= HUD (room) ================= */
+let sayT, dimT;
+function say(t) {
+  const el = $('#say'); clearInterval(sayT); clearTimeout(dimT); $('#thought').classList.remove('dim');
+  $('#whoName').textContent = S.name.trim() || 'You'; $('#sayLive').textContent = t;
+  if (RM) el.textContent = t; else { let i = 0; el.textContent = ''; sayT = setInterval(() => { el.textContent = t.slice(0, ++i); if (i >= t.length) clearInterval(sayT); }, 16); }
+  dimT = setTimeout(() => $('#thought').classList.add('dim'), 7000);
+}
+function hotbar() {
+  if (!R) return;
+  $('#hotbar').innerHTML = [0, 1, 2, 3].map(i => { const k = R.inv[i]; return k ? `<button class="hs${R.eq === k ? ' on' : ''}" data-item="${k}" aria-pressed="${R.eq === k}" aria-label="${ITEMS[k].n}${R.eq === k ? ', in hand' : ''}"><i>${i + 1}</i>${ITEMS[k].svg}</button>` : `<div class="hs" aria-hidden="true"><i>${i + 1}</i></div>`; }).join('');
+}
+$('#hotbar').addEventListener('click', e => { const b = e.target.closest('[data-item]'); if (b) equip(b.dataset.item); });
+let handModel = null, uvSpot = null;
+function equip(k) {
+  if (!R || R.done) return;
+  R.eq = R.eq === k ? null : k;
+  if (handModel) { camera.remove(handModel); handModel = null; } if (uvSpot) uvSpot.visible = false;
+  if (R.eq) {
+    handModel = itemModel(R.eq); handModel.scale.setScalar(1.5); handModel.position.set(.2, -.17, -.4); handModel.rotation.set(.2, -.5, .1); fx(handModel); camera.add(handModel);
+    if (R.eq === 'uv') { if (!uvSpot) { uvSpot = new THREE.SpotLight('#a06bff', 18, 6, .38, .5, 1.5); uvSpot.position.set(.2, -.15, 0); uvSpot.target.position.set(0, 0, -3); camera.add(uvSpot); camera.add(uvSpot.target); } uvSpot.visible = true; }
+    say(R.eq === 'uv' ? "Torch on. Purple light. Let's see what's hiding." : `${ITEMS[R.eq].n} in hand. What should I use it on?`);
+  }
+  hotbar();
+}
+function give(k) { R.inv.push(k); hotbar(); const b = $(`[data-item="${k}"]`); b && b.classList.add('new'); }
+function take(k) { R.inv = R.inv.filter(x => x !== k); if (R.eq === k) { R.eq = null; if (handModel) { camera.remove(handModel); handModel = null; } if (uvSpot) uvSpot.visible = false; } hotbar(); }
+let tipLast = '';
+function setTip(h) { if (h === tipLast) return; tipLast = h; $('#tip').hidden = !h; $('#tip').innerHTML = h; }
+function updateHover() {
+  if (!R || overlayOpen()) { setTip(''); return; }
+  let nx = 0, ny = 0; if (!locked() && ptr.mouse && !TOUCH && lockBroken) [nx, ny] = ndc(ptr.mx, ptr.my);
+  const res = R.held ? null : pick(nx, ny), it = res && res.it;
+  if (it !== R.hover) { if (R.hover) R.hover.mats.forEach(x => x.m.emissive.copy(x.c)); R.hover = it; if (it) it.mats.forEach(x => x.m.emissive.copy(x.c).add(new THREE.Color(.16, .12, .05))); }
+  $('#cross').classList.toggle('on', !!it);
+  if (R.held) return setTip(TOUCH ? 'Tap anywhere to let go' : 'Click or press E to let go');
+  if (!it) return setTip('');
+  const far = res.hit.distance > REACH, k = TOUCH ? 'tap' : locked() ? 'E' : 'click';
+  const verb = R.eq && it.use && it.use[R.eq] ? `use ${ITEMS[R.eq].n.toLowerCase()}` : it.grab ? 'drag' : 'use';
+  setTip(`${esc(it.label)} · <em>${far ? `${k} to walk over` : `${k} to ${verb}`}</em>`);
+}
+const updProg = () => { $('#rprog').innerHTML = Array.from({ length: MS.n }, (_, i) => `<i class="${i < MS.idx ? 'd' : i === MS.idx ? 'c' : ''}"></i>`).join(''); };
+
+/* ================= modals, locks, morse ================= */
+let LK = null;
+function modal(html) { for (const k in keys) keys[k] = false; JOY.x = JOY.y = 0; freeLock(); $('#mdBody').innerHTML = html; $('#md').hidden = false; $('#prompt').hidden = true; promptKey = '-'; const b = $('#mdBody').querySelector('.pri'); (b || $('#md .x')).focus(); updLockMsg(); }
+function closeModal() { $('#md').hidden = true; LK = null; MV.open = false; cvEl.focus({ preventScroll: true }); updLockMsg(); }
+function inspect(title, html, note) {
+  sfx.page();
+  modal(`<h3>${title}</h3><div class="paper">${html}</div><div class="acts">${note ? '<button class="ghost" id="jot">Jot it in my notebook</button>' : ''}<button class="pri" data-close>Got it</button></div>`);
+  if (note) $('#jot').onclick = () => { jot(note); closeModal(); };
+}
+const FAILS = ["Nope. Didn't budge.", "Hmm, not that one.", "Ugh. Wrong again.", "Close? No idea. Something else.", "The lock just stares at me."];
+const CH = { d: '0123456789', a: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', c: 'RBGYPO' };
+function lock(title, sub, kind, len, ans, ok) {
+  LK = { kind, ch: CH[kind], v: Array(len).fill(0), c: 0, ans, ok };
+  const d = DIFF[MISSIONS[MS.mid].diff];
+  const wh = kind === 'c' ? `<div class="cw" id="wheels">${LK.v.map((_, i) => `<div class="cdial wh" data-i="${i}"><button data-w="${i}" data-d="1" aria-label="Dial ${i + 1} next colour">▲</button><output data-c="${i}"></output><span></span><button data-w="${i}" data-d="-1" aria-label="Dial ${i + 1} previous colour">▼</button></div>`).join('')}</div>`
+    : `<div class="wheels" id="wheels">${LK.v.map((_, i) => `<div class="wh" data-i="${i}"><button data-w="${i}" data-d="1" aria-label="Wheel ${i + 1} up">▲</button><output data-c="${i}"></output><button data-w="${i}" data-d="-1" aria-label="Wheel ${i + 1} down">▼</button></div>`).join('')}</div>`;
+  const pen = d.jam ? `<p class="sub" style="font-size:13px;margin-top:-8px">${d.pen ? `Wrong code: +${d.pen}s. ` : ''}3 wrong in a row jams it for ${d.jam}s.</p>` : '';
+  modal(`<h3>${esc(title)}</h3><p class="sub">${sub} ${kind === 'c' ? 'Tap the arrows or type R B G Y P O.' : 'Roll the wheels or just type.'}</p>${pen}${wh}<p class="msg" id="lmsg" aria-live="polite"></p><div class="acts"><button class="ghost" data-close>Step back</button><button class="pri" id="try">Try it</button></div>`);
+  upd(); $('#try').onclick = tryLock; jamTick();
+}
+function upd() { $$('.wh').forEach((w, i) => { w.classList.toggle('cur', i === LK.c); const o = w.querySelector('output'), ch = LK.ch[LK.v[i]]; if (LK.kind === 'c') { o.style.background = P.CHEX[ch]; o.setAttribute('aria-label', P.CNAME[ch]); w.querySelector('span').textContent = P.CNAME[ch]; } else o.textContent = ch; }); }
+let jamI;
+function jamTick() { clearInterval(jamI); const f = () => { if (!LK || !$('#try')) return clearInterval(jamI); const left = Math.ceil((MS.jamUntil - Date.now()) / 1000); if (left > 0) { $('#try').disabled = true; $('#lmsg').textContent = `Jammed! Wait ${left}s…`; } else if ($('#try').disabled) { $('#try').disabled = false; $('#lmsg').textContent = 'It clicks free. Try again.'; clearInterval(jamI); } }; f(); if (MS.jamUntil > Date.now()) jamI = setInterval(f, 250); }
+function tryLock() {
+  if (!LK || MS.jamUntil > Date.now()) return;
+  const val = LK.v.map(i => LK.ch[i]).join('');
+  if (val === LK.ans) { MS.streak = 0; const ok = LK.ok; closeModal(); return ok(); }
+  const d = DIFF[MISSIONS[MS.mid].diff]; MS.streak = (MS.streak || 0) + 1; MS.wrong = (MS.wrong || 0) + 1; sfx.wrong();
+  const w = $('#wheels'); w.classList.remove('shake'); void w.offsetWidth; w.classList.add('shake');
+  let m = FAILS[(MS.wrong - 1) % FAILS.length];
+  if (d.pen) { MS.pen += d.pen; m += ` (+${d.pen}s)`; }
+  if (d.jam && MS.streak >= 3) { MS.streak = 0; MS.jamUntil = Date.now() + d.jam * 1000; sfx.jam(); m = `It jammed! ${d.jam} seconds…`; }
+  $('#lmsg').textContent = m; say(m); jamTick();
+}
+$('#md').addEventListener('click', e => {
+  if (e.target === $('#md') || e.target.closest('[data-close]')) return closeModal();
+  const b = e.target.closest('[data-w]'); if (b && LK) { const i = +b.dataset.w, n = LK.ch.length; LK.v[i] = (LK.v[i] + +b.dataset.d + n) % n; LK.c = i; sfx.click(); upd(); }
+  const o = e.target.closest('[data-c]'); if (o && LK) { LK.c = +o.dataset.c; upd(); }
+});
+const MV = { open: false, last: null, rec: false, tape: '', done: false, step() { } };
+function openMorse() {
+  const mo = R.morse;
+  modal(`<h3>Watching the signal lamp</h3><div class="lampv"><div class="bulb" id="bulb"></div><div><p id="mvState">Waiting for the long pause, so I start at the beginning of the message…</p></div></div><div class="tape" id="tape" aria-live="polite">…</div><p class="sub" style="margin:10px 0 0">• short flash &nbsp; – long flash &nbsp; / gap between letters</p><div class="acts"><button class="ghost" id="mvChart">Show the chart</button><button class="ghost" id="mvJot" disabled>Copy to notebook</button><button class="pri" data-close>Done</button></div><div id="mvC"></div>`);
+  Object.assign(MV, { open: true, last: null, rec: false, tape: '', done: false });
+  $('#mvChart').onclick = () => { $('#mvC').innerHTML = `<div class="mo" style="margin-top:14px">${Object.entries(P.MORSE).map(([k, v]) => `<span>${k} ${v.replace(/\./g, '•').replace(/-/g, '–')}</span>`).join('')}</div>`; };
+  $('#mvJot').onclick = () => jot('Lamp flashes: ' + MV.tape.trim());
+  MV.step = () => {
+    const st = morseAt(mo, performance.now() / 1000 - mo.t0), b = $('#bulb'); if (!b) return;
+    b.classList.toggle('on', !!st.on);
+    const key = st.loop * 1000 + st.i;
+    if (MV.last !== null && key !== MV.last && !MV.done) {
+      const prev = mo.seg[MV.last % 1000];
+      if (!MV.rec) { if (prev.gap === 'word') { MV.rec = true; $('#mvState').textContent = 'Here it starts. Every flash gets written down below.'; } }
+      else { if (prev.on) MV.tape += prev.sym === '.' ? '•' : '–'; else if (prev.gap === 'letter') MV.tape += '  /  '; else if (prev.gap === 'word') { MV.done = true; MV.tape += '  (repeats)'; $('#mvState').textContent = "That's the whole message. It just repeats. Match each group with the chart."; $('#mvJot').disabled = false; } $('#tape').textContent = MV.tape || '…'; }
+    }
+    MV.last = key;
+  };
+}
+Object.assign(api, { say, lock, inspect, give, take, jot: t => jot(t), openMorse, roomCleared, coinFound });
+
+/* ================= missions ================= */
+function startMission(mid, resume) {
+  audioInit();
+  const d = DIFF[MISSIONS[mid].diff];
+  if (resume) MS = Object.assign({}, resume, { jamUntil: 0, streak: 0 });
+  else { const seed = (Math.random() * 1e9) >>> 0; MS = { mid, seed, idx: 0, n: roomsFor(mid, seed), elapsed: 0, pen: 0, hints: 0, coins: 0, wrong: 0, streak: 0, jamUntil: 0, returnZone: S.zone, returnAt: null }; }
+  const Z = WORLD.Z, m = Z && Z.missions.find(x => x.id === mid); if (m) MS.returnAt = [m.x, m.z, m.ry + PI];
+  MS.returnZone = MS.returnZone || S.zone;
+  transition(MISSIONS[mid].name, `${d.name} · Room ${MS.idx + 1} of ${MS.n}`, () => enterRoom(MS.idx));
+}
+function leaveRoomScene() { if (!R) return; scene.remove(R.group); dispose(R.group); R = null; CTX.R = null; if (handModel) { camera.remove(handModel); handModel = null; } if (uvSpot) uvSpot.visible = false; }
+function enterRoom(idx) {
+  if (WORLD.Z) { scene.remove(WORLD.Z.group); }
+  if (WP.av) WP.av.g.visible = false; clearLabels(); hidePeers();
+  leaveRoomScene();
+  MS.idx = idx; R = buildMissionRoom(MS.mid, idx, MS.seed); CTX.R = R; R.hintKey = ''; R.hintLvl = 0;
+  scene.add(R.group); scene.environment = ENV; scene.environmentIntensity = .35;
+  scene.background = new THREE.Color(R.bg); scene.fog = new THREE.FogExp2(scene.background.getHex(), .03);
+  renderer.toneMappingExposure = 1.05; bloom.threshold = .92;
+  camera.near = .05; camera.far = 60; camera.fov = 70; camera.updateProjectionMatrix();
+  PL.pos.set(R.spawn.x, 0, R.spawn.z); PL.yaw = R.spawn.yaw; PL.pitch = -.05; PL.goto = null; PL.phase = 0;
+  MODE = 'room'; showHud();
+  const mis = MISSIONS[MS.mid], d = DIFF[mis.diff];
+  $('#rname').textContent = mis.name; $('#rroom').textContent = `${d.name} · Room ${idx + 1} of ${MS.n}`; updProg();
+  $('#luck').hidden = !MS.coins; $('#luck').innerHTML = coinSvg() + ' ×' + MS.coins;
+  hintLabel(); hotbar(); resize();
+  say(idx === 0 ? `${R.intro} ${MS.n > 1 ? `${MS.n} rooms to get through.` : 'One room. Find the way out.'}` : `Room ${idx + 1} of ${MS.n}. ${R.intro}`);
+  playSong(S.muted ? null : d.song); startAmb(['bunker', 'boat', 'tower'].includes(R.themeId) ? 'light' : ['store', 'baggage', 'control', 'kitchen'].includes(R.themeId) ? 'lab' : 'study');
+  S.run = { mid: MS.mid, seed: MS.seed, idx: MS.idx, n: MS.n, elapsed: MS.elapsed, pen: MS.pen, hints: MS.hints, coins: MS.coins, wrong: MS.wrong, returnZone: MS.returnZone, returnAt: MS.returnAt }; save();
+  if (!S.help.room) showHelp('room');
+  mpPush(true);
+}
+function limitOf() { const d = DIFF[MISSIONS[MS.mid].diff]; return d.limit || (d.limitRoom ? d.limitRoom * MS.n : 0); }
+function hintLabel() { const d = DIFF[MISSIONS[MS.mid].diff]; const left = d.hints === Infinity ? '' : ` (${Math.max(0, d.hints - MS.hints)}<span class="lft"> left</span>)`; $('#hint').innerHTML = 'Hint' + left; }
+function hint() {
+  if (!R || R.done || !MS) return;
+  const d = DIFF[MISSIONS[MS.mid].diff];
+  if (d.hints !== Infinity && MS.hints >= d.hints) return say("No hints left. I'm on my own now. Think!");
+  const h = hintFor(R); if (!h) return;
+  if (h.key !== R.hintKey) { R.hintKey = h.key; R.hintLvl = 0; }
+  const lvl = Math.min(R.hintLvl, h.list.length - 1);
+  MS.hints++; if (d.hintPen) MS.pen += d.hintPen;
+  say(h.list[lvl] + (d.hintPen ? ` (+${d.hintPen}s)` : '')); R.hintLvl++; hintLabel();
+}
+$('#hint').onclick = hint;
+function coinFound() { MS.coins++; $('#luck').hidden = false; $('#luck').innerHTML = coinSvg() + ' ×' + MS.coins; say('A lucky coin! +1 token when I get out.'); }
+function roomCleared() {
+  if (R.done) return; R.done = true; if (R.held) drop();
+  say(MS.idx + 1 < MS.n ? "It's open! On to the next room." : "It's open! I'm out!");
+  const piv = R.o.door; sfx.door(); const l = light(new THREE.PointLight('#fff2d0', 0, 12, 1.6), 0, 1.8, R.doorZ - .4);
+  anim(1.3, k => { piv.rotation.y = -1.7 * ease(k); l.intensity = 30 * k; });
+  $('#flash').style.opacity = .9; setTimeout(() => $('#flash').style.opacity = 0, 900);
+  setTimeout(() => {
+    if (!MS || MODE !== 'room') return;
+    if (MS.idx + 1 < MS.n) { const d = DIFF[MISSIONS[MS.mid].diff]; sfx.whoosh(); transition(`Room ${MS.idx + 1} cleared`, `${fmt(MS.elapsed + MS.pen)} so far · Room ${MS.idx + 2} of ${MS.n} next`, () => enterRoom(MS.idx + 1)); }
+    else finishMission();
+  }, 1500);
+}
+function transition(title, sub, fn) {
+  freeLock(); $('#fadeT').textContent = title; $('#fadeS').textContent = sub; const f = $('#fade'); f.classList.add('on');
+  setTimeout(() => { try { fn(); } catch (e) { console.error(e); } setTimeout(() => { f.classList.remove('on'); updLockMsg(); }, 900); }, 380);
+}
+function finishMission() {
+  const mid = MS.mid, m = MISSIONS[mid], d = DIFF[m.diff], total = MS.elapsed + MS.pen, prev = S.ms[mid];
+  const lines = [[prev ? 'Escaped again' : 'First escape', prev ? d.repeat : d.first]];
+  const expected = d.par || d.parRoom * MS.n;
+  if (total <= expected) lines.push([`Beat the expected time (${fmt(expected)})`, d.fast]);
+  if (d.lightning && total <= d.lightning) lines.push([`Lightning run (under ${fmt(d.lightning)})`, d.lightningBonus]);
+  if (!MS.hints) lines.push(['No hints used', d.nohint]);
+  if (MS.coins) lines.push([`Lucky coin${MS.coins > 1 ? 's' : ''} ×${MS.coins}`, MS.coins]);
+  const earned = lines.reduce((a, l) => a + l[1], 0), before = rankOf(S.tokens);
+  S.tokens += earned; S.ms[mid] = { clears: (prev ? prev.clears : 0) + 1, best: prev ? Math.min(prev.best, total) : total }; S.run = null;
+  const after = rankOf(S.tokens); S.rank = Math.max(S.rank || 0, after); save();
+  stopAmb(); playSong(null); sfx.win(); if (after > before) setTimeout(() => sfx.rank(), 1200);
+  modal(`<div class="win">${coinSvg(d.color)}<h3>Mission complete!</h3><p>${esc(m.name)} · <span class="dtag" style="--dc:${d.color}">${d.name}</span></p>
+  <div class="stats"><div><b>${MS.n}</b><span>rooms</span></div><div><b>${fmt(total)}</b><span>time${MS.pen ? ` (incl. +${MS.pen}s)` : ''}</span></div><div><b>${MS.hints}</b><span>hints</span></div></div>
+  <ul class="earn">${lines.map(([a, b]) => `<li><span>${a}</span><b>+${b}</b></li>`).join('')}<li class="tot"><span>Tokens earned</span><b>+${earned}</b></li></ul>
+  <p>You now have <strong>${S.tokens}</strong> tokens.</p>
+  ${after > before ? `<div class="newrank">${badge(after)}<div><small>New rank unlocked</small><h3 style="margin:0;font-size:24px">${RANKS[after][1]}</h3><span>${RANKS[after][0]} tokens</span></div></div>` : nextRankLine()}
+  <div class="acts" style="justify-content:center"><button class="ghost" id="again">Play again</button><button class="pri" id="back">Back to ${esc(ZONES[MS.returnZone || S.zone].name)}</button></div></div>`);
+  mpPush(true);
+  $('#again').onclick = () => { closeModal(); startMission(mid, null); }; $('#back').onclick = () => { closeModal(); backToWorld(); };
+}
+function failMission() {
+  if (!MS || R.done) return; R.done = true; const m = MISSIONS[MS.mid], mid = MS.mid; S.run = null; save();
+  stopAmb(); playSong(null); sfx.jam();
+  modal(`<div class="win"><h3>Time's up!</h3><p>${esc(m.name)}: you got through ${MS.idx} of ${MS.n} rooms.</p><p style="color:var(--mute)">No tokens this time. The codes will be different on your next try.</p><div class="acts" style="justify-content:center"><button class="ghost" id="back">Back to the city</button><button class="pri" id="again">Try again</button></div></div>`);
+  $('#again').onclick = () => { closeModal(); startMission(mid, null); }; $('#back').onclick = () => { closeModal(); backToWorld(); };
+}
+function backToWorld() {
+  const z = (MS && MS.returnZone) || S.zone, at = MS && MS.returnAt;
+  if (R) R.done = true;
+  transition(ZONES[z].name, ZONES[z].sub, () => { MS = null; leaveRoomScene(); enterZone(z, at); if (!S.muted) playSong(ZONES[z].song); });
+}
+let leaveArm;
+$('#leave').onclick = () => {
+  if (R && !R.done && !leaveArm) { leaveArm = 1; $('#leave').textContent = 'Leave? Tap again'; setTimeout(() => { leaveArm = 0; $('#leave').textContent = 'Leave'; }, 3000); return; }
+  leaveArm = 0; $('#leave').textContent = 'Leave';
+  if (MS && R && !R.done) { S.run = Object.assign({}, S.run, { elapsed: MS.elapsed, pen: MS.pen, hints: MS.hints }); save(); }
+  backToWorld();
+};
+function updateRoom(dt, t) {
+  if (!R || !MS) return;
+  updatePlayer(dt); updateHeld(dt);
+  for (const f of R.upd) f(dt, t);
+  R.anims = R.anims.filter(a => { a.t += dt; const k = Math.min(1, a.t / a.dur); a.fn(k); if (k >= 1) { a.done && a.done(); return false; } return true; });
+  if (MV.open) MV.step();
+  updateHover();
+  if (!R.done && !$('#fade').classList.contains('on')) MS.elapsed += dt;
+  const lim = limitOf(), used = MS.elapsed + MS.pen;
+  const tEl = $('#timer');
+  if (lim) { const left = lim - used; tEl.textContent = fmt(left); tEl.classList.toggle('low', left < 60); if (left <= 0 && !R.done) failMission(); if (left < 10 && left > 0 && Math.floor(left) !== Math.floor(left + dt)) sfx.tick(); }
+  else tEl.textContent = fmt(used);
+}
+
+/* ================= help ================= */
+function showHelp(which) {
+  const desk = which === 'world'
+    ? ['<kbd>W A S D</kbd> walk · <kbd>Shift</kbd> run · <kbd>Space</kbd> jump', 'Move the mouse to look around (click once to grab the mouse, <kbd>Esc</kbd> to let go)', '<kbd>E</kbd> or click: enter a room, talk to people', 'Follow the glowing coins: each one is an escape mission', '<kbd>T</kbd> travel · <kbd>P</kbd> profile · <kbd>N</kbd> notebook · <kbd>Enter</kbd> chat']
+    : ['<kbd>W A S D</kbd> walk · move the mouse to look', '<kbd>E</kbd> or click: look at, open, pick up or drag what\'s in the middle of the screen', '<kbd>1</kbd>–<kbd>4</kbd> hold an item from your pockets', '<kbd>H</kbd> hint · <kbd>N</kbd> notebook · <kbd>Esc</kbd> frees the mouse', 'Each mission is several rooms in a row. Codes change every run.'];
+  const touch = which === 'world'
+    ? ['Left stick: walk (push all the way to run)', 'Drag anywhere else: look around', 'Tap the E button near a door or a person', 'Tap a floating coin label to see its mission', 'Travel button: go to another part of Singapore']
+    : ['Left stick: walk · drag to look', 'Tap things to look, open, pick up or drag', 'Tap an item in your pockets to hold it', 'Notes button: your notebook · Hint button when stuck', 'Each mission is several rooms in a row. Codes change every run.'];
+  $('#helpList').innerHTML = (TOUCH ? touch : desk).map(x => `<li>${x}</li>`).join('');
+  $('#help').dataset.w = which; freeLock(); $('#help').hidden = false; $('#helpOk').focus();
+}
+$('#helpOk').onclick = () => { $('#help').hidden = true; S.help[$('#help').dataset.w] = true; save(); cvEl.focus({ preventScroll: true }); wantLock(); updLockMsg(); };
+
+/* ================= start, profile, travel ================= */
+function renderTok() { const r = rankOf(S.tokens); $('#wtok').innerHTML = `${coinSvg()}<span>${S.tokens}</span><small>${RANKS[r][1]}</small>`; }
+function rankPanel() {
+  const r = rankOf(S.tokens), nx = RANKS[r + 1];
+  return `${badge(r)}<div><small>Your rank</small><h2>${RANKS[r][1]}</h2><div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="${nx ? nx[0] : S.tokens}" aria-valuenow="${S.tokens}"><i style="width:${nx ? Math.round((S.tokens - RANKS[r][0]) / (nx[0] - RANKS[r][0]) * 100) : 100}%"></i></div><p>${nx ? `<strong>${S.tokens}</strong> tokens · ${nx[0] - S.tokens} more to ${nx[1]}` : `<strong>${S.tokens}</strong> tokens · top rank reached`}</p></div>`;
+}
+function nextRankLine() { const r = rankOf(S.tokens); if (r >= RANKS.length - 1) return '<p>You hold the top rank.</p>'; return `<p>${RANKS[r + 1][0] - S.tokens} more tokens to <strong>${RANKS[r + 1][1]}</strong>.</p>`; }
+function diffTable() {
+  return `<table class="difft"><thead><tr><th>Level</th><th>Rooms</th><th>Clock</th><th>Hints</th><th>First escape</th><th>Bonuses</th></tr></thead><tbody>${[1, 2, 3, 4].map(k => { const d = DIFF[k], ru = rules(d); return `<tr><td><span class="dtag" style="--dc:${d.color}">${d.name}</span></td><td>${roomRange(d)}</td><td>${ru.limit}</td><td>${d.hints === Infinity ? 'Unlimited' : d.hints}</td><td><b>+${d.first}</b> (again +${d.repeat})</td><td>Fast +${d.fast}${d.lightningBonus ? `, lightning +${d.lightningBonus}` : ''}, no hints +${d.nohint}</td></tr>`; }).join('')}</tbody></table>
+  <p style="font-size:14px;color:var(--mute)">Every room is a chain of locks: a clue opens a container, the container holds the next clue, the last code opens the door to the next room. Harder levels add more locks per room, decoy notes, trickier twists, wrong-code penalties and a countdown. Lucky coins hidden under things are +1 each.</p>`;
+}
+function openHow() { modal(`<h3>How missions work</h3>${diffTable()}<div class="acts"><button class="pri" data-close>Got it</button></div>`); }
+function openProfile() {
+  const byZone = Object.keys(ZONES).map(z => `<div><b>${ZONES[z].name}</b></div>` + Object.entries(MISSIONS).filter(([, m]) => m.zone === z).map(([id, m]) => { const st = S.ms[id], d = DIFF[m.diff]; return `<div><span><span class="dtag" style="--dc:${d.color}">${d.name}</span> ${esc(m.name)}</span><span>${st ? `✓ ×${st.clears} · best ${fmt(st.best)}` : '—'}</span></div>`; }).join('')).join('');
+  modal(`<h3>${esc(S.name || 'Your profile')}</h3><div class="prof"><div class="rankp">${rankPanel()}</div><b>Missions</b><div class="mlog">${byZone}</div><b>Ranks</b><div class="badges sm">${RANKS.slice(1).map(([n, name], i) => `<div class="bd${S.tokens >= n ? '' : ' lock'}">${badge(i + 1)}<b>${name}</b><span>${n} tokens</span></div>`).join('')}</div><b>Levels</b>${diffTable()}</div><div class="acts"><button class="ghost" id="editLook">Change name or shirt</button><button class="pri" data-close>Close</button></div>`);
+  $('#editLook').onclick = () => { closeModal(); showStart(); };
+}
+const MAP = { gardens: [66, 54], punggol: [84, 20], amk: [57, 29], ecp: [88, 46], changi: [107, 32] };
+function openTravel() {
+  const pins = Object.entries(ZONES).map(([id, z]) => { const [x, y] = MAP[id], n = Object.values(MISSIONS).filter(m => m.zone === id), done = Object.entries(MISSIONS).filter(([mid, m]) => m.zone === id && S.ms[mid]).length; return `<button class="pin${id === S.zone ? ' here' : ''}" data-go="${id}" style="left:${x / 120 * 100}%;top:${y / 75 * 100}%" aria-label="Travel to ${z.name}"><i></i><b>${z.name}</b><small>${done}/${n.length} tokens</small></button>`; }).join('');
+  modal(`<h3>Travel</h3><div class="map"><svg viewBox="0 0 120 75" aria-hidden="true"><rect width="120" height="75" fill="#bfe0ef"/><path d="M6 38 12 29 24 23 38 18 54 15 70 13 84 16 98 18 110 24 117 33 113 40 101 45 91 51 79 56 67 54 56 58 44 56 31 52 19 50 9 46Z" fill="#cfe5c4" stroke="#8fb58a" stroke-width=".8"/><path d="M95 50 100 47 106 50 102 54Z" fill="#cfe5c4"/><path d="M40 60 46 62 44 65Z" fill="#cfe5c4"/><text x="60" y="71" font-size="4" text-anchor="middle" fill="#5a7a8a" font-family="Nunito">SINGAPORE</text></svg>${pins}</div>
+  <div class="plist">${Object.entries(ZONES).map(([id, z]) => `<button data-go="${id}" ${id === S.zone ? 'aria-current="true"' : ''}><span><b>${z.name}</b><br><small>${z.sub} · ${Object.values(MISSIONS).filter(m => m.zone === id).map(m => DIFF[m.diff].name).join(' + ')}</small></span><span>${id === S.zone ? 'You are here' : 'Go ›'}</span></button>`).join('')}</div>`);
+  $$('#mdBody [data-go]').forEach(b => b.onclick = () => { const id = b.dataset.go; closeModal(); if (id === S.zone) return; sfx.whoosh(); transition(ZONES[id].name, ZONES[id].sub, () => enterZone(id)); });
+}
+$('#travelB').onclick = openTravel; $('#profB').onclick = openProfile; $('#howB').onclick = openHow;
+function showStart() {
+  playing = false; freeLock(); $('#start').hidden = false; $('#whud').hidden = true; $('#nbBtn').hidden = true; $('#joy').hidden = $('#actB').hidden = $('#jumpB').hidden = true; if (WP.av) WP.av.g.visible = false;
+  $('#pname').value = S.name; $('#wcode').value = S.world; $('#wrow').hidden = !NETCFG; $('#rankp').innerHTML = rankPanel();
+  $('#shirts').innerHTML = SHIRTS.map((c, i) => `<button style="background:${c}" data-s="${i}" aria-label="Shirt colour ${i + 1}" aria-pressed="${S.look === i}"></button>`).join('');
+  updLockMsg();
+}
+$('#shirts').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; S.look = +b.dataset.s; save(); $$('#shirts button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+$('#pname').oninput = e => { S.name = e.target.value.slice(0, 18); save(); };
+$('#wcode').onchange = e => { e.target.value = cleanWorld(e.target.value); };
+$('#playB').onclick = () => {
+  audioInit(); if (!S.name.trim()) { S.name = 'Player ' + (100 + Math.floor(Math.random() * 900)); save(); }
+  if (NETCFG) { const w = cleanWorld($('#wcode').value); if (w !== S.world) { S.world = w; save(); mpConnect(); } }
+  $('#start').hidden = true; playing = true; rebuildMe();
+  if (MODE !== 'world') enterZone(S.zone); else { const Z = WORLD.Z; WP.pos.set(Z.spawn[0], 0, Z.spawn[1]); WP.yaw = Z.spawn[2]; WP.ry = WP.yaw + PI; showHud(); WP.av.g.visible = true; }
+  playSong(S.muted ? null : ZONES[S.zone].song); startAmb(ZONES[S.zone].amb);
+  if (!S.help.world) showHelp('world'); else wantLock();
+  mpPush(true); chatSys(ROOM ? (NETCFG ? `You're in world "${S.world}". Friends with the same world code show up here.` : 'You are online. Other players in this place will show up here.') : 'Playing solo right now.');
+};
+
+/* ================= settings / mute ================= */
+const toggleMute = () => { audioInit(); S.muted = A.muted = !S.muted; setVol(); save(); if (!S.muted) playSong(MODE === 'world' ? ZONES[S.zone].song : MS ? DIFF[MISSIONS[MS.mid].diff].song : null); updMute(); };
+const updMute = () => { for (const id of ['#mute', '#wmute']) { $(id).setAttribute('aria-pressed', !S.muted); $(id).textContent = S.muted ? 'Muted' : 'Music'; } };
+$('#mute').onclick = toggleMute; $('#wmute').onclick = toggleMute; updMute();
+const setToggle = () => { const h = $('#setp').hidden = !$('#setp').hidden; $('#setb').setAttribute('aria-expanded', !h); $('#wset').setAttribute('aria-expanded', !h); };
+$('#setb').onclick = setToggle; $('#wset').onclick = setToggle;
+$('#vMus').value = S.vol.music; $('#vFx').value = S.vol.sfx; $('#vSens').value = S.sens;
+$('#vMus').oninput = e => { S.vol.music = +e.target.value; setVol(); save(); };
+$('#vFx').oninput = e => { S.vol.sfx = +e.target.value; setVol(); save(); sfx.click(); };
+$('#vSens').oninput = e => { S.sens = +e.target.value; save(); };
+const qBtns = () => $$('#qSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.q === S.q));
+$('#qSeg').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; S.q = b.dataset.q; save(); qBtns(); applyQuality(); }); qBtns();
+
+/* ================= keyboard ================= */
+document.addEventListener('keydown', e => {
+  const typing = /INPUT|TEXTAREA/.test(e.target.tagName);
+  if (e.key === 'Escape') { if (!$('#nb').hidden) return nbClose(); if (!$('#md').hidden) return closeModal(); if (!$('#help').hidden) return $('#helpOk').click(); if (!$('#setp').hidden) return setToggle(); if (e.target === $('#chatIn')) { $('#chatIn').blur(); return; } }
+  if (e.target === $('#chatIn')) { if (e.key === 'Enter') { sendChat(); e.preventDefault(); } return; }
+  if (typing) return;
+  if (LK && !$('#md').hidden && $('#nb').hidden) {
+    const k = e.key.toUpperCase(), n = LK.ch.length, i = LK.ch.indexOf(k);
+    if (k.length === 1 && i >= 0) { LK.v[LK.c] = i; LK.c = Math.min(LK.c + 1, LK.v.length - 1); sfx.click(); upd(); e.preventDefault(); }
+    else if (e.key === 'Backspace' || e.key === 'ArrowLeft') { LK.c = Math.max(LK.c - 1, 0); upd(); e.preventDefault(); }
+    else if (e.key === 'ArrowRight') { LK.c = Math.min(LK.c + 1, LK.v.length - 1); upd(); e.preventDefault(); }
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { LK.v[LK.c] = (LK.v[LK.c] + (e.key === 'ArrowUp' ? 1 : -1) + n) % n; sfx.click(); upd(); e.preventDefault(); }
+    else if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') { tryLock(); e.preventDefault(); }
+    return;
+  }
+  if (!playing || overlayOpen()) return;
+  if (e.code === 'KeyN') { nbOpen(); e.preventDefault(); return; }
+  if (e.code === 'KeyM') { toggleMute(); return; }
+  if (MODE === 'world') {
+    if (e.code === 'KeyT') { openTravel(); return; }
+    if (e.code === 'KeyP') { openProfile(); return; }
+    if (e.code === 'Enter') { freeLock(); $('#chatIn').focus(); e.preventDefault(); return; }
+    if (e.code === 'Space') { jump(); e.preventDefault(); return; }
+    if (e.code === 'KeyE') { worldAct(); return; }
+  } else if (MODE === 'room') {
+    if (e.code === 'KeyH') { hint(); return; }
+    if (/^Digit[1-4]$/.test(e.code)) { const k = R && R.inv[+e.code.slice(5) - 1]; if (k) equip(k); return; }
+    if (e.code === 'KeyE' || e.code === 'Space' || (e.code === 'Enter' && e.target === cvEl)) { e.preventDefault(); act(0, 0); return; }
+  }
+  if (/^(Key[WASD]|Arrow|Shift)/.test(e.code)) { keys[e.code] = true; if (e.code.startsWith('Arrow')) e.preventDefault(); }
+});
+document.addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+
+/* ================= multiplayer (room capability) ================= */
+const BADCH = new RegExp('[\\u0000-\\u001f\\u007f-\\u009f\\u200b-\\u200f\\u2028-\\u202e\\u2060-\\u206f\\ufeff]', 'g');
+let ROOM = null; const PEERS = new Map(); let chatMine = null, lastPush = 0, lastSig = '';
+function chatLine(name, text, cls = '') { const log = $('#chatLog'); const d = document.createElement('div'); if (cls === 'sys') { d.className = 'sys'; d.textContent = text; } else { const b = document.createElement('b'); b.textContent = name + ': '; d.append(b, document.createTextNode(text)); } log.append(d); while (log.children.length > 7) log.firstChild.remove(); setTimeout(() => { d.style.opacity = .55; }, 15000); }
+const chatSys = t => chatLine('', t, 'sys');
+function sendChat() {
+  const v = $('#chatIn').value.replace(BADCH, '').trim().slice(0, 80); $('#chatIn').value = ''; $('#chatIn').blur(); wantLock();
+  if (!v) return; chatMine = { text: v, until: performance.now() / 1000 + 7, at: Date.now() }; chatLine(S.name || 'You', v); sfx.talk(); mpPush(true);
+}
+function mpPush(force) {
+  if (!ROOM) return; const now = performance.now(); if (!force && now - lastPush < 120) return;
+  const inRoom = MODE === 'room' && MS;
+  const st = { v: 3, n: (S.name || 'Player').slice(0, 18), c: S.look | 0, z: playing ? S.zone : '', m: inRoom ? MISSIONS[MS.mid].name : null, p: [Math.round(WP.pos.x * 10) / 10, Math.round(WP.pos.z * 10) / 10, Math.round(WP.ry * 100) / 100], mv: WP.speed > .3 ? 1 : 0, s: chatMine ? chatMine.text : null, st: chatMine ? chatMine.at : 0 };
+  const sig = JSON.stringify(st); if (sig === lastSig) return; lastSig = sig; lastPush = now;
+  ROOM.presence(st).catch(() => { });
+}
+const safeStr = (v, n) => typeof v === 'string' ? v.replace(BADCH, '').slice(0, n) : '';
+const fin = (v, lo, hi) => typeof v === 'number' && isFinite(v) ? clamp(v, lo, hi) : 0;
+function peersChanged(list) {
+  const seen = new Set(); let online = 0;
+  for (const p of list) {
+    if (p.kind !== 'viewer') continue; online++;
+    if (p.isMe && p.sameTab) continue;
+    const pr = p.presence || {}; if (pr.v !== 3) continue;
+    seen.add(p.peer);
+    let o = PEERS.get(p.peer);
+    const name = safeStr(pr.n, 18) || 'Player', c = fin(pr.c, 0, SHIRTS.length - 1) | 0;
+    if (!o) { o = { name, c, av: null, tgt: new V3(), ry: 0, mv: 0, say: null, sayUntil: 0, st: 0, z: '', m: null, guest: !!p.guest }; PEERS.set(p.peer, o); }
+    if (o.av && o.c !== c) { scene.remove(o.av.g); dispose(o.av.g); o.av = null; }
+    o.name = name; o.c = c; o.z = safeStr(pr.z, 12); o.m = pr.m ? safeStr(pr.m, 60) : null;
+    const pp = Array.isArray(pr.p) ? pr.p : [0, 0, 0]; o.tgt.set(fin(pp[0], -500, 500), 0, fin(pp[1], -500, 500)); o.ry = fin(pp[2], -100, 100); o.mv = pr.mv ? 1 : 0;
+    const st = fin(pr.st, 0, 1e15); if (pr.s && st !== o.st) { o.st = st; o.say = safeStr(pr.s, 80); o.sayUntil = performance.now() / 1000 + 7; if (o.z === S.zone && o.say) chatLine(o.name, o.say); }
+  }
+  for (const [k, o] of PEERS) if (!seen.has(k)) { if (o.av) { scene.remove(o.av.g); dispose(o.av.g); } PEERS.delete(k); }
+  $('#onlTxt').textContent = ROOM && ROOM.connected() ? `${Math.max(1, online)} online` : 'Offline';
+  $('#onl').classList.toggle('off', !(ROOM && ROOM.connected()));
+}
+function updatePeers(dt) {
+  for (const [k, o] of PEERS) {
+    const show = MODE === 'world' && playing && o.z === S.zone && !o.m;
+    if (show && !o.av) { const look = randomLook(mkRng(hash(k))); look.shirt = SHIRTS[o.c]; o.av = makeAvatar(look); o.av.g.position.copy(o.tgt); scene.add(o.av.g); }
+    if (!o.av) continue; o.av.g.visible = show; if (!show) continue;
+    const g = o.av.g, d = g.position.distanceTo(o.tgt);
+    if (d > 25) g.position.copy(o.tgt); else g.position.lerp(o.tgt, Math.min(1, dt * 8));
+    let dr = ((o.ry - g.rotation.y + PI * 3) % (PI * 2)) - PI; g.rotation.y += dr * Math.min(1, dt * 8);
+    o.av.anim(o.mv || d > .15 ? 4.5 : 0, dt);
+  }
+}
+function hidePeers() { for (const o of PEERS.values()) if (o.av) o.av.g.visible = false; }
+function clearPeers() { for (const o of PEERS.values()) if (o.av) { scene.remove(o.av.g); dispose(o.av.g); o.av = null; } }
+$('#onl').onclick = () => {
+  const rows = [...PEERS.values()].map(o => `<div><i style="background:${SHIRTS[o.c]}"></i><span>${esc(o.name)}${o.guest ? ' (guest)' : ''}</span><span style="margin-left:auto;color:var(--mute)">${o.m ? 'in ' + esc(o.m) : o.z && ZONES[o.z] ? esc(ZONES[o.z].name) : 'on the start screen'}</span></div>`).join('');
+  modal(`<h3>Who's online</h3>${ROOM ? `<div class="pl"><div><i style="background:${SHIRTS[S.look]}"></i><b>${esc(S.name || 'You')} (you)</b><span style="margin-left:auto;color:var(--mute)">${MODE === 'room' && MS ? 'in ' + esc(MISSIONS[MS.mid].name) : esc(ZONES[S.zone].name)}</span></div>${rows || '<p style="color:var(--mute)">Nobody else is here right now. Share the game with friends and you\'ll see them walking around.</p>'}</div><p style="font-size:13px;color:var(--mute)">${NETCFG ? `World code <b>${esc(S.world)}</b>. Everyone in this world sees your name, shirt, position and chat while you play. Nothing is stored.` : 'Everyone who has this page open sees your name, shirt, position and chat messages while you play. Nothing is stored.'}</p>${NETCFG ? `<p style="margin:8px 0 4px;font-weight:800">Invite friends to this world</p><div style="display:flex;gap:8px"><input id="invL" readonly style="flex:1;min-width:0" value="${esc(inviteLink())}"><button class="ghost" id="invC">Copy</button></div>` : ''}` : '<p>Multiplayer isn\'t available in this view, so you\'re playing solo. Your tokens and notebook are still saved on this device.</p>'}<div class="acts"><button class="pri" data-close>Close</button></div>`);
+  const c = $('#invC'); if (c) c.onclick = () => { const l = $('#invL'); l.select(); (navigator.clipboard ? navigator.clipboard.writeText(l.value) : Promise.reject()).then(() => { c.textContent = 'Copied!'; }, () => { document.execCommand && document.execCommand('copy'); c.textContent = 'Copied!'; }); };
+};
+function inviteLink() { return location.origin + location.pathname + '?world=' + encodeURIComponent(S.world); }
+function attachRoom() {
+  ROOM.onPeers(ch => peersChanged(ch.peers), () => { ROOM = null; $('#onlTxt').textContent = 'Offline'; $('#onl').classList.add('off'); });
+  ROOM.onConnection(c => { $('#onl').classList.toggle('off', !c); if (c) { lastSig = ''; mpPush(true); } $('#onlTxt').textContent = c ? `${Math.max(1, ROOM.peers().filter(p => p.kind === 'viewer').length)} online` : 'Connecting…'; });
+  mpPush(true);
+}
+function mpConnect() {
+  if (ROOM && ROOM.close) ROOM.close();
+  clearPeers(); PEERS.clear(); lastSig = '';
+  try { ROOM = connectSupabase(NETCFG, S.world); } catch (e) { console.error(e); ROOM = null; return; }
+  $('#onlTxt').textContent = 'Connecting…'; attachRoom();
+}
+async function mpInit() {
+  if (NETCFG) return mpConnect();
+  for (let i = 0; i < 40 && !(window.claude && window.claude.use); i++) await new Promise(r => setTimeout(r, 125));
+  if (!(window.claude && window.claude.use)) return;
+  try { ROOM = await window.claude.use('room'); } catch (e) { ROOM = null; }
+  if (!ROOM) return;
+  attachRoom();
+}
+
+/* ================= notebook ================= */
+const nb = $('#nb'), ta = $('#nbText'), ncv = $('#nbCv'), ncx = ncv.getContext('2d'); let nmode = 'write';
+const page = () => S.pages[S.pg];
+const stamp = ts => new Date(ts).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + new Date(ts).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+function meta() { const p = page(); $('#nbMeta').textContent = (p.text || p.draw ? 'last written ' : 'started ') + stamp(p.text || p.draw ? p.edited : p.made); $('#pgNo').textContent = `Page ${S.pg + 1} of ${S.pages.length}`; $('#pPrev').disabled = S.pg === 0; $('#pNext').disabled = S.pg === S.pages.length - 1; }
+function nbLoad() { const p = page(); $('#nbTitle').value = p.title; ta.value = p.text; ta.style.color = p.ink; $$('[data-ink]').forEach(b => b.setAttribute('aria-pressed', b.dataset.ink === p.ink)); meta(); sizeCv(); }
+function sizeCv() { const r = ncv.getBoundingClientRect(), d = devicePixelRatio || 1; if (!r.width) return; ncv.width = Math.round(r.width * d); ncv.height = Math.round(r.height * d); paint(); }
+function paint() { ncx.clearRect(0, 0, ncv.width, ncv.height); const src = page().draw, at = S.pg; if (!src) return; const im = new Image(); im.onload = () => { if (at === S.pg) ncx.drawImage(im, 0, 0, ncv.width, ncv.height); }; im.src = src; }
+function touchP() { page().edited = Date.now(); save(); meta(); }
+function nbOpen() { for (const k in keys) keys[k] = false; JOY.x = JOY.y = 0; freeLock(); nb.hidden = false; sfx.page(); nbLoad(); if (matchMedia('(hover:hover)').matches && nmode === 'write') ta.focus(); updLockMsg(); }
+function nbClose() { nb.hidden = true; sfx.page(); cvEl.focus({ preventScroll: true }); updLockMsg(); }
+function setMode(m) { nmode = m; $('#sheet').classList.toggle('draw', m === 'draw'); $('#mWrite').setAttribute('aria-pressed', m === 'write'); $('#mDraw').setAttribute('aria-pressed', m === 'draw'); ta.readOnly = m === 'draw'; }
+function jot(t) { const p = page(); const base = p.text.replace(/\s+$/, ''); p.text = (base ? base + '\n' : '') + '• ' + t; touchP(); if (!nb.hidden) nbLoad(); const b = $('#nbBtn'); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); sfx.page(); if (R) say("Scribbled that into my notebook."); }
+$('#nbBtn').onclick = nbOpen; $('#nbClose').onclick = nbClose;
+nb.addEventListener('click', e => { if (e.target === nb) nbClose(); });
+ta.oninput = () => { page().text = ta.value; touchP(); };
+$('#nbTitle').oninput = e => { page().title = e.target.value; touchP(); };
+$('#mWrite').onclick = () => setMode('write'); $('#mDraw').onclick = () => setMode('draw');
+$$('[data-ink]').forEach(b => b.onclick = () => { page().ink = b.dataset.ink; ta.style.color = b.dataset.ink; $$('[data-ink]').forEach(x => x.setAttribute('aria-pressed', x === b)); touchP(); });
+$('#nbErase').onclick = () => { page().draw = ''; ncx.clearRect(0, 0, ncv.width, ncv.height); touchP(); };
+$('#pPrev').onclick = () => { if (S.pg > 0) { S.pg--; save(); sfx.page(); nbLoad(); } };
+$('#pNext').onclick = () => { if (S.pg < S.pages.length - 1) { S.pg++; save(); sfx.page(); nbLoad(); } };
+$('#pNew').onclick = () => { S.pages.splice(S.pg + 1, 0, newPage()); S.pg++; save(); sfx.page(); nbLoad(); setMode('write'); ta.focus(); };
+let delArm; $('#pDel').onclick = () => { const b = $('#pDel'); if (!delArm) { delArm = 1; b.textContent = 'Sure? Tap again'; setTimeout(() => { delArm = 0; b.textContent = 'Tear out'; }, 3000); return; } delArm = 0; b.textContent = 'Tear out'; if (S.pages.length === 1) S.pages = [newPage()]; else { S.pages.splice(S.pg, 1); S.pg = Math.max(0, S.pg - 1); } save(); nbLoad(); };
+let pen = false; const npt = e => { const r = ncv.getBoundingClientRect(), d = ncv.width / r.width; return [(e.clientX - r.left) * d, (e.clientY - r.top) * d]; };
+ncv.addEventListener('pointerdown', e => { if (nmode !== 'draw') return; pen = true; ncv.setPointerCapture(e.pointerId); ncx.strokeStyle = page().ink; ncx.lineWidth = 2.6 * (ncv.width / ncv.getBoundingClientRect().width); ncx.lineCap = ncx.lineJoin = 'round'; ncx.beginPath(); ncx.moveTo(...npt(e)); ncx.lineTo(...npt(e)); ncx.stroke(); });
+ncv.addEventListener('pointermove', e => { if (!pen) return; ncx.lineTo(...npt(e)); ncx.stroke(); });
+const nup = () => { if (!pen) return; pen = false; page().draw = ncv.toDataURL(); touchP(); }; ncv.addEventListener('pointerup', nup); ncv.addEventListener('pointercancel', nup);
+new ResizeObserver(() => { if (!nb.hidden) sizeCv(); }).observe(ncv);
+document.addEventListener('pointerdown', () => audioInit(), { capture: true });
+
+/* ================= main loop ================= */
+let last = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(.05, (now - last) / 1000); last = now; const t = now / 1000;
+  if (MODE === 'world') { updateWorld(dt, t); updatePeers(dt); miniT += dt; if (miniT > .1) { miniT = 0; drawMini(); } }
+  else if (MODE === 'room') updateRoom(dt, t);
+  updateLabels(t);
+  if (MODE === 'world' && playing) mpPush(false);
+  if (MODE !== 'none') render();
+}
+
+/* ================= boot ================= */
+async function boot() {
+  const bar = $('#loadBar'), msg = $('#loadSub');
+  try { await Promise.race([Promise.all(['700 40px Caveat', '600 40px Caveat', '40px "Special Elite"', '800 20px Nunito'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 2500))]); } catch (e) { }
+  CTX.DOT = new THREE.CanvasTexture(P.dot());
+  initGL();
+  if (glOK) { msg.textContent = 'Planting the Supertrees…'; bar.style.width = '96%'; await new Promise(r => setTimeout(r, 30)); enterZone(S.zone); }
+  $('#load').hidden = true;
+  if (!glOK) { $('#start').hidden = false; $('#playB').disabled = true; $('.sc>p').textContent = "This browser couldn't start 3D graphics, so the city can't open here. Try a recent Chrome, Edge, Safari or Firefox."; return; }
+  showStart();
+  requestAnimationFrame(frame);
+  mpInit();
+}
+boot();
+
+// test hooks (harmless in play)
+window.__lockedIn = { enterZone, openMission, startMission, act, drop, equip, hint, worldAct, get R() { return R; }, get MS() { return MS; }, get Z() { return WORLD.Z; }, get MODE() { return MODE; }, PL, WP, S: () => S, tryInteract: id => { const it = R && R.inter.find(x => x.id === id); if (it) tryInteract(it); return !!it; }, play: () => $('#playB').click(), backToWorld };

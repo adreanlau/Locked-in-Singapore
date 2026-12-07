@@ -1,0 +1,527 @@
+// Procedural escape rooms. A mission is a chain of rooms; every room is a chain of locked steps whose
+// codes are rolled from the run's seed, so a replay never has the same answers.
+import { THREE, CTX, api, PI, V3, TX, rep, M, BRASS, IRON, mesh, box, cyl, sph, grp, plane, fx, glowSprite, ease, mkRng } from './core.js';
+import * as P from './tex.js';
+import { sfx } from './audio.js';
+
+/* ================= difficulty + missions ================= */
+export const DIFF = {
+  1: { key: 'easy', name: 'Easy', rooms: [1, 2], color: '#3fb56b', hints: Infinity, parRoom: 240, first: 3, repeat: 1, fast: 1, nohint: 1, jam: 0, pen: 0, hintPen: 0, song: 'study' },
+  2: { key: 'mid', name: 'Mid', rooms: [2, 3], color: '#e9aa1f', hints: 6, parRoom: 300, first: 8, repeat: 3, fast: 3, nohint: 2, jam: 10, pen: 0, hintPen: 0, song: 'lab' },
+  3: { key: 'hard', name: 'Hard', rooms: [4, 5], color: '#ff6a3d', hints: 4, limitRoom: 480, parRoom: 300, first: 18, repeat: 7, fast: 8, nohint: 4, jam: 20, pen: 10, hintPen: 20, song: 'light' },
+  4: { key: 'extreme', name: 'Extreme', rooms: [10, 10], color: '#c040ff', hints: 5, limit: 75 * 60, par: 45 * 60, lightning: 30 * 60, first: 45, repeat: 18, fast: 15, lightningBonus: 15, nohint: 10, jam: 30, pen: 20, hintPen: 30, song: 'tense' }
+};
+export const MISSIONS = {
+  hut: { zone: 'gardens', name: 'Supertree Maintenance Hut', diff: 1, themes: ['hut', 'store'], blurb: 'The gardeners lock their tools, and a few secrets, in a little hut under the tallest Supertree.' },
+  dome: { zone: 'gardens', name: 'Cloud Dome Archive', diff: 2, themes: ['archive', 'hut', 'archive'], blurb: 'Under the misty dome sits an old archive of plant records, locked cabinets and a very stubborn door.' },
+  boat: { zone: 'punggol', name: 'Waterway Boathouse', diff: 1, themes: ['boat', 'hut'], blurb: 'Kayaks, life rings and a padlocked door. Someone left the boathouse in a hurry.' },
+  store: { zone: 'punggol', name: 'Block 268 Storeroom', diff: 2, themes: ['store', 'boat', 'store'], blurb: 'Behind the void deck, the town council storeroom. Boxes everywhere, codes on everything.' },
+  kitchen: { zone: 'amk', name: 'Hawker Back Kitchen', diff: 2, themes: ['kitchen', 'store', 'kitchen'], blurb: 'The stall uncle locked up and went home. His recipes, and the way out, are behind his locks.' },
+  cinema: { zone: 'amk', name: 'Old Cinema Projection Rooms', diff: 3, themes: ['cinema', 'store', 'archive', 'cinema', 'bunker'], blurb: 'Above the old cinema: projector rooms, film vaults and a clock that never stops ticking.' },
+  tower: { zone: 'ecp', name: 'Lifeguard Tower', diff: 1, themes: ['tower', 'boat'], blurb: 'The lifeguard went for satay and locked you in. Find the codes before sunset.' },
+  bunker: { zone: 'ecp', name: 'Seaside Bunker', diff: 3, themes: ['bunker', 'store', 'bunker', 'tower', 'bunker'], blurb: 'An old coastal bunker under the dunes. Damp walls, heavy doors, and a countdown.' },
+  baggage: { zone: 'changi', name: 'Baggage Hall B', diff: 3, themes: ['baggage', 'store', 'control', 'baggage', 'kitchen'], blurb: 'Lost luggage, sealed rooms and conveyor belts. Your flight leaves soon. Move.' },
+  control: { zone: 'changi', name: 'Control Tower Lockdown', diff: 4, themes: ['control', 'baggage', 'store', 'archive', 'kitchen', 'cinema', 'bunker', 'boat', 'hut', 'control'], blurb: 'The tower is in lockdown. Ten sealed rooms between you and the runway. Only the best get out in time.' }
+};
+export function roomsFor(id, seed) { const d = DIFF[MISSIONS[id].diff], r = mkRng(seed * 7 + 3); return d.rooms[0] + Math.floor(r() * (d.rooms[1] - d.rooms[0] + 1)); }
+
+/* ================= items ================= */
+export const ITEMS = {
+  key: { n: 'Brass key', svg: '<svg viewBox="0 0 40 40"><circle cx="12" cy="20" r="7" fill="none" stroke="#e9aa1f" stroke-width="4"/><path d="M19 20h17M30 20v7M35 20v5" stroke="#e9aa1f" stroke-width="4" fill="none"/></svg>' },
+  uv: { n: 'UV torch', svg: '<svg viewBox="0 0 40 40"><rect x="4" y="15" width="22" height="10" rx="3" fill="#cfd8dc"/><path d="M26 13h6v14h-6z" fill="#90a4ae"/><path d="M32 14l6-5v22l-6-5z" fill="#b388ff"/></svg>' }
+};
+export function itemModel(k) {
+  const g = new THREE.Group();
+  const add = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
+  if (k === 'key') { const b = BRASS(); add(new THREE.TorusGeometry(.018, .006, 8, 20), b, -.03); add(new THREE.CylinderGeometry(.004, .004, .07, 8), b, .015).rotation.z = PI / 2; add(new THREE.BoxGeometry(.006, .014, .004), b, .04, -.008); add(new THREE.BoxGeometry(.006, .01, .004), b, .028, -.006); }
+  if (k === 'uv') { add(new THREE.CylinderGeometry(.018, .018, .14, 16), M('#cfd8dc', { metalness: .6, roughness: .35 })).rotation.z = PI / 2; const h = add(new THREE.CylinderGeometry(.026, .02, .04, 16), M('#90a4ae', { metalness: .5 }), .085); h.rotation.z = PI / 2; const l = add(new THREE.CircleGeometry(.022, 16), M('#b388ff', { emissive: '#b388ff', emissiveIntensity: 2 }), .106); l.rotation.y = PI / 2; }
+  return g;
+}
+
+/* ================= runtime helpers ================= */
+let R = null, RND = Math.random;
+const ri = n => Math.floor(RND() * n), pick = a => a[ri(a.length)];
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = ri(i + 1);[a[i], a[j]] = [a[j], a[i]]; } return a; };
+export function solid(o, pad = 0, dyn = false) { o.updateWorldMatrix(true, true); const b = new THREE.Box3().setFromObject(o); const c = { o, dyn, pad, x0: b.min.x - pad, x1: b.max.x + pad, z0: b.min.z - pad, z1: b.max.z + pad }; R.cols.push(c); return c; }
+export function refreshCol(c) { c.o.updateWorldMatrix(true, true); const b = new THREE.Box3().setFromObject(c.o); c.x0 = b.min.x - c.pad; c.x1 = b.max.x + c.pad; c.z0 = b.min.z - c.pad; c.z1 = b.max.z + c.pad; }
+let uid = 0;
+export function inter(o, id, label, opt = {}) {
+  const it = { id: id || 'it' + (uid++), label, obj: o, grab: opt.grab || null, on: opt.on || null, use: opt.use || null, mats: [], origin: o.position.clone(), moved: false };
+  o.userData.it = it;
+  o.traverse(m => {
+    if (!m.isMesh || m.layers.mask !== 1) return;
+    const one = !Array.isArray(m.material), arr = one ? [m.material] : m.material;
+    const cl = arr.map(x => { const y = x.clone(); if (y.emissive && !m.userData.noHL) it.mats.push({ m: y, c: y.emissive.clone() }); return y; });
+    m.material = one ? cl[0] : cl;
+  });
+  R.inter.push(it);
+  if (opt.grab === 'slide') it.col = solid(o, .02, true);
+  return it;
+}
+export function removeIt(it) { it.obj.parent && it.obj.parent.remove(it.obj); R.inter = R.inter.filter(x => x !== it); if (it.col) R.cols = R.cols.filter(c => c !== it.col); if (R.hover === it) R.hover = null; }
+export function light(l, x, y, z, shadow = 0) { l.position.set(x, y, z); if (shadow && CTX.q === 'high') { l.castShadow = true; l.shadow.mapSize.set(shadow, shadow); l.shadow.bias = -.0006; l.shadow.normalBias = .02; l.shadow.radius = 4; } R.group.add(l); if (l.target) R.group.add(l.target); return l; }
+export function anim(dur, fn, done) { R.anims.push({ t: 0, dur, fn, done }); }
+function dust(n, x0, x1, y0, y1, z0, z1, col = '#ffe9c4', size = .02) {
+  const g = new THREE.BufferGeometry(), a = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { a[i * 3] = x0 + Math.random() * (x1 - x0); a[i * 3 + 1] = y0 + Math.random() * (y1 - y0); a[i * 3 + 2] = z0 + Math.random() * (z1 - z0); }
+  g.setAttribute('position', new THREE.BufferAttribute(a, 3));
+  const pts = new THREE.Points(g, new THREE.PointsMaterial({ size, map: CTX.DOT, color: col, transparent: true, opacity: .6, depthWrite: false, blending: THREE.AdditiveBlending }));
+  pts.layers.set(1); R.group.add(pts);
+  R.upd.push((dt, t) => { for (let i = 0; i < n; i++) { a[i * 3 + 1] += dt * .025 * (1 + Math.sin(i)); a[i * 3] += dt * .02 * Math.sin(t * .3 + i); if (a[i * 3 + 1] > y1) a[i * 3 + 1] = y0; } g.attributes.position.needsUpdate = true; });
+}
+const MORSE_U = .34;
+export function morseTimeline(word) {
+  const seg = []; let t = 0;
+  for (const ch of word) { const code = P.MORSE[ch];[...code].forEach((s, i) => { const d = s === '.' ? 1 : 3; seg.push({ on: 1, s: t, e: t + d, sym: s }); t += d; if (i < code.length - 1) { seg.push({ on: 0, s: t, e: t + 1 }); t += 1; } }); seg.push({ on: 0, s: t, e: t + 3, gap: 'letter' }); t += 3; }
+  const last = seg[seg.length - 1]; last.e += 6; last.gap = 'word'; t += 6; return { seg, T: t };
+}
+export function morseAt(m, time) { const u = time / MORSE_U, loop = Math.floor(u / m.T), x = u - loop * m.T; const i = m.seg.findIndex(g => x >= g.s && x < g.e); return { loop, i, on: i >= 0 ? m.seg[i].on : 0 }; }
+
+/* ================= themes ================= */
+const THEMES = {
+  hut: { wall: () => P.planks('#6b4a2e'), wallRep: 2.4, floor: () => P.wood('#5a3a22', 7, 3), floorRep: [2.6, 2.2], ceil: () => P.planks('#4a3220'), hemi: ['#ffe2b8', '#2a1a10', .5], lamp: '#ffc98a', fix: 'bulb', bg: '#0b0806', door: 'panel', props: ['workbench', 'sacks', 'toolrack', 'barrel'] },
+  archive: { wall: () => P.wallStudy(), wallRep: 2.2, floor: () => P.wood('#6b4428', 7, 3), floorRep: [2.6, 2.2], ceil: () => P.plaster('#c2b59b'), hemi: ['#ffe2b8', '#2a1a10', .5], lamp: '#ffc98a', fix: 'pendant', bg: '#0a0705', door: 'panel', props: ['globe', 'armchair', 'mapcab', 'painting'] },
+  boat: { wall: () => P.planks('#4f6170'), wallRep: 2.4, floor: () => P.wood('#6e5a44', 8, 2), floorRep: [2.6, 2.2], ceil: () => P.planks('#3c4a55'), hemi: ['#cfe6ff', '#1a2228', .55], lamp: '#dfefff', fix: 'bulb', bg: '#070b10', door: 'heavy', props: ['lifering', 'oars', 'kayak', 'rope'] },
+  store: { wall: () => P.plaster('#b9b5a9'), wallRep: 2, floor: () => P.concrete('#8f8c84'), floorRep: [2, 2], ceil: () => P.ceilingTiles(), hemi: ['#e8f0ff', '#202224', .45], lamp: '#eef6ff', fix: 'tube', bg: '#0b0c0e', door: 'steel', props: ['shelfboxes', 'boxes', 'bucket', 'shelfboxes'] },
+  kitchen: { wall: () => P.tiles('#e9ecea', '#b9c2c0', 6, 4), wallRep: 1.5, floor: () => P.tiles('#c9473f', '#7a2a25', 6, 5), floorRep: [3, 3], ceil: () => P.ceilingTiles(), hemi: ['#f2fbff', '#202020', .5], lamp: '#f4fbff', fix: 'tube', bg: '#0b0c0d', door: 'steel', props: ['counter', 'fridge', 'counter', 'boxes'] },
+  cinema: { wall: () => P.curtain(), wallRep: 1.2, floor: () => P.carpet('#3a0f18'), floorRep: [4, 4], ceil: () => P.plaster('#2a2224'), hemi: ['#ffd8c8', '#140808', .38], lamp: '#ffb88a', fix: 'bulb', bg: '#080404', door: 'panel', props: ['seats', 'projector', 'reels', 'poster'] },
+  tower: { wall: () => P.planks('#c9a878'), wallRep: 2.4, floor: () => P.wood('#b08a5a', 7, 2), floorRep: [2.6, 2.2], ceil: () => P.planks('#9a7a52'), hemi: ['#fff6e0', '#3a2a1a', .7], lamp: '#fff4d8', fix: 'bulb', bg: '#0e0b08', door: 'panel', props: ['surfboard', 'coolerbox', 'lifering', 'flags'] },
+  bunker: { wall: () => P.bricks('#8a8072'), wallRep: 3, floor: () => P.concrete('#77746c'), floorRep: [2, 2], ceil: () => P.concrete('#5a5852'), hemi: ['#ffe8c0', '#14100a', .34], lamp: '#ffcf80', fix: 'bulb', bg: '#060503', door: 'heavy', props: ['sandbags', 'barrel', 'radio', 'barrel'] },
+  baggage: { wall: () => P.labWall(), wallRep: 2, floor: () => P.epoxy(), floorRep: [4, 3], ceil: () => P.ceilingTiles(), hemi: ['#e6f2ff', '#1a1e22', .45], lamp: '#eaf4ff', fix: 'tube', bg: '#0a0d10', door: 'steel', props: ['conveyor', 'suitcases', 'trolley', 'suitcases'] },
+  control: { wall: () => P.labWall(), wallRep: 2, floor: () => P.epoxy(), floorRep: [4, 3], ceil: () => P.ceilingTiles(), hemi: ['#9fd8e8', '#10181a', .38], lamp: '#cfefff', fix: 'tube', bg: '#071012', door: 'steel', props: ['console', 'radar', 'console', 'chair'] }
+};
+export const THEME_INTRO = {
+  hut: "Smells like soil and fertiliser in here. Tools everywhere.", archive: "Dusty records, a ticking somewhere, and that door just locked behind me.",
+  boat: "Wet planks, rope, the slap of water outside. Okay, look around.", store: "Fluorescent lights buzzing, boxes stacked to the ceiling. Where do I start?",
+  kitchen: "Steel counters, cold woks. Something smells like chilli.", cinema: "Velvet curtains and the hum of an old projector. Creepy.",
+  tower: "Sunlight through the cracks, sand on the floor. Let's be quick.", bunker: "Cold concrete. My voice echoes. This place is old.",
+  baggage: "Suitcases, a dead conveyor belt, and sealed doors.", control: "Screens blinking, radios hissing. The tower's in lockdown."
+};
+
+/* ================= room shell ================= */
+let W, D, H, SL;
+function shell(th) {
+  const wt = TX(th.wall());
+  const ft = TX(th.floor(), ...th.floorRep);
+  const f = plane(W, D, M('#fff', { map: ft, bumpMap: ft, bumpScale: 1.2, roughness: .6 }), 0, 0, 0); f.rotation.x = -PI / 2; f.receiveShadow = true; f.userData.floor = 1;
+  const c = plane(W, D, M('#fff', { map: TX(th.ceil(), 3, 3) }), 0, H, 0); c.rotation.x = PI / 2;
+  const wall = (w, h, x, y, z, ry) => { const t = rep(wt, w / th.wallRep, h / H); const p = plane(w, h, M('#fff', { map: t, bumpMap: t, bumpScale: 1, roughness: .85 }), x, y, z, ry); p.receiveShadow = true; return p; };
+  wall(W, H, 0, H / 2, -D / 2, 0); wall(D, H, -W / 2, H / 2, 0, PI / 2); wall(D, H, W / 2, H / 2, 0, -PI / 2);
+  const dw = 1.05, dh = 2.2, sw = (W - dw) / 2;
+  wall(sw, H, -W / 2 + sw / 2, H / 2, D / 2, PI); wall(sw, H, W / 2 - sw / 2, H / 2, D / 2, PI);
+  const lt = H - dh, lm = wall(dw, lt, 0, dh + lt / 2, D / 2, PI); lm.material.map.repeat.set(dw / th.wallRep, lt / H); lm.material.map.offset.set(0, 1 - lt / H);
+  const out = plane(4, 3.4, new THREE.MeshBasicMaterial({ color: '#fff3dc' }), 0, 1.6, D / 2 + 1.4, PI); out.userData.noRay = 1; fx(out);
+  // skirting
+  const sk = M('#2a2420', { roughness: .6 }); box(W, .1, .03, sk, 0, 0, -D / 2 + .015); box(.03, .1, D, sk, -W / 2 + .015, 0, 0); box(.03, .1, D, sk, W / 2 - .015, 0, 0);
+  R.bounds = { rect: [W / 2, D / 2] }; R.doorZ = D / 2;
+  // lights
+  R.group.add(new THREE.HemisphereLight(th.hemi[0], th.hemi[1], th.hemi[2]));
+  const spots = [[-W * .22, -.5], [W * .22, .9]];
+  spots.forEach(([x, z], i) => {
+    if (th.fix === 'tube') { box(1.3, .06, .3, M('#9aa5a8', { metalness: .6, roughness: .4 }), x, H - .06, z); const p = box(1.2, .02, .2, new THREE.MeshStandardMaterial({ color: '#fff', emissive: th.lamp, emissiveIntensity: 1.6 }), x, H - .08, z); p.castShadow = false; }
+    else if (th.fix === 'pendant') { cyl(.006, .006, .5, IRON(), x, H - .5, z); mesh(new THREE.CylinderGeometry(.08, .26, .2, 24, 1, true), M('#b8893a', { metalness: .8, roughness: .35, side: THREE.DoubleSide }), x, H - .6, z); const b = sph(.06, new THREE.MeshStandardMaterial({ color: '#fff', emissive: th.lamp, emissiveIntensity: 2 }), x, H - .68, z); b.castShadow = false; }
+    else { cyl(.005, .005, .35, IRON(), x, H - .35, z); const b = sph(.055, new THREE.MeshStandardMaterial({ color: '#fff', emissive: th.lamp, emissiveIntensity: 2.4 }), x, H - .4, z); b.castShadow = false; glowSprite(th.lamp, .5, x, H - .4, z); }
+    const s = light(new THREE.SpotLight(th.lamp, 13, 0, 1.25, .85, 1.6), x, H - .45, z, i === 0 ? 1024 : 0); s.target.position.set(x, 0, z);
+    light(new THREE.PointLight(th.lamp, 1.6, 6, 1.8), x, H - .9, z);
+  });
+}
+function makeDoor(style, kind) {
+  const z = D / 2, w = 1.05, h = 2.2;
+  const mat = style === 'steel' ? { m: M('#fff', { map: TX(P.steelDoor()), metalness: .5, roughness: .4 }), side: M('#607d8b', { metalness: .6 }) } : style === 'heavy' ? { m: M('#fff', { map: TX(P.heavyDoor()), roughness: .6 }), side: M('#3a2414') } : { m: M('#fff', { map: TX(P.panelDoor('#6e4127')), roughness: .5 }), side: M('#4e2c18') };
+  const frameM = M('#3a2414', { roughness: .6 });
+  box(.1, h + .08, .12, frameM, -w / 2 - .05, 0, z - .02); box(.1, h + .08, .12, frameM, w / 2 + .05, 0, z - .02); box(w + .2, .1, .12, frameM, 0, h, z - .02);
+  const piv = grp(-w / 2, 0, z - .03);
+  box(w, h, .06, [mat.side, mat.side, mat.side, mat.side, mat.m, mat.m], w / 2, 0, 0, piv);
+  sph(.04, BRASS(), w - .1, 1.05, -.06, piv);
+  R.o.door = piv;
+  const ex = TX(P.sign('EXIT', '#0f7a3a', '#e9ffe9', 256, 110, 70)); const exs = plane(.42, .18, new THREE.MeshStandardMaterial({ map: ex, emissive: '#fff', emissiveMap: ex, emissiveIntensity: 2 }), 0, 2.48, z - .02, PI); fx(exs);
+  const pn = grp(.85, 1.25, z - .02, PI);
+  lockPanel(kind, pn, 0, 0, .012);
+  const door = { label: 'Exit door', noun: 'door', isOpen: false, g: piv };
+  door.it = inter(piv, 'door', 'Exit door'); inter(pn, 'doorlock', kind === 'k' ? 'Door keyhole' : 'Door lock');
+  door.its = [door.it, R.inter[R.inter.length - 1]];
+  door.open = () => { door.isOpen = true; api.roomCleared(); };
+  return door;
+}
+function lockPanel(kind, p, x, y, z) {
+  if (kind === 'd') { box(.13, .19, .03, M('#111', { metalness: .5 }), x, y - .095, z - .015, p); const t = TX(P.keypad('---')); plane(.12, .18, M('#fff', { map: t, emissive: '#fff', emissiveMap: t, emissiveIntensity: .5 }), x, y, z + .002, 0, p); }
+  else if (kind === 'a') { box(.3, .12, .04, M('#111', { metalness: .5 }), x, y - .06, z - .02, p); plane(.28, .1, M('#fff', { map: TX(P.letterLock()) }), x, y, z + .002, 0, p); }
+  else if (kind === 'c') { box(.3, .12, .04, M('#111', { metalness: .5 }), x, y - .06, z - .02, p); plane(.28, .1, M('#fff', { map: TX(colorLockTex()) }), x, y, z + .002, 0, p); }
+  else { const k = cyl(.04, .04, .02, BRASS(), x, y, z - .01, p); k.rotation.x = PI / 2; box(.012, .035, .01, M('#111'), x, y - .02, z + .002, p); }
+}
+function colorLockTex() { const c = document.createElement('canvas'); c.width = 256; c.height = 96; const g = c.getContext('2d'); g.fillStyle = '#1d1d1d'; g.fillRect(0, 0, 256, 96); ['#d0352b', '#2f6fd0', '#2f9e55', '#f0c419'].forEach((col, i) => { g.fillStyle = '#3c3c3c'; g.fillRect(18 + i * 58, 18, 46, 60); g.fillStyle = col; g.beginPath(); g.arc(41 + i * 58, 48, 17, 0, 7); g.fill(); }); return c; }
+
+/* ================= slots + spots ================= */
+function makeSlots() {
+  const s = [];
+  for (const x of [-W / 2 + 1.5, 0, W / 2 - 1.5]) s.push({ side: 'N', x, z: -D / 2, ry: 0, w: x === 0 ? 2.2 : 1.9 });
+  for (const z of [-D / 2 + 1.6, D / 2 - 1.9]) { s.push({ side: 'W', x: -W / 2, z, ry: PI / 2, w: 1.9 }); s.push({ side: 'E', x: W / 2, z, ry: -PI / 2, w: 1.9 }); }
+  for (const x of [-W / 2 + 1.35, W / 2 - 1.35]) s.push({ side: 'S', x, z: D / 2, ry: PI, w: 1.7 });
+  return s.map(o => Object.assign(o, { hi: false, lo: false }));
+}
+const SIDE = { N: 'back', W: 'left', E: 'right', S: 'door' };
+const wallName = s => s.side === 'S' ? 'the wall by the exit door' : `the ${SIDE[s.side]} wall`;
+function slot(need, prefer) {
+  const ok = s => (need === 'hi' ? !s.hi : need === 'lo' ? !s.lo : !s.hi && !s.lo);
+  let c = SL.filter(ok); if (!c.length) return null;
+  if (prefer) { const p = c.filter(s => prefer.includes(s.side)); if (p.length) c = p; }
+  const s = pick(c); if (need !== 'lo') s.hi = true; if (need !== 'hi') s.lo = true;
+  if (!s.g) s.g = grp(s.x, 0, s.z, s.ry);
+  return s;
+}
+function freeSpot(r = .45, margin = .55) {
+  for (let k = 0; k < 120; k++) {
+    const x = (RND() * 2 - 1) * (W / 2 - margin - r), z = (RND() * 2 - 1) * (D / 2 - margin - r);
+    if (Math.abs(x) < 1.2 && z > D / 2 - 2.1) continue;
+    if (R.cols.some(c => x + r > c.x0 && x - r < c.x1 && z + r > c.z0 && z - r < c.z1)) continue;
+    if (R.spots.some(s => Math.hypot(s.x - x, s.z - z) < r + s.r)) continue;
+    if (SL.some(s => Math.hypot(s.x - x, s.z - z) < r + .95)) continue;
+    R.spots.push({ x, z, r }); return { x, z };
+  }
+  return null;
+}
+function spotOr(r) { return freeSpot(r) || freeSpot(r * .6, .4) || { x: (RND() - .5) * (W - 2.4), z: -D / 2 + 1.2 + RND() * (D - 3.4) }; }
+function topSpot() { if (!R.tops.length) return null; const t = pick(R.tops); const lx = (RND() - .5) * (t.w - .16), lz = (RND() - .5) * (t.d - .16); const c = Math.cos(t.ry || 0), s = Math.sin(t.ry || 0); return { x: t.x + lx * c + lz * s, z: t.z - lx * s + lz * c, y: t.y, desc: t.desc }; }
+
+/* ================= props ================= */
+const wd = c => M('#fff', { map: TX(P.wood(c, 3, 1, 512, 256, 6)), roughness: .55 });
+function table(x, z, ry = 0, w = 1.4, d = .8, desc = 'the table') {
+  const g = grp(x, 0, z, ry); const m = wd('#5c3720');
+  box(w, .05, d, m, 0, .72, 0, g); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box(.06, .72, .06, m, a * (w / 2 - .08), 0, b * (d / 2 - .08), g);
+  solid(g, .02); R.tops.push({ x, z, y: .77, w, d, ry, desc }); return g;
+}
+function crateMesh(p, s = 1) { const g = new THREE.Group(); p.add(g); box(.7 * s, .6 * s, .6 * s, M('#fff', { map: TX(P.crate()), roughness: .8 }), 0, 0, 0, g); return g; }
+function hider(kind) {
+  const sp = freeSpot(kind === 'rug' ? .95 : .5); if (!sp) return null;
+  const desc = { crate: 'the wooden crate', boxes: 'the stack of boxes', barrel: 'the barrel', rug: 'the rug' }[kind];
+  const ret = { x: sp.x, z: sp.z, desc, kind, place(o) { o.position.set(sp.x + (RND() - .5) * .15, 0, sp.z + (RND() - .5) * .15); } };
+  ret.build = () => {
+    let o;
+    if (kind === 'crate') { o = grp(sp.x, 0, sp.z, RND() * .5); crateMesh(o); }
+    else if (kind === 'boxes') { o = grp(sp.x, 0, sp.z, RND()); const cm = M('#b98d5a', { roughness: .9 }); box(.62, .42, .5, cm, 0, 0, 0, o); box(.5, .34, .42, cm, .03, .42, .02, o).rotation.y = .3; box(.64, .02, .52, M('#d6c08a'), 0, .41, 0, o); }
+    else if (kind === 'barrel') { o = grp(sp.x, 0, sp.z); const bp = [[.27, 0], [.31, .2], [.33, .45], [.31, .7], [.27, .9]].map(([x, y]) => new THREE.Vector2(x, y)); mesh(new THREE.LatheGeometry(bp, 24), M('#fff', { map: TX(P.barrel()), roughness: .6 }), 0, 0, 0, o); mesh(new THREE.CircleGeometry(.27, 24), M('#5a3a22'), 0, .9, 0, o).rotation.x = -PI / 2; }
+    else { o = box(2.0, .014, 1.4, M('#fff', { map: TX(P.rug()), roughness: .95 }), sp.x, 0, sp.z); o.rotation.y = RND() * .4 - .2; o.castShadow = false; }
+    const label = { crate: 'Heavy crate', boxes: 'Stack of boxes', barrel: 'Heavy barrel', rug: 'Rug' }[kind];
+    const it = inter(o, 'hide_' + kind + R.inter.length, label, { grab: 'slide', on: () => { if (!it.told) { it.told = 1; api.say(kind === 'rug' ? "This rug has a lump under it. I could drag it aside." : "Heavy… but I can drag it. Click it, walk backwards, click to let go."); } } });
+    if (kind === 'rug') { R.cols = R.cols.filter(c => c !== it.col); it.col = null; }
+    return it;
+  };
+  return ret;
+}
+function coin(x, z, y = .003) {
+  const c = cyl(.035, .035, .006, M('#e9aa1f', { metalness: .95, roughness: .25, emissive: '#5a3a00', emissiveIntensity: .3 }), x, y, z, null, 24); c.castShadow = false;
+  inter(c, 'coin' + R.inter.length, 'Shiny coin', { on: it => { removeIt(it); R.coins++; sfx.coin(); api.coinFound(); } });
+}
+const PROPS = {
+  workbench: s => { const g = s.g; const m = wd('#7a5532'); box(1.6, .06, .6, m, 0, .86, .32, g); box(1.5, .7, .04, m, 0, .1, .1, g); for (const x of [-.72, .72]) box(.06, .86, .06, m, x, 0, .55, g); cyl(.08, .1, .2, M('#3f7a52', { metalness: .4 }), -.4, .92, .35, g); box(.3, .08, .12, M('#c8322b', { metalness: .3 }), .3, .92, .3, g); solid(g, .02); R.tops.push({ x: s.x + Math.sin(s.ry) * .32, z: s.z + Math.cos(s.ry) * .32, y: .89, w: .8, d: .4, ry: s.ry, desc: 'the workbench' }); return 'lo'; },
+  sacks: s => { const g = s.g; const m = M('#b39b6b', { roughness: 1 }); for (let i = 0; i < 3; i++) { const b = sph(.28, m, -.5 + i * .5, .22 + (i === 1 ? .3 : 0), .35, g); b.scale.set(1, .7, .8); } solid(g, .02); return 'lo'; },
+  toolrack: s => { const g = s.g; box(1.4, .6, .03, wd('#5a3a22'), 0, 1.5, .015, g); for (let i = 0; i < 5; i++) { cyl(.012, .012, .45, M('#7a5532'), -.5 + i * .25, 1.55, .06, g, 8); box(.12, .06, .02, IRON(), -.5 + i * .25, 1.98, .06, g); } return 'hi'; },
+  barrel: s => { const g = s.g; const bp = [[.27, 0], [.31, .2], [.33, .45], [.31, .7], [.27, .9]].map(([x, y]) => new THREE.Vector2(x, y)); for (const x of [-.35, .35]) { mesh(new THREE.LatheGeometry(bp, 20), M('#fff', { map: TX(P.barrel()), roughness: .6 }), x, 0, .4, g); } solid(g, .02); return 'lo'; },
+  globe: s => { const g = s.g; cyl(.18, .22, .04, wd('#3e2414'), 0, 0, .5, g); cyl(.025, .025, .7, BRASS(), 0, 0, .5, g); sph(.24, M('#fff', { map: TX(P.globe()), roughness: .5 }), 0, .95, .5, g); solid(g, .02); return 'lo'; },
+  armchair: s => { const g = s.g; const l = M('#fff', { map: TX(P.leather('#6b2a1c')), roughness: .5 }); box(.8, .4, .8, l, 0, .05, .5, g); box(.8, .7, .18, l, 0, .3, .18, g); box(.16, .3, .8, l, -.38, .4, .5, g); box(.16, .3, .8, l, .38, .4, .5, g); solid(g, .02); return 'lo'; },
+  mapcab: s => { const g = s.g; const m = wd('#4a2c1a'); box(1.3, .9, .6, m, 0, 0, .3, g); for (let i = 0; i < 4; i++) { box(1.24, .16, .02, wd('#5c3720'), 0, .06 + i * .21, .61, g); sph(.02, BRASS(), 0, .14 + i * .21, .63, g); } solid(g, .02); R.tops.push({ x: s.x + Math.sin(s.ry) * .3, z: s.z + Math.cos(s.ry) * .3, y: .9, w: 1.2, d: .5, ry: s.ry, desc: 'the map cabinet' }); return 'lo'; },
+  painting: s => { const g = s.g; box(.94, .74, .05, BRASS(), 0, 1.55, .025, g); plane(.82, .62, M('#fff', { map: TX(P.landscape()), roughness: .7 }), 0, 1.92, .052, 0, g); return 'hi'; },
+  lifering: s => { const g = s.g; mesh(new THREE.TorusGeometry(.26, .08, 14, 36), M('#fff', { map: TX(P.stripes('#d32f2f', '#f5f5f5', 8)), roughness: .5 }), 0, 1.8, .1, g); return 'hi'; },
+  oars: s => { const g = s.g; for (const a of [-.5, .5]) { const o = box(.05, 1.8, .04, wd('#a07040'), 0, 0, .06, g); o.position.y = 1.7; o.rotation.z = a; } return 'hi'; },
+  kayak: s => { const g = s.g; const k = sph(.4, M('#e0712a', { roughness: .4 }), 0, .25, .45, g, 24, 12); k.scale.set(4, .5, .8); solid(g, .02); return 'lo'; },
+  rope: s => { const g = s.g; const rm = M('#b99a63', { roughness: .9 }); for (let i = 0; i < 3; i++) { const t = mesh(new THREE.TorusGeometry(.25 - i * .03, .035, 10, 28), rm, 0, .035 + i * .06, .5, g); t.rotation.x = PI / 2; } return 'lo'; },
+  shelfboxes: s => { const g = s.g; const sm = M('#90a4ae', { metalness: .7, roughness: .4 }); for (const y of [.1, .7, 1.3, 1.9]) box(1.5, .03, .45, sm, 0, y, .25, g); for (const x of [-.73, .73]) box(.03, 2, .45, sm, x, 0, .25, g); for (const y of [.13, .73, 1.33]) for (let i = 0; i < 3; i++) box(.38, .3 + RND() * .15, .36, M(pick(['#b98d5a', '#a8804e', '#c9a46a']), { roughness: .9 }), -.48 + i * .48, y, .25, g); solid(g, .02); return 'both'; },
+  boxes: s => { const g = s.g; const cm = M('#b98d5a', { roughness: .9 }); box(.6, .45, .5, cm, -.35, 0, .4, g); box(.6, .45, .5, cm, .35, 0, .4, g); box(.55, .4, .45, cm, 0, .45, .4, g).rotation.y = .2; solid(g, .02); return 'lo'; },
+  bucket: s => { const g = s.g; cyl(.17, .14, .32, M('#f0c419', { roughness: .5 }), -.4, 0, .4, g); cyl(.012, .012, 1.3, M('#7a5532'), -.4, .1, .4, g, 8).rotation.z = .2; box(.5, 1.2, .05, M('#c8322b'), .4, 0, .05, g); solid(g, .02); return 'lo'; },
+  counter: s => { const g = s.g; const st = M('#c9d1d3', { metalness: .8, roughness: .3 }); box(1.7, .88, .65, st, 0, 0, .33, g); box(1.72, .04, .67, st, 0, .88, .33, g); cyl(.2, .22, .14, M('#2b2b2b', { metalness: .6 }), -.45, .92, .35, g); cyl(.16, .16, .16, M('#9aa5a8', { metalness: .9, roughness: .25 }), .4, .92, .35, g); solid(g, .02); R.tops.push({ x: s.x + Math.sin(s.ry) * .33, z: s.z + Math.cos(s.ry) * .33, y: .92, w: .5, d: .5, ry: s.ry, desc: 'the steel counter' }); return 'lo'; },
+  fridge: s => { const g = s.g; box(.85, 1.95, .7, M('#e4ebee', { metalness: .45, roughness: .35 }), 0, 0, .36, g); box(.04, .5, .04, M('#90a4ae', { metalness: .8 }), -.33, 1.0, .73, g); solid(g, .02); return 'both'; },
+  seats: s => { const g = s.g; const r = M('#7a1424', { roughness: .7 }); for (let i = -1; i <= 1; i++) { box(.55, .45, .5, r, i * .6, 0, .5, g); box(.55, .55, .1, r, i * .6, .45, .3, g); } solid(g, .02); return 'lo'; },
+  projector: s => { const g = s.g; cyl(.05, .25, 1.0, IRON(), 0, 0, .5, g, 12); box(.5, .3, .35, M('#2b2b2b', { metalness: .6, roughness: .4 }), 0, 1.0, .5, g); for (const x of [-.12, .14]) { const r = cyl(.17, .17, .04, M('#555', { metalness: .8 }), x, 1.47, .5, g); r.rotation.x = PI / 2; } glowSprite('#fff3d0', .6, 0, 1.15, .72, g); solid(g, .02); return 'lo'; },
+  reels: s => { const g = s.g; for (let i = 0; i < 3; i++) { const r = cyl(.22, .22, .04, M('#777', { metalness: .9, roughness: .3 }), -.4 + i * .4, .02 + i * .045, .4, g); } return 'lo'; },
+  poster: s => { const g = s.g; plane(.7, 1.0, M('#fff', { map: TX(P.sign('NOW\nSHOWING\n★★★★', '#1b1b3a', '#ffcf5a', 384, 560, 80)) }), 0, 1.95, .015, 0, g); return 'hi'; },
+  surfboard: s => { const g = s.g; const b = sph(.3, M('#3fa7d6', { roughness: .3 }), 0, 1.1, .12, g, 20, 10); b.scale.set(.9, 3.5, .15); return 'lo'; },
+  coolerbox: s => { const g = s.g; box(.6, .4, .4, M('#e0f0ff', { roughness: .4 }), 0, 0, .35, g); box(.62, .08, .42, M('#2f6fd0'), 0, .4, .35, g); solid(g, .02); return 'lo'; },
+  flags: s => { const g = s.g; plane(.9, .6, M('#fff', { map: TX(P.stripes('#d32f2f', '#f5f5f5', 2)), side: THREE.DoubleSide }), 0, 2.0, .02, 0, g); return 'hi'; },
+  sandbags: s => { const g = s.g; const m = M('#8c7a52', { roughness: 1 }); for (let r = 0; r < 3; r++) for (let i = 0; i < 3 - r; i++) { const b = sph(.22, m, -.45 + i * .45 + r * .22, .14 + r * .26, .35, g); b.scale.set(1.1, .6, .7); } solid(g, .02); return 'lo'; },
+  radio: s => { const g = s.g; crateMesh(g).position.set(0, 0, .4); box(.45, .28, .25, M('#3d4a2f', { roughness: .6 }), 0, .6, .4, g); cyl(.005, .005, .5, IRON(), .15, .88, .35, g, 6); solid(g, .02); return 'lo'; },
+  conveyor: s => { const g = s.g; box(1.8, .55, .7, M('#3a4044', { metalness: .6, roughness: .5 }), 0, 0, .4, g); box(1.8, .03, .6, M('#151515', { roughness: .9 }), 0, .55, .4, g); solid(g, .02); R.tops.push({ x: s.x + Math.sin(s.ry) * .4, z: s.z + Math.cos(s.ry) * .4, y: .59, w: 1.6, d: .5, ry: s.ry, desc: 'the conveyor belt' }); return 'lo'; },
+  suitcases: s => { const g = s.g; ['#2f6fd0', '#c8322b', '#3a3a3a'].forEach((c, i) => box(.45, .65, .25, M(c, { roughness: .5 }), -.5 + i * .5, 0, .35, g)); solid(g, .02); return 'lo'; },
+  trolley: s => { const g = s.g; box(.9, .05, .55, IRON(), 0, .25, .4, g); box(.05, .9, .55, IRON(), -.45, .25, .4, g); for (const x of [-.35, .35]) for (const z of [.2, .6]) { const w = cyl(.06, .06, .04, M('#111'), x, .06, z, g, 12); w.rotation.z = PI / 2; } return 'lo'; },
+  console: s => { const g = s.g; box(1.7, .8, .7, M('#2a3336', { metalness: .5, roughness: .4 }), 0, 0, .36, g); for (const x of [-.45, .45]) { const t = TX(P.screen(ri(4))); const sc = plane(.6, .38, new THREE.MeshStandardMaterial({ map: t, emissive: '#fff', emissiveMap: t, emissiveIntensity: 1.1 }), x, 1.1, .2, 0, g); sc.rotation.x = -.2; } solid(g, .02); return 'lo'; },
+  radar: s => { const g = s.g; const t = TX(P.screen(1)); plane(.9, .6, new THREE.MeshStandardMaterial({ map: t, emissive: '#fff', emissiveMap: t, emissiveIntensity: 1.2 }), 0, 1.9, .02, 0, g); return 'hi'; },
+  chair: s => { const g = s.g; const m = M('#263238'); box(.5, .08, .5, m, 0, .45, .5, g); box(.5, .55, .06, m, 0, .5, .28, g); cyl(.03, .03, .45, IRON(), 0, 0, .5, g, 8); return 'lo'; }
+};
+
+/* ================= containers ================= */
+const CONT = {
+  safe: { label: 'Steel safe', noun: 'safe', need: 'lo', build(g) { const st = M('#59656b', { metalness: .7, roughness: .4 }); const z0 = .35; box(.66, .04, .55, st, 0, 0, z0, g); box(.66, .04, .55, st, 0, .62, z0, g); box(.04, .62, .55, st, -.31, .02, z0, g); box(.04, .62, .55, st, .31, .02, z0, g); box(.66, .62, .04, st, 0, .02, z0 - .25, g); const piv = grp(-.31, .04, z0 + .26, 0, g); box(.62, .58, .04, st, .31, 0, 0, piv); box(.08, .08, .03, M('#c9d1d3', { metalness: .9 }), .5, .25, .03, piv); return { piv, panel: [piv, .31, .38, .025], spot: new V3(0, .07, z0 - .05), top: { y: .66, d: .5, off: z0 } }; }, open: (o, k) => o.piv.rotation.y = -1.8 * ease(k) },
+  chest: { label: 'Wooden chest', noun: 'chest', need: 'lo', build(g) { const m = M('#fff', { map: TX(P.chestTex()), roughness: .6 }); const z0 = .38; box(.9, .45, .55, m, 0, 0, z0, g); box(.84, .02, .49, M('#1a0f08'), 0, .44, z0, g); const piv = grp(0, .45, z0 - .275, 0, g); box(.9, .12, .55, m, 0, 0, .275, piv); return { piv, panel: [piv, 0, -.07, .556], spot: new V3(0, .46, z0), top: null }; }, open: (o, k) => o.piv.rotation.x = -1.9 * ease(k) },
+  cabinet: { label: 'Wooden cabinet', noun: 'cabinet', need: 'both', build(g) { const cw = M('#fff', { map: TX(P.wood('#5a3420', 1, 4, 256, 256, 12)), roughness: .5 }); const z0 = .27; box(.9, .03, .5, cw, 0, .15, z0, g); box(.9, .04, .52, cw, 0, 1.25, z0, g); box(.03, 1.1, .5, cw, -.44, .15, z0, g); box(.03, 1.1, .5, cw, .44, .15, z0, g); box(.9, 1.1, .02, cw, 0, .15, z0 - .24, g); box(.86, .02, .46, cw, 0, .7, z0, g); for (const x of [-.4, .4]) for (const z of [-.2, .2]) box(.04, .15, .04, cw, x, 0, z0 + z, g); const piv = grp(-.45, .15, z0 + .25, 0, g); box(.9, 1.1, .03, M('#fff', { map: TX(P.panelDoor('#5a3420')), roughness: .5 }), .45, 0, .015, piv); return { piv, panel: [piv, .72, .62, .032], spot: new V3(0, .72, z0), top: { y: 1.29, d: .45, off: z0 } }; }, open: (o, k) => o.piv.rotation.y = -1.9 * ease(k) },
+  locker: { label: 'Metal locker', noun: 'locker', need: 'both', build(g) { const m = M('#4f6f88', { metalness: .6, roughness: .4 }); const z0 = .27; box(.6, .04, .5, m, 0, 0, z0, g); box(.6, .04, .5, m, 0, 1.8, z0, g); box(.03, 1.8, .5, m, -.285, 0, z0, g); box(.03, 1.8, .5, m, .285, 0, z0, g); box(.6, 1.8, .02, m, 0, 0, z0 - .24, g); box(.55, .02, .46, m, 0, 1.15, z0, g); const piv = grp(-.3, .04, z0 + .25, 0, g); box(.6, 1.76, .03, m, .3, 0, .015, piv); for (let i = 0; i < 4; i++) box(.3, .015, .01, M('#2b3a46'), .3, 1.45 + i * .05, .033, piv); return { piv, panel: [piv, .45, 1.0, .032], spot: new V3(0, 1.17, z0), top: null }; }, open: (o, k) => o.piv.rotation.y = -1.9 * ease(k) },
+  desk: { label: 'Desk drawer', noun: 'drawer', need: 'lo', build(g) { const m = wd('#5c3720'); const z0 = .45; box(1.6, .05, .8, m, 0, .73, z0, g); box(.45, .73, .74, m, -.56, 0, z0, g); box(.45, .73, .74, m, .56, 0, z0, g); const dr = grp(0, .56, z0, 0, g); box(.62, .02, .66, m, 0, 0, 0, dr); box(.02, .12, .66, m, -.3, 0, 0, dr); box(.02, .12, .66, m, .3, 0, 0, dr); box(.62, .12, .02, m, 0, 0, -.32, dr); box(.66, .15, .03, M('#6e4429', { roughness: .45 }), 0, 0, .345, dr); return { piv: dr, panel: [dr, .2, .075, .362], spot: new V3(0, .58, z0 + .05), top: { y: .78, d: .7, off: z0 }, slide: z0 }; }, open: (o, k) => o.piv.position.z = o.slide + .4 * ease(k) }
+};
+function makeContainer(type) {
+  const C = CONT[type]; const s = slot(C.need) || slot('lo'); if (!s) return null;
+  const g = grp(0, 0, 0, 0, s.g); const o = C.build(g); o.slide = o.slide;
+  const label = C.label, c = { type, label, noun: C.noun, slot: s, isOpen: false, o, g, where: `${C.label.toLowerCase()} by ${wallName(s)}` };
+  solid(g, .02);
+  if (o.top) { const off = o.top.off; R.tops.push({ x: s.x + Math.sin(s.ry) * off, z: s.z + Math.cos(s.ry) * off, y: o.top.y, w: .45, d: .35, ry: s.ry, desc: `the top of the ${C.noun}` }); }
+  c.it = inter(o.piv, 'c' + R.conts.length, label);
+  c.open = () => { c.isOpen = true; sfx.unlock(); anim(type === 'desk' ? .7 : 1, k => C.open(o, k)); };
+  c.addContent = (obj) => { const n = c.contents = (c.contents || 0) + 1; obj.position.copy(o.spot); obj.position.x += (n - 1.5) * .17; (type === 'desk' ? o.piv : g).add(obj); if (type === 'desk') { obj.position.set((n - 1.5) * .17, .02, .05); } return obj; };
+  R.conts.push(c);
+  return c;
+}
+
+/* ================= pointer notes ================= */
+function noteMesh(text, w = .3, h = .22) { const m = plane(w, h, M('#fff', { map: TX(P.paper(text, { w: 384, h: 280, size: 34 })), roughness: .8 }), 0, 0, 0); m.rotation.x = -PI / 2; return m; }
+function placeNote(where, ptr, idx) {
+  // where: 'open' or a container
+  const n = new THREE.Group(); const m = noteMesh(ptr.short); n.add(m); m.position.y = .004;
+  const it = inter(n, 'ptr' + idx, ptr.label || 'Note', { on: () => { R.f['ptr' + idx] = 1; api.inspect(ptr.title || 'A note', ptr.html, ptr.jot); } });
+  if (where === 'open') {
+    const t = topSpot(); if (t) { n.position.set(t.x, t.y, t.z); n.rotation.y = RND() * 1.2 - .6; R.group.add(n); }
+    else { const sp = spotOr(.3); n.position.set(sp.x, 0, sp.z); R.group.add(n); }
+  } else { where.addContent(n); n.rotation.y = 0; }
+  return it;
+}
+function placeItem(where, k, msg, idx) {
+  const o = itemModel(k); o.scale.setScalar(2); const g = new THREE.Group(); g.add(o); o.position.y = .03; o.rotation.x = k === 'key' ? -PI / 2 : 0;
+  inter(g, 'item_' + k, ITEMS[k].n, { on: it => { removeIt(it); api.give(k); sfx.pick(); api.say(msg); } });
+  if (where === 'open') { const t = topSpot(); if (t) { g.position.set(t.x, t.y, t.z); R.group.add(g); } else { const sp = spotOr(.3); g.position.set(sp.x, 0, sp.z); R.group.add(g); } }
+  else if (where.kind) { where.place(g); R.group.add(g); }
+  else where.addContent(g);
+}
+const tName = t => t.noun === 'door' ? 'exit door' : t.noun;
+
+/* ================= puzzle modules ================= */
+// Each returns { kind: 'd'|'a'|'c'|'k', ans, ptr: {short, html, jot, title} | null, hints: [3], item?, after?() }
+const WORDS = ['HOME', 'EXIT', 'OPEN', 'GATE', 'DOOR', 'FREE', 'LION', 'STAR', 'MOON', 'SAND', 'WAVE', 'KITE', 'BIRD', 'FISH', 'CAKE', 'RICE', 'TREE', 'LEAF', 'RAIN', 'GOLD', 'BLUE', 'ROAD', 'SHIP', 'TIME', 'LOCK', 'HAWK', 'WIND', 'ECHO', 'MINT', 'LIME', 'PALM', 'DUSK'];
+const FORM = [['H₂O', [1, 1, 8], 'two H and one O'], ['CO₂', [6, 8, 8], 'one C and two O'], ['O₃', [8, 8, 8], 'three O'], ['NaCl', [11, 17], 'one Na and one Cl'], ['HCl', [1, 17], 'one H and one Cl'], ['N₂O', [7, 7, 8], 'two N and one O'], ['NO₂', [7, 8, 8], 'one N and two O'], ['SO₂', [16, 8, 8], 'one S and two O'], ['MgO', [12, 8], 'one Mg and one O'], ['CaO', [20, 8], 'one Ca and one O'], ['BF₃', [5, 9, 9, 9], 'one B and three F'], ['NH₃', [7, 1, 1, 1], 'one N and three H'], ['LiF', [3, 9], 'one Li and one F'], ['CH₄', [6, 1, 1, 1, 1], 'one C and four H']];
+const ROMAN = n => { const t = [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']]; let s = ''; for (const [v, r] of t) while (n >= v) { s += r; n -= v; } return s; };
+const COUNTABLE = {
+  duck: { n: 'rubber ducks', one: 'rubber duck', build(p) { const y = M('#ffd21f', { roughness: .4 }); sph(.06, y, 0, .05, 0, p, 12, 8).scale.set(1.2, .8, 1); sph(.035, y, .045, .11, 0, p, 10, 8); const b = mesh(new THREE.ConeGeometry(.014, .03, 8), M('#ff7a1a'), .08, .105, 0, p); b.rotation.z = -PI / 2; } },
+  cone: { n: 'traffic cones', one: 'traffic cone', build(p) { cyl(.11, .11, .02, M('#e8641a'), 0, 0, 0, p, 4); cyl(.012, .07, .26, M('#ff7a1a', { roughness: .5 }), 0, .02, 0, p, 14); cyl(.04, .052, .05, M('#f4f4f4'), 0, .12, 0, p, 14); } },
+  cactus: { n: 'cactus pots', one: 'cactus pot', build(p) { cyl(.07, .05, .09, M('#b5562f', { roughness: .8 }), 0, 0, 0, p, 12); const g = M('#3e8e41', { roughness: .7 }); cyl(.035, .035, .16, g, 0, .09, 0, p, 10); sph(.035, g, 0, .25, 0, p, 10, 8); cyl(.018, .018, .06, g, .045, .15, 0, p, 8); } },
+  mug: { n: 'red mugs', one: 'red mug', build(p) { cyl(.04, .036, .09, M('#c8322b', { roughness: .35 }), 0, 0, 0, p, 14); mesh(new THREE.TorusGeometry(.025, .007, 6, 12), M('#c8322b', { roughness: .35 }), .045, .045, 0, p); } }
+};
+const SHAPES = ['star', 'circle', 'triangle', 'square', 'diamond', 'cross'];
+const shapeSvg = k => { const c = P.SHAPE_COL[k]; const d = ['M12 2l2.9 6.6 7.1.6-5.4 4.7 1.7 7-6.3-3.9L5.7 21l1.7-7L2 9.2l7.1-.6z', 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18z', 'M12 3l10 17H2z', 'M4 4h16v16H4z', 'M12 2l8 10-8 10-8-10z', 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z'][k]; return `<svg viewBox="0 0 24 24" width="40" height="40" style="vertical-align:middle"><path d="${d}" fill="${c}"/></svg>`; };
+
+const MOD = {
+  clock(c) {
+    const s = slot('hi'); if (!s) return null;
+    const h = 1 + ri(12), m = 5 * ri(12); const fast = c.diff >= 3 && RND() < .5 ? pick([10, 15, 20]) : 0;
+    let sh = h, sm = m + fast; if (sm >= 60) { sm -= 60; sh = sh % 12 + 1; }
+    const ans = String(h).padStart(2, '0') + String(m).padStart(2, '0');
+    const g = grp(0, 2.15, .03, 0, s.g);
+    mesh(new THREE.CylinderGeometry(.3, .3, .05, 40), M('#3e2414', { roughness: .5 }), 0, 0, 0, g).rotation.x = PI / 2;
+    mesh(new THREE.TorusGeometry(.29, .025, 12, 48), BRASS(), 0, 0, .03, g);
+    mesh(new THREE.CircleGeometry(.27, 48), M('#fff', { map: TX(P.clockAt(sh, sm)), roughness: .4 }), 0, 0, .027, g);
+    inter(g, 'clock', 'Wall clock', { on: () => api.say(`The clock's stopped. Hands at ${sh}:${String(sm).padStart(2, '0')}.`) });
+    const T = tName(c.target), extra = fast ? ` It always ran ${fast} minutes fast.` : '';
+    return { kind: 'd', ans, ptr: { short: `The ${T} remembers when the clock stopped.${fast ? ` (${fast} min fast!)` : ''}`, html: `<p>The ${T} remembers the time the clock stopped.</p>${fast ? `<p>Careful: that clock always ran <b>${fast} minutes fast</b>.</p>` : ''}<p style="opacity:.7">4 digits: hour, then minutes.</p>`, jot: `${T}: the stopped clock time (4 digits).${extra}` },
+      hints: [`Something on ${wallName(s)} stopped at a particular time.`, `Read the wall clock: hour hand and minute hand. Write it as 4 digits${fast ? `, then take away ${fast} minutes because it runs fast` : ''}.`, `The ${T} code is ${ans}${fast ? ` (the clock shows ${sh}:${String(sm).padStart(2, '0')}, minus ${fast} minutes)` : ''}.`] };
+  },
+  books(c) {
+    const s = slot('both'); if (!s) return null;
+    const CL = { red: '#a3231c', blue: '#1f4f8f', green: '#2f6b3a' }; const names = shuffle(Object.keys(CL)); const col = names[0], dec = names[1];
+    const n = c.diff >= 2 && RND() < .5 ? 4 : 3, digits = Array.from({ length: n }, () => ri(10)); const rev = c.diff >= 3 && RND() < .45;
+    const shelves = [1.74, 1.18, .62, .06]; const use = shuffle([0, 1, 2, 3]).slice(0, n).sort(); const decoyShelves = c.diff >= 2 ? shuffle([0, 1, 2, 3]).slice(0, 2) : [];
+    const bs = grp(0, 0, .22, 0, s.g); const bw = M('#fff', { map: TX(P.wood('#4a2c1a', 10, 1, 512, 512, 8)), roughness: .6 });
+    box(1.8, 2.3, .03, bw, 0, 0, -.2, bs); box(.05, 2.3, .42, bw, -.9, 0, 0, bs); box(.05, 2.3, .42, bw, .9, 0, 0, bs); box(1.86, .06, .44, bw, 0, 2.28, 0, bs);
+    const plain = ['#d9d2c0', '#8a5a3b', '#1f3b4d', '#4d6b6b', '#6b4c8a', '#2e2e2e', '#c9a227']; const bm = {}; const pm = c2 => bm[c2] || (bm[c2] = M('#fff', { map: TX(P.spine(c2)), roughness: .65 }));
+    const order = rev ? [...use].reverse() : use; const seq = {}; order.forEach((sh, i) => seq[sh] = digits[i]);
+    [0, 1, 2, 3].forEach(ri2 => {
+      const y = shelves[ri2]; box(1.75, .04, .4, bw, 0, y, 0, bs); let x = -.84, i = 0; const tAt = 1 + ri(8), dAt = tAt + 3 + ri(3);
+      while (x < .82) {
+        const special = (i === tAt && seq[ri2] !== undefined) ? [CL[col], seq[ri2]] : (i === dAt && decoyShelves.includes(ri2)) ? [CL[dec], ri(10)] : null;
+        const w = special ? .09 : .035 + RND() * .035, h = special ? .42 : .26 + RND() * .16, d = .22 + RND() * .06; if (x + w > .86) break;
+        let mat; if (special) { const sd = M(special[0], { roughness: .55 }); mat = [sd, sd, sd, sd, M('#fff', { map: TX(P.spine(special[0], String(special[1]))), roughness: .55 }), sd]; } else mat = pm(pick(plain));
+        box(w, h, d, mat, x + w / 2, y + .04, .2 - d / 2, bs); x += w + .004; i++;
+      }
+    });
+    inter(bs, 'books', 'Bookshelf', { on: () => api.say(`Old books. A few ${col} ones${c.diff >= 2 ? ` and some ${dec} ones` : ''} have big numbers on their spines.`) }); solid(bs, .03);
+    const ans = digits.join(''), T = tName(c.target), dir = rev ? 'bottom to top' : 'top to bottom';
+    return { kind: 'd', ans, ptr: { short: `${col[0].toUpperCase() + col.slice(1)} spines, ${dir}. That's the ${T}.`, html: `<p><b>${col[0].toUpperCase() + col.slice(1)}</b> spines, <b>${dir}</b>.</p><p>That is how you open the ${T}.</p>`, jot: `${T}: ${col} book spines, ${dir}.` },
+      hints: [`The bookshelf on ${wallName(s)} holds more than stories.`, `Only the ${col} books count (one per shelf with a number). Read them ${dir}.`, `${col[0].toUpperCase() + col.slice(1)} books ${dir}: ${digits.join(', ')}. Code ${ans}.`] };
+  },
+  formula(c) {
+    const s = slot('hi'); if (!s) return null;
+    const [f, nums, desc] = pick(FORM.filter(x => x[1].join('').length <= 5)); const ans = nums.join('');
+    plane(1.2, .8, M('#fff', { map: TX(P.periodic()), roughness: .8 }), 0, 1.95, .015, 0, s.g); inter(s.g.children[s.g.children.length - 1], 'poster', 'Periodic table poster', { on: () => api.inspect('Periodic table', `<div class="pt">${P.ELEM.slice(0, 20).map((e, i) => `<div class="el"><small>${i + 1}</small><b>${e}</b></div>`).join('')}</div><p style="margin-top:10px;font-size:20px">The small number is how many protons it has.</p>`, 'Periodic table: H1 He2 Li3 Be4 B5 C6 N7 O8 F9 Ne10 Na11 Mg12 Al13 Si14 P15 S16 Cl17 Ar18 K19 Ca20') });
+    const T = tName(c.target);
+    return { kind: 'd', ans, ptr: { short: `${T.toUpperCase()} = ${f}\n(count the protons!)`, html: `<p style="font-size:32px">${T.toUpperCase()} = ${f}</p><p>(count the protons!)</p>`, jot: `${T} = ${f}, count the protons` },
+      hints: [`A chemical formula is a list of atoms, in order.`, `${f} means ${desc}. The periodic table poster on ${wallName(s)} gives each one's proton number.`, `${f} → ${nums.join(', ')}. Code ${ans}.`] };
+  },
+  roman(c) {
+    const s = slot('hi'); if (!s) return null;
+    const year = 1100 + ri(930); const r = ROMAN(year), ans = String(year);
+    const pq = grp(0, 2.3, .02, 0, s.g); box(.64, .17, .03, BRASS(), 0, -.085, 0, pq); plane(.62, .155, M('#fff', { map: TX(P.plaqueText('EST. ' + r, pick(['BUILT TO LAST', 'IN MEMORY OF THE KEEPER', 'FOR THE PEOPLE', 'MAJULAH']))), metalness: .6, roughness: .35 }), 0, 0, .017, 0, pq);
+    inter(pq, 'plaque', 'Brass plaque', { on: () => api.say(`A brass plaque: 'EST. ${r}'. Roman numerals.`) });
+    const T = tName(c.target);
+    return { kind: 'd', ans, ptr: { short: `The ${T} opens with the year on the brass plaque.`, html: `<p>The ${T} opens with the year on the brass plaque.</p><p style="opacity:.7">M = 1000 · D = 500 · C = 100 · L = 50 · X = 10 · V = 5 · I = 1</p>`, jot: `${T}: year on the brass plaque (Roman numerals).` },
+      hints: [`There's a year written the old Roman way up on ${wallName(s)}.`, `The plaque says ${r}. M=1000, D=500, C=100, L=50, X=10, V=5, I=1. A smaller one before a bigger one is subtracted.`, `${r} = ${year}. Code ${ans}.`] };
+  },
+  morse(c) {
+    if (R.morse) return null; const s = slot('lo'); if (!s) return null; const s2 = slot('hi') || s;
+    const word = pick(WORDS); R.morse = Object.assign(morseTimeline(word), { t0: 0, on: false, word });
+    const lg = grp(0, 0, .5, 0, s.g); const dk = M('#1f1f1f', { metalness: .7, roughness: .4 });
+    cyl(.2, .24, .05, dk, 0, 0, 0, lg); cyl(.03, .03, 1.1, dk, 0, 0, 0, lg, 10); const head = grp(0, 1.15, 0, 0, lg); cyl(.16, .12, .25, dk, 0, -.12, 0, head);
+    const lens = mesh(new THREE.CircleGeometry(.13, 24), new THREE.MeshStandardMaterial({ color: '#cfd8dc', emissive: '#ffcf6a', emissiveIntensity: 0 }), 0, 0, .13, head); lens.rotation.x = 0; head.rotation.x = -.2; lens.userData.noHL = 1;
+    const glow = glowSprite('#ffcf6a', 1.4, 0, 0, .2, head); glow.visible = false;
+    const wpos = new V3(); lg.updateWorldMatrix(true, true); lg.getWorldPosition(wpos);
+    const pl = light(new THREE.PointLight('#ffcf7a', 0, 9, 1.4), wpos.x, 1.3, wpos.z);
+    solid(lg, .05);
+    plane(.55, .77, M('#fff', { map: TX(P.morseChart()), roughness: .85 }), s2 === s ? .0 : 0, 1.95, .015, 0, s2.g); const chart = s2.g.children[s2.g.children.length - 1];
+    inter(chart, 'chart', 'Morse code chart', { on: () => api.inspect('Morse code chart', `<div class="mo">${Object.entries(P.MORSE).map(([k, v]) => `<span>${k} ${v.replace(/\./g, '•').replace(/-/g, '–')}</span>`).join('')}</div><p style="margin-top:10px;font-size:20px">• short flash &nbsp; – long flash</p>`, 'Morse: short flash = dot, long flash = dash.') });
+    inter(lg, 'lamp', 'Signal lamp', { on: () => { if (!R.morse.on) { R.morse.on = true; R.morse.t0 = performance.now() / 1000; sfx.switch(); api.say("Click. The lamp's on… and it's blinking. Short and long flashes. Click it again to watch closely."); } else api.openMorse(); } });
+    R.upd.push(() => { if (!R.morse.on) return; const on = morseAt(R.morse, performance.now() / 1000 - R.morse.t0).on; pl.intensity = on ? 22 : 0; lens.material.emissiveIntensity = on ? 4 : .1; glow.visible = !!on; });
+    const T = tName(c.target);
+    return { kind: 'a', ans: word, ptr: { short: `Switch on the signal lamp. It spells the ${T} word.`, html: `<p>Switch on the signal lamp.</p><p>It spells the word for the ${T}.</p>`, jot: `${T}: the signal lamp spells the word (Morse).` },
+      hints: [`That signal lamp by ${wallName(s)} isn't decoration.`, `Click the lamp to switch it on, then click again to watch. The panel writes every flash down; match each group with the Morse chart.`, `The lamp spells ${word.split('').join(' ')}.`] };
+  },
+  caesar(c) {
+    const s = slot('hi'); if (!s) return null;
+    const word = pick(WORDS), sh = 1 + ri(9), AB = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'; const enc = [...word].map(ch => AB[(AB.indexOf(ch) + sh) % 26]).join('');
+    plane(.6, .8, M('#fff', { map: TX(P.cipherPoster(sh)), roughness: .8 }), 0, 1.95, .015, 0, s.g); const pst = s.g.children[s.g.children.length - 1];
+    inter(pst, 'cipher', 'Secret shift poster', { on: () => api.inspect('SECRET SHIFT', `<p style="font-size:34px">BACK ${sh}</p><p>Move every letter <b>${sh}</b> place${sh > 1 ? 's' : ''} back in the alphabet.</p><p style="opacity:.7">${AB[sh]} becomes A, ${AB[sh + 1]} becomes B…</p>`, `Cipher poster: shift letters back ${sh}.`) });
+    const T = tName(c.target);
+    return { kind: 'a', ans: word, ptr: { short: `${T.toUpperCase()}: ${enc}\n(it's scrambled)`, html: `<p>The ${T} word:</p><p style="font-size:40px;letter-spacing:6px">${enc}</p><p style="opacity:.7">…but it looks scrambled.</p>`, jot: `${T} word (scrambled): ${enc}` },
+      hints: [`The word on the note is scrambled with a shift.`, `The SECRET SHIFT poster on ${wallName(s)} says: move every letter back ${sh}.`, `${enc} shifted back ${sh} is ${word}.`] };
+  },
+  count(c) {
+    if (R.counting) return null;
+    const kinds = shuffle(Object.keys(COUNTABLE)).slice(0, 3); const max = c.diff >= 3 ? 6 : 4; const nums = kinds.map(() => 1 + ri(max)); R.counting = kinds;
+    kinds.forEach((k, ki) => { for (let i = 0; i < nums[ki]; i++) { const t = RND() < .55 ? topSpot() : null; const g = new THREE.Group(); COUNTABLE[k].build(g); if (t) g.position.set(t.x, t.y, t.z); else { const sp = spotOr(.22); g.position.set(sp.x, 0, sp.z); } g.rotation.y = RND() * 6; R.group.add(g); inter(g, k + i, COUNTABLE[k].one[0].toUpperCase() + COUNTABLE[k].one.slice(1), { on: () => api.say(`A ${COUNTABLE[k].one}. Am I counting these?`) }); } });
+    const ans = nums.join(''), T = tName(c.target), L = kinds.map(k => COUNTABLE[k].n);
+    return { kind: 'd', ans, ptr: { short: `${T.toUpperCase()}: count the ${L[0]}, the ${L[1]}, then the ${L[2]}.`, html: `<p>The ${T} code: how many…</p><p>1. ${L[0]}<br>2. ${L[1]}<br>3. ${L[2]}</p>`, jot: `${T}: count ${L.join(', ')} (in that order).` },
+      hints: [`Some things in this room show up more than once…`, `Count every ${COUNTABLE[kinds[0]].one}, ${COUNTABLE[kinds[1]].one} and ${COUNTABLE[kinds[2]].one}. Look on tables and on top of furniture too.`, `${nums[0]} ${L[0]}, ${nums[1]} ${L[1]}, ${nums[2]} ${L[2]}: code ${ans}.`] };
+  },
+  scraps(c) {
+    const n = c.diff >= 3 ? 4 : 3; const digits = Array.from({ length: n }, () => ri(10)); const where = [];
+    for (let i = 0; i < n; i++) {
+      const g = new THREE.Group(); const m = plane(.2, .156, M('#fff', { map: TX(P.scrap(i + 1, n, digits[i])), transparent: true, alphaTest: .5, roughness: .8 }), 0, .004, 0, g); m.rotation.x = -PI / 2;
+      let desc;
+      if (c.diff >= 2 && i < (c.diff >= 3 ? 2 : 1)) { const hd = hider(pick(['crate', 'boxes', 'barrel'])); if (hd) { hd.place(g); R.group.add(g); hd.build(); desc = `under ${hd.desc}`; } }
+      if (!desc) { const t = RND() < .6 ? topSpot() : null; if (t) { g.position.set(t.x, t.y, t.z); desc = `on ${t.desc}`; } else { const sp = spotOr(.2); g.position.set(sp.x, 0, sp.z); desc = 'on the floor'; } R.group.add(g); }
+      g.rotation.y = RND() * 2 - 1; where.push(desc);
+      inter(g, 'scrap' + (i + 1), `Torn paper (piece ${i + 1})`, { on: () => api.inspect(`Torn paper, piece ${i + 1} of ${n}`, `<p style="font-size:60px;text-align:center;margin:0">${digits[i]}</p>`, `Scrap ${i + 1} of ${n}: ${digits[i]}`) });
+    }
+    const ans = digits.join(''), T = tName(c.target);
+    return { kind: 'd', ans, ptr: { short: `Someone tore the ${T} code into ${n} pieces and hid them.`, html: `<p>Someone tore the ${T} code into <b>${n} pieces</b> and hid them around the room.</p><p style="opacity:.7">Each piece says where it goes.</p>`, jot: `${T}: code torn into ${n} pieces, find them all.` },
+      hints: [`The code was torn up. Find every piece.`, `There are ${n} paper scraps. ${where.map((w, i) => `Piece ${i + 1}: ${w}`).join('. ')}. Heavy things can be dragged aside.`, `Pieces in order: ${digits.join(', ')}. Code ${ans}.`] };
+  },
+  symbols(c) {
+    const s = slot('hi'); if (!s) return null;
+    const vals = shuffle([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 6); const len = c.diff >= 2 ? 4 : 3; const seq = shuffle([0, 1, 2, 3, 4, 5]).slice(0, len);
+    plane(.6, .8, M('#fff', { map: TX(P.symbolPoster(vals)), roughness: .8 }), 0, 1.95, .015, 0, s.g); const pst = s.g.children[s.g.children.length - 1];
+    inter(pst, 'symkey', 'Poster: THE KEY', { on: () => api.inspect('THE KEY', `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">${vals.map((v, i) => `<div>${shapeSvg(i)} <b style="font-size:32px">= ${v}</b></div>`).join('')}</div>`, 'THE KEY: ' + vals.map((v, i) => `${SHAPES[i]}=${v}`).join(', ')) });
+    const ans = seq.map(k => vals[k]).join(''), T = tName(c.target);
+    return { kind: 'd', ans, ptr: { short: `${T.toUpperCase()}:`, canvas: () => P.symbolNote(seq, `${tName(c.target)}:`), html: `<p>${T}:</p><p>${seq.map(shapeSvg).join(' ')}</p>`, jot: `${T}: ${seq.map(k => SHAPES[k]).join(', ')}` },
+      hints: [`Shapes stand for numbers in here.`, `The poster called THE KEY on ${wallName(s)} gives each shape a number. Read the note's shapes left to right.`, `${seq.map(k => SHAPES[k]).join(', ')} → ${ans}.`] };
+  },
+  uv(c) {
+    if (R.uvDone) return null; const s = slot('lo'); if (!s) return null; R.uvDone = 1;
+    const n = c.diff >= 3 ? 4 : 3; const digits = Array.from({ length: n }, () => ri(10)); const ans = digits.join(''), T = tName(c.target);
+    const clean = plane(1.1, .65, M('#c9d3cf', { roughness: .5 }), 0, .8, .012, 0, s.g); clean.receiveShadow = true;
+    const uvm = plane(1.0, .5, new THREE.MeshBasicMaterial({ map: TX(P.uvLines([`${T.toUpperCase()}`, digits.join(' ')])), transparent: true, opacity: 0, depthWrite: false }), 0, .8, .018, 0, s.g); uvm.userData.noRay = 1;
+    const reveal = () => api.inspect('Glowing writing', `<p style="color:#7a3fd6;font-size:34px">${T.toUpperCase()}: ${digits.join(' ')}</p>`, `UV wall: ${T} ${ans}`);
+    inter(clean, 'uvwall', 'Clean patch of wall', { on: () => R.f.uv ? reveal() : api.say("A weirdly clean patch of wall. Like someone wiped it… or wrote something I can't see."), use: { uv: () => { if (R.f.uv) return reveal(); R.f.uv = 1; sfx.glass(); anim(1.2, k => uvm.material.opacity = k); api.say(`Whoa! Writing appeared under the UV light: ${T.toUpperCase()} ${digits.join(' ')}.`); } } });
+    const cr = new THREE.Group(); s.g.add(cr); cr.position.set(0, 0, .45); crateMesh(cr, 1.35); const it = inter(cr, 'crate', 'Heavy crate', { grab: 'slide', on: () => { if (!it.told) { it.told = 1; api.say("Heavy… but I can drag it. Why's it shoved against the wall?"); } } });
+    return { kind: 'd', ans, item: 'uv', ptr: { short: `Some ink only shows in purple light.`, html: `<p>Some ink only shows in purple light.</p><p style="opacity:.7">Look for a wall someone wiped clean.</p>`, jot: `${T}: invisible ink, needs UV light.` },
+      hints: [`Some writing here is invisible to normal eyes.`, `Get the UV torch, drag the crate on ${wallName(s)} away, then hold the torch (press its number) and use it on the clean patch.`, `The hidden writing says ${ans}.`] };
+  },
+  colors(c) {
+    const s = slot('hi'); if (!s) return null;
+    const cs = 'RBGYPO'; const seq = Array.from({ length: 4 }, () => cs[ri(6)]); const rev = c.diff >= 3 && RND() < .5;
+    const g = grp(0, 1.95, .02, 0, s.g); box(.72, .48, .04, wd('#3e2414'), 0, -.24, 0, g); plane(.64, .4, M('#fff', { map: TX(P.dotsPainting(seq)), roughness: .7 }), 0, 0, .021, 0, g);
+    inter(g, 'dots', 'Painting of coloured dots', { on: () => api.say(`Four coloured dots: ${seq.map(k => P.CNAME[k].toLowerCase()).join(', ')}.`) });
+    const ans = (rev ? [...seq].reverse() : seq).join(''), T = tName(c.target), dir = rev ? 'right to left' : 'left to right';
+    return { kind: 'c', ans, ptr: { short: `The ${T} likes colours. Follow the dots, ${dir}.`, html: `<p>The ${T} likes colours.</p><p>Follow the dots, <b>${dir}</b>.</p>`, jot: `${T}: colour dots painting, ${dir}.` },
+      hints: [`Colours matter in this room.`, `The painting with four coloured dots on ${wallName(s)} gives the order. Read it ${dir}.`, `Set the dials to ${[...ans].map(k => P.CNAME[k]).join(', ')}.`] };
+  },
+  key(c) {
+    if (R.keyUsed) return null; R.keyUsed = 1;
+    const hd = hider(pick(['crate', 'boxes', 'barrel', 'rug'])); if (!hd) return null;
+    placeItem(hd, 'key', 'A little brass key! Press its number to hold it.', 0); hd.build();
+    const T = tName(c.target);
+    return { kind: 'k', ans: '', ptr: { short: `Spare key for the ${T}? Under something heavy. As always.`, html: `<p>Spare key for the ${T}?</p><p>Under something heavy. As always.</p>`, jot: `${T}: needs the spare key, hidden under something heavy.` },
+      hints: [`The ${T} needs a key, not a code.`, `Something heavy is hiding the key. Try dragging ${hd.desc} aside.`, `The key is under ${hd.desc}. Pick it up, hold it (press its number), then use it on the ${T}.`] };
+  }
+};
+const POOL = { 1: ['clock', 'books', 'roman', 'count', 'colors', 'symbols', 'key'], 2: ['clock', 'books', 'roman', 'count', 'colors', 'symbols', 'key', 'formula', 'caesar', 'scraps', 'uv', 'morse'], 3: ['clock', 'books', 'roman', 'count', 'colors', 'symbols', 'key', 'formula', 'caesar', 'scraps', 'uv', 'morse'] };
+
+/* ================= the generator ================= */
+export function buildMissionRoom(mid, idx, seed) {
+  const mis = MISSIONS[mid], diff = mis.diff;
+  RND = mkRng((seed * 131 + idx * 7919 + 17) >>> 0);
+  R = { group: new THREE.Group(), inter: [], cols: [], f: {}, o: {}, upd: [], anims: [], inv: [], eq: null, held: null, hover: null, steps: [], tops: [], spots: [], conts: [], coins: 0, morse: null, done: false };
+  CTX.R = R; CTX.g = R.group;
+  const themeId = mis.themes[idx % mis.themes.length], th = THEMES[themeId]; R.themeId = themeId; R.bg = th.bg;
+  W = 7.4 + ri(4) * .5; D = 6.4 + ri(3) * .5; H = 3.1; R.dims = { W, D, H };
+  shell(th);
+  SL = makeSlots();
+  // center table
+  table((RND() - .5) * 1.4, -.4 + (RND() - .5) * .6, (RND() - .5) * .3);
+  // steps
+  const nSteps = diff === 1 ? 2 : diff === 2 ? 2 + ri(2) : diff === 3 ? 3 : (idx < 3 ? 3 : 3 + ri(2));
+  const pool = shuffle([...POOL[Math.min(3, diff)]]);
+  const contTypes = shuffle(['safe', 'chest', 'cabinet', 'locker', 'desk']);
+  const conts = []; for (let i = 0; i < nSteps - 1; i++) { const c2 = makeContainer(contTypes[i % contTypes.length]) || makeContainer('safe') || makeContainer('chest'); conts.push(c2); }
+  const results = [];
+  for (let i = 0; i < nSteps; i++) {
+    const last = i === nSteps - 1;
+    let res = null, target = last ? { noun: 'door', label: 'Exit door' } : conts[i];
+    for (let k = 0; k < pool.length && !res; k++) {
+      const m = pool[k]; if (m === 'key' && (last && diff > 1)) continue; if (m === 'uv' && i === 0 && RND() < .5) continue;
+      res = MOD[m]({ diff, target }); if (res) { pool.splice(k, 1); res.mod = m; }
+    }
+    if (!res) { res = MOD.roman({ diff, target }) || MOD.count({ diff, target }) || MOD.scraps({ diff, target }); res.mod = res.mod || 'roman'; }
+    if (last) target = makeDoor(th.door, res.kind);
+    results.push(res);
+    const where = i === 0 ? 'open' : conts[i - 1];
+    const step = { i, target, res, done: false, where };
+    R.steps.push(step);
+    // pointer (and item) go where the previous step opens
+    if (res.ptr) { const p = res.ptr; if (p.canvas) { p.short = p.short || ''; } step.ptrIt = placeNoteFor(where, p, i); }
+    if (res.item) placeItem(where, res.item, res.item === 'uv' ? "A UV torch! Press its number to hold it, then shine it on things." : 'Got it.', i);
+    attachLock(step);
+  }
+  // decoy note on harder levels
+  if (diff >= 2) { const fake = String(1000 + ri(9000)).slice(0, results[results.length - 1].kind === 'd' ? results[results.length - 1].ans.length || 4 : 4); const n = new THREE.Group(); const m = noteMesh(`door = ${fake}??\nNOPE.`); n.add(m); const t = topSpot(); if (t) { n.position.set(t.x, t.y, t.z); R.group.add(n); inter(n, 'decoy', 'Crumpled note', { on: () => api.inspect('Crumpled note', `<p><s>door = ${fake}</s></p><p>NOPE. didn't work.</p>`) }); } }
+  // lucky coin
+  if (RND() < (diff >= 3 ? .55 : .4)) { const hd = hider(pick(['rug', 'boxes', 'crate'])); if (hd) { coin(hd.x + (RND() - .5) * .2, hd.z + (RND() - .5) * .2); hd.build(); } }
+  // decor
+  const props = shuffle([...th.props]);
+  for (const p of props) { const need = { toolrack: 'hi', painting: 'hi', lifering: 'hi', oars: 'hi', poster: 'hi', flags: 'hi', radar: 'hi', shelfboxes: 'both', fridge: 'both' }[p] || 'lo'; const s = slot(need); if (s) PROPS[p](s); }
+  if (RND() < .6) { const hd = hider(pick(['crate', 'boxes', 'barrel'])); hd && hd.build(); }
+  // chairs at the table
+  dust(110, -W / 2 + .5, W / 2 - .5, .2, H - .2, -D / 2 + .5, D / 2 - .5, th.lamp, .018);
+  R.spawn = { x: 0, z: D / 2 - 1.0, yaw: 0 };
+  R.intro = THEME_INTRO[themeId];
+  return R;
+}
+function placeNoteFor(where, p, i) {
+  if (p.canvas) {
+    const n = new THREE.Group(); const m = plane(.3, .18, M('#fff', { map: TX(p.canvas()), roughness: .8 }), 0, .004, 0, n); m.rotation.x = -PI / 2;
+    const it = inter(n, 'ptr' + i, 'Note', { on: () => { R.f['ptr' + i] = 1; api.inspect('A note', p.html, p.jot); } });
+    if (where === 'open') { const t = topSpot(); if (t) n.position.set(t.x, t.y, t.z); R.group.add(n); } else where.addContent(n);
+    return it;
+  }
+  return placeNote(where, p, i);
+}
+function attachLock(step) {
+  const { target, res } = step; const T = target.noun === 'door' ? 'door' : target.noun;
+  const opened = () => { step.done = true; target.open(); if (target.noun !== 'door') api.say(`The ${T} is open! Let's see what's inside.`); };
+  const sub = { d: `A ${res.ans.length}-digit keypad.`, a: `A word lock with ${res.ans.length} letter wheels.`, c: `Four colour dials.` }[res.kind];
+  const lockFn = () => {
+    if (target.isOpen) return api.say(target.noun === 'door' ? "It's open." : `The ${T}'s already open.`);
+    if (res.kind === 'k') return api.say(`Locked. There's a little keyhole. I need a key for this ${T}.`);
+    api.lock(target.label, sub, res.kind, res.ans.length, res.ans, opened);
+  };
+  const its = target.its || [target.it];
+  for (const it of its) { it.on = lockFn; if (res.kind === 'k') it.use = { key: () => { if (target.isOpen) return; api.take('key'); api.say('The key fits. Click!'); opened(); } }; }
+}
+export function hintFor(R2) {
+  const st = R2.steps.find(s => !s.done); if (!st) return null;
+  const h = [...st.res.hints];
+  if (st.i > 0 && st.res.ptr && !R2.f['ptr' + st.i]) h.unshift(`You opened the ${R2.steps[st.i - 1].target.noun}. Check what's inside it.`);
+  if (st.res.item && !R2.inv.includes(st.res.item) && !R2.f.uv) h.splice(1, 0, `There's a ${ITEMS[st.res.item].n} to pick up first. ${st.i === 0 ? 'Look around the room.' : `It was inside the ${R2.steps[st.i - 1].target.noun}.`}`);
+  return { key: 's' + st.i, list: h.slice(0, 4) };
+}
