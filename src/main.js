@@ -179,6 +179,7 @@ function jump() { if (MODE === 'world' && WP.y <= 0.001) WP.vy = 6; }
 const camRay = new THREE.Raycaster();
 function updateWorld(dt, t) {
   const Z = WORLD.Z; if (!Z) return;
+  Z.px = WP.pos.x; Z.pz = WP.pos.z;
   for (const f of Z.upd) f(dt, t);
   updateNPCs(dt, t, WP.pos.x, WP.pos.z);
   if (!playing) { // attract mode: slow orbit

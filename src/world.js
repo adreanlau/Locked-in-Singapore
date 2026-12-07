@@ -15,6 +15,7 @@ let RND = Math.random; const ri = n => Math.floor(RND() * n), pick = a => a[ri(a
 
 /* ================= avatars (see avatar.js) ================= */
 import { makeAvatar, randomLook, SHIRTS } from './avatar.js';
+import { makeBirds } from './birds.js';
 export { makeAvatar, randomLook, SHIRTS };
 
 /* ================= cute style ================= */
@@ -464,5 +465,6 @@ export function buildZone(id) {
   BUILD[id]();
   cutify(Z.group);
   makeNPCs(id, 11);
+  makeBirds(Z, id, RND, freePoint);
   return Z;
 }
