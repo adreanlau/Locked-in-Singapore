@@ -11,7 +11,19 @@ on the start screen (for example `lau-family`), or send them an invite link from
 **Online → Invite friends**. It looks like `https://<you>.github.io/Locked-in-Singapore/?world=lau-family`.
 
 **Controls:** click the game, then move the mouse to look. WASD to walk, Shift to run, Space to jump, **E** to
-interact, T to travel, N for the notebook, Enter to chat, Esc to free the mouse. Phones get a joystick and buttons.
+interact, T to travel, N for the notebook, **Tab** for the big map (or tap the mini map), **F** for friends,
+Enter to chat, Esc to free the mouse. Phones get a joystick and buttons.
+
+## Friends and parties
+
+- **Add a friend:** tap **Friends** and type their in-game name, or tap **Add friend** next to them in the
+  **Online** list. They get a notification and can **Accept** or **Decline**. Requests wait for them if
+  they're offline. Your friends list shows who is online and where they are.
+- **Party (up to 4):** tap **Invite to party** next to a friend (or anyone in the Online list). They get an
+  invite to **Join** or **Decline**. Joining moves them into your world and zone.
+- **Play together:** the party leader (★) opens a mission and taps **Enter with party**. Everyone gets the
+  same rooms and codes. Opened locks, picked-up items, lucky coins and moved objects are shared, and you
+  see each other in the room. Each player earns their own tokens.
 
 ## Missions
 
@@ -38,7 +50,9 @@ One-time setup in the Supabase dashboard:
 1. **Keys:** Project Settings → API. Put the **Project URL** and the **anon public** (or **publishable**) key
    into `config.js`. Both are meant to be public. **Never** put the `service_role` / secret key there.
 2. **Database:** SQL Editor → New query → paste everything from [`supabase/setup.sql`](supabase/setup.sql) → Run.
-   This makes the `profiles` table with row-level security (players can only change their own profile).
+   This makes the `profiles` and `friendships` tables with row-level security (players can only change
+   their own profile, and only see their own friend requests). If you set up the game before friends were
+   added, run just [`supabase/friends.sql`](supabase/friends.sql).
 3. **Password rule on the server too:** Authentication → Sign In / Providers → Email:
    minimum password length **8**, password requirements **letters, digits and symbols**.
 4. **Links in emails:** Authentication → URL Configuration: set **Site URL** to your game link
@@ -47,8 +61,8 @@ One-time setup in the Supabase dashboard:
    of friends you can turn off **Confirm email** (Authentication → Sign In / Providers → Email), or set up
    your own SMTP under Authentication → Emails so confirmation and password-reset emails always arrive.
 
-Multiplayer uses Realtime Presence and Broadcast on a channel per **World code**; nothing about movement or
-chat is stored. If you turned on "private channels only" under Realtime settings, turn it off.
+Multiplayer uses Realtime Presence and Broadcast on a channel per **World code**, plus a lobby channel for
+friend and party notifications and a channel per party; nothing about movement or chat is stored. If you turned on "private channels only" under Realtime settings, turn it off.
 
 ## Hosting on GitHub Pages
 

@@ -187,7 +187,7 @@ kbd{font:700 13px Nunito,sans-serif;background:var(--panel);border:1px solid var
 #game{z-index:5}
 #labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .lbl{position:absolute;left:0;top:0;transform:translate(-50%,-100%);white-space:nowrap;font-weight:800;font-size:13px;color:#fff;text-shadow:0 1px 3px #000c;will-change:transform}
-.lbl.me{color:#ffd76a}
+.lbl.me{color:#ffd76a}.lbl.pty{color:#ffb03a}
 .bub{position:absolute;left:0;top:0;transform:translate(-50%,-100%);max-width:240px;white-space:normal;background:#fffdf6;color:#2b2a26;border-radius:14px;padding:7px 11px;font:600 19px/1.15 Caveat,cursive;box-shadow:0 6px 16px -6px #000a;text-align:center}
 .bub::after{content:"";position:absolute;left:50%;bottom:-7px;margin-left:-7px;border:7px solid transparent;border-bottom:0;border-top-color:#fffdf6}
 .bub b{display:block;font:800 11px Nunito,sans-serif;color:#7b7468}
@@ -205,7 +205,7 @@ kbd{font:700 13px Nunito,sans-serif;background:var(--panel);border:1px solid var
 .online.off i{background:#888;box-shadow:none}
 .tk{display:flex;align-items:center;gap:8px;padding:6px 12px;font-weight:800;min-height:44px}
 .tk small{color:#a9c1b8;font-weight:700}
-#mini{position:absolute;right:max(10px,env(safe-area-inset-right));top:calc(max(10px,env(safe-area-inset-top)) + 60px);width:150px;height:150px;border-radius:50%;border:2px solid #ffffff33;background:#0b1714b0}
+#mini{position:absolute;right:max(10px,env(safe-area-inset-right));top:calc(max(10px,env(safe-area-inset-top)) + 60px);width:180px;height:180px;border-radius:50%;border:2px solid #ffffff33;background:#0b1714b0}
 #prompt{position:absolute;left:50%;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 40px);transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:8px 16px 8px 8px;font-weight:800;font-size:17px;border-radius:14px;pointer-events:auto;min-height:52px;border:1px solid #ffffff2a}
 #prompt kbd{font-size:16px;min-width:34px;text-align:center;padding:4px 8px;background:#ffd76a;color:#1a1408;border-color:#b8922a}
 #prompt small{display:block;font-size:12px;color:#a9c1b8;font-weight:700}
@@ -305,6 +305,37 @@ kbd{font:700 13px Nunito,sans-serif;background:var(--panel);border:1px solid var
 @media(max-width:760px){.ccw{grid-template-columns:1fr;gap:10px}.ccv{position:relative;height:auto}#ccCv{height:42vh}}
 .wnote{margin:4px 0 0;font-size:13px;color:#a9c1b8}#invL{font:600 13px Nunito,sans-serif;padding:8px 10px;border-radius:10px;border:1px solid #0002}
 @media(max-width:720px){.hb{padding:6px 10px;font-size:14px}.hud-top .lft{display:none}.hud-l{grid-auto-flow:column;align-items:center;right:max(10px,env(safe-area-inset-right))}.zone{padding:6px 12px}.zone p{display:none}.hud-r{top:calc(max(10px,env(safe-area-inset-top)) + 54px);left:max(10px,env(safe-area-inset-left));max-width:none;justify-content:flex-start;gap:6px}#mini{width:96px;height:96px;top:calc(max(10px,env(safe-area-inset-top)) + 108px)}#chat{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 150px);width:min(260px,60vw)}#chatLog{max-height:90px;font-size:13px}#prompt{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 150px)}#start{background:#05080ad9;align-items:start}.sc h1{font-size:40px}}
+
+/* friends, party, toasts, big map */
+#friB{position:relative}
+.badge{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;border-radius:10px;background:#e0483e;color:#fff;font:800 12px/20px Nunito,sans-serif;text-align:center;padding:0 5px;box-shadow:0 0 0 2px #0b1714}
+#partyBar{position:absolute;left:max(10px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 118px);display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 10px;font-size:13px;font-weight:800;max-width:min(420px,calc(100vw - 20px));pointer-events:none}
+#rhud:not([hidden]) ~ #partyBar{top:calc(max(10px,env(safe-area-inset-top)) + 66px)!important;left:auto;right:max(10px,env(safe-area-inset-right));flex-direction:column;align-items:stretch;max-width:180px}
+#partyBar>b{color:#ffd76a;text-transform:uppercase;letter-spacing:.06em;font-size:11px}
+.pm{background:#ffffff1c;border-radius:999px;padding:2px 10px}.pm.me{background:#ffd76a33}.pm i{font-style:normal;color:#ffd76a;margin-right:3px}
+#toasts{position:fixed;left:50%;transform:translateX(-50%);top:calc(max(10px,env(safe-area-inset-top)) + 64px);width:min(400px,calc(100vw - 20px));display:grid;gap:8px;z-index:40;pointer-events:none}
+.toast{pointer-events:auto;background:#0b1714f2;color:#fff;border:1px solid #ffd76a66;border-radius:14px;padding:10px 14px;box-shadow:0 14px 30px -12px #000;font-size:15px;animation:tin .25s ease-out;transition:opacity .25s,transform .25s}
+.toast b{color:#ffd76a}.toast.out{opacity:0;transform:translateY(-8px)}
+.toast .tb{display:flex;gap:8px;margin-top:8px;justify-content:flex-end}.toast .tb button{min-height:40px;padding:6px 16px}.toast .ghost{color:#fff;border-color:#ffffff55}
+@keyframes tin{from{opacity:0;transform:translateY(-8px)}}
+.fr h4{margin:16px 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.07em;color:var(--mute)}
+.fr .msg{font:700 14px Nunito,sans-serif;text-align:left;margin-top:6px}
+.addf{display:flex;gap:8px}.addf input{flex:1;min-width:0;font:600 16px Nunito,sans-serif;padding:10px 12px;border-radius:10px;border:2px solid var(--line)}
+.frow{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.frow>span{flex:1;min-width:140px}.frow small{display:block;color:var(--mute);font-size:12px}.frow small.crown{display:inline;color:#b8860b;font-weight:800}
+.dot{width:10px;height:10px;border-radius:50%;background:#9aa3a0;flex:none}.dot.on{background:#2fbf6a;box-shadow:0 0 6px #2fbf6a}
+button.sm{min-height:36px;padding:4px 12px;font-size:14px}
+.hint2{font-size:13px;color:var(--mute);margin:6px 0 0}
+.pl .acts2{display:flex;gap:6px;margin-left:8px}
+.mapcard{width:min(900px,100%);padding:14px}.maph{display:flex;align-items:center;justify-content:space-between}.maph .x{position:static}
+#bigCv{display:block;width:100%;height:min(68vh,620px);border-radius:12px;background:#0f221d}
+.mapkey{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;margin:8px 0 0;color:var(--mute)}.mapkey i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+#mini{cursor:pointer;pointer-events:auto}
+#miniTip{position:absolute;right:max(10px,env(safe-area-inset-right));top:calc(max(10px,env(safe-area-inset-top)) + 248px);width:180px;text-align:center;font-size:11px;font-weight:800;color:#d8e6e0;text-shadow:0 1px 3px #000;pointer-events:none}
+html,body{overscroll-behavior:none}
+body.playing{overflow:hidden}
+#chatIn,#invL{font-size:16px!important}
+@media(max-width:720px){#mini{width:132px!important;height:132px!important}#miniTip{top:calc(max(10px,env(safe-area-inset-top)) + 244px);width:132px}#partyBar{top:calc(max(10px,env(safe-area-inset-top)) + 100px);max-width:calc(100vw - 160px)}#rhud:not([hidden]) ~ #partyBar{top:38%!important;right:auto;left:max(10px,env(safe-area-inset-left));max-width:140px}.tk small{display:none}#bigCv{height:62vh}.toast{font-size:14px}}
 </style></head><body>
 <div id="load"><div><h1>Locked In: Singapore</h1><p id="loadMsg">Building the city…</p><div class="bar"><i id="loadBar" style="width:4%"></i></div><p id="loadSub"></p></div></div>
 
@@ -316,8 +347,8 @@ kbd{font:700 13px Nunito,sans-serif;background:var(--panel);border:1px solid var
   <!-- world HUD -->
   <div id="whud">
     <div class="hud-l"><div class="glass zone"><h2 id="zname"></h2><p id="zsub"></p></div><button class="glass online off" id="onl"><i></i><span id="onlTxt">Offline</span></button></div>
-    <div class="hud-r"><div class="glass tk" id="wtok"></div><button class="glass hb" id="travelB">Travel</button><button class="glass hb" id="profB">Profile</button><button class="glass hb" id="wmute" aria-pressed="true">Music</button><button class="glass hb" id="wset" aria-expanded="false">Settings</button></div>
-    <canvas id="mini" width="300" height="300" aria-label="Mini map: tokens and players nearby"></canvas>
+    <div class="hud-r"><div class="glass tk" id="wtok"></div><button class="glass hb" id="friB" hidden>Friends<span class="badge" id="friN" hidden></span></button><button class="glass hb" id="travelB">Travel</button><button class="glass hb" id="profB">Profile</button><button class="glass hb" id="wmute" aria-pressed="true">Music</button><button class="glass hb" id="wset" aria-expanded="false">Settings</button></div>
+    <canvas id="mini" width="300" height="300" role="button" tabindex="0" aria-label="Mini map. Tap or press M to open the big map"></canvas><span id="miniTip" aria-hidden="true">Tap for big map</span>
     <button class="glass" id="prompt" hidden><kbd id="pKey">E</kbd><span><span id="pTxt"></span><small id="pSub"></small></span></button>
     <div id="chat"><div id="chatLog" aria-live="polite"></div><input id="chatIn" maxlength="80" placeholder="Press Enter to chat" autocomplete="off" aria-label="Chat message"></div>
   </div>
@@ -332,6 +363,7 @@ kbd{font:700 13px Nunito,sans-serif;background:var(--panel);border:1px solid var
     </div>
     <div class="glass" id="hotbar" aria-label="Pockets"></div>
   </div>
+  <div class="glass" id="partyBar" hidden></div>
   <div class="glass" id="thought" hidden><div class="face" aria-hidden="true"></div><div><b id="whoName">You</b><p id="say" aria-hidden="true"></p><span class="sr" id="sayLive" aria-live="polite"></span></div></div>
   <div class="glass" id="tip" hidden></div>
   <div class="glass" id="lockMsg" hidden>Click to look around · Esc frees the mouse</div>
@@ -389,6 +421,8 @@ kbd{font:700 13px Nunito,sans-serif;background:var(--panel);border:1px solid var
 
 <button id="nbBtn" aria-label="Open notebook">Notes</button>
 
+<div id="toasts" aria-live="polite"></div>
+<div id="bigmap" class="md" hidden><div class="card mapcard" role="dialog" aria-modal="true" aria-labelledby="mapT"><div class="maph"><h3 id="mapT">Map</h3><button class="x" id="mapX" aria-label="Close map">×</button></div><canvas id="bigCv"></canvas><p class="mapkey"><span><i style="background:#ffd76a"></i>You</span><span><i style="background:#3fd17a"></i>Players</span><span><i style="background:#ffb03a;border:2px solid #fff"></i>Party</span><span><i style="background:#c9d6d0"></i>Locals</span><span><i style="background:linear-gradient(90deg,#3fb27f,#e9aa1f,#e05a4f);border:2px solid #fff"></i>Missions (colour = difficulty)</span></p></div></div>
 <div id="md" class="md" hidden><div class="card" role="dialog" aria-modal="true"><button class="x" data-close aria-label="Close">×</button><div id="mdBody"></div></div></div>
 <div id="nb" class="nb" hidden><div class="book" role="dialog" aria-modal="true" aria-label="Notebook">
   <div class="ntop"><h3>My notebook</h3><span class="pg" id="pgNo"></span><button class="x" id="nbClose" aria-label="Close notebook">×</button></div>

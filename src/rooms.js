@@ -210,7 +210,7 @@ function hider(kind) {
 }
 function coin(x, z, y = .003) {
   const c = cyl(.035, .035, .006, M('#e9aa1f', { metalness: .95, roughness: .25, emissive: '#5a3a00', emissiveIntensity: .3 }), x, y, z, null, 24); c.castShadow = false;
-  inter(c, 'coin' + R.inter.length, 'Shiny coin', { on: it => { removeIt(it); R.coins++; sfx.coin(); api.coinFound(); } });
+  inter(c, 'coin' + R.inter.length, 'Shiny coin', { on: it => { removeIt(it); R.coins++; sfx.coin(); api.coinFound(); api.sync('coin', { id: it.id }); } });
 }
 const PROPS = {
   workbench: s => { const g = s.g; const m = wd('#7a5532'); box(1.6, .06, .6, m, 0, .86, .32, g); box(1.5, .7, .04, m, 0, .1, .1, g); for (const x of [-.72, .72]) box(.06, .86, .06, m, x, 0, .55, g); cyl(.08, .1, .2, M('#3f7a52', { metalness: .4 }), -.4, .92, .35, g); box(.3, .08, .12, M('#c8322b', { metalness: .3 }), .3, .92, .3, g); solid(g, .02); R.tops.push({ x: s.x + Math.sin(s.ry) * .32, z: s.z + Math.cos(s.ry) * .32, y: .89, w: .8, d: .4, ry: s.ry, desc: 'the workbench' }); return 'lo'; },
@@ -282,7 +282,7 @@ function placeNote(where, ptr, idx) {
 }
 function placeItem(where, k, msg, idx) {
   const o = itemModel(k); o.scale.setScalar(2); const g = new THREE.Group(); g.add(o); o.position.y = .03; o.rotation.x = k === 'key' ? -PI / 2 : 0;
-  inter(g, 'item_' + k, ITEMS[k].n, { on: it => { removeIt(it); api.give(k); sfx.pick(); api.say(msg); } });
+  inter(g, 'item_' + k, ITEMS[k].n, { on: it => { removeIt(it); api.give(k); sfx.pick(); api.say(msg); api.sync('pick', { id: it.id }); } });
   if (where === 'open') { const t = topSpot(); if (t) { g.position.set(t.x, t.y, t.z); R.group.add(g); } else { const sp = spotOr(.3); g.position.set(sp.x, 0, sp.z); R.group.add(g); } }
   else if (where.kind) { where.place(g); R.group.add(g); }
   else where.addContent(g);
@@ -452,7 +452,7 @@ export function buildMissionRoom(mid, idx, seed) {
   const mis = MISSIONS[mid], diff = mis.diff;
   RND = mkRng((seed * 131 + idx * 7919 + 17) >>> 0);
   R = { group: new THREE.Group(), inter: [], cols: [], f: {}, o: {}, upd: [], anims: [], inv: [], eq: null, held: null, hover: null, steps: [], tops: [], spots: [], conts: [], coins: 0, morse: null, done: false };
-  CTX.R = R; CTX.g = R.group;
+  CTX.R = R; CTX.g = R.group; uid = 0;
   const themeId = mis.themes[idx % mis.themes.length], th = THEMES[themeId]; R.themeId = themeId; R.bg = th.bg;
   W = 7.4 + ri(4) * .5; D = 6.4 + ri(3) * .5; H = 3.1; R.dims = { W, D, H };
   shell(th);
@@ -508,7 +508,9 @@ function placeNoteFor(where, p, i) {
 }
 function attachLock(step) {
   const { target, res } = step; const T = target.noun === 'door' ? 'door' : target.noun;
-  const opened = () => { step.done = true; target.open(); if (target.noun !== 'door') api.say(`The ${T} is open! Let's see what's inside.`); };
+  // remote = a party member solved it: open it here too without telling the party again
+  const opened = remote => { if (step.done) return; step.done = true; target.open(); if (remote) { if (res.kind === 'k') api.take('key'); if (target.noun !== 'door') api.say(`${remote} opened the ${T}!`); } else { api.sync('step', { i: step.i }); if (target.noun !== 'door') api.say(`The ${T} is open! Let's see what's inside.`); } };
+  step.open = opened;
   const sub = { d: `A ${res.ans.length}-digit keypad.`, a: `A word lock with ${res.ans.length} letter wheels.`, c: `Four colour dials.` }[res.kind];
   const lockFn = () => {
     if (target.isOpen) return api.say(target.noun === 'door' ? "It's open." : `The ${T}'s already open.`);

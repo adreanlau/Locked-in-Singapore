@@ -16,7 +16,7 @@ export function connectSupabase(client, world, me) {
     const ps = ch.presenceState(), out = [];
     for (const k of Object.keys(ps)) {
       if (typeof k !== 'string' || k.length > 40) continue;
-      const meta = (ps[k] && ps[k][0]) || {};
+      const meta = (ps[k] && ps[k][ps[k].length - 1]) || {};
       const isMe = k === me;
       out.push({ peer: k, isMe, sameTab: isMe, kind: 'viewer', guest: false, presence: isMe ? state || {} : Object.assign({}, meta, live[k] || {}) });
     }

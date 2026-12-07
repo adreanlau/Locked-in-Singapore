@@ -9,6 +9,7 @@ import * as P from './tex.js';
 import { DIFF, MISSIONS, ITEMS, itemModel, buildMissionRoom, hintFor, roomsFor, removeIt, refreshCol, light, anim, morseAt } from './rooms.js';
 import { connectSupabase, cleanWorld } from './net.js';
 import { cleanLook, packLook, OPTS, TOP_COLS } from './avatar.js';
+import { joinLobby, joinParty, newPartyId, PARTY_MAX, loadFriends, findPlayer, sendRequest, acceptRequest, removeFriendship } from './social.js';
 import { sb, initSupa, pwChecks, pwOK, emailOK, IGN_RE, signUp, signIn, signOut, sendReset, setPassword, currentSession, getProfile, ignTaken, createProfile, updateProfile } from './supa.js';
 import { ZONES, buildZone, blockedW, makeAvatar, SHIRTS, randomLook, updateNPCs, npcTalk } from './world.js';
 import * as WORLD from './world.js';
@@ -141,7 +142,7 @@ const JOY = { x: 0, y: 0 };
   const end = e => { if (e.pointerId !== id) return; id = null; JOY.x = JOY.y = 0; k.style.transform = ''; };
   j.addEventListener('pointerup', end); j.addEventListener('pointercancel', end); }
 function moveInput() { let f = 0, s = 0; if (keys.KeyW || keys.ArrowUp) f += 1; if (keys.KeyS || keys.ArrowDown) f -= 1; if (keys.KeyA) s -= 1; if (keys.KeyD) s += 1; f -= JOY.y; s += JOY.x; const l = Math.hypot(f, s); if (l > 1) { f /= l; s /= l; } return [f, s]; }
-function overlayOpen() { return !$('#md').hidden || !$('#nb').hidden || !$('#help').hidden || !$('#start').hidden || $('#fade').classList.contains('on'); }
+function overlayOpen() { return !$('#md').hidden || !$('#bigmap').hidden || !$('#nb').hidden || !$('#help').hidden || !$('#start').hidden || $('#fade').classList.contains('on'); }
 
 /* ================= WORLD ================= */
 const WP = { pos: new V3(), vy: 0, y: 0, yaw: 0, pitch: .32, ry: 0, dist: 5.2, speed: 0, av: null, near: null, stepAcc: 0 };
@@ -165,7 +166,7 @@ function enterZone(id, at) {
 }
 function showHud() {
   const w = MODE === 'world';
-  $('#whud').hidden = !w || !playing; $('#rhud').hidden = w; $('#thought').hidden = w; $('#cross').hidden = w || !playing;
+  $('#whud').hidden = !w || !playing; $('#rhud').hidden = w; $('#thought').hidden = w; $('#cross').hidden = w || !playing; requestAnimationFrame(layoutHud);
   $('#joy').hidden = !TOUCH || !playing; $('#actB').hidden = !TOUCH || !playing; $('#jumpB').hidden = !TOUCH || !w || !playing;
   $('#nbBtn').hidden = !playing; $('#setp').hidden = true; $('#tip').hidden = true; $('#hold').hidden = true;
   renderTok(); updLockMsg();
@@ -258,10 +259,11 @@ function updateLabels(t) {
     if (chatMine && t < chatMine.until) { const o = lab('me-bub', 'bub'); if (o.txt !== chatMine.text) { o.el.replaceChildren(); const b = document.createElement('b'); b.textContent = myName(); o.el.append(b, document.createTextNode(chatMine.text)); o.txt = chatMine.text; } place(o, WP.pos.x, WP.y + 2.3, WP.pos.z, 40); }
     for (const [k, p] of PEERS) {
       if (!p.av || !p.av.g.visible) continue; const g = p.av.g.position;
-      const o = lab('pn' + k, 'lbl'); if (o.txt !== p.name) { o.el.textContent = p.name; o.txt = p.name; } place(o, g.x, 2.15, g.z, 50);
+      const pt = inMyParty(p.u), nm = pt ? '★ ' + p.name : p.name; const o = lab('pn' + k, 'lbl'); if (o.txt !== nm) { o.el.textContent = nm; o.txt = nm; o.el.classList.toggle('pty', pt); } place(o, g.x, 2.15, g.z, pt ? 90 : 50);
       if (p.say && t < p.sayUntil) { const ob = lab('pb' + k, 'bub'); if (ob.txt !== p.say) { ob.el.replaceChildren(); const b = document.createElement('b'); b.textContent = p.name; ob.el.append(b, document.createTextNode(p.say)); ob.txt = p.say; } place(ob, g.x, 2.55, g.z, 40); }
     }
   }
+  if (MODE === 'room') for (const [u, pa] of PAV) { if (!pa.av.g.visible) continue; const g = pa.av.g.position; const o = lab('pa' + u, 'lbl pty'); if (o.txt !== pa.n) { o.el.textContent = '★ ' + pa.n; o.txt = pa.n; } place(o, g.x, 2.05, g.z, 30); }
   for (const [k, o] of LBL) if (o.f !== lblFrame) { o.el.remove(); LBL.delete(k); }
 }
 
@@ -276,7 +278,7 @@ function drawMini() {
   mg.fillStyle = '#ffffff22'; for (const b of Z.boxes) { if (b.x1 - b.x0 > 60 || b.z1 - b.z0 > 60) continue; const pts = [tr(b.x0, b.z0), tr(b.x1, b.z0), tr(b.x1, b.z1), tr(b.x0, b.z1)]; mg.beginPath(); pts.forEach(([x, y], i) => i ? mg.lineTo(x, y) : mg.moveTo(x, y)); mg.fill(); }
   for (const cc of Z.circs) { if (cc.r < 2) continue; const [x, y] = tr(cc.x, cc.z); mg.beginPath(); mg.arc(x, y, cc.r * sc, 0, 7); mg.fill(); }
   mg.fillStyle = '#c9d6d0'; for (const n of Z.npcs) { const [x, y] = tr(n.av.g.position.x, n.av.g.position.z); mg.beginPath(); mg.arc(x, y, 3, 0, 7); mg.fill(); }
-  mg.fillStyle = '#3fd17a'; for (const p of PEERS.values()) if (p.av && p.av.g.visible) { const [x, y] = tr(p.av.g.position.x, p.av.g.position.z); mg.beginPath(); mg.arc(x, y, 5, 0, 7); mg.fill(); }
+  for (const p of PEERS.values()) if (p.av && p.av.g.visible) { const [x, y] = tr(p.av.g.position.x, p.av.g.position.z); mg.fillStyle = inMyParty(p.u) ? '#ffb03a' : '#3fd17a'; mg.beginPath(); mg.arc(x, y, inMyParty(p.u) ? 7 : 5, 0, 7); mg.fill(); }
   mg.restore();
   for (const m of Z.missions) { let [x, y] = tr(m.x, m.z); const dx = x - c, dy = y - c, l = Math.hypot(dx, dy); if (l > c - 12) { x = c + dx / l * (c - 12); y = c + dy / l * (c - 12); } mg.fillStyle = DIFF[MISSIONS[m.id].diff].color; mg.beginPath(); mg.arc(x, y, 9, 0, 7); mg.fill(); mg.strokeStyle = '#fff'; mg.lineWidth = 3; mg.stroke(); }
   mg.fillStyle = '#ffd76a'; mg.beginPath(); mg.moveTo(c, c - 12); mg.lineTo(c + 8, c + 9); mg.lineTo(c, c + 4); mg.lineTo(c - 8, c + 9); mg.closePath(); mg.fill();
@@ -299,15 +301,17 @@ function rewardRows(d) {
 }
 function openMission(id) {
   const m = MISSIONS[id], d = DIFF[m.diff], st = S.ms[id], ru = rules(d); freeLock(); sfx.click();
-  const run = S.run && S.run.mid === id ? S.run : null;
+  const run = S.run && S.run.mid === id ? S.run : null, pty = !!(SOC.party && SOC.members.length > 1);
   modal(`<div class="mcard"><span class="dtag" style="--dc:${d.color}">${d.name}</span><h3 style="margin-top:8px">${esc(m.name)}</h3>
   <p style="margin:0;color:var(--mute)">${esc(m.blurb)}</p>
   <div class="mfacts"><div><b>${roomRange(d)}</b><span>to escape in a row</span></div><div><b>${ru.limit}</b><span>time limit</span></div><div><b>${d.hints === Infinity ? '∞' : d.hints}</b><span>hints${d.hintPen ? `, +${d.hintPen}s each` : ''}</span></div><div><b>${d.jam ? (d.pen ? `+${d.pen}s` : 'Jams') : 'None'}</b><span>wrong-code penalty</span></div></div>
   <b>Rewards</b><ul class="rew">${rewardRows(d).map(([a, b]) => `<li><span>${a}</span><b>+${b} token${b > 1 ? 's' : ''}</b></li>`).join('')}</ul>
   ${d.limit || d.limitRoom ? `<div class="warn">The clock counts down. Run out of time and the mission fails with no tokens. Wrong codes ${d.pen ? `add ${d.pen} seconds and ` : ''}jam the lock after 3 tries in a row.</div>` : d.jam ? `<div class="warn">Guess wrong 3 times in a row and the lock jams for ${d.jam} seconds.</div>` : ''}
   <p style="margin:12px 0 0;color:var(--mute);font-size:14px">Codes change every run. ${st ? `You've escaped ${st.clears}× · best ${fmt(st.best)}.` : 'Not escaped yet.'}</p>
-  <div class="acts">${run ? `<button class="ghost" id="mRes">Resume at room ${run.idx + 1} of ${run.n}</button>` : ''}<button class="ghost" data-close>Not now</button><button class="pri" id="mGo">Enter the room</button></div></div>`);
-  $('#mGo').onclick = () => { closeModal(); startMission(id, null); };
+  <div class="acts">${run ? `<button class="ghost" id="mRes">Resume at room ${run.idx + 1} of ${run.n}</button>` : ''}<button class="ghost" data-close>Not now</button>${pty ? (iLead() ? `<button class="ghost" id="mSolo">Enter alone</button><button class="pri" id="mParty">Enter with party (${SOC.members.length})</button>` : `<button class="pri" id="mGo">Enter alone</button>`) : '<button class="pri" id="mGo">Enter the room</button>'}</div>${pty && !iLead() ? `<p class="hint2" style="text-align:right">Only your party leader, ${esc(safeStr(leaderOf() && leaderOf().n, 16))}, can start a party mission.</p>` : ''}</div>`);
+  if ($('#mGo')) $('#mGo').onclick = () => { closeModal(); startMission(id, null); };
+  if ($('#mSolo')) $('#mSolo').onclick = () => { closeModal(); startMission(id, null); };
+  if ($('#mParty')) $('#mParty').onclick = () => { closeModal(); partyStart(id); };
   if (run) $('#mRes').onclick = () => { closeModal(); startMission(id, run); };
 }
 
@@ -384,9 +388,11 @@ function updateHeld(dt) {
   if (mvd > 0) { const lp = par.worldToLocal(new V3(fx2, wp.y, fz)); o.position.x = lp.x; o.position.z = lp.z; }
   h.acc = (h.acc || 0) + mvd; if (h.acc > .25) { h.acc = 0; sfx.scrape(); }
   if (it.col) refreshCol(it.col);
+  mvT += dt; if (mvT > .15 && mvd > 0) { mvT = 0; api.sync('mv', { id: it.id, x: +o.position.x.toFixed(3), z: +o.position.z.toFixed(3) }); }
   if (!it.moved) { const op = it.origin; if (Math.hypot(o.position.x - op.x, o.position.z - op.z) > .45) it.moved = true; }
 }
-function drop() { const h = R.held; if (!h) return; R.held = null; $('#hold').hidden = true; sfx.drop(); }
+let mvT = 0;
+function drop() { const h = R.held; if (!h) return; api.sync('mv', { id: h.it.id, x: +h.obj.position.x.toFixed(3), z: +h.obj.position.z.toFixed(3) }); R.held = null; $('#hold').hidden = true; sfx.drop(); }
 $('#dropB').onclick = () => drop();
 
 /* ================= HUD (room) ================= */
@@ -434,7 +440,7 @@ const updProg = () => { $('#rprog').innerHTML = Array.from({ length: MS.n }, (_,
 
 /* ================= modals, locks, morse ================= */
 let LK = null;
-function modal(html) { for (const k in keys) keys[k] = false; JOY.x = JOY.y = 0; freeLock(); $('#mdBody').innerHTML = html; $('#md').hidden = false; $('#prompt').hidden = true; promptKey = '-'; const b = $('#mdBody').querySelector('.pri'); (b || $('#md .x')).focus(); updLockMsg(); }
+function modal(html) { $('#mdBody').onclick = null; for (const k in keys) keys[k] = false; JOY.x = JOY.y = 0; freeLock(); $('#mdBody').innerHTML = html; $('#md').hidden = false; $('#prompt').hidden = true; promptKey = '-'; const b = $('#mdBody').querySelector('.pri'); (b || $('#md .x')).focus(); updLockMsg(); }
 function closeModal() { $('#md').hidden = true; LK = null; MV.open = false; cvEl.focus({ preventScroll: true }); updLockMsg(); }
 function inspect(title, html, note) {
   sfx.page();
@@ -462,7 +468,7 @@ function tryLock() {
   const d = DIFF[MISSIONS[MS.mid].diff]; MS.streak = (MS.streak || 0) + 1; MS.wrong = (MS.wrong || 0) + 1; sfx.wrong();
   const w = $('#wheels'); w.classList.remove('shake'); void w.offsetWidth; w.classList.add('shake');
   let m = FAILS[(MS.wrong - 1) % FAILS.length];
-  if (d.pen) { MS.pen += d.pen; m += ` (+${d.pen}s)`; }
+  if (d.pen) { MS.pen += d.pen; m += ` (+${d.pen}s)`; api.sync('pen', { s: d.pen }); }
   if (d.jam && MS.streak >= 3) { MS.streak = 0; MS.jamUntil = Date.now() + d.jam * 1000; sfx.jam(); m = `It jammed! ${d.jam} seconds…`; }
   $('#lmsg').textContent = m; say(m); jamTick();
 }
@@ -493,11 +499,11 @@ function openMorse() {
 Object.assign(api, { say, lock, inspect, give, take, jot: t => jot(t), openMorse, roomCleared, coinFound });
 
 /* ================= missions ================= */
-function startMission(mid, resume) {
+function startMission(mid, resume, opts = {}) {
   audioInit();
   const d = DIFF[MISSIONS[mid].diff];
   if (resume) MS = Object.assign({}, resume, { jamUntil: 0, streak: 0 });
-  else { const seed = (Math.random() * 1e9) >>> 0; MS = { mid, seed, idx: 0, n: roomsFor(mid, seed), elapsed: 0, pen: 0, hints: 0, coins: 0, wrong: 0, streak: 0, jamUntil: 0, returnZone: S.zone, returnAt: null }; }
+  else { const seed = Number.isInteger(opts.seed) ? opts.seed : (Math.random() * 1e9) >>> 0; MS = { party: opts.party || null, queue: [], mid, seed, idx: 0, n: roomsFor(mid, seed), elapsed: 0, pen: 0, hints: 0, coins: 0, wrong: 0, streak: 0, jamUntil: 0, returnZone: S.zone, returnAt: null }; }
   const Z = WORLD.Z, m = Z && Z.missions.find(x => x.id === mid); if (m) MS.returnAt = [m.x, m.z, m.ry + PI];
   MS.returnZone = MS.returnZone || S.zone;
   transition(MISSIONS[mid].name, `${d.name} · Room ${MS.idx + 1} of ${MS.n}`, () => enterRoom(MS.idx));
@@ -513,6 +519,7 @@ function enterRoom(idx) {
   renderer.toneMappingExposure = 1.05; bloom.threshold = .92;
   camera.near = .05; camera.far = 60; camera.fov = 70; camera.updateProjectionMatrix();
   PL.pos.set(R.spawn.x, 0, R.spawn.z); PL.yaw = R.spawn.yaw; PL.pitch = -.05; PL.goto = null; PL.phase = 0;
+  if (MS.party && SOC.party) { const i = Math.max(0, SOC.members.findIndex(m => m.u === AUTH.user.id)), off = [0, .9, -.9, 1.8][i] || 0; PL.pos.x += Math.cos(PL.yaw) * off; PL.pos.z -= Math.sin(PL.yaw) * off; } // party members stand side by side
   MODE = 'room'; showHud();
   const mis = MISSIONS[MS.mid], d = DIFF[mis.diff];
   $('#rname').textContent = mis.name; $('#rroom').textContent = `${d.name} · Room ${idx + 1} of ${MS.n}`; updProg();
@@ -520,9 +527,10 @@ function enterRoom(idx) {
   hintLabel(); hotbar(); resize();
   say(idx === 0 ? `${R.intro} ${MS.n > 1 ? `${MS.n} rooms to get through.` : 'One room. Find the way out.'}` : `Room ${idx + 1} of ${MS.n}. ${R.intro}`);
   playSong(S.muted ? null : d.song); startAmb(['bunker', 'boat', 'tower'].includes(R.themeId) ? 'light' : ['store', 'baggage', 'control', 'kitchen'].includes(R.themeId) ? 'lab' : 'study');
-  S.run = { mid: MS.mid, seed: MS.seed, idx: MS.idx, n: MS.n, elapsed: MS.elapsed, pen: MS.pen, hints: MS.hints, coins: MS.coins, wrong: MS.wrong, returnZone: MS.returnZone, returnAt: MS.returnAt }; save();
+  if (MS.party) S.run = null; else S.run = { mid: MS.mid, seed: MS.seed, idx: MS.idx, n: MS.n, elapsed: MS.elapsed, pen: MS.pen, hints: MS.hints, coins: MS.coins, wrong: MS.wrong, returnZone: MS.returnZone, returnAt: MS.returnAt }; save();
   if (!S.help.room) showHelp('room');
-  mpPush(true);
+  mpPush(true); flushQueue(); lobbyPush();
+  if (MS.party && SOC.members.length > 1) say(`${R.intro} Your party is in here with you.`);
 }
 function limitOf() { const d = DIFF[MISSIONS[MS.mid].diff]; return d.limit || (d.limitRoom ? d.limitRoom * MS.n : 0); }
 function hintLabel() { const d = DIFF[MISSIONS[MS.mid].diff]; const left = d.hints === Infinity ? '' : ` (${Math.max(0, d.hints - MS.hints)}<span class="lft"> left</span>)`; $('#hint').innerHTML = 'Hint' + left; }
@@ -533,7 +541,7 @@ function hint() {
   const h = hintFor(R); if (!h) return;
   if (h.key !== R.hintKey) { R.hintKey = h.key; R.hintLvl = 0; }
   const lvl = Math.min(R.hintLvl, h.list.length - 1);
-  MS.hints++; if (d.hintPen) MS.pen += d.hintPen;
+  MS.hints++; if (d.hintPen) MS.pen += d.hintPen; api.sync('hint', { s: d.hintPen || 0 });
   say(h.list[lvl] + (d.hintPen ? ` (+${d.hintPen}s)` : '')); R.hintLvl++; hintLabel();
 }
 $('#hint').onclick = hint;
@@ -573,18 +581,23 @@ function finishMission() {
   ${after > before ? `<div class="newrank">${badge(after)}<div><small>New rank unlocked</small><h3 style="margin:0;font-size:24px">${RANKS[after][1]}</h3><span>${RANKS[after][0]} tokens</span></div></div>` : nextRankLine()}
   <div class="acts" style="justify-content:center"><button class="ghost" id="again">Play again</button><button class="pri" id="back">Back to ${esc(ZONES[MS.returnZone || S.zone].name)}</button></div></div>`);
   mpPush(true);
-  $('#again').onclick = () => { closeModal(); startMission(mid, null); }; $('#back').onclick = () => { closeModal(); backToWorld(); };
+  partyAgain(mid); $('#back').onclick = () => { closeModal(); backToWorld(); };
 }
 function failMission() {
   if (!MS || R.done) return; R.done = true; const m = MISSIONS[MS.mid], mid = MS.mid; S.run = null; save();
   stopAmb(); playSong(null); sfx.jam();
   modal(`<div class="win"><h3>Time's up!</h3><p>${esc(m.name)}: you got through ${MS.idx} of ${MS.n} rooms.</p><p style="color:var(--mute)">No tokens this time. The codes will be different on your next try.</p><div class="acts" style="justify-content:center"><button class="ghost" id="back">Back to the city</button><button class="pri" id="again">Try again</button></div></div>`);
-  $('#again').onclick = () => { closeModal(); startMission(mid, null); }; $('#back').onclick = () => { closeModal(); backToWorld(); };
+  partyAgain(mid); $('#back').onclick = () => { closeModal(); backToWorld(); };
+}
+function partyAgain(mid) {
+  const b = $('#again'); if (!b) return; const party = MS && MS.party && SOC.party;
+  if (party && !iLead()) { b.hidden = true; return; }
+  b.onclick = () => { closeModal(); if (party && SOC.members.length > 1) partyStart(mid); else startMission(mid, null); };
 }
 function backToWorld() {
   const z = (MS && MS.returnZone) || S.zone, at = MS && MS.returnAt;
   if (R) R.done = true;
-  transition(ZONES[z].name, ZONES[z].sub, () => { MS = null; leaveRoomScene(); enterZone(z, at); if (!S.muted) playSong(ZONES[z].song); });
+  transition(ZONES[z].name, ZONES[z].sub, () => { MS = null; leaveRoomScene(); clearPartyAvatars(); lobbyPush(); enterZone(z, at); if (!S.muted) playSong(ZONES[z].song); });
 }
 let leaveArm;
 $('#leave').onclick = () => {
@@ -595,6 +608,7 @@ $('#leave').onclick = () => {
 };
 function updateRoom(dt, t) {
   if (!R || !MS) return;
+  updatePartyRoom(dt);
   updatePlayer(dt); updateHeld(dt);
   for (const f of R.upd) f(dt, t);
   R.anims = R.anims.filter(a => { a.t += dt; const k = Math.min(1, a.t / a.dur); a.fn(k); if (k >= 1) { a.done && a.done(); return false; } return true; });
@@ -653,7 +667,7 @@ function myName() { return (online() ? AUTH.profile.ign : (S.name || '').trim())
 function myLook() { return online() ? cleanLook(AUTH.profile.look) : cleanLook(S.lk); }
 function rebuildMe() { if (WP.av) { scene.remove(WP.av.g); dispose(WP.av.g); } WP.av = makeAvatar(myLook()); scene.add(WP.av.g); WP.av.g.visible = MODE === 'world' && playing; }
 
-function hideStartHud() { playing = false; freeLock(); $('#start').hidden = false; $('#whud').hidden = true; $('#nbBtn').hidden = true; $('#joy').hidden = $('#actB').hidden = $('#jumpB').hidden = true; if (WP.av) WP.av.g.visible = false; }
+function hideStartHud() { playing = false; document.body.classList.remove('playing'); freeLock(); $('#start').hidden = false; $('#whud').hidden = true; $('#nbBtn').hidden = true; $('#joy').hidden = $('#actB').hidden = $('#jumpB').hidden = true; if (WP.av) WP.av.g.visible = false; }
 function showStart() {
   hideStartHud();
   const needAuth = NETCFG && !online() && !AUTH.guest;
@@ -722,10 +736,11 @@ function useProfile(p) {
   if (!S.guestSave) S.guestSave = { tokens: S.tokens, ms: S.ms, rank: S.rank || 0 };
   const pr = (p.progress && typeof p.progress === 'object') ? p.progress : {};
   S.tokens = Math.max(0, p.tokens | 0); S.ms = (pr.ms && typeof pr.ms === 'object') ? pr.ms : {}; S.rank = Math.max(pr.rank | 0, rankOf(S.tokens)); save();
-  rebuildMe(); mpConnect();
+  rebuildMe(); mpConnect(); socialStart();
   if ($('#start').hidden) { mpPush(true); } else showStart();
 }
 function onSignedOut() {
+  socialStop();
   AUTH.user = AUTH.profile = null; AUTH.guest = false;
   if (ROOM && ROOM.close) ROOM.close(); ROOM = null; clearPeers(); PEERS.clear(); $('#onlTxt').textContent = 'Offline'; $('#onl').classList.add('off');
   if (S.guestSave) { S.tokens = S.guestSave.tokens; S.ms = S.guestSave.ms; S.rank = S.guestSave.rank; delete S.guestSave; save(); }
@@ -818,7 +833,7 @@ $('#ccSave').onclick = async () => {
 $('#playB').onclick = () => {
   audioInit(); if (!online() && !S.name.trim()) { S.name = 'Player' + (100 + Math.floor(Math.random() * 900)); save(); }
   if (online()) { const w = cleanWorld($('#wcode').value); if (w !== S.world) { S.world = w; save(); mpConnect(); } }
-  $('#start').hidden = true; playing = true; rebuildMe();
+  $('#start').hidden = true; playing = true; document.body.classList.add('playing'); window.scrollTo(0, 0); rebuildMe();
   if (MODE !== 'world') enterZone(S.zone); else { const Z = WORLD.Z; WP.pos.set(Z.spawn[0], 0, Z.spawn[1]); WP.yaw = Z.spawn[2]; WP.ry = WP.yaw + PI; showHud(); WP.av.g.visible = true; }
   playSong(S.muted ? null : ZONES[S.zone].song); startAmb(ZONES[S.zone].amb);
   if (!S.help.world) showHelp('world'); else wantLock();
@@ -857,7 +872,7 @@ $('#qSeg').addEventListener('click', e => { const b = e.target.closest('[data-q]
 /* ================= keyboard ================= */
 document.addEventListener('keydown', e => {
   const typing = /INPUT|TEXTAREA/.test(e.target.tagName);
-  if (e.key === 'Escape') { if (!$('#nb').hidden) return nbClose(); if (!$('#md').hidden) return closeModal(); if (!$('#help').hidden) return $('#helpOk').click(); if (!$('#setp').hidden) return setToggle(); if (e.target === $('#chatIn')) { $('#chatIn').blur(); return; } }
+  if (e.key === 'Escape') { if (!$('#bigmap').hidden) return closeMap(); if (!$('#nb').hidden) return nbClose(); if (!$('#md').hidden) return closeModal(); if (!$('#help').hidden) return $('#helpOk').click(); if (!$('#setp').hidden) return setToggle(); if (e.target === $('#chatIn')) { $('#chatIn').blur(); return; } }
   if (e.target === $('#chatIn')) { if (e.key === 'Enter') { sendChat(); e.preventDefault(); } return; }
   if (typing) return;
   if (LK && !$('#md').hidden && $('#nb').hidden) {
@@ -871,6 +886,8 @@ document.addEventListener('keydown', e => {
   }
   if (!playing || overlayOpen()) return;
   if (e.code === 'KeyN') { nbOpen(); e.preventDefault(); return; }
+  if (e.code === 'Tab' && MODE === 'world') { e.preventDefault(); if ($('#bigmap').hidden) openMap(); else closeMap(); return; }
+  if (e.code === 'KeyF' && online()) { e.preventDefault(); openFriends(); return; }
   if (e.code === 'KeyM') { toggleMute(); return; }
   if (MODE === 'world') {
     if (e.code === 'KeyT') { openTravel(); return; }
@@ -900,7 +917,7 @@ function sendChat() {
 function mpPush(force) {
   if (!ROOM) return; const now = performance.now(); if (!force && now - lastPush < 120) return;
   const inRoom = MODE === 'room' && MS;
-  const st = { v: 4, n: myName().slice(0, 16), L: packLook(myLook()), z: playing ? S.zone : '', m: inRoom ? MISSIONS[MS.mid].name : null, p: [Math.round(WP.pos.x * 10) / 10, Math.round(WP.pos.z * 10) / 10, Math.round(WP.ry * 100) / 100], mv: WP.speed > .3 ? 1 : 0, s: chatMine ? chatMine.text : null, st: chatMine ? chatMine.at : 0 };
+  const st = { v: 4, u: AUTH.user ? AUTH.user.id : '', n: myName().slice(0, 16), L: packLook(myLook()), z: playing ? S.zone : '', m: inRoom ? MISSIONS[MS.mid].name : null, p: [Math.round(WP.pos.x * 10) / 10, Math.round(WP.pos.z * 10) / 10, Math.round(WP.ry * 100) / 100], mv: WP.speed > .3 ? 1 : 0, s: chatMine ? chatMine.text : null, st: chatMine ? chatMine.at : 0 };
   const sig = JSON.stringify(st); if (sig === lastSig) return; lastSig = sig; lastPush = now;
   ROOM.presence(st).catch(() => { });
 }
@@ -917,7 +934,7 @@ function peersChanged(list) {
     const name = safeStr(pr.n, 16) || 'Player', look = cleanLook(pr.L), lk = packLook(look).join(',');
     if (!o) { o = { name, look, lk, av: null, tgt: new V3(), ry: 0, mv: 0, say: null, sayUntil: 0, st: 0, z: '', m: null, guest: !!p.guest }; PEERS.set(p.peer, o); }
     if (o.av && o.lk !== lk) { scene.remove(o.av.g); dispose(o.av.g); o.av = null; }
-    o.name = name; o.look = look; o.lk = lk; o.z = safeStr(pr.z, 12); o.m = pr.m ? safeStr(pr.m, 60) : null;
+    o.name = name; o.look = look; o.lk = lk; o.u = safeStr(pr.u, 64); o.z = safeStr(pr.z, 12); o.m = pr.m ? safeStr(pr.m, 60) : null;
     const pp = Array.isArray(pr.p) ? pr.p : [0, 0, 0]; o.tgt.set(fin(pp[0], -500, 500), 0, fin(pp[1], -500, 500)); o.ry = fin(pp[2], -100, 100); o.mv = pr.mv ? 1 : 0;
     const st = fin(pr.st, 0, 1e15); if (pr.s && st !== o.st) { o.st = st; o.say = safeStr(pr.s, 80); o.sayUntil = performance.now() / 1000 + 7; if (o.z === S.zone && o.say) chatLine(o.name, o.say); }
   }
@@ -939,8 +956,14 @@ function updatePeers(dt) {
 function hidePeers() { for (const o of PEERS.values()) if (o.av) o.av.g.visible = false; }
 function clearPeers() { for (const o of PEERS.values()) if (o.av) { scene.remove(o.av.g); dispose(o.av.g); o.av = null; } }
 $('#onl').onclick = () => {
-  const rows = [...PEERS.values()].map(o => `<div><i style="background:${TOP_COLS[o.look.tc]}"></i><span>${esc(o.name)}${o.guest ? ' (guest)' : ''}</span><span style="margin-left:auto;color:var(--mute)">${o.m ? 'in ' + esc(o.m) : o.z && ZONES[o.z] ? esc(ZONES[o.z].name) : 'on the start screen'}</span></div>`).join('');
+  const btns = o => { if (!online() || !o.u || o.u === AUTH.user.id) return ''; const f = SOC.friends.find(x => x.uid === o.u); return `<span class="acts2">${!f ? `<button class="ghost sm" data-af="${esc(o.u)}" data-n="${esc(o.name)}">Add friend</button>` : f.status === 'pending' ? `<small style="color:var(--mute)">${f.incoming ? 'Wants to be friends' : 'Request sent'}</small>` : ''}${inMyParty(o.u) ? '<small class="crown">In your party</small>' : `<button class="pri sm" data-ip="${esc(o.u)}">Invite to party</button>`}</span>`; };
+  const rows = [...PEERS.values()].map(o => `<div style="flex-wrap:wrap"><i style="background:${TOP_COLS[o.look.tc]}"></i><span>${esc(o.name)}${o.guest ? ' (guest)' : ''}</span><span style="margin-left:auto;color:var(--mute)">${o.m ? 'in ' + esc(o.m) : o.z && ZONES[o.z] ? esc(ZONES[o.z].name) : 'on the start screen'}</span>${btns(o)}</div>`).join('');
   modal(`<h3>Who's online</h3>${ROOM ? `<div class="pl"><div><i style="background:${TOP_COLS[myLook().tc]}"></i><b>${esc(myName())} (you)</b><span style="margin-left:auto;color:var(--mute)">${MODE === 'room' && MS ? 'in ' + esc(MISSIONS[MS.mid].name) : esc(ZONES[S.zone].name)}</span></div>${rows || '<p style="color:var(--mute)">Nobody else is here right now. Share the game with friends and you\'ll see them walking around.</p>'}</div><p style="font-size:13px;color:var(--mute)">${NETCFG ? `World code <b>${esc(S.world)}</b>. Everyone in this world sees your name, shirt, position and chat while you play. Nothing is stored.` : 'Everyone who has this page open sees your name, shirt, position and chat messages while you play. Nothing is stored.'}</p>${NETCFG ? `<p style="margin:8px 0 4px;font-weight:800">Invite friends to this world</p><div style="display:flex;gap:8px"><input id="invL" readonly style="flex:1;min-width:0" value="${esc(inviteLink())}"><button class="ghost" id="invC">Copy</button></div>` : ''}` : '<p>Multiplayer isn\'t available in this view, so you\'re playing solo. Your tokens and notebook are still saved on this device.</p>'}<div class="acts"><button class="pri" data-close>Close</button></div>`);
+  $('#mdBody').onclick = async e => {
+    const a = e.target.closest('[data-af]'), ip = e.target.closest('[data-ip]');
+    if (a) { a.disabled = true; a.textContent = 'Sending…'; const m = await addFriend(a.dataset.af, a.dataset.n); a.textContent = /sent|now friends/i.test(m) ? 'Request sent' : 'Add friend'; toast(esc(m)); }
+    if (ip) { ip.disabled = true; ip.textContent = 'Invited'; inviteToParty(ip.dataset.ip); }
+  };
   const c = $('#invC'); if (c) c.onclick = () => { const l = $('#invL'); l.select(); (navigator.clipboard ? navigator.clipboard.writeText(l.value) : Promise.reject()).then(() => { c.textContent = 'Copied!'; }, () => { document.execCommand && document.execCommand('copy'); c.textContent = 'Copied!'; }); };
 };
 function inviteLink() { return location.origin + location.pathname + '?world=' + encodeURIComponent(S.world); }
@@ -964,6 +987,227 @@ async function mpInit() {
   try { ROOM = await window.claude.use('room'); } catch (e) { ROOM = null; }
   if (!ROOM) return;
   attachRoom();
+}
+
+/* ================= friends, parties, notifications ================= */
+const SOC = { lobby: null, online: [], friends: [], party: null, members: [], lastLobby: '', pendingStart: null };
+const meRef = () => ({ id: AUTH.user.id, ign: AUTH.profile.ign });
+const inMyParty = uid => !!(uid && SOC.party && SOC.members.some(m => m.u === uid && uid !== AUTH.user.id));
+const isFriend = uid => SOC.friends.some(f => f.uid === uid && f.status === 'accepted');
+const onlineOf = uid => SOC.online.find(o => o.u === uid);
+const leaderOf = () => SOC.members[0] || null;
+const iLead = () => !SOC.party || (leaderOf() && leaderOf().u === AUTH.user.id);
+function socialStart() {
+  socialStop();
+  SOC.lobby = joinLobby(meRef(), TAB, { change: l => { SOC.online = l; friendsBadge(); if (!$('#md').hidden && $('#mdBody .fr')) renderFriends(); }, dm: onDM });
+  SOC.lastLobby = ''; lobbyPush(); refreshFriends(true);
+}
+$('#friB').onclick = () => openFriends();
+$('#chatIn').addEventListener('blur', () => { if (TOUCH) setTimeout(() => window.scrollTo(0, 0), 50); });
+function socialStop() { if (SOC.party) leaveParty(true); if (SOC.lobby) SOC.lobby.close(); SOC.lobby = null; SOC.online = []; SOC.friends = []; friendsBadge(); $('#friB').hidden = true; }
+function lobbyPush() {
+  if (!SOC.lobby) return;
+  const st = { n: AUTH.profile.ign, w: S.world, z: playing ? S.zone : '', m: MODE === 'room' && MS ? MISSIONS[MS.mid].name : null, pt: SOC.party ? SOC.party.pid : null, ps: SOC.members.length };
+  const sig = JSON.stringify(st); if (sig === SOC.lastLobby) return; SOC.lastLobby = sig; SOC.lobby.track(st);
+}
+async function refreshFriends(quiet) {
+  if (!online()) return; const r = await loadFriends(AUTH.user.id);
+  if (r.error) { if (!quiet) toast(`Friends: ${esc(r.error)}`); return; }
+  SOC.friends = r.data; friendsBadge(); if (!$('#md').hidden && $('#mdBody .fr')) renderFriends();
+}
+function friendsBadge() {
+  $('#friB').hidden = !online(); const n = SOC.friends.filter(f => f.incoming && f.status === 'pending').length;
+  $('#friN').hidden = !n; $('#friN').textContent = n;
+}
+// --- toasts ---
+let toastN = 0;
+function toast(html, btns = [], ttl = 8000) {
+  const id = 't' + (++toastN), el = document.createElement('div'); el.className = 'toast'; el.id = id; el.setAttribute('role', 'status');
+  el.innerHTML = `<div>${html}</div>${btns.length ? `<div class="tb">${btns.map((b, i) => `<button class="${b[2] || 'ghost'}" data-i="${i}">${b[0]}</button>`).join('')}</div>` : ''}`;
+  const kill = () => { el.classList.add('out'); setTimeout(() => el.remove(), 250); };
+  el.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (!b) return; kill(); btns[+b.dataset.i][1](); });
+  $('#toasts').prepend(el); while ($('#toasts').children.length > 4) $('#toasts').lastChild.remove();
+  chime(); if (ttl) setTimeout(kill, ttl); return kill;
+}
+// --- direct messages ---
+function onDM(p) {
+  const n = safeStr(p.n, 16) || 'Someone';
+  if (p.k === 'party_inv' && typeof p.pid === 'string' && /^[a-z0-9]{6,20}$/.test(p.pid)) {
+    if (SOC.party && SOC.party.pid === p.pid) return;
+    toast(`<b>${esc(n)}</b> invited you to a party`, [['Join', () => acceptParty(p.pid, p.from, n, cleanWorld(p.w), ZONES[p.z] ? p.z : null), 'pri'], ['Decline', () => SOC.lobby && SOC.lobby.dm(p.from, { k: 'party_no', n: AUTH.profile.ign })]], 60000);
+  } else if (p.k === 'party_no') toast(`${esc(n)} declined your party invite.`);
+  else if (p.k === 'friend_req') refreshFriends(true).then(() => { const f = SOC.friends.find(x => x.uid === p.from && x.incoming && x.status === 'pending'); if (f) toast(`<b>${esc(n)}</b> wants to be your friend`, [['Accept', () => acceptFriend(f), 'pri'], ['Decline', () => declineFriend(f)]], 60000); });
+  else if (p.k === 'friend_ok') { refreshFriends(true); toast(`<b>${esc(n)}</b> accepted your friend request!`); }
+  else if (p.k === 'friend_ref') refreshFriends(true);
+}
+async function addFriendByName(name) {
+  name = name.trim(); if (!IGN_RE.test(name)) return 'Type their in-game name (3 to 16 letters, numbers or _).';
+  if (name.toLowerCase() === AUTH.profile.ign.toLowerCase()) return "That's you!";
+  const f = await findPlayer(name); if (f.error) return f.error; if (!f.data) return `No player called "${name}".`;
+  return addFriend(f.data.id, f.data.ign);
+}
+async function addFriend(uid, ign) {
+  const ex = SOC.friends.find(x => x.uid === uid);
+  if (ex && ex.status === 'accepted') return `${ign} is already your friend.`;
+  if (ex && ex.incoming) { await acceptFriend(ex); return `You're now friends with ${ign}!`; }
+  if (ex) return `Request to ${ign} is already waiting.`;
+  const r = await sendRequest(AUTH.user.id, uid); if (r.error) return r.error;
+  SOC.lobby && SOC.lobby.dm(uid, { k: 'friend_req', n: AUTH.profile.ign });
+  await refreshFriends(true); return `Friend request sent to ${ign}.`;
+}
+async function acceptFriend(f) { const r = await acceptRequest(f.id); if (r.error) return toast(esc(r.error)); SOC.lobby && SOC.lobby.dm(f.uid, { k: 'friend_ok', n: AUTH.profile.ign }); await refreshFriends(true); toast(`You and <b>${esc(f.ign)}</b> are now friends.`); }
+async function declineFriend(f) { const r = await removeFriendship(f.id); if (r.error) return toast(esc(r.error)); SOC.lobby && SOC.lobby.dm(f.uid, { k: 'friend_ref' }); await refreshFriends(true); }
+// --- friends panel ---
+function where(o) { if (!o) return 'Offline'; if (o.m) return `In a mission: ${esc(safeStr(o.m, 60))}`; const z = ZONES[o.z]; return `${z ? esc(z.name) : 'On the start screen'} · world <b>${esc(cleanWorld(o.w))}</b>`; }
+function openFriends() { freeLock(); modal(`<div class="fr"></div>`); renderFriends(); }
+function renderFriends() {
+  const box = $('#mdBody .fr'); if (!box) return; const keep = box.querySelector('#addIn') ? box.querySelector('#addIn').value : '';
+  const inc = SOC.friends.filter(f => f.incoming && f.status === 'pending'), out = SOC.friends.filter(f => !f.incoming && f.status === 'pending');
+  const fr = SOC.friends.filter(f => f.status === 'accepted').sort((a, b) => (!!onlineOf(b.uid) - !!onlineOf(a.uid)) || a.ign.localeCompare(b.ign));
+  const inParty = uid => SOC.members.some(m => m.u === uid);
+  const party = SOC.party ? `<section><h4>Your party (${SOC.members.length}/${PARTY_MAX})</h4>${SOC.members.map((m, i) => `<div class="frow"><i class="dot on"></i><span><b>${esc(safeStr(m.n, 16))}</b>${i === 0 ? ' <small class="crown">leader</small>' : ''}${m.u === AUTH.user.id ? ' <small>(you)</small>' : ''}</span></div>`).join('')}<div class="acts" style="justify-content:flex-start;margin-top:6px"><button class="ghost" data-a="leave">Leave party</button></div><p class="hint2">${iLead() ? 'You lead. Open any mission and tap <b>Enter with party</b>, and everyone comes in with you.' : `${esc(safeStr(leaderOf() && leaderOf().n, 16))} leads. When they enter a mission, you'll be asked to join.`}</p></section>` : '';
+  box.innerHTML = `<h3>Friends</h3>
+  <form class="addf" id="addF"><input id="addIn" maxlength="16" placeholder="Add a friend by in-game name" autocapitalize="none" spellcheck="false" aria-label="Friend's in-game name"><button class="pri">Add</button></form><p class="msg" id="addMsg" aria-live="polite"></p>
+  ${party}
+  ${inc.length ? `<section><h4>Friend requests</h4>${inc.map(f => `<div class="frow"><i class="dot${onlineOf(f.uid) ? ' on' : ''}"></i><span><b>${esc(f.ign)}</b> wants to be friends</span><button class="pri sm" data-a="acc" data-id="${f.id}">Accept</button><button class="ghost sm" data-a="dec" data-id="${f.id}">Decline</button></div>`).join('')}</section>` : ''}
+  <section><h4>Friends (${fr.length})</h4>${fr.length ? fr.map(f => { const o = onlineOf(f.uid); return `<div class="frow"><i class="dot${o ? ' on' : ''}"></i><span><b>${esc(f.ign)}</b><small>${where(o)}</small></span>${o && !inParty(f.uid) ? `<button class="pri sm" data-a="inv" data-u="${f.uid}">Invite to party</button>` : ''}${o && cleanWorld(o.w) !== S.world ? `<button class="ghost sm" data-a="go" data-u="${f.uid}">Join world</button>` : ''}<button class="ghost sm x2" data-a="rm" data-id="${f.id}" aria-label="Remove ${esc(f.ign)}">Remove</button></div>`; }).join('') : '<p class="hint2">No friends yet. Add someone by their in-game name, or tap <b>Add friend</b> next to a player in the Online list.</p>'}</section>
+  ${out.length ? `<section><h4>Sent requests</h4>${out.map(f => `<div class="frow"><i class="dot"></i><span><b>${esc(f.ign)}</b><small>Waiting for them to accept</small></span><button class="ghost sm" data-a="dec" data-id="${f.id}">Cancel</button></div>`).join('')}</section>` : ''}
+  <div class="acts"><button class="pri" data-close>Close</button></div>`;
+  if (keep) $('#addIn').value = keep;
+  $('#addF').onsubmit = async e => { e.preventDefault(); const m = $('#addMsg'); m.textContent = 'Looking…'; m.textContent = await addFriendByName($('#addIn').value); if (/sent|now friends/.test(m.textContent)) $('#addIn').value = ''; };
+  box.onclick = async e => {
+    const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a, f = SOC.friends.find(x => String(x.id) === b.dataset.id);
+    if (a === 'acc' && f) acceptFriend(f); else if (a === 'dec' && f) declineFriend(f);
+    else if (a === 'rm' && f) { if (b.dataset.sure) declineFriend(f); else { b.dataset.sure = 1; b.textContent = 'Sure?'; } }
+    else if (a === 'inv') { b.disabled = true; b.textContent = 'Invited'; inviteToParty(b.dataset.u); }
+    else if (a === 'go') { const o = onlineOf(b.dataset.u); if (o) { closeModal(); joinWorld(cleanWorld(o.w), ZONES[o.z] ? o.z : null); } }
+    else if (a === 'leave') { leaveParty(); renderFriends(); }
+  };
+}
+function joinWorld(w, zone) {
+  if (w !== S.world) { S.world = w; save(); mpConnect(); toast(`You're now in world <b>${esc(w)}</b>.`); }
+  if (zone && zone !== S.zone && MODE === 'world' && playing) { sfx.whoosh(); transition(ZONES[zone].name, ZONES[zone].sub, () => enterZone(zone)); }
+  lobbyPush();
+}
+// --- party ---
+function ensureParty() { if (!SOC.party) { SOC.party = joinParty(newPartyId(), meRef(), TAB, { members: onMembers, ev: onPartyEv }); SOC.members = [{ u: AUTH.user.id, n: AUTH.profile.ign, j: Date.now() }]; partyBar(); lobbyPush(); } return SOC.party; }
+function inviteToParty(uid) {
+  if (!SOC.lobby) return; if (SOC.party && SOC.members.length >= PARTY_MAX) return toast('Your party is full (4 players).');
+  const p = ensureParty(); SOC.lobby.dm(uid, { k: 'party_inv', pid: p.pid, n: AUTH.profile.ign, w: S.world, z: S.zone });
+  const o = onlineOf(uid); toast(`Party invite sent${o ? ` to <b>${esc(safeStr(o.n, 16))}</b>` : ''}.`);
+}
+function acceptParty(pid, fromUid, fromName, w, zone) {
+  if (!online()) return; if (SOC.party) leaveParty(true);
+  SOC.party = joinParty(pid, meRef(), TAB, { members: onMembers, ev: onPartyEv }); SOC.members = [];
+  toast(`You joined <b>${esc(fromName)}</b>'s party.`); joinWorld(w, zone); partyBar(); lobbyPush();
+}
+function leaveParty(quiet) {
+  if (!SOC.party) return; SOC.party.close(); SOC.party = null; SOC.members = []; clearPartyAvatars(); partyBar(); lobbyPush();
+  if (!quiet) toast('You left the party.');
+}
+let lastMembers = [];
+function onMembers(list) {
+  const mine = list.findIndex(m => m.u === AUTH.user.id);
+  if (mine >= PARTY_MAX) { leaveParty(true); toast('That party is already full.'); return; }
+  const before = new Set(lastMembers.map(m => m.u));
+  for (const m of list) if (!before.has(m.u) && m.u !== AUTH.user.id && lastMembers.length) toast(`<b>${esc(safeStr(m.n, 16))}</b> joined the party.`, [], 4000);
+  for (const m of lastMembers) if (!list.some(x => x.u === m.u) && m.u !== AUTH.user.id) { toast(`${esc(safeStr(m.n, 16))} left the party.`, [], 4000); removePartyAvatar(m.u); }
+  lastMembers = list; SOC.members = list.length ? list : SOC.members; partyBar(); lobbyPush();
+  if (!$('#md').hidden && $('#mdBody .fr')) renderFriends();
+}
+// place the party bar and the mini map under the HUD buttons, however many rows they wrap into
+function layoutHud() {
+  if (MODE !== 'world' || $('#whud').hidden) { $('#partyBar').style.top = ''; return; }
+  const small = innerWidth <= 720, hr = $('#whud .hud-r').getBoundingClientRect(), hl = $('#whud .hud-l').getBoundingClientRect();
+  const pb = $('#partyBar'), mini = $('#mini'), tip = $('#miniTip');
+  if (small) { const top = Math.round(hr.bottom + 8); mini.style.top = top + 'px'; tip.style.top = (top + mini.offsetHeight + 4) + 'px'; pb.style.top = top + 'px'; }
+  else { mini.style.top = tip.style.top = ''; pb.style.top = Math.round(hl.bottom + 8) + 'px'; }
+}
+addEventListener('resize', layoutHud);
+function partyBar() {
+  const el = $('#partyBar'); layoutHud(); if (!SOC.party || SOC.members.length < 2) { el.hidden = true; return; }
+  el.hidden = false; el.innerHTML = `<b>Party</b>${SOC.members.map((m, i) => `<span class="pm${m.u === AUTH.user.id ? ' me' : ''}">${i === 0 ? '<i aria-label="leader">★</i>' : ''}${esc(safeStr(m.n, 16))}</span>`).join('')}`;
+}
+// leader starts a mission for everyone
+function partyStart(mid) {
+  const seed = (Math.random() * 1e9) >>> 0; SOC.party.send({ k: 'start', mid, seed, by: AUTH.profile.ign, from: AUTH.user.id });
+  startMission(mid, null, { seed, party: SOC.party.pid });
+}
+function onPartyEv(p) {
+  if (!p || typeof p.k !== 'string') return;
+  if (p.k === 'start') {
+    if (!MISSIONS[p.mid] || !Number.isInteger(p.seed)) return; const by = safeStr(p.by, 16) || 'Your leader', m = MISSIONS[p.mid], d = DIFF[m.diff];
+    const go = () => { if (MODE === 'room' && R) leaveRoomScene(); closeModal(); startMission(p.mid, null, { seed: p.seed, party: SOC.party && SOC.party.pid }); };
+    if (MODE === 'room' && MS && MS.party === (SOC.party && SOC.party.pid) && MS.seed === p.seed) return;
+    if (MODE === 'world' && playing) {
+      freeLock(); let n = 10;
+      modal(`<h3>${esc(by)} is entering a mission</h3><p><span class="dtag" style="--dc:${d.color}">${d.name}</span> <b>${esc(m.name)}</b> · ${roomRange(d)}</p><p>Your party plays the same rooms together: locks, items and moved objects are shared, and everyone gets their own tokens.</p><div class="acts"><button class="ghost" data-close>Not this time</button><button class="pri" id="pJoin">Join now (${n})</button></div>`);
+      const iv = setInterval(() => { if ($('#md').hidden || !$('#pJoin')) return clearInterval(iv); n--; $('#pJoin').textContent = `Join now (${n})`; if (n <= 0) { clearInterval(iv); go(); } }, 1000);
+      $('#pJoin').onclick = () => { clearInterval(iv); go(); };
+    } else toast(`<b>${esc(by)}</b> started <b>${esc(m.name)}</b>`, [['Join', go, 'pri'], ['Skip', () => { }]], 30000);
+    return;
+  }
+  if (!MS || !MS.party || p.s !== MS.seed) return;
+  if (p.k === 'pos') return partyPos(p);
+  if (p.k === 'r' && Number.isInteger(p.r)) { if (p.r > MS.idx || !R) { (MS.queue = MS.queue || []).push(p); return; } if (p.r === MS.idx) applyRemote(p); }
+}
+api.sync = (t, d) => { if (!MS || !MS.party || !SOC.party) return; SOC.party.send({ k: 'r', s: MS.seed, r: MS.idx, t, d, by: AUTH.profile.ign }); };
+function applyRemote(p) {
+  if (!R) return; const by = safeStr(p.by, 16) || 'Your friend', d = p.d || {}, find = id => R.inter.find(x => x.id === id);
+  if (p.t === 'step') { const st = R.steps[d.i]; if (st && !st.done && st.open) st.open(by); }
+  else if (p.t === 'pick') { const it = find(d.id); if (it) removeIt(it); const k = String(d.id || '').slice(5); if (ITEMS[k] && !R.inv.includes(k)) { give(k); say(`${by} found the ${ITEMS[k].n.toLowerCase()}. It's in my bag too.`); } }
+  else if (p.t === 'coin') { const it = find(d.id); if (it) { removeIt(it); MS.coins++; $('#luck').hidden = false; $('#luck').innerHTML = coinSvg() + ' ×' + MS.coins; say(`${by} found a lucky coin! +1 token for each of us.`); } }
+  else if (p.t === 'mv') { const it = find(d.id); if (it && !(R.held && R.held.it === it) && Number.isFinite(d.x) && Number.isFinite(d.z)) { it.obj.position.x = clamp(d.x, -20, 20); it.obj.position.z = clamp(d.z, -20, 20); it.moved = true; if (it.col) refreshCol(it.col); } }
+  else if (p.t === 'pen') { MS.pen += clamp(+d.s || 0, 0, 60); }
+  else if (p.t === 'hint') { MS.hints++; MS.pen += clamp(+d.s || 0, 0, 60); hintLabel(); }
+}
+function flushQueue() { if (!MS || !MS.queue) return; const q = MS.queue; MS.queue = q.filter(p => p.r > MS.idx); for (const p of q) if (p.r === MS.idx) applyRemote(p); }
+// party members inside rooms
+const PAV = new Map(); let posT = 0, lastPos = '';
+function partyPos(p) {
+  if (typeof p.u !== 'string' || p.u === AUTH.user.id) return;
+  let o = PAV.get(p.u); const lk = Array.isArray(p.L) ? p.L.join(',') : '';
+  if (o && o.lk !== lk) { scene.remove(o.av.g); dispose(o.av.g); PAV.delete(p.u); o = null; }
+  if (!o) { o = { av: makeAvatar(cleanLook(p.L)), lk, tgt: new V3(), ry: 0, n: '', r: -1, t: 0 }; o.av.g.scale.setScalar(.92); scene.add(o.av.g); PAV.set(p.u, o); }
+  o.tgt.set(clamp(+p.x || 0, -12, 12), 0, clamp(+p.z || 0, -12, 12)); o.ry = +p.y || 0; o.n = safeStr(p.n, 16); o.r = p.r; o.t = performance.now();
+}
+function updatePartyRoom(dt) {
+  if (!SOC.party || !MS || !MS.party) return;
+  // send where I am: up to 5 times a second while moving, every 2 s when standing still (keeps well inside Supabase's message limits)
+  const now = performance.now(), since = (now - posT) / 1000; const x = Math.round(PL.pos.x * 100) / 100, z = Math.round(PL.pos.z * 100) / 100, y = Math.round(PL.yaw * 20) / 20, sig = x + ',' + z + ',' + y + ',' + MS.idx;
+  if (since > 2 || (since > .2 && sig !== lastPos)) { posT = now; lastPos = sig; SOC.party.send({ k: 'pos', s: MS.seed, r: MS.idx, u: AUTH.user.id, n: AUTH.profile.ign, x, z, y, L: packLook(myLook()) }); }
+  for (const [u, o] of PAV) {
+    const show = MODE === 'room' && o.r === MS.idx && performance.now() - o.t < 6000 && Math.hypot(o.tgt.x - PL.pos.x, o.tgt.z - PL.pos.z) > .6; o.av.g.visible = show; if (!show) continue; // hidden when standing inside the camera
+    const g = o.av.g, dd = g.position.distanceTo(o.tgt); if (dd > 3) g.position.copy(o.tgt); else g.position.lerp(o.tgt, Math.min(1, dt * 10));
+    const tr = o.ry + PI; let dr = ((tr - g.rotation.y + PI * 3) % (PI * 2)) - PI; g.rotation.y += dr * Math.min(1, dt * 10); o.av.anim(dd > .03 ? 3 : 0, dt);
+  }
+}
+function removePartyAvatar(u) { const o = PAV.get(u); if (o) { scene.remove(o.av.g); dispose(o.av.g); PAV.delete(u); } }
+function clearPartyAvatars() { for (const u of [...PAV.keys()]) removePartyAvatar(u); }
+
+/* ================= big map ================= */
+function openMap() {
+  if (!WORLD.Z) return; freeLock(); $('#bigmap').hidden = false; drawBig();
+}
+function closeMap() { $('#bigmap').hidden = true; cvEl.focus({ preventScroll: true }); updLockMsg(); }
+$('#mini').onclick = openMap; $('#mini').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openMap(); } }; $('#mapX').onclick = closeMap;
+$('#bigmap').addEventListener('click', e => { if (e.target === $('#bigmap')) closeMap(); });
+addEventListener('resize', () => { if (!$('#bigmap').hidden) drawBig(); });
+function drawBig() {
+  const Z = WORLD.Z, cv = $('#bigCv'), r = cv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio);
+  cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const W2 = r.width, H2 = r.height, b = Z.bounds, sc = Math.min(W2 / (b[1] - b[0]), H2 / (b[3] - b[2])) * .94;
+  const ox = W2 / 2 - (b[0] + b[1]) / 2 * sc, oz = H2 / 2 - (b[2] + b[3]) / 2 * sc, tr = (x, z) => [ox + x * sc, oz + z * sc];
+  g.fillStyle = '#0f221d'; g.fillRect(0, 0, W2, H2);
+  g.fillStyle = '#1d3a33'; const [bx, by] = tr(b[0], b[2]); g.fillRect(bx, by, (b[1] - b[0]) * sc, (b[3] - b[2]) * sc);
+  g.fillStyle = '#ffffff2e'; for (const q of Z.boxes) { const [x0, y0] = tr(q.x0, q.z0); g.fillRect(x0, y0, (q.x1 - q.x0) * sc, (q.z1 - q.z0) * sc); }
+  for (const c of Z.circs) { if (c.r < 1.5) continue; const [x, y] = tr(c.x, c.z); g.beginPath(); g.arc(x, y, c.r * sc, 0, 7); g.fill(); }
+  g.fillStyle = '#c9d6d0'; for (const n of Z.npcs) { const [x, y] = tr(n.av.g.position.x, n.av.g.position.z); g.beginPath(); g.arc(x, y, 2.5, 0, 7); g.fill(); }
+  g.font = '800 12px Nunito,sans-serif'; g.textAlign = 'center';
+  for (const p of PEERS.values()) if (p.av && p.av.g.visible) { const [x, y] = tr(p.av.g.position.x, p.av.g.position.z); const pt = inMyParty(p.u); g.fillStyle = pt ? '#ffb03a' : '#3fd17a'; g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillText(p.name, x, y - 9); }
+  for (const m of Z.missions) { const [x, y] = tr(m.x, m.z), mm = MISSIONS[m.id], d = DIFF[mm.diff]; g.fillStyle = d.color; g.beginPath(); g.arc(x, y, 8, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(); g.fillStyle = '#fff'; g.fillText(`${mm.name} (${d.name})${S.ms[m.id] ? ' ✓' : ''}`, x, y + 22); }
+  const [px, py] = tr(WP.pos.x, WP.pos.z); g.save(); g.translate(px, py); g.rotate(-WP.yaw); g.fillStyle = '#ffd76a'; g.beginPath(); g.moveTo(0, -11); g.lineTo(8, 9); g.lineTo(0, 4); g.lineTo(-8, 9); g.closePath(); g.fill(); g.restore();
+  $('#mapT').textContent = ZONES[S.zone].name;
 }
 
 /* ================= notebook ================= */
@@ -999,6 +1243,7 @@ document.addEventListener('pointerdown', () => audioInit(), { capture: true });
 
 /* ================= main loop ================= */
 let last = performance.now();
+let lobbyT = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(.05, (now - last) / 1000); last = now; const t = now / 1000;
@@ -1006,6 +1251,7 @@ function frame(now) {
   else if (MODE === 'room') updateRoom(dt, t);
   updateLabels(t);
   if (MODE === 'world' && playing) mpPush(false);
+  lobbyT += dt; if (lobbyT > 1) { lobbyT = 0; lobbyPush(); layoutHud(); }
   if (MODE !== 'none') render();
 }
 
@@ -1025,4 +1271,4 @@ async function boot() {
 boot();
 
 // test hooks (harmless in play)
-window.__lockedIn = { enterZone, openMission, startMission, act, drop, equip, hint, worldAct, get R() { return R; }, get MS() { return MS; }, get Z() { return WORLD.Z; }, get MODE() { return MODE; }, PL, WP, S: () => S, tryInteract: id => { const it = R && R.inter.find(x => x.id === id); if (it) tryInteract(it); return !!it; }, play: () => $('#playB').click(), backToWorld };
+window.__lockedIn = { enterZone, openMission, startMission, act, drop, equip, hint, worldAct, get R() { return R; }, get MS() { return MS; }, get Z() { return WORLD.Z; }, get MODE() { return MODE; }, PL, WP, S: () => S, tryInteract: id => { const it = R && R.inter.find(x => x.id === id); if (it) tryInteract(it); return !!it; }, play: () => $('#playB').click(), backToWorld, SOC, PAV, openMap };

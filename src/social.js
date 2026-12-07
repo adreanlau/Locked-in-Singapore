@@ -1,0 +1,76 @@
+// Friends, the lobby (who is online in any world), direct messages (invites, nudges) and parties.
+// Friend requests live in the `friendships` table so they survive going offline; everything else is
+// Supabase Realtime: presence for "who is here" and broadcast for messages. Nothing else is stored.
+import { sb } from './supa.js';
+
+const okId = v => typeof v === 'string' && v.length <= 64;
+const small = v => { try { return JSON.stringify(v).length <= 2048; } catch (e) { return false; } };
+
+// A presence + broadcast channel. onSync gets [{key, meta}], onMsg gets (event, payload).
+function chan(name, key, onSync, onMsg, events) {
+  let up = false, state = null, closed = false;
+  const ch = sb.channel(name, { config: { presence: { key }, broadcast: { self: false, ack: false } } });
+  const list = () => { const ps = ch.presenceState(), out = []; for (const k of Object.keys(ps)) { if (!okId(k)) continue; const m = ps[k] && ps[k][ps[k].length - 1]; if (m && typeof m === 'object') out.push({ key: k, meta: m }); } return out; };
+  ch.on('presence', { event: 'sync' }, () => onSync(list()));
+  for (const ev of events) ch.on('broadcast', { event: ev }, ({ payload }) => { if (payload && typeof payload === 'object' && small(payload)) onMsg(ev, payload); });
+  ch.subscribe(st => { if (closed) return; if (st === 'SUBSCRIBED') { up = true; if (state) ch.track(state).catch(() => { }); onSync(list()); } else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT' || st === 'CLOSED') up = false; });
+  return {
+    track(s) { state = s; if (up) ch.track(s).catch(() => { }); },
+    send(ev, payload) { if (!up) return false; ch.send({ type: 'broadcast', event: ev, payload }).catch(() => { }); return true; },
+    list, up: () => up,
+    close() { closed = true; try { ch.untrack(); } catch (e) { } sb.removeChannel(ch); },
+  };
+}
+
+// ---------- lobby: everyone signed in, any world ----------
+export function joinLobby(me, tab, on) {
+  const c = chan('lockedin-lobby-v1', me.id.slice(0, 36) + '~' + tab, list => on.change(list.map(x => x.meta).filter(m => okId(m.u))), (ev, p) => { if (ev === 'dm' && p.to === me.id && okId(p.from) && p.from !== me.id) on.dm(p); }, ['dm']);
+  return {
+    track: s => c.track(Object.assign({ u: me.id }, s)),
+    dm: (to, msg) => c.send('dm', Object.assign({}, msg, { to, from: me.id })),
+    list: () => c.list().map(x => x.meta),
+    up: c.up, close: c.close,
+  };
+}
+
+// ---------- party: up to 4 players who enter missions together ----------
+export const PARTY_MAX = 4;
+export function joinParty(pid, me, tab, on) {
+  const joined = Date.now();
+  const c = chan('lockedin-party-' + pid, me.id.slice(0, 36) + '~' + tab, list => {
+    const byU = new Map(); for (const { meta } of list) if (okId(meta.u) && !byU.has(meta.u)) byU.set(meta.u, meta); // one entry per player
+    on.members([...byU.values()].sort((a, b) => (a.j || 0) - (b.j || 0)));
+  }, (ev, p) => on.ev(p), ['ev']);
+  c.track({ u: me.id, n: me.ign, j: joined });
+  return { pid, send: p => c.send('ev', p), track: extra => c.track(Object.assign({ u: me.id, n: me.ign, j: joined }, extra)), up: c.up, close: c.close };
+}
+export const newPartyId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+
+// ---------- friends (database) ----------
+const r = async p => { try { const x = await p; return x.error ? { error: x.error.message || 'Something went wrong.' } : { data: x.data }; } catch (e) { return { error: "Can't reach the game server." }; } };
+export async function loadFriends(myId) {
+  const f = await r(sb.from('friendships').select('id,requester,addressee,status'));
+  if (f.error) return f;
+  const rows = (f.data || []).filter(x => x.requester === myId || x.addressee === myId);
+  const ids = [...new Set(rows.map(x => x.requester === myId ? x.addressee : x.requester))];
+  let names = {};
+  if (ids.length) { const p = await r(sb.from('profiles').select('id,ign,look').in('id', ids)); if (p.error) return p; for (const x of p.data || []) names[x.id] = x; }
+  return {
+    data: rows.map(x => {
+      const other = x.requester === myId ? x.addressee : x.requester, pr = names[other] || {};
+      return { id: x.id, uid: other, ign: pr.ign || 'Player', look: pr.look, status: x.status, incoming: x.addressee === myId };
+    })
+  };
+}
+export async function findPlayer(ign) {
+  const like = ign.replace(/[\\%_]/g, m => '\\' + m);
+  const p = await r(sb.from('profiles').select('id,ign').ilike('ign', like).limit(1));
+  if (p.error) return p; return { data: (p.data || [])[0] || null };
+}
+export async function sendRequest(myId, toId) {
+  const x = await r(sb.from('friendships').insert({ requester: myId, addressee: toId }));
+  if (x.error && /duplicate|unique|23505/i.test(x.error)) return { error: "You're already friends, or a request is waiting." };
+  return x;
+}
+export const acceptRequest = id => r(sb.from('friendships').update({ status: 'accepted' }).eq('id', id));
+export const removeFriendship = id => r(sb.from('friendships').delete().eq('id', id));
