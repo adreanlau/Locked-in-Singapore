@@ -6,5 +6,5 @@
 // The game stays in guest (solo) mode until both are filled in.
 window.LOCKEDIN_CONFIG = {
   supabaseUrl: 'https://zjiqqipdbbgsyyctvhmu.supabase.co',
-  supabaseKey: ''
+  supabaseKey: 'sb_publishable_0V276ukL02ivGO0iskG2Gw_9z11Qn-4'
 };
