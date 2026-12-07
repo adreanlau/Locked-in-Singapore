@@ -348,7 +348,7 @@ export function cuteSign(text, bg = '#ff8fb8', fg = '#ffffff', w = 512, h = 128,
   const path = (x0, y0, x1, y1, rr) => { g.beginPath(); g.moveTo(x0 + rr, y0); g.arcTo(x1, y0, x1, y1, rr); g.arcTo(x1, y1, x0, y1, rr); g.arcTo(x0, y1, x0, y0, rr); g.arcTo(x0, y0, x1, y0, rr); g.closePath(); };
   g.fillStyle = '#ffffff'; path(0, 0, w, h, r); g.fill(); g.fillStyle = bg; path(p * 2, p * 2, w - p * 2, h - p * 2, r - p * 2); g.fill();
   g.fillStyle = 'rgba(255,255,255,.25)'; path(p * 3, p * 3, w - p * 3, h * .45, r * .6); g.fill();
-  g.fillStyle = fg; g.font = `800 ${size}px Nunito`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, h / 2 + size * .04, w - h * .8);
+  g.fillStyle = fg; g.font = `700 ${size}px Fredoka, Nunito`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, h / 2 + size * .04, w - h * .8);
   // tiny paw prints at both ends
   for (const x of [h * .42, w - h * .42]) { g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.ellipse(x, h * .56, h * .09, h * .075, 0, 0, 7); g.fill(); for (const [dx, dy] of [[-.09, -.08], [-.03, -.13], [.03, -.13], [.09, -.08]]) { g.beginPath(); g.arc(x + dx * h, h * .56 + dy * h, h * .032, 0, 7); g.fill(); } }
   return c;

@@ -1,6 +1,6 @@
 // Procedural escape rooms. A mission is a chain of rooms; every room is a chain of locked steps whose
 // codes are rolled from the run's seed, so a replay never has the same answers.
-import { THREE, CTX, api, PI, V3, TX, rep, M, BRASS, IRON, mesh, box, cyl, sph, grp, plane, fx, glowSprite, ease, mkRng } from './core.js';
+import { THREE, CTX, api, PI, V3, TX, rep, M, BRASS, IRON, mesh, box, cyl, sph, grp, plane, fx, glowSprite, ease, mkRng, goldFish } from './core.js';
 import * as P from './tex.js';
 import { sfx } from './audio.js';
 
@@ -209,8 +209,8 @@ function hider(kind) {
   return ret;
 }
 function coin(x, z, y = .003) {
-  const c = cyl(.035, .035, .006, M('#e9aa1f', { metalness: .95, roughness: .25, emissive: '#5a3a00', emissiveIntensity: .3 }), x, y, z, null, 24); c.castShadow = false;
-  inter(c, 'coin' + R.inter.length, 'Shiny coin', { on: it => { removeIt(it); R.coins++; sfx.coin(); api.coinFound(); api.sync('coin', { id: it.id }); } });
+  const c = goldFish(.05).g; c.position.set(x, y + .031, z); c.rotation.set(PI / 2, 0, RND() * 6); c.traverse(o => { o.castShadow = false; });
+  inter(c, 'coin' + R.inter.length, 'Golden fish', { on: it => { removeIt(it); R.coins++; sfx.coin(); api.coinFound(); api.sync('coin', { id: it.id }); } });
 }
 const PROPS = {
   workbench: s => { const g = s.g; const m = wd('#7a5532'); box(1.6, .06, .6, m, 0, .86, .32, g); box(1.5, .7, .04, m, 0, .1, .1, g); for (const x of [-.72, .72]) box(.06, .86, .06, m, x, 0, .55, g); cyl(.08, .1, .2, M('#3f7a52', { metalness: .4 }), -.4, .92, .35, g); box(.3, .08, .12, M('#c8322b', { metalness: .3 }), .3, .92, .3, g); solid(g, .02); R.tops.push({ x: s.x + Math.sin(s.ry) * .32, z: s.z + Math.cos(s.ry) * .32, y: .89, w: .8, d: .4, ry: s.ry, desc: 'the workbench' }); return 'lo'; },
@@ -488,7 +488,7 @@ export function buildMissionRoom(mid, idx, seed) {
   }
   // decoy note on harder levels
   if (diff >= 2) { const fake = String(1000 + ri(9000)).slice(0, results[results.length - 1].kind === 'd' ? results[results.length - 1].ans.length || 4 : 4); const n = new THREE.Group(); const m = noteMesh(`door = ${fake}??\nNOPE.`); n.add(m); const t = topSpot(); if (t) { n.position.set(t.x, t.y, t.z); R.group.add(n); inter(n, 'decoy', 'Crumpled note', { on: () => api.inspect('Crumpled note', `<p><s>door = ${fake}</s></p><p>NOPE. didn't work.</p>`) }); } }
-  // lucky coin
+  // lucky fish
   if (RND() < (diff >= 3 ? .55 : .4)) { const hd = hider(pick(['rug', 'boxes', 'crate'])); if (hd) { coin(hd.x + (RND() - .5) * .2, hd.z + (RND() - .5) * .2); hd.build(); } }
   // decor
   const props = shuffle([...th.props]);

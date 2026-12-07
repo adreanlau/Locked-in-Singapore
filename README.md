@@ -1,7 +1,7 @@
 # Locked In: Singapore
 
 An open-world escape room game. Walk around Gardens by the Bay, Punggol, Ang Mo Kio Hub,
-East Coast Park and Changi Airport, find the glowing token doors, and escape chains of rooms.
+East Coast Park and Changi Airport, find the doors marked by floating golden fish, and escape chains of rooms.
 Create an account, design your character, and play together with friends online (Supabase).
 
 ## Play
@@ -23,7 +23,7 @@ Enter to chat, Esc to free the mouse. Phones get a joystick and buttons.
   invite to **Join** or **Decline**. Joining moves them into your world and zone.
 - **Play together:** the party leader (★) opens a mission and taps **Enter with party**. Everyone gets the
   same rooms and codes. Opened locks, picked-up items, lucky coins and moved objects are shared, and you
-  see each other in the room. Each player earns their own tokens.
+  see each other in the room. Each player earns their own golden fish.
 
 ## Missions
 
@@ -39,9 +39,10 @@ Codes change on every run.
 
 ## Accounts and multiplayer setup (Supabase)
 
-Players create an account (email + password), then make a character: an **in-game name** (IGN, unique,
-3–16 letters/numbers/_) and a look (skin, hair style and colour, eyes, eye colour, nose, mouth, ears,
-top, bottoms and shoes). Tokens and mission progress are saved to the account, so they follow you to
+Players create an account (email + password), then make a plush kitty character: an **in-game name** (IGN, unique,
+3–16 letters/numbers/_) and a look (fur colour and pattern, fruit hood, eyes, eye colour, nose, mouth,
+ears, collar, tail, blush and paw beans). Accounts made before the kitty update are asked once to
+restyle their kitty; their name and progress are kept. Golden fish and mission progress are saved to the account, so they follow you to
 any device. Passwords must be 8+ characters with a letter, a number and a special character.
 Guests can still play solo without an account.
 

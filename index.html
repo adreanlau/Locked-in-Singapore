@@ -3,18 +3,18 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Locked In: Singapore</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Nunito:wght@400;600;800&family=Special+Elite&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;800&family=Special+Elite&display=swap" rel="stylesheet">
 <style>
 /* VOICE: playful, a bit spooky, first person, with a little Singapore flavour from the locals.
-   IDEA: an open-world Singapore you walk around in third person; glowing tokens mark escape missions of 1 to 10 rooms.
+   IDEA: an open-world Singapore you walk around in third person; glowing golden fish mark escape missions of 1 to 10 rooms.
    PICTURE: the live 3D city behind everything; the start card floats over the night Supertrees.
-   COLOUR and TYPE: bottle-green glass HUD, vermilion accent, gold tokens, difficulty colours (green, amber, orange, violet); Special Elite titles, Nunito UI, Caveat handwriting.
+   COLOUR and TYPE: pastel strawberry-milk glass HUD, pink accent, golden fish, difficulty colours (green, amber, orange, violet); Special Elite titles, Nunito UI, Caveat handwriting.
    LAYOUT: full-screen canvas, glass HUD at the edges, cards in the middle for missions, travel and profile. */
 :root{color-scheme:light dark;--bg:light-dark(#e3ebe5,#0b1c18);--panel:light-dark(#ffffff,#12302a);--ink:light-dark(#10241f,#e8f0eb);--mute:light-dark(#4b635c,#a3bab2);--line:light-dark(#c6d6cd,#24463d);--acc:#d93d22;--gold:#e9aa1f}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
-h1,h2,h3{font-family:"Special Elite",Georgia,serif;font-weight:400;line-height:1.1;margin:0;text-wrap:balance}
+h1,h2,h3{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:1.1;margin:0;text-wrap:balance}
 button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 [hidden]{display:none!important}
@@ -23,7 +23,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 .ghost{background:transparent;border:2px solid var(--line);border-radius:10px;padding:8px 14px;min-height:44px;font-weight:700}
 .ghost:hover{border-color:var(--mute)}
 .top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px max(4vw,16px);border-bottom:1px solid var(--line)}
-.brand{font-family:"Special Elite",serif;font-size:24px;display:flex;align-items:center;gap:8px;margin-right:auto}
+.brand{font-family:Fredoka,serif;font-size:24px;display:flex;align-items:center;gap:8px;margin-right:auto}
 .brand svg{width:28px;height:28px}
 .chip{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px 12px;min-height:44px;white-space:nowrap;font-weight:800}
 .chip label{font-size:14px;color:var(--mute);font-weight:600}
@@ -75,7 +75,7 @@ kbd{font:700 13px Nunito,sans-serif;background:var(--panel);border:1px solid var
 .hb[aria-pressed=true]{color:#ffd76a}
 .title{padding:6px 14px;display:flex;gap:12px;align-items:center;margin-right:auto;min-height:44px}
 .title h2{font-size:clamp(17px,2.4vw,24px)}
-.title .t{font:700 16px "Special Elite",monospace;color:#ffd76a;font-variant-numeric:tabular-nums}
+.title .t{font:700 16px Fredoka,monospace;color:#ffd76a;font-variant-numeric:tabular-nums}
 .title .c{display:flex;align-items:center;gap:4px;font-size:13px;color:#ffd76a;white-space:nowrap}
 #thought{position:absolute;left:50%;transform:translateX(-50%);top:calc(max(10px,env(safe-area-inset-top)) + 60px);width:min(680px,calc(100% - 20px));display:flex;gap:12px;align-items:flex-start;padding:10px 14px;transition:opacity .6s;pointer-events:none}
 #thought.dim{opacity:.55}
@@ -120,7 +120,7 @@ kbd{font:700 13px Nunito,sans-serif;background:var(--panel);border:1px solid var
 .wh.cur{border-color:var(--gold)}
 .wh button{width:52px;height:44px;border:0;background:transparent;color:#bbb;font-size:18px;border-radius:8px}
 .wh button:hover{background:#2c2c2c;color:#fff}
-.wh output{font:700 34px "Special Elite",monospace;color:#f3e7c4;width:52px;text-align:center;background:linear-gradient(#0000,#fff1 50%,#0000);border-radius:6px;cursor:pointer;padding:4px 0}
+.wh output{font:700 34px Fredoka,monospace;color:#f3e7c4;width:52px;text-align:center;background:linear-gradient(#0000,#fff1 50%,#0000);border-radius:6px;cursor:pointer;padding:4px 0}
 .msg{text-align:center;min-height:1.5em;margin:0;font:600 22px Caveat,cursive;color:var(--acc)}
 .shake{animation:shake .4s}
 @keyframes shake{25%{transform:translateX(-8px)}50%{transform:translateX(7px)}75%{transform:translateX(-4px)}}
@@ -129,19 +129,19 @@ kbd{font:700 13px Nunito,sans-serif;background:var(--panel);border:1px solid var
 .el{border:2px solid #2b2a26;border-radius:6px;padding:4px;text-align:center;background:#fff}
 .el small{display:block;text-align:left;font-size:13px;font-weight:800}
 .el b{font-size:24px;line-height:1}.el span{display:block;font-size:13px}
-.mo{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:4px 12px;font:20px "Special Elite",monospace}
+.mo{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:4px 12px;font:20px Fredoka,monospace}
 .mo span{white-space:nowrap}
 .lampv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center;margin-bottom:12px}
 .bulb{width:86px;height:86px;border-radius:50%;background:#3a3222;border:4px solid #2b2b2b}
 .bulb.on{background:#fff3c4;box-shadow:0 0 40px 14px #ffcf5a}
-.tape{font:700 30px/1.3 "Special Elite",monospace;background:#10241f;color:#ffe9a8;border-radius:10px;padding:12px 14px;min-height:64px;word-spacing:4px;overflow-wrap:anywhere}
+.tape{font:700 30px/1.3 Fredoka,monospace;background:#10241f;color:#ffe9a8;border-radius:10px;padding:12px 14px;min-height:64px;word-spacing:4px;overflow-wrap:anywhere}
 .lampv p{margin:0;color:var(--mute);font-size:15px}
 .win{text-align:center}
-.win .coin{width:110px;height:110px;margin:4px auto 10px;display:block;animation:spin 1.2s ease-out}
+.win .coin{width:92px;height:92px;margin:0 auto 8px;display:block;animation:spin 1.2s ease-out}
 @keyframes spin{from{transform:perspective(400px) rotateY(540deg) scale(.4);opacity:0}}
 .win h3{padding:0;font-size:34px}
 .stats{display:flex;justify-content:center;gap:24px;margin:12px 0}
-.stats div{display:grid}.stats b{font:700 26px "Special Elite",monospace}.stats span{font-size:14px;color:var(--mute)}
+.stats div{display:grid}.stats b{font:700 26px Fredoka,monospace}.stats span{font-size:14px;color:var(--mute)}
 .earn{list-style:none;padding:0;margin:10px auto;max-width:320px;text-align:left}
 .earn li{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px dashed var(--line)}
 .earn li b{white-space:nowrap}.earn .tot{border:0;font-size:20px}
@@ -238,7 +238,7 @@ kbd{font:700 13px Nunito,sans-serif;background:var(--panel);border:1px solid var
 .mcard h3{font-size:28px;padding-right:44px}
 .mfacts{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin:12px 0}
 .mfacts div{background:light-dark(#f1f5f2,#0e2622);border-radius:10px;padding:8px 10px}
-.mfacts b{display:block;font-size:20px;font-family:"Special Elite",monospace}
+.mfacts b{display:block;font-size:20px;font-family:Fredoka,monospace}
 .mfacts span{font-size:13px;color:var(--mute)}
 .rew{list-style:none;margin:8px 0 0;padding:0}
 .rew li{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px dashed var(--line)}
@@ -306,7 +306,7 @@ kbd{font:700 13px Nunito,sans-serif;background:var(--panel);border:1px solid var
 
 /* friends, party, toasts, big map */
 #friB{position:relative}
-.badge{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;border-radius:10px;background:#e0483e;color:#fff;font:800 12px/20px Nunito,sans-serif;text-align:center;padding:0 5px;box-shadow:0 0 0 2px #0b1714}
+#friN{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;border-radius:10px;background:#e0483e;color:#fff;font:800 12px/20px Nunito,sans-serif;text-align:center;padding:0 5px;box-shadow:0 0 0 2px #0b1714}
 #partyBar{position:absolute;left:max(10px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 118px);display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 10px;font-size:13px;font-weight:800;max-width:min(420px,calc(100vw - 20px));pointer-events:none}
 #rhud:not([hidden]) ~ #partyBar{top:calc(max(10px,env(safe-area-inset-top)) + 66px)!important;left:auto;right:max(10px,env(safe-area-inset-right));flex-direction:column;align-items:stretch;max-width:180px}
 #partyBar>b{color:#ffd76a;text-transform:uppercase;letter-spacing:.06em;font-size:11px}
@@ -334,6 +334,115 @@ html,body{overscroll-behavior:none}
 body.playing{overflow:hidden}
 #chatIn,#invL{font-size:16px!important}
 @media(max-width:720px){#mini{width:132px!important;height:132px!important}#miniTip{top:calc(max(10px,env(safe-area-inset-top)) + 244px);width:132px}#partyBar{top:calc(max(10px,env(safe-area-inset-top)) + 100px);max-width:calc(100vw - 160px)}#rhud:not([hidden]) ~ #partyBar{top:38%!important;right:auto;left:max(10px,env(safe-area-inset-left));max-width:140px}.tk small{display:none}#bigCv{height:62vh}.toast{font-size:14px}}
+
+/* ===== CUTE THEME: strawberry milk, plush kitties, golden fish ===== */
+:root,:root[data-theme]{color-scheme:light;--bg:#fff5f9;--panel:#fff;--ink:#5b3550;--mute:#9b6f8c;--line:#f6d2e2;--acc:#ff5c96;--gold:#ffc23a;--pink:#ff8fbc;--pinkd:#e0457f;--soft:#fff0f6}
+body{background:var(--bg)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline-color:#ff8fbc}
+.pri{background:linear-gradient(#ff9cc4,#ff5c96);color:#fff;border-radius:999px;box-shadow:0 4px 0 var(--pinkd),0 10px 18px -10px #c0306a;text-shadow:0 1px 0 #d9407a88;transition:transform .08s,box-shadow .08s}
+.pri:active{transform:translateY(3px);box-shadow:0 1px 0 var(--pinkd)}
+.pri:disabled{filter:grayscale(.5) opacity(.7)}
+.ghost,.ghost.light{background:#fff;color:#b0457a;border:2px solid #f6c3d8;border-radius:999px;box-shadow:0 3px 0 #f6c3d8}
+.ghost:hover,.ghost.light:hover{border-color:var(--pink);background:#fff7fb}
+.ghost:active{transform:translateY(2px);box-shadow:0 1px 0 #f6c3d8}
+.linkb{color:var(--acc)}
+.glass{background:#fff8fbe8;color:var(--ink);border:2px solid #ffd6e6;border-radius:18px;box-shadow:0 4px 0 #f6c9dbcc,0 12px 26px -16px #a0406a88}
+.hb:hover{background:#ffeaf3}
+.hb[aria-pressed=true]{color:var(--acc)}
+.zone p,.tk small,#thought b,#prompt small,.tbar,.wnote,.ccp label,.og h3,.who label,.or,.hello small,.rankp small,#fade p,#load p,.hs i{color:var(--mute)}
+.title .t{color:var(--acc)}.title .c{color:#d98a0b}.title .t.low{color:#e0303a}
+#tip em,#partyBar>b{color:var(--acc)}
+.pm{background:#ffe3ee}.pm.me{background:#fff0b8}.pm i{color:#d98a0b}
+.online{border:2px solid #ffd6e6}
+#mini{border:4px solid #fff;background:#fff4f8;box-shadow:0 4px 0 #f6c9db,0 12px 24px -12px #a0406a88}
+#miniTip{color:#fff;text-shadow:0 1px 3px #b0457a}
+#prompt{border:2px solid #ffd6e6}
+#prompt kbd,kbd{background:#fff;color:var(--acc);border:2px solid #ffc2d8;border-bottom-width:4px}
+#prompt kbd{background:var(--pink);color:#fff;border-color:var(--pinkd)}
+#chatLog{text-shadow:0 1px 2px #8a3a6a,0 0 6px #8a3a6a88}#chatLog b{color:#fff0a0}#chatLog .sys{color:#ffe0ef}
+#chatIn{background:#fff8fbe8;color:var(--ink);border:2px solid #ffd6e6;border-radius:999px;padding-left:16px}#chatIn::placeholder{color:#c79ab6}
+#actB{background:#fff;color:var(--acc);border:4px solid var(--pink);box-shadow:0 4px 0 #f6c3d8}
+#jumpB{background:#fff;color:#b0457a;border:3px solid #ffd6e6;box-shadow:0 3px 0 #f6c3d8}
+#joy{background:#ffffff55;border:3px solid #ffffffaa}#joy i{background:#ff9cc4cc;border:3px solid #fff}
+.hs{background:#fff;border:2px solid #ffd6e6;border-radius:14px}
+.hs.on{border-color:var(--pink);background:#ffeaf3;box-shadow:0 0 0 3px #ff8fbc44}
+#hold button,.seg button[aria-pressed=true]{background:var(--pink);color:#fff}
+.seg button{border:2px solid #ffd6e6;color:#b0457a;border-radius:999px}
+#setp input[type=range]{accent-color:var(--acc)}
+#help{background:#6b2a5244;backdrop-filter:blur(3px)}
+#flash{background:radial-gradient(circle,#fff8fb,#ffc2d800 70%)}
+/* cards and pop-ups */
+.md,.nb{background:#6b2a5255;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+.card{border-radius:26px;border:3px solid #ffe0ec;box-shadow:0 8px 0 #f7c9db,0 30px 60px -20px #8a3a6a66;background:#fff;border-top:6px solid #ffc2d8}
+.card h3{color:var(--acc)}
+.x{color:#b0457a;background:#fff0f6;border-radius:50%;width:40px;height:40px;font-size:24px}
+.x:hover{background:#ffe0ec}
+.mfacts div{background:var(--soft);border:2px solid #ffe3ee}
+.rew li b{color:#d98a0b}
+.warn{background:#fff3e0;border:2px dashed #ffc98a}
+.rankp,.newrank{background:linear-gradient(135deg,#fff,#fff0f7);color:var(--ink);border:2px solid #ffd6e6;box-shadow:0 4px 0 #f6c9db}
+.rankp p{color:#7a4a68}
+.bar{background:#ffe3ee}.bar i{background:linear-gradient(90deg,#ffc23a,#ffe27a)}
+.bd{border:2px solid #ffe3ee;border-radius:18px}
+.wh,.cdial{background:var(--soft);border:3px solid #ffd6e6;border-radius:18px}
+.wh.cur,.cdial.cur{border-color:var(--pink)}
+.wh button,.cdial button{color:#c08aa8}.wh button:hover,.cdial button:hover{background:#ffe3ee;color:var(--acc)}
+.wh output{color:var(--ink);background:#fff}
+.cdial span{color:var(--mute)}
+.tape{background:var(--soft);color:var(--ink);border:2px solid #ffd6e6}
+.msg{color:var(--acc)}
+.win h3{color:var(--acc)}
+.earn li,.rew li,.mlog div{border-bottom-color:#ffd6e6}
+.tokchip{background:#fff8fb;color:var(--ink);box-shadow:0 0 0 3px var(--dc,#ffc23a),0 8px 18px -8px #8a3a6a88}
+.tokchip .coin{width:26px;height:26px}
+.coin{width:28px;height:28px}
+.map{background:#dff3ff}.pin b{background:var(--acc)}.pin i{background:var(--pink)}
+.plist button{border:2px solid #ffd6e6;border-radius:16px;background:#fff}
+#bigCv{background:#fdeef5}
+/* start screen */
+#start{background:linear-gradient(90deg,#fff3f9f0 0,#ffe8f3c8 46%,#ffe8f300 80%)}
+.sc{color:var(--ink)}
+.sc h1{color:var(--acc);text-shadow:0 3px 0 #fff,0 6px 0 #ffd6e6}
+.sc h1 span{color:#9a6cff}
+.sc>p{color:#7a4a68}
+.who input,.ccp input,.addf input{background:#fff;color:var(--ink);border:2px solid #f6d2e2;border-radius:14px}
+.who input:focus,.ccp input:focus,.addf input:focus{border-color:var(--pink)}
+.tabs{background:#ffe3ee;border-radius:999px}
+.tabs button{color:#b0457a;border-radius:999px}
+.tabs button[aria-selected=true]{background:#fff;color:var(--acc);box-shadow:0 2px 0 #f6c3d8}
+.pwl li{color:#e0507a}.pwl li.ok{color:#2f9e6a}
+.amsg{color:#e0507a}.amsg.good{color:#2f9e6a}
+.or::before,.or::after{background:#f6d2e2}
+.hello h2{color:var(--ink)}
+/* character creator */
+#cc{background:#fff6fa radial-gradient(#ffdbe9 2.2px,transparent 2.6px) 0 0/26px 26px;color:var(--ink)}
+.ccp h2{color:var(--acc)}
+.ccnote{margin:0;background:#fff;border:2px dashed #ffb3cf;border-radius:16px;padding:10px 14px;font-weight:700;color:#7a4a68}
+.chips button{background:#fff;color:#7a4a68;border:2px solid #f6d2e2}
+.chips button[aria-pressed=true]{background:var(--pink);color:#fff;border-color:var(--acc);box-shadow:0 3px 0 var(--pinkd)}
+.sw button{box-shadow:inset 0 0 0 2px #0002,0 2px 0 #f6c3d8}
+.sw button[aria-pressed=true]{border-color:var(--acc);transform:scale(1.08)}
+.ccz [aria-pressed=true]{background:var(--pink);color:#fff;border-color:var(--acc)}
+.ccact{background:linear-gradient(#fff6fa00,#fff6fa 30%)}
+#ccCv{box-shadow:0 6px 0 #f6c9db;border:4px solid #fff}
+/* toasts, friends, party */
+.toast{background:#fffafc;color:var(--ink);border:2px solid #ffc2d8;border-radius:18px;box-shadow:0 4px 0 #f6c9db,0 14px 30px -12px #8a3a6a88}
+.toast b{color:var(--acc)}.toast .ghost{color:#b0457a;border-color:#f6c3d8}
+.frow{border-bottom:2px dotted #ffd6e6}
+#friN{background:var(--acc);box-shadow:0 0 0 2px #fff}
+.frow small.crown{color:#d98a0b}
+/* notebook */
+#nbBtn{background:#ff9cc4;color:#fff;box-shadow:-6px 0 0 #e0709c inset,0 12px 24px -8px #8a3a6a88;text-shadow:0 1px 0 #c0507f}
+#nbBtn::before{background:#fff;opacity:.8}#nbBtn::after{border-color:#ffffffaa}
+.book{background:#ffb3cf}
+.ntop,.ntools{color:#fff}.ntop .x{color:#b0457a}
+.ntools button{border:2px solid #ffffffaa;background:#ffffff33;color:#fff;border-radius:999px}
+.ntools button[aria-pressed=true]{background:#fff;color:var(--pinkd)}
+/* loading and fades */
+#load{background:#fff3f8 radial-gradient(#ffdbe9 2.2px,transparent 2.6px) 0 0/26px 26px;color:var(--ink)}
+#load h1{color:var(--acc)}
+#fade{background:#ffeef6;color:var(--ink)}
+@media(max-width:720px){#start{background:#fff3f9e6}}
 </style></head><body>
 <div id="load"><div><h1>Locked In: Singapore</h1><p id="loadMsg">Building the city…</p><div class="bar"><i id="loadBar" style="width:4%"></i></div><p id="loadSub"></p></div></div>
 
@@ -381,7 +490,7 @@ body.playing{overflow:hidden}
 
 <section id="start" hidden><div class="sc">
   <h1>Locked In: <span>Singapore</span></h1>
-  <p>Walk around Singapore with everyone else who's online. Find the glowing tokens, step inside, and escape room after room. Harder missions mean more rooms, a countdown and bigger rewards.</p>
+  <p>Walk around Singapore with everyone else who's online. Find the glowing golden fish, step inside, and escape room after room. Harder missions mean more rooms, a countdown and bigger rewards.</p>
   <div class="glass who">
     <div id="vAuth" hidden>
       <div class="tabs" role="tablist"><button role="tab" id="tabIn" aria-selected="true">Sign in</button><button role="tab" id="tabUp" aria-selected="false">Create account</button></div>
@@ -397,7 +506,7 @@ body.playing{overflow:hidden}
       <button class="ghost light" id="guestB">Play as a guest <small>(solo, saved on this device)</small></button>
     </div>
     <div id="vReady" hidden>
-      <div class="hello"><div><small id="helloSub">Signed in</small><h2 id="helloName"></h2></div><button class="ghost light sm" id="lookB">Customise character</button></div>
+      <div class="hello"><div><small id="helloSub">Signed in</small><h2 id="helloName"></h2></div><button class="ghost light sm" id="lookB">Dress up my kitty</button></div>
       <div id="guestRow" class="col" hidden><label for="pname">Your name</label><input id="pname" maxlength="16" placeholder="Pick a name" autocomplete="nickname"><p class="wnote">Guests play solo. <button class="linkb" id="toAuth">Sign in or create an account</button> to play online with friends.</p></div>
       <div id="wrow" hidden><label for="wcode">World code</label><input id="wcode" maxlength="24" placeholder="public" autocomplete="off" autocapitalize="none" spellcheck="false"><p class="wnote">Pick the same code as your friends to play together, like <b>lau-family</b>. Leave it as <b>public</b> to meet everyone.</p></div>
       <div class="row" style="margin-top:6px"><button class="pri go" id="playB">Play</button><button class="ghost light" id="howB">How missions work</button><button class="linkb" id="outB" hidden>Sign out</button></div>
@@ -409,7 +518,8 @@ body.playing{overflow:hidden}
 <section id="cc" hidden aria-labelledby="ccT"><div class="ccw">
   <div class="ccv"><canvas id="ccCv"></canvas><div class="ccz"><button class="ghost light sm" data-zoom="0" aria-pressed="true">Full body</button><button class="ghost light sm" data-zoom="1" aria-pressed="false">Face</button></div><p class="wnote" style="text-align:center">Drag to turn around</p></div>
   <div class="ccp">
-    <h2 id="ccT">Your character</h2>
+    <h2 id="ccT">Your kitty</h2>
+    <p class="ccnote" id="ccNote" hidden>Everyone in Locked In is a plush kitty now! Your name, golden fish, ranks and missions are all safe. Just pick your new look.</p>
     <div id="ignRow" class="col"><label for="ign">In-game name <small>(what other players see)</small></label><input id="ign" maxlength="16" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="e.g. Merlion_Max"><p class="wnote" id="ignMsg">3 to 16 letters, numbers or _</p></div>
     <div id="ccOpts"></div>
     <p id="ccMsg" class="amsg" role="alert"></p>
@@ -420,7 +530,7 @@ body.playing{overflow:hidden}
 <button id="nbBtn" aria-label="Open notebook">Notes</button>
 
 <div id="toasts" aria-live="polite"></div>
-<div id="bigmap" class="md" hidden><div class="card mapcard" role="dialog" aria-modal="true" aria-labelledby="mapT"><div class="maph"><h3 id="mapT">Map</h3><button class="x" id="mapX" aria-label="Close map">×</button></div><canvas id="bigCv"></canvas><p class="mapkey"><span><i style="background:#ffd76a"></i>You</span><span><i style="background:#3fd17a"></i>Players</span><span><i style="background:#ffb03a;border:2px solid #fff"></i>Party</span><span><i style="background:#c9d6d0"></i>Locals</span><span><i style="background:linear-gradient(90deg,#3fb27f,#e9aa1f,#e05a4f);border:2px solid #fff"></i>Missions (colour = difficulty)</span></p></div></div>
+<div id="bigmap" class="md" hidden><div class="card mapcard" role="dialog" aria-modal="true" aria-labelledby="mapT"><div class="maph"><h3 id="mapT">Map</h3><button class="x" id="mapX" aria-label="Close map">×</button></div><canvas id="bigCv"></canvas><p class="mapkey"><span><i style="background:#ff5c96"></i>You</span><span><i style="background:#3fd17a"></i>Players</span><span><i style="background:#ffb03a;border:2px solid #fff"></i>Party</span><span><i style="background:#c9b2ff"></i>Locals</span><span><i style="background:linear-gradient(90deg,#3fb27f,#e9aa1f,#e05a4f);border:2px solid #fff"></i>Missions (colour = difficulty)</span></p></div></div>
 <div id="md" class="md" hidden><div class="card" role="dialog" aria-modal="true"><button class="x" data-close aria-label="Close">×</button><div id="mdBody"></div></div></div>
 <div id="nb" class="nb" hidden><div class="book" role="dialog" aria-modal="true" aria-label="Notebook">
   <div class="ntop"><h3>My notebook</h3><span class="pg" id="pgNo"></span><button class="x" id="nbClose" aria-label="Close notebook">×</button></div>

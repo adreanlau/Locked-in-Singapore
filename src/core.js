@@ -22,3 +22,24 @@ export function plane(w, h, mat, x, y, z, ry = 0, p) { const m = mesh(new THREE.
 export const fx = o => { o.traverse(m => { m.layers.set(1); m.castShadow = false; }); return o; };
 export function glowSprite(col, size, x, y, z, p) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: CTX.DOT, color: col, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); s.scale.set(size, size, 1); s.position.set(x, y, z); s.layers.set(1); (p || CTX.g).add(s); return s; }
 export function dispose(g) { g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { for (const k in m) if (m[k] && m[k].isTexture) m[k].dispose(); m.dispose(); }); if (o.dispose && o.isLight) o.dispose(); }); }
+// a chubby golden fish (the game's reward), facing +x, about 2.6*s long. Returns { g, tail } so callers can wiggle the tail.
+export function goldFish(s = 1, p) {
+  const g = new THREE.Group(); (p || CTX.g).add(g);
+  const gold = M('#ffc53a', { metalness: .35, roughness: .32, emissive: '#d07a00', emissiveIntensity: .45 }), fin = M('#ffe07a', { metalness: .2, roughness: .4, emissive: '#e09a10', emissiveIntensity: .4 });
+  const white = M('#ffffff', { roughness: .3 }), black = M('#2a1e26', { roughness: .2 }), blush = M('#ff8fa8', { roughness: .6 });
+  for (const m of [gold, fin, white, black, blush]) m.userData.keep = true;
+  const body = sph(s, gold, 0, 0, 0, g, 28, 20); body.scale.set(1.25, .95, .62);
+  const belly = sph(s * .8, fin, .1 * s, -.25 * s, 0, g, 20, 14); belly.scale.set(1.2, .6, .62);
+  const tail = new THREE.Group(); tail.position.x = -1.1 * s; g.add(tail);
+  for (const k of [-1, 1]) { const t = sph(s * .55, fin, -.4 * s, k * .32 * s, 0, tail, 16, 10); t.scale.set(1, .45, .18); t.rotation.z = k * .75; }
+  const top = sph(s * .5, fin, -.15 * s, .85 * s, 0, g, 14, 10); top.scale.set(1.1, .5, .14); top.rotation.z = -.35;
+  for (const k of [-1, 1]) {
+    const sf = sph(s * .3, fin, 0, -.35 * s, k * .58 * s, g, 12, 8); sf.scale.set(1.2, .5, .25); sf.rotation.set(k * .5, 0, -.5);
+    sph(s * .24, white, .62 * s, .22 * s, k * .46 * s, g, 14, 10);
+    sph(s * .16, black, .7 * s, .22 * s, k * .55 * s, g, 12, 8);
+    sph(s * .055, white, .76 * s, .3 * s, k * .64 * s, g, 8, 6);
+    const b = sph(s * .12, blush, .72 * s, -.08 * s, k * .5 * s, g, 10, 6); b.scale.set(1, .55, .4);
+  }
+  const lip = sph(s * .12, blush, 1.22 * s, -.05 * s, 0, g, 10, 8); lip.scale.set(.6, .8, 1);
+  return { g, tail };
+}

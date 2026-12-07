@@ -27,10 +27,11 @@ const TIER = i => i === 0 ? ['#7d8c86', '#55625d'] : i <= 3 ? ['#d08a4a', '#8a54
 function badge(i) {
   const [a, b] = TIER(i), stars = i === 0 ? 0 : i >= 10 ? i - 9 : ((i - 1) % 3) + 1;
   return `<svg class="badge" viewBox="0 0 100 116" aria-hidden="true"><path d="M50 4 92 20v36c0 28-19 46-42 56C27 102 8 84 8 56V20z" fill="${b}"/><path d="M50 11 85 25v31c0 24-16 40-35 49C31 96 15 80 15 56V25z" fill="${a}"/><path d="M50 11 85 25v31c0 24-16 40-35 49z" fill="#fff" opacity=".12"/>
-  <circle cx="50" cy="50" r="20" fill="${b}" opacity=".35"/><rect x="38" y="47" width="24" height="20" rx="3" fill="${b}"/><path d="M42 47v-6a8 8 0 0 1 16 0v6" fill="none" stroke="${b}" stroke-width="4"/><circle cx="50" cy="56" r="3" fill="${a}"/>
+  <circle cx="50" cy="50" r="22" fill="#fff" opacity=".45"/><g fill="${b}"><ellipse cx="50" cy="58" rx="10.5" ry="9"/><ellipse cx="36.5" cy="45" rx="4.6" ry="5.8"/><ellipse cx="45" cy="37.5" rx="4.6" ry="5.8"/><ellipse cx="55" cy="37.5" rx="4.6" ry="5.8"/><ellipse cx="63.5" cy="45" rx="4.6" ry="5.8"/></g>
   ${Array.from({ length: stars }, (_, k) => `<path transform="translate(${50 + (k - (stars - 1) / 2) * 13} 84) scale(.5)" d="M0-10 3 -3 10-3 4 2 6 9 0 5-6 9-4 2-10-3-3-3z" fill="${b}"/>`).join('')}</svg>`;
 }
-const coinSvg = (c = '#e9aa1f', cls = 'coin') => `<svg class="${cls}" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#9c6b06"/><circle cx="20" cy="19" r="18" fill="${c}"/><circle cx="20" cy="19" r="13.5" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.6"/><circle cx="20" cy="16" r="4.2" fill="#fff" fill-opacity=".9"/><path d="M17.6 18h4.8l1.4 8.4h-7.6z" fill="#fff" fill-opacity=".9"/></svg>`;
+// the reward icon: a chubby golden fish (c tints the bubble behind it)
+const coinSvg = (c = '#ffd76a', cls = 'coin') => `<svg class="${cls}" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="${c}" fill-opacity=".28"/><path d="M11 20C7 14 4 11.5 2 11.5c1.6 5 1.6 12 0 17 2 0 5-2.5 9-8.5z" fill="#ffd35a" stroke="#d98a0b" stroke-width="1.2" stroke-linejoin="round"/><path d="M16 12.5c2-5 8-6 11-1.5z" fill="#ffd35a" stroke="#d98a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M9 20c3-8 14-11 24-6 3 1.5 4.5 4 4.5 6s-1.5 4.5-4.5 6c-10 5-21 2-24-6z" fill="#ffc23a" stroke="#d98a0b" stroke-width="1.3"/><path d="M13 23.5c5 4.5 14 4.5 20 .5" fill="none" stroke="#fff1b8" stroke-width="2.2" stroke-linecap="round"/><path d="M18.5 15.5q2.6 4.5 0 9M22.5 14.6q2.8 5.4 0 10.8" fill="none" stroke="#e99d12" stroke-width="1.2" stroke-linecap="round"/><circle cx="29.5" cy="18.2" r="2.9" fill="#2a1e26"/><circle cx="30.5" cy="17.1" r="1.05" fill="#fff"/><ellipse cx="30.4" cy="23" rx="2" ry="1.1" fill="#ff8fa8" opacity=".85"/><path d="M34.6 21.2q1.2 1 2.2 0" fill="none" stroke="#9a4a1a" stroke-width="1" stroke-linecap="round"/><path d="M33 6.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z" fill="#fff" opacity=".9"/></svg>`;
 
 const KEY = 'lockedin.v3';
 const newPage = () => ({ title: '', text: '', ink: '#3d3d3d', draw: '', made: Date.now(), edited: Date.now() });
@@ -46,7 +47,10 @@ if (typeof S.help !== 'object' || !S.help) S.help = {};
 if (!ZONES[S.zone]) S.zone = 'gardens';
 try { const w = new URLSearchParams(location.search).get('world'); if (w) S.world = cleanWorld(w); } catch (e) { }
 S.world = cleanWorld(S.world);
-if (!S.lk) S.lk = Object.assign({}, cleanLook({}), { tc: (S.look | 0) % 10 }); S.lk = cleanLook(S.lk);
+if (!S.lk) { S.lk = Object.assign({}, cleanLook({}), { tc: (S.look | 0) % 10 }); S.kitty = 1; } S.lk = cleanLook(S.lk);
+// characters made before the plush kitties get one makeover prompt; their name, fish and progress stay as they are
+const KITTY = l => Object.assign(cleanLook(l), { kitty: 1 });
+const needsMakeover = () => online() ? !(AUTH.profile.look && AUTH.profile.look.kitty) : !S.kitty;
 const NETCFG = (window.LOCKEDIN_CONFIG && /^https:\/\/[a-z0-9.-]+$/i.test(String(window.LOCKEDIN_CONFIG.supabaseUrl || '').replace(/\/$/, '')) && window.LOCKEDIN_CONFIG.supabaseKey) ? { supabaseUrl: String(window.LOCKEDIN_CONFIG.supabaseUrl).replace(/\/$/, ''), supabaseKey: String(window.LOCKEDIN_CONFIG.supabaseKey) } : null;
 let saveT; const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }, 250); };
 A.vol = S.vol; A.muted = S.muted; CTX.q = S.q;
@@ -231,7 +235,7 @@ function worldAct() {
 }
 const roomRange = d => d.rooms[0] === d.rooms[1] ? `${d.rooms[0]} rooms` : `${d.rooms[0]}–${d.rooms[1]} room${d.rooms[1] > 1 ? 's' : ''}`;
 
-/* ================= labels (name tags, bubbles, token chips) ================= */
+/* ================= labels (name tags, bubbles, golden fish chips) ================= */
 const LBL = new Map(); let lblFrame = 0;
 function lab(key, cls, make) { let o = LBL.get(key); if (!o) { const el = document.createElement(cls === 'tokchip' ? 'button' : 'div'); el.className = cls; $('#labels').appendChild(el); o = { el, f: 0, txt: null }; make && make(el, o); LBL.set(key, o); } o.f = lblFrame; return o; }
 function clearLabels() { for (const o of LBL.values()) o.el.remove(); LBL.clear(); }
@@ -272,16 +276,16 @@ const mini = $('#mini'), mg = mini.getContext('2d'); let miniT = 0;
 function drawMini() {
   const Z = WORLD.Z; if (!Z || MODE !== 'world' || !playing) return;
   const W2 = mini.width, c = W2 / 2, sc = c / 70; mg.clearRect(0, 0, W2, W2);
-  mg.save(); mg.beginPath(); mg.arc(c, c, c - 2, 0, 7); mg.clip(); mg.fillStyle = '#0b1714cc'; mg.fillRect(0, 0, W2, W2);
+  mg.save(); mg.beginPath(); mg.arc(c, c, c - 2, 0, 7); mg.clip(); mg.fillStyle = '#c9f0d8'; mg.fillRect(0, 0, W2, W2);
   const cs = Math.cos(WP.yaw), sn = Math.sin(WP.yaw);
   const tr = (x, z) => { const dx = x - WP.pos.x, dz = z - WP.pos.z; const rx = dx * cs - dz * sn, rz = dx * sn + dz * cs; return [c + rx * sc, c + rz * sc]; };
-  mg.fillStyle = '#ffffff22'; for (const b of Z.boxes) { if (b.x1 - b.x0 > 60 || b.z1 - b.z0 > 60) continue; const pts = [tr(b.x0, b.z0), tr(b.x1, b.z0), tr(b.x1, b.z1), tr(b.x0, b.z1)]; mg.beginPath(); pts.forEach(([x, y], i) => i ? mg.lineTo(x, y) : mg.moveTo(x, y)); mg.fill(); }
+  mg.fillStyle = '#ffb8d2'; for (const b of Z.boxes) { if (b.x1 - b.x0 > 60 || b.z1 - b.z0 > 60) continue; const pts = [tr(b.x0, b.z0), tr(b.x1, b.z0), tr(b.x1, b.z1), tr(b.x0, b.z1)]; mg.beginPath(); pts.forEach(([x, y], i) => i ? mg.lineTo(x, y) : mg.moveTo(x, y)); mg.fill(); }
   for (const cc of Z.circs) { if (cc.r < 2) continue; const [x, y] = tr(cc.x, cc.z); mg.beginPath(); mg.arc(x, y, cc.r * sc, 0, 7); mg.fill(); }
-  mg.fillStyle = '#c9d6d0'; for (const n of Z.npcs) { const [x, y] = tr(n.av.g.position.x, n.av.g.position.z); mg.beginPath(); mg.arc(x, y, 3, 0, 7); mg.fill(); }
+  mg.fillStyle = '#b89cf0'; for (const n of Z.npcs) { const [x, y] = tr(n.av.g.position.x, n.av.g.position.z); mg.beginPath(); mg.arc(x, y, 3, 0, 7); mg.fill(); }
   for (const p of PEERS.values()) if (p.av && p.av.g.visible) { const [x, y] = tr(p.av.g.position.x, p.av.g.position.z); mg.fillStyle = inMyParty(p.u) ? '#ffb03a' : '#3fd17a'; mg.beginPath(); mg.arc(x, y, inMyParty(p.u) ? 7 : 5, 0, 7); mg.fill(); }
   mg.restore();
   for (const m of Z.missions) { let [x, y] = tr(m.x, m.z); const dx = x - c, dy = y - c, l = Math.hypot(dx, dy); if (l > c - 12) { x = c + dx / l * (c - 12); y = c + dy / l * (c - 12); } mg.fillStyle = DIFF[MISSIONS[m.id].diff].color; mg.beginPath(); mg.arc(x, y, 9, 0, 7); mg.fill(); mg.strokeStyle = '#fff'; mg.lineWidth = 3; mg.stroke(); }
-  mg.fillStyle = '#ffd76a'; mg.beginPath(); mg.moveTo(c, c - 12); mg.lineTo(c + 8, c + 9); mg.lineTo(c, c + 4); mg.lineTo(c - 8, c + 9); mg.closePath(); mg.fill();
+  mg.fillStyle = '#ff5c96'; mg.strokeStyle = '#fff'; mg.lineWidth = 3; mg.beginPath(); mg.moveTo(c, c - 12); mg.lineTo(c + 8, c + 9); mg.lineTo(c, c + 4); mg.lineTo(c - 8, c + 9); mg.closePath(); mg.stroke(); mg.fill();
 }
 
 /* ================= mission card ================= */
@@ -296,7 +300,7 @@ function rewardRows(d) {
   const r = [['First escape', d.first], ['Escaping again', d.repeat]];
   r.push([d.par ? `Beat the expected time (${fmt(d.par)})` : `Beat the expected time (${fmt(d.parRoom)} per room)`, d.fast]);
   if (d.lightning) r.push([`Lightning run, under ${fmt(d.lightning)}`, d.lightningBonus]);
-  r.push(['No hints used', d.nohint], ['Each lucky coin you find', 1]);
+  r.push(['No hints used', d.nohint], ['Each lucky fish you find', 1]);
   return r;
 }
 function openMission(id) {
@@ -305,8 +309,8 @@ function openMission(id) {
   modal(`<div class="mcard"><span class="dtag" style="--dc:${d.color}">${d.name}</span><h3 style="margin-top:8px">${esc(m.name)}</h3>
   <p style="margin:0;color:var(--mute)">${esc(m.blurb)}</p>
   <div class="mfacts"><div><b>${roomRange(d)}</b><span>to escape in a row</span></div><div><b>${ru.limit}</b><span>time limit</span></div><div><b>${d.hints === Infinity ? '∞' : d.hints}</b><span>hints${d.hintPen ? `, +${d.hintPen}s each` : ''}</span></div><div><b>${d.jam ? (d.pen ? `+${d.pen}s` : 'Jams') : 'None'}</b><span>wrong-code penalty</span></div></div>
-  <b>Rewards</b><ul class="rew">${rewardRows(d).map(([a, b]) => `<li><span>${a}</span><b>+${b} token${b > 1 ? 's' : ''}</b></li>`).join('')}</ul>
-  ${d.limit || d.limitRoom ? `<div class="warn">The clock counts down. Run out of time and the mission fails with no tokens. Wrong codes ${d.pen ? `add ${d.pen} seconds and ` : ''}jam the lock after 3 tries in a row.</div>` : d.jam ? `<div class="warn">Guess wrong 3 times in a row and the lock jams for ${d.jam} seconds.</div>` : ''}
+  <b>Rewards</b><ul class="rew">${rewardRows(d).map(([a, b]) => `<li><span>${a}</span><b>+${b} golden fish</b></li>`).join('')}</ul>
+  ${d.limit || d.limitRoom ? `<div class="warn">The clock counts down. Run out of time and the mission fails with no golden fish. Wrong codes ${d.pen ? `add ${d.pen} seconds and ` : ''}jam the lock after 3 tries in a row.</div>` : d.jam ? `<div class="warn">Guess wrong 3 times in a row and the lock jams for ${d.jam} seconds.</div>` : ''}
   <p style="margin:12px 0 0;color:var(--mute);font-size:14px">Codes change every run. ${st ? `You've escaped ${st.clears}× · best ${fmt(st.best)}.` : 'Not escaped yet.'}</p>
   <div class="acts">${run ? `<button class="ghost" id="mRes">Resume at room ${run.idx + 1} of ${run.n}</button>` : ''}<button class="ghost" data-close>Not now</button>${pty ? (iLead() ? `<button class="ghost" id="mSolo">Enter alone</button><button class="pri" id="mParty">Enter with party (${SOC.members.length})</button>` : `<button class="pri" id="mGo">Enter alone</button>`) : '<button class="pri" id="mGo">Enter the room</button>'}</div>${pty && !iLead() ? `<p class="hint2" style="text-align:right">Only your party leader, ${esc(safeStr(leaderOf() && leaderOf().n, 16))}, can start a party mission.</p>` : ''}</div>`);
   if ($('#mGo')) $('#mGo').onclick = () => { closeModal(); startMission(id, null); };
@@ -545,7 +549,7 @@ function hint() {
   say(h.list[lvl] + (d.hintPen ? ` (+${d.hintPen}s)` : '')); R.hintLvl++; hintLabel();
 }
 $('#hint').onclick = hint;
-function coinFound() { MS.coins++; $('#luck').hidden = false; $('#luck').innerHTML = coinSvg() + ' ×' + MS.coins; say('A lucky coin! +1 token when I get out.'); }
+function coinFound() { MS.coins++; $('#luck').hidden = false; $('#luck').innerHTML = coinSvg() + ' ×' + MS.coins; say('A little golden fish! +1 fish when I get out.'); }
 function roomCleared() {
   if (R.done) return; R.done = true; if (R.held) drop();
   say(MS.idx + 1 < MS.n ? "It's open! On to the next room." : "It's open! I'm out!");
@@ -569,16 +573,16 @@ function finishMission() {
   if (total <= expected) lines.push([`Beat the expected time (${fmt(expected)})`, d.fast]);
   if (d.lightning && total <= d.lightning) lines.push([`Lightning run (under ${fmt(d.lightning)})`, d.lightningBonus]);
   if (!MS.hints) lines.push(['No hints used', d.nohint]);
-  if (MS.coins) lines.push([`Lucky coin${MS.coins > 1 ? 's' : ''} ×${MS.coins}`, MS.coins]);
+  if (MS.coins) lines.push([`Lucky fish ×${MS.coins}`, MS.coins]);
   const earned = lines.reduce((a, l) => a + l[1], 0), before = rankOf(S.tokens);
   S.tokens += earned; S.ms[mid] = { clears: (prev ? prev.clears : 0) + 1, best: prev ? Math.min(prev.best, total) : total }; S.run = null;
   const after = rankOf(S.tokens); S.rank = Math.max(S.rank || 0, after); save(); pushProgress();
   stopAmb(); playSong(null); sfx.win(); if (after > before) setTimeout(() => sfx.rank(), 1200);
   modal(`<div class="win">${coinSvg(d.color)}<h3>Mission complete!</h3><p>${esc(m.name)} · <span class="dtag" style="--dc:${d.color}">${d.name}</span></p>
   <div class="stats"><div><b>${MS.n}</b><span>rooms</span></div><div><b>${fmt(total)}</b><span>time${MS.pen ? ` (incl. +${MS.pen}s)` : ''}</span></div><div><b>${MS.hints}</b><span>hints</span></div></div>
-  <ul class="earn">${lines.map(([a, b]) => `<li><span>${a}</span><b>+${b}</b></li>`).join('')}<li class="tot"><span>Tokens earned</span><b>+${earned}</b></li></ul>
-  <p>You now have <strong>${S.tokens}</strong> tokens.</p>
-  ${after > before ? `<div class="newrank">${badge(after)}<div><small>New rank unlocked</small><h3 style="margin:0;font-size:24px">${RANKS[after][1]}</h3><span>${RANKS[after][0]} tokens</span></div></div>` : nextRankLine()}
+  <ul class="earn">${lines.map(([a, b]) => `<li><span>${a}</span><b>+${b}</b></li>`).join('')}<li class="tot"><span>Golden fish earned</span><b>+${earned}</b></li></ul>
+  <p>You now have <strong>${S.tokens}</strong> golden fish.</p>
+  ${after > before ? `<div class="newrank">${badge(after)}<div><small>New rank unlocked</small><h3 style="margin:0;font-size:24px">${RANKS[after][1]}</h3><span>${RANKS[after][0]} golden fish</span></div></div>` : nextRankLine()}
   <div class="acts" style="justify-content:center"><button class="ghost" id="again">Play again</button><button class="pri" id="back">Back to ${esc(ZONES[MS.returnZone || S.zone].name)}</button></div></div>`);
   mpPush(true);
   partyAgain(mid); $('#back').onclick = () => { closeModal(); backToWorld(); };
@@ -586,7 +590,7 @@ function finishMission() {
 function failMission() {
   if (!MS || R.done) return; R.done = true; const m = MISSIONS[MS.mid], mid = MS.mid; S.run = null; save();
   stopAmb(); playSong(null); sfx.jam();
-  modal(`<div class="win"><h3>Time's up!</h3><p>${esc(m.name)}: you got through ${MS.idx} of ${MS.n} rooms.</p><p style="color:var(--mute)">No tokens this time. The codes will be different on your next try.</p><div class="acts" style="justify-content:center"><button class="ghost" id="back">Back to the city</button><button class="pri" id="again">Try again</button></div></div>`);
+  modal(`<div class="win"><h3>Time's up!</h3><p>${esc(m.name)}: you got through ${MS.idx} of ${MS.n} rooms.</p><p style="color:var(--mute)">No golden fish this time. The codes will be different on your next try.</p><div class="acts" style="justify-content:center"><button class="ghost" id="back">Back to the city</button><button class="pri" id="again">Try again</button></div></div>`);
   partyAgain(mid); $('#back').onclick = () => { closeModal(); backToWorld(); };
 }
 function partyAgain(mid) {
@@ -638,22 +642,22 @@ $('#helpOk').onclick = () => { $('#help').hidden = true; S.help[$('#help').datas
 function renderTok() { const r = rankOf(S.tokens); $('#wtok').innerHTML = `${coinSvg()}<span>${S.tokens}</span><small>${RANKS[r][1]}</small>`; }
 function rankPanel() {
   const r = rankOf(S.tokens), nx = RANKS[r + 1];
-  return `${badge(r)}<div><small>Your rank</small><h2>${RANKS[r][1]}</h2><div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="${nx ? nx[0] : S.tokens}" aria-valuenow="${S.tokens}"><i style="width:${nx ? Math.round((S.tokens - RANKS[r][0]) / (nx[0] - RANKS[r][0]) * 100) : 100}%"></i></div><p>${nx ? `<strong>${S.tokens}</strong> tokens · ${nx[0] - S.tokens} more to ${nx[1]}` : `<strong>${S.tokens}</strong> tokens · top rank reached`}</p></div>`;
+  return `${badge(r)}<div><small>Your rank</small><h2>${RANKS[r][1]}</h2><div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="${nx ? nx[0] : S.tokens}" aria-valuenow="${S.tokens}"><i style="width:${nx ? Math.round((S.tokens - RANKS[r][0]) / (nx[0] - RANKS[r][0]) * 100) : 100}%"></i></div><p>${nx ? `<strong>${S.tokens}</strong> golden fish · ${nx[0] - S.tokens} more to ${nx[1]}` : `<strong>${S.tokens}</strong> golden fish · top rank reached`}</p></div>`;
 }
-function nextRankLine() { const r = rankOf(S.tokens); if (r >= RANKS.length - 1) return '<p>You hold the top rank.</p>'; return `<p>${RANKS[r + 1][0] - S.tokens} more tokens to <strong>${RANKS[r + 1][1]}</strong>.</p>`; }
+function nextRankLine() { const r = rankOf(S.tokens); if (r >= RANKS.length - 1) return '<p>You hold the top rank.</p>'; return `<p>${RANKS[r + 1][0] - S.tokens} more golden fish to <strong>${RANKS[r + 1][1]}</strong>.</p>`; }
 function diffTable() {
   return `<table class="difft"><thead><tr><th>Level</th><th>Rooms</th><th>Clock</th><th>Hints</th><th>First escape</th><th>Bonuses</th></tr></thead><tbody>${[1, 2, 3, 4].map(k => { const d = DIFF[k], ru = rules(d); return `<tr><td><span class="dtag" style="--dc:${d.color}">${d.name}</span></td><td>${roomRange(d)}</td><td>${ru.limit}</td><td>${d.hints === Infinity ? 'Unlimited' : d.hints}</td><td><b>+${d.first}</b> (again +${d.repeat})</td><td>Fast +${d.fast}${d.lightningBonus ? `, lightning +${d.lightningBonus}` : ''}, no hints +${d.nohint}</td></tr>`; }).join('')}</tbody></table>
-  <p style="font-size:14px;color:var(--mute)">Every room is a chain of locks: a clue opens a container, the container holds the next clue, the last code opens the door to the next room. Harder levels add more locks per room, decoy notes, trickier twists, wrong-code penalties and a countdown. Lucky coins hidden under things are +1 each.</p>`;
+  <p style="font-size:14px;color:var(--mute)">Every room is a chain of locks: a clue opens a container, the container holds the next clue, the last code opens the door to the next room. Harder levels add more locks per room, decoy notes, trickier twists, wrong-code penalties and a countdown. Lucky golden fish hidden under things are +1 each.</p>`;
 }
 function openHow() { modal(`<h3>How missions work</h3>${diffTable()}<div class="acts"><button class="pri" data-close>Got it</button></div>`); }
 function openProfile() {
   const byZone = Object.keys(ZONES).map(z => `<div><b>${ZONES[z].name}</b></div>` + Object.entries(MISSIONS).filter(([, m]) => m.zone === z).map(([id, m]) => { const st = S.ms[id], d = DIFF[m.diff]; return `<div><span><span class="dtag" style="--dc:${d.color}">${d.name}</span> ${esc(m.name)}</span><span>${st ? `✓ ×${st.clears} · best ${fmt(st.best)}` : '—'}</span></div>`; }).join('')).join('');
-  modal(`<h3>${esc(myName())}</h3><div class="prof"><div class="rankp">${rankPanel()}</div><b>Missions</b><div class="mlog">${byZone}</div><b>Ranks</b><div class="badges sm">${RANKS.slice(1).map(([n, name], i) => `<div class="bd${S.tokens >= n ? '' : ' lock'}">${badge(i + 1)}<b>${name}</b><span>${n} tokens</span></div>`).join('')}</div><b>Levels</b>${diffTable()}</div><div class="acts"><button class="ghost" id="editLook">Customise character</button>${online() ? '<button class="ghost" id="profOut">Sign out</button>' : ''}<button class="pri" data-close>Close</button></div>`);
+  modal(`<h3>${esc(myName())}</h3><div class="prof"><div class="rankp">${rankPanel()}</div><b>Missions</b><div class="mlog">${byZone}</div><b>Ranks</b><div class="badges sm">${RANKS.slice(1).map(([n, name], i) => `<div class="bd${S.tokens >= n ? '' : ' lock'}">${badge(i + 1)}<b>${name}</b><span>${n} golden fish</span></div>`).join('')}</div><b>Levels</b>${diffTable()}</div><div class="acts"><button class="ghost" id="editLook">Dress up my kitty</button>${online() ? '<button class="ghost" id="profOut">Sign out</button>' : ''}<button class="pri" data-close>Close</button></div>`);
   $('#editLook').onclick = () => { closeModal(); freeLock(); openCreator(); }; const po = $('#profOut'); if (po) po.onclick = async () => { closeModal(); await signOut(); onSignedOut(); };
 }
 const MAP = { gardens: [66, 54], punggol: [84, 20], amk: [57, 29], ecp: [88, 46], changi: [107, 32] };
 function openTravel() {
-  const pins = Object.entries(ZONES).map(([id, z]) => { const [x, y] = MAP[id], n = Object.values(MISSIONS).filter(m => m.zone === id), done = Object.entries(MISSIONS).filter(([mid, m]) => m.zone === id && S.ms[mid]).length; return `<button class="pin${id === S.zone ? ' here' : ''}" data-go="${id}" style="left:${x / 120 * 100}%;top:${y / 75 * 100}%" aria-label="Travel to ${z.name}"><i></i><b>${z.name}</b><small>${done}/${n.length} tokens</small></button>`; }).join('');
+  const pins = Object.entries(ZONES).map(([id, z]) => { const [x, y] = MAP[id], n = Object.values(MISSIONS).filter(m => m.zone === id), done = Object.entries(MISSIONS).filter(([mid, m]) => m.zone === id && S.ms[mid]).length; return `<button class="pin${id === S.zone ? ' here' : ''}" data-go="${id}" style="left:${x / 120 * 100}%;top:${y / 75 * 100}%" aria-label="Travel to ${z.name}"><i></i><b>${z.name}</b><small>${done}/${n.length} golden fish</small></button>`; }).join('');
   modal(`<h3>Travel</h3><div class="map"><svg viewBox="0 0 120 75" aria-hidden="true"><rect width="120" height="75" fill="#bfe0ef"/><path d="M6 38 12 29 24 23 38 18 54 15 70 13 84 16 98 18 110 24 117 33 113 40 101 45 91 51 79 56 67 54 56 58 44 56 31 52 19 50 9 46Z" fill="#cfe5c4" stroke="#8fb58a" stroke-width=".8"/><path d="M95 50 100 47 106 50 102 54Z" fill="#cfe5c4"/><path d="M40 60 46 62 44 65Z" fill="#cfe5c4"/><text x="60" y="71" font-size="4" text-anchor="middle" fill="#5a7a8a" font-family="Nunito">SINGAPORE</text></svg>${pins}</div>
   <div class="plist">${Object.entries(ZONES).map(([id, z]) => `<button data-go="${id}" ${id === S.zone ? 'aria-current="true"' : ''}><span><b>${z.name}</b><br><small>${z.sub} · ${Object.values(MISSIONS).filter(m => m.zone === id).map(m => DIFF[m.diff].name).join(' + ')}</small></span><span>${id === S.zone ? 'You are here' : 'Go ›'}</span></button>`).join('')}</div>`);
   $$('#mdBody [data-go]').forEach(b => b.onclick = () => { const id = b.dataset.go; closeModal(); if (id === S.zone) return; sfx.whoosh(); transition(ZONES[id].name, ZONES[id].sub, () => enterZone(id)); });
@@ -738,6 +742,7 @@ function useProfile(p) {
   S.tokens = Math.max(0, p.tokens | 0); S.ms = (pr.ms && typeof pr.ms === 'object') ? pr.ms : {}; S.rank = Math.max(pr.rank | 0, rankOf(S.tokens)); save();
   rebuildMe(); mpConnect(); socialStart();
   if ($('#start').hidden) { mpPush(true); } else showStart();
+  if (needsMakeover() && !CC.open) openCreator('makeover');
 }
 function onSignedOut() {
   socialStop();
@@ -754,14 +759,16 @@ function pushProgress() {
 
 // --- creator ---
 const CC = { open: false, first: false, look: null, rend: null, scene: null, cam: null, av: null, yaw: .5, zoom: 0, drag: null, raf: 0 };
-function openCreator(first = false) {
-  CC.first = first; CC.open = true; CC.look = myLook();
+function openCreator(mode = false) {
+  const first = mode === true, mk = mode === 'makeover';
+  CC.first = first; CC.mk = mk; CC.open = true; CC.look = myLook();
+  $('#ccNote').hidden = !mk;
   $('#cc').hidden = false; $('#ccMsg').textContent = '';
   $('#ignRow').hidden = !(online() || first); $('#ign').value = online() ? AUTH.profile.ign : '';
   $('#ignMsg').textContent = '3 to 16 letters, numbers or _'; $('#ignMsg').className = 'wnote';
-  $('#ccT').textContent = first ? 'Create your character' : 'Your character';
-  $('#ccCancel').textContent = first ? 'Sign out' : 'Cancel';
-  $('#ccSave').textContent = first ? 'Start playing' : 'Save character';
+  $('#ccT').textContent = first ? 'Create your kitty' : mk ? 'Kitty makeover time!' : 'Your kitty';
+  $('#ccCancel').textContent = first ? 'Sign out' : mk ? 'Maybe later' : 'Cancel';
+  $('#ccSave').textContent = first ? 'Start playing' : mk ? 'Save my kitty' : 'Save kitty';
   ccOpts(); ccInit(); ccBuild(); cancelAnimationFrame(CC.raf); CC.raf = requestAnimationFrame(ccLoop);
   (first ? $('#ign') : $('#ccSave')).focus();
 }
@@ -812,25 +819,26 @@ $('#ign').oninput = () => {
   m.textContent = 'Checking…'; m.className = 'wnote';
   ignT = setTimeout(async () => { const r = await ignTaken(v, AUTH.user && AUTH.user.id); if ($('#ign').value.trim() !== v) return; if (r.error) { m.textContent = ''; return; } m.textContent = r.data ? `"${v}" is taken. Try another.` : `"${v}" is available!`; m.className = 'amsg' + (r.data ? '' : ' good'); }, 400);
 };
-$('#ccCancel').onclick = async () => { if (CC.first) { closeCreator(); await signOut(); onSignedOut(); return; } closeCreator(); };
+$('#ccCancel').onclick = async () => { if (CC.first) { closeCreator(); await signOut(); onSignedOut(); return; } if (CC.mk) CC.later = true; closeCreator(); if (CC.thenPlay) { CC.thenPlay = false; $('#playB').click(); } };
 $('#ccSave').onclick = async () => {
   const msg = t => { $('#ccMsg').textContent = t; };
   const look = cleanLook(CC.look);
-  if (!AUTH.user) { S.lk = look; save(); closeCreator(); rebuildMe(); mpPush(true); return; } // guest
+  if (!AUTH.user) { S.lk = look; S.kitty = 1; save(); closeCreator(); rebuildMe(); mpPush(true); if (CC.thenPlay) { CC.thenPlay = false; $('#playB').click(); } return; } // guest
   const ign = $('#ign').value.trim();
   if (!IGN_RE.test(ign)) { $('#ign').focus(); return msg('Pick an in-game name: 3 to 16 letters, numbers or _.'); }
   $('#ccSave').disabled = true; msg('Saving…');
   const t = await ignTaken(ign, AUTH.user.id);
   if (t.data) { $('#ccSave').disabled = false; return msg(`"${ign}" is taken. Try another name.`); }
   const r = CC.first
-    ? await createProfile({ id: AUTH.user.id, ign, look, tokens: S.tokens | 0, progress: { ms: S.ms, rank: S.rank || 0 } })
-    : await updateProfile(AUTH.user.id, { ign, look });
+    ? await createProfile({ id: AUTH.user.id, ign, look: KITTY(look), tokens: S.tokens | 0, progress: { ms: S.ms, rank: S.rank || 0 } })
+    : await updateProfile(AUTH.user.id, { ign, look: KITTY(look) });
   $('#ccSave').disabled = false;
   if (r.error) return msg(r.error);
   closeCreator(); useProfile(r.data); lastSig = ''; mpPush(true);
 };
 
 $('#playB').onclick = () => {
+  if (!online() && needsMakeover() && !CC.later) { CC.thenPlay = true; openCreator('makeover'); return; }
   audioInit(); if (!online() && !S.name.trim()) { S.name = 'Player' + (100 + Math.floor(Math.random() * 900)); save(); }
   if (online()) { const w = cleanWorld($('#wcode').value); if (w !== S.world) { S.world = w; save(); mpConnect(); } }
   $('#start').hidden = true; playing = true; document.body.classList.add('playing'); window.scrollTo(0, 0); rebuildMe();
@@ -958,7 +966,7 @@ function clearPeers() { for (const o of PEERS.values()) if (o.av) { scene.remove
 $('#onl').onclick = () => {
   const btns = o => { if (!online() || !o.u || o.u === AUTH.user.id) return ''; const f = SOC.friends.find(x => x.uid === o.u); return `<span class="acts2">${!f ? `<button class="ghost sm" data-af="${esc(o.u)}" data-n="${esc(o.name)}">Add friend</button>` : f.status === 'pending' ? `<small style="color:var(--mute)">${f.incoming ? 'Wants to be friends' : 'Request sent'}</small>` : ''}${inMyParty(o.u) ? '<small class="crown">In your party</small>' : `<button class="pri sm" data-ip="${esc(o.u)}">Invite to party</button>`}</span>`; };
   const rows = [...PEERS.values()].map(o => `<div style="flex-wrap:wrap"><i style="background:${TOP_COLS[o.look.tc]}"></i><span>${esc(o.name)}${o.guest ? ' (guest)' : ''}</span><span style="margin-left:auto;color:var(--mute)">${o.m ? 'in ' + esc(o.m) : o.z && ZONES[o.z] ? esc(ZONES[o.z].name) : 'on the start screen'}</span>${btns(o)}</div>`).join('');
-  modal(`<h3>Who's online</h3>${ROOM ? `<div class="pl"><div><i style="background:${TOP_COLS[myLook().tc]}"></i><b>${esc(myName())} (you)</b><span style="margin-left:auto;color:var(--mute)">${MODE === 'room' && MS ? 'in ' + esc(MISSIONS[MS.mid].name) : esc(ZONES[S.zone].name)}</span></div>${rows || '<p style="color:var(--mute)">Nobody else is here right now. Share the game with friends and you\'ll see them walking around.</p>'}</div><p style="font-size:13px;color:var(--mute)">${NETCFG ? `World code <b>${esc(S.world)}</b>. Everyone in this world sees your name, shirt, position and chat while you play. Nothing is stored.` : 'Everyone who has this page open sees your name, shirt, position and chat messages while you play. Nothing is stored.'}</p>${NETCFG ? `<p style="margin:8px 0 4px;font-weight:800">Invite friends to this world</p><div style="display:flex;gap:8px"><input id="invL" readonly style="flex:1;min-width:0" value="${esc(inviteLink())}"><button class="ghost" id="invC">Copy</button></div>` : ''}` : '<p>Multiplayer isn\'t available in this view, so you\'re playing solo. Your tokens and notebook are still saved on this device.</p>'}<div class="acts"><button class="pri" data-close>Close</button></div>`);
+  modal(`<h3>Who's online</h3>${ROOM ? `<div class="pl"><div><i style="background:${TOP_COLS[myLook().tc]}"></i><b>${esc(myName())} (you)</b><span style="margin-left:auto;color:var(--mute)">${MODE === 'room' && MS ? 'in ' + esc(MISSIONS[MS.mid].name) : esc(ZONES[S.zone].name)}</span></div>${rows || '<p style="color:var(--mute)">Nobody else is here right now. Share the game with friends and you\'ll see them walking around.</p>'}</div><p style="font-size:13px;color:var(--mute)">${NETCFG ? `World code <b>${esc(S.world)}</b>. Everyone in this world sees your name, shirt, position and chat while you play. Nothing is stored.` : 'Everyone who has this page open sees your name, shirt, position and chat messages while you play. Nothing is stored.'}</p>${NETCFG ? `<p style="margin:8px 0 4px;font-weight:800">Invite friends to this world</p><div style="display:flex;gap:8px"><input id="invL" readonly style="flex:1;min-width:0" value="${esc(inviteLink())}"><button class="ghost" id="invC">Copy</button></div>` : ''}` : '<p>Multiplayer isn\'t available in this view, so you\'re playing solo. Your golden fish and notebook are still saved on this device.</p>'}<div class="acts"><button class="pri" data-close>Close</button></div>`);
   $('#mdBody').onclick = async e => {
     const a = e.target.closest('[data-af]'), ip = e.target.closest('[data-ip]');
     if (a) { a.disabled = true; a.textContent = 'Sending…'; const m = await addFriend(a.dataset.af, a.dataset.n); a.textContent = /sent|now friends/i.test(m) ? 'Request sent' : 'Add friend'; toast(esc(m)); }
@@ -1141,7 +1149,7 @@ function onPartyEv(p) {
     if (MODE === 'room' && MS && MS.party === (SOC.party && SOC.party.pid) && MS.seed === p.seed) return;
     if (MODE === 'world' && playing) {
       freeLock(); let n = 10;
-      modal(`<h3>${esc(by)} is entering a mission</h3><p><span class="dtag" style="--dc:${d.color}">${d.name}</span> <b>${esc(m.name)}</b> · ${roomRange(d)}</p><p>Your party plays the same rooms together: locks, items and moved objects are shared, and everyone gets their own tokens.</p><div class="acts"><button class="ghost" data-close>Not this time</button><button class="pri" id="pJoin">Join now (${n})</button></div>`);
+      modal(`<h3>${esc(by)} is entering a mission</h3><p><span class="dtag" style="--dc:${d.color}">${d.name}</span> <b>${esc(m.name)}</b> · ${roomRange(d)}</p><p>Your party plays the same rooms together: locks, items and moved objects are shared, and everyone gets their own golden fish.</p><div class="acts"><button class="ghost" data-close>Not this time</button><button class="pri" id="pJoin">Join now (${n})</button></div>`);
       const iv = setInterval(() => { if ($('#md').hidden || !$('#pJoin')) return clearInterval(iv); n--; $('#pJoin').textContent = `Join now (${n})`; if (n <= 0) { clearInterval(iv); go(); } }, 1000);
       $('#pJoin').onclick = () => { clearInterval(iv); go(); };
     } else toast(`<b>${esc(by)}</b> started <b>${esc(m.name)}</b>`, [['Join', go, 'pri'], ['Skip', () => { }]], 30000);
@@ -1156,7 +1164,7 @@ function applyRemote(p) {
   if (!R) return; const by = safeStr(p.by, 16) || 'Your friend', d = p.d || {}, find = id => R.inter.find(x => x.id === id);
   if (p.t === 'step') { const st = R.steps[d.i]; if (st && !st.done && st.open) st.open(by); }
   else if (p.t === 'pick') { const it = find(d.id); if (it) removeIt(it); const k = String(d.id || '').slice(5); if (ITEMS[k] && !R.inv.includes(k)) { give(k); say(`${by} found the ${ITEMS[k].n.toLowerCase()}. It's in my bag too.`); } }
-  else if (p.t === 'coin') { const it = find(d.id); if (it) { removeIt(it); MS.coins++; $('#luck').hidden = false; $('#luck').innerHTML = coinSvg() + ' ×' + MS.coins; say(`${by} found a lucky coin! +1 token for each of us.`); } }
+  else if (p.t === 'coin') { const it = find(d.id); if (it) { removeIt(it); MS.coins++; $('#luck').hidden = false; $('#luck').innerHTML = coinSvg() + ' ×' + MS.coins; say(`${by} found a lucky fish! +1 golden fish for each of us.`); } }
   else if (p.t === 'mv') { const it = find(d.id); if (it && !(R.held && R.held.it === it) && Number.isFinite(d.x) && Number.isFinite(d.z)) { it.obj.position.x = clamp(d.x, -20, 20); it.obj.position.z = clamp(d.z, -20, 20); it.moved = true; if (it.col) refreshCol(it.col); } }
   else if (p.t === 'pen') { MS.pen += clamp(+d.s || 0, 0, 60); }
   else if (p.t === 'hint') { MS.hints++; MS.pen += clamp(+d.s || 0, 0, 60); hintLabel(); }
@@ -1198,15 +1206,15 @@ function drawBig() {
   cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
   const W2 = r.width, H2 = r.height, b = Z.bounds, sc = Math.min(W2 / (b[1] - b[0]), H2 / (b[3] - b[2])) * .94;
   const ox = W2 / 2 - (b[0] + b[1]) / 2 * sc, oz = H2 / 2 - (b[2] + b[3]) / 2 * sc, tr = (x, z) => [ox + x * sc, oz + z * sc];
-  g.fillStyle = '#0f221d'; g.fillRect(0, 0, W2, H2);
-  g.fillStyle = '#1d3a33'; const [bx, by] = tr(b[0], b[2]); g.fillRect(bx, by, (b[1] - b[0]) * sc, (b[3] - b[2]) * sc);
-  g.fillStyle = '#ffffff2e'; for (const q of Z.boxes) { const [x0, y0] = tr(q.x0, q.z0); g.fillRect(x0, y0, (q.x1 - q.x0) * sc, (q.z1 - q.z0) * sc); }
+  g.fillStyle = '#fdeef5'; g.fillRect(0, 0, W2, H2);
+  g.fillStyle = '#c9f0d8'; const [bx, by] = tr(b[0], b[2]); g.fillRect(bx, by, (b[1] - b[0]) * sc, (b[3] - b[2]) * sc);
+  g.fillStyle = '#ffb8d2'; for (const q of Z.boxes) { const [x0, y0] = tr(q.x0, q.z0); g.fillRect(x0, y0, (q.x1 - q.x0) * sc, (q.z1 - q.z0) * sc); }
   for (const c of Z.circs) { if (c.r < 1.5) continue; const [x, y] = tr(c.x, c.z); g.beginPath(); g.arc(x, y, c.r * sc, 0, 7); g.fill(); }
-  g.fillStyle = '#c9d6d0'; for (const n of Z.npcs) { const [x, y] = tr(n.av.g.position.x, n.av.g.position.z); g.beginPath(); g.arc(x, y, 2.5, 0, 7); g.fill(); }
+  g.fillStyle = '#b89cf0'; for (const n of Z.npcs) { const [x, y] = tr(n.av.g.position.x, n.av.g.position.z); g.beginPath(); g.arc(x, y, 2.5, 0, 7); g.fill(); }
   g.font = '800 12px Nunito,sans-serif'; g.textAlign = 'center';
-  for (const p of PEERS.values()) if (p.av && p.av.g.visible) { const [x, y] = tr(p.av.g.position.x, p.av.g.position.z); const pt = inMyParty(p.u); g.fillStyle = pt ? '#ffb03a' : '#3fd17a'; g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillText(p.name, x, y - 9); }
-  for (const m of Z.missions) { const [x, y] = tr(m.x, m.z), mm = MISSIONS[m.id], d = DIFF[mm.diff]; g.fillStyle = d.color; g.beginPath(); g.arc(x, y, 8, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(); g.fillStyle = '#fff'; g.fillText(`${mm.name} (${d.name})${S.ms[m.id] ? ' ✓' : ''}`, x, y + 22); }
-  const [px, py] = tr(WP.pos.x, WP.pos.z); g.save(); g.translate(px, py); g.rotate(-WP.yaw); g.fillStyle = '#ffd76a'; g.beginPath(); g.moveTo(0, -11); g.lineTo(8, 9); g.lineTo(0, 4); g.lineTo(-8, 9); g.closePath(); g.fill(); g.restore();
+  for (const p of PEERS.values()) if (p.av && p.av.g.visible) { const [x, y] = tr(p.av.g.position.x, p.av.g.position.z); const pt = inMyParty(p.u); g.fillStyle = pt ? '#ffb03a' : '#3fd17a'; g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill(); g.lineWidth = 3; g.strokeStyle = '#fff'; g.strokeText(p.name, x, y - 9); g.fillStyle = '#5b3550'; g.fillText(p.name, x, y - 9); }
+  for (const m of Z.missions) { const [x, y] = tr(m.x, m.z), mm = MISSIONS[m.id], d = DIFF[mm.diff]; g.fillStyle = d.color; g.beginPath(); g.arc(x, y, 8, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(); const lb = `${mm.name} (${d.name})${S.ms[m.id] ? ' ✓' : ''}`; g.lineWidth = 3; g.strokeStyle = '#fff'; g.strokeText(lb, x, y + 22); g.fillStyle = '#5b3550'; g.fillText(lb, x, y + 22); }
+  const [px, py] = tr(WP.pos.x, WP.pos.z); g.save(); g.translate(px, py); g.rotate(-WP.yaw); g.fillStyle = '#ff5c96'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, -11); g.lineTo(8, 9); g.lineTo(0, 4); g.lineTo(-8, 9); g.closePath(); g.stroke(); g.fill(); g.restore();
   $('#mapT').textContent = ZONES[S.zone].name;
 }
 
@@ -1258,7 +1266,7 @@ function frame(now) {
 /* ================= boot ================= */
 async function boot() {
   const bar = $('#loadBar'), msg = $('#loadSub');
-  try { await Promise.race([Promise.all(['700 40px Caveat', '600 40px Caveat', '40px "Special Elite"', '800 20px Nunito'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 2500))]); } catch (e) { }
+  try { await Promise.race([Promise.all(['700 40px Caveat', '600 40px Caveat', '40px "Special Elite"', '700 40px Fredoka', '600 40px Fredoka', '800 20px Nunito'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 2500))]); } catch (e) { }
   CTX.DOT = new THREE.CanvasTexture(P.dot());
   initGL();
   if (glOK) { msg.textContent = 'Planting the Supertrees…'; bar.style.width = '96%'; await new Promise(r => setTimeout(r, 30)); enterZone(S.zone); }

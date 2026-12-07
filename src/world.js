@@ -1,5 +1,5 @@
 // Open world: five stylised Singapore places, avatars, walking NPCs.
-import { THREE, CTX, PI, V3, TX, M, mesh, box, cyl, sph, grp, plane, fx, glowSprite, mkRng, clamp } from './core.js';
+import { THREE, CTX, PI, V3, TX, M, mesh, box, cyl, sph, grp, plane, fx, glowSprite, mkRng, clamp, goldFish } from './core.js';
 import * as P from './tex.js';
 import { MISSIONS, DIFF } from './rooms.js';
 
@@ -159,7 +159,7 @@ const SIGN_BG = { '#0f3b2e': '#7fd3a0' }; function signBoard(text, x, y, z, ry, 
   const ph = Math.max(64, Math.round(512 * h / w)); const t = TX(P.cuteSign(text, '#' + c.getHexString(), txt, 512, ph, Math.min(Math.round(ph * .5), Math.round(820 / Math.max(4, text.length)))));
   const m = plane(w, h, new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: .4, emissive: '#fff', emissiveMap: t, emissiveIntensity: glow * .45, roughness: .5 }), x, y, z, ry, p); m.material.userData.keep = true; return m; }
 
-// a mission entrance: door on a wall + floating token marker + beam
+// a mission entrance: door on a wall + floating golden fish marker + beam
 function missionDoor(id, x, z, ry, doorCol = '#5b3a22') {
   const g = grp(x, 0, z, ry); const m = MISSIONS[id], col = DIFF[m.diff].color;
   const fr = M('#fff7fb', { roughness: .6 }); fr.userData.keep = true; const dc = new THREE.Color(doorCol), hsl = {}; dc.getHSL(hsl); dc.setHSL(hsl.h, Math.min(.7, hsl.s + .25), .72); const dm = M('#' + dc.getHexString(), { roughness: .55 }); dm.userData.keep = true;
@@ -170,15 +170,14 @@ function missionDoor(id, x, z, ry, doorCol = '#5b3a22') {
   const pw = mesh(new THREE.CircleGeometry(.28, 24), new THREE.MeshStandardMaterial({ map: TX(P.paw('#ffffff')), transparent: true, alphaTest: .3 }), 0, 1.55, .19, g); pw.material.userData.keep = true; pw.castShadow = false;
   signBoard(m.name.toUpperCase(), 0, 3.95, .16, 0, Math.min(5.5, 1.2 + m.name.length * .17), .7, col, '#fff', .9, g);
   const tok = new THREE.Group(); tok.position.set(0, 5.0, 1.2); g.add(tok);
-  const coin = mesh(new THREE.CylinderGeometry(.48, .48, .1, 36), new THREE.MeshStandardMaterial({ color: '#ffd45e', metalness: .5, roughness: .3, emissive: '#e0a020', emissiveIntensity: .55 }), 0, 0, 0, tok); coin.rotation.x = PI / 2;
-  const pm = new THREE.MeshBasicMaterial({ map: TX(P.paw('#ff8fb8')), transparent: true, alphaTest: .3 }); for (const s of [-1, 1]) { const pp = mesh(new THREE.CircleGeometry(.34, 24), pm, 0, 0, s * .055, tok); pp.rotation.y = s < 0 ? PI : 0; pp.castShadow = false; }
-  const ring = mesh(new THREE.TorusGeometry(.42, .04, 8, 32), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.5 }), 0, 0, 0, tok);
+  const fish = goldFish(.42, tok); const coin = fish.g;
+  const bub = new THREE.MeshStandardMaterial({ color: '#e8f8ff', transparent: true, opacity: .35, roughness: .1, emissive: '#bfe8ff', emissiveIntensity: .4 }); bub.userData.keep = true; for (let k = 0; k < 3; k++) sph(.07 + k * .03, bub, .75 + k * .12, .35 + k * .3, 0, tok, 10, 8);
   glowSprite(col, 3, 0, 0, 0, tok);
   const beam = mesh(new THREE.CylinderGeometry(.35, .6, 60, 16, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .12, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }), 0, 30, 0, tok); fx(beam);
   const pad = mesh(new THREE.RingGeometry(.9, 1.3, 32), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .55, depthWrite: false }), 0, .05, 1.4, g); pad.rotation.x = -PI / 2;
   const wp = new V3(0, 0, 1.6).applyAxisAngle(new V3(0, 1, 0), ry);
   Z.missions.push({ id, x: x + wp.x, z: z + wp.z, ry, tok, coin });
-  Z.upd.push((dt, t) => { tok.rotation.y = t * 1.6; tok.position.y = 5.0 + Math.sin(t * 2) * .15; pad.material.opacity = .35 + Math.sin(t * 3) * .2; });
+  Z.upd.push((dt, t) => { tok.rotation.y = t * 1.6; tok.position.y = 5.0 + Math.sin(t * 2) * .15; fish.tail.rotation.y = Math.sin(t * 9) * .45; fish.g.rotation.z = Math.sin(t * 2) * .12; pad.material.opacity = .35 + Math.sin(t * 3) * .2; });
 }
 
 /* ================= zone builders ================= */
@@ -374,9 +373,9 @@ const BUILD = {
 
 /* ================= NPCs ================= */
 const NAMES = ['Uncle Tan', 'Auntie Mei', 'Ravi', 'Siti', 'Jun Hao', 'Priya', 'Ah Boy', 'Mr Lim', 'Nurul', 'Wei Ling', 'Kumar', 'Farah', 'Marcus', 'Jia Hui', 'Ah Ma', 'Darren', 'Aisyah', 'Mr Goh'];
-const GEN = ["Wah, so hot today sia. Need bubble tea.", "You tried the escape rooms? Easy one only 1 or 2 rooms lah.", "My friend did a Hard one. Four rooms, got countdown some more!", "The Extreme one at Changi got TEN rooms. Ten! Siao liao.", "Don't anyhow press the codes ah. Hard locks jam if you keep guessing.", "Shiok! Just finished my chicken rice.", "Can lah, sure can one. Just bring your notebook.", "Eh, if you finish faster than expected, they give you extra tokens leh.", "Every time you go back in, the codes change. Cannot memorise one.", "I heard the Mid ones have two or three rooms.", "Look at the glowing coins. That's where the rooms are.", "Use the notebook leh. Write everything down.", "Hints got limit one. Hard only four, Extreme five for the whole thing!", "Walao, my rank still New Recruit. Ten tokens then Lock Picker.", "Got hidden lucky coins inside the rooms. Drag things around.", "Weather very nice today, right?", "Later I go makan. Want to come?", "Sometimes the clue is under the rug one. Check properly."];
+const GEN = ["Wah, so hot today sia. Need bubble tea.", "You tried the escape rooms? Easy one only 1 or 2 rooms lah.", "My friend did a Hard one. Four rooms, got countdown some more!", "The Extreme one at Changi got TEN rooms. Ten! Siao liao.", "Don't anyhow press the codes ah. Hard locks jam if you keep guessing.", "Shiok! Just finished my chicken rice.", "Can lah, sure can one. Just bring your notebook.", "Eh, if you finish faster than expected, they give you extra golden fish leh.", "Every time you go back in, the codes change. Cannot memorise one.", "I heard the Mid ones have two or three rooms.", "Look at the glowing coins. That's where the rooms are.", "Use the notebook leh. Write everything down.", "Hints got limit one. Hard only four, Extreme five for the whole thing!", "Walao, my rank still New Recruit. Ten golden fish then Lock Picker.", "Got hidden lucky golden fish inside the rooms. Drag things around.", "Weather very nice today, right?", "Later I go makan. Want to come?", "Sometimes the clue is under the rug one. Check properly."];
 const LOCAL = {
-  gardens: ["The Supertrees light up every night, very nice one.", "The hut under the big Supertree got a token on top. Go see.", "The dome archive is Mid level. Two or three rooms.", "Walk along the bay, can see the whole skyline."],
+  gardens: ["The Supertrees light up every night, very nice one.", "The hut under the big Supertree got a golden fish on top. Go see.", "The dome archive is Mid level. Two or three rooms.", "Walk along the bay, can see the whole skyline."],
   punggol: ["The LRT come very fast one.", "Cycling along the waterway damn shiok.", "Block 268 storeroom ah? The town council lock everything.", "The boathouse one quite easy. Good for start."],
   amk: ["Hawker centre got the best char kway teow.", "Waiting for my bus so long already.", "The cinema upstairs? Hard one. Four, five rooms with timer.", "Uncle at the back kitchen always lock up early."],
   ecp: ["Later go eat satay by the lagoon.", "People say the old bunker got four rooms inside. And a timer!", "The lifeguard tower one is easy. Try that first.", "Wah the sea breeze very nice."],
