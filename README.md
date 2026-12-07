@@ -2,7 +2,7 @@
 
 An open-world escape room game. Walk around Gardens by the Bay, Punggol, Ang Mo Kio Hub,
 East Coast Park and Changi Airport, find the glowing token doors, and escape chains of rooms.
-Play together with friends online through Supabase Realtime.
+Create an account, design your character, and play together with friends online (Supabase).
 
 ## Play
 
@@ -25,25 +25,30 @@ interact, T to travel, N for the notebook, Enter to chat, Esc to free the mouse.
 Wrong codes jam locks from Mid up and cost time from Hard up. Running out of time pays nothing.
 Codes change on every run.
 
-## Multiplayer setup (Supabase)
+## Accounts and multiplayer setup (Supabase)
 
-1. Create a free project at supabase.com.
-2. In the dashboard, open **Project Settings → API** (or the **Connect** button) and copy the
-   **Project URL** and the **anon public** key (or the **publishable** key).
-3. Paste them into `config.js` in this repo and commit:
+Players create an account (email + password), then make a character: an **in-game name** (IGN, unique,
+3–16 letters/numbers/_) and a look (skin, hair style and colour, eyes, eye colour, nose, mouth, ears,
+top, bottoms and shoes). Tokens and mission progress are saved to the account, so they follow you to
+any device. Passwords must be 8+ characters with a letter, a number and a special character.
+Guests can still play solo without an account.
 
-   ```js
-   window.LOCKEDIN_CONFIG = {
-     supabaseUrl: 'https://YOUR-PROJECT.supabase.co',
-     supabaseKey: 'YOUR-ANON-OR-PUBLISHABLE-KEY'
-   };
-   ```
+One-time setup in the Supabase dashboard:
 
-These two values are meant to be public in a web page. **Never** put the `service_role` / secret key in it.
-No database tables are needed: the game only uses Realtime Presence and Broadcast, and nothing is stored.
-If you turned on "private channels only" under Realtime settings, turn it off.
+1. **Keys:** Project Settings → API. Put the **Project URL** and the **anon public** (or **publishable**) key
+   into `config.js`. Both are meant to be public. **Never** put the `service_role` / secret key there.
+2. **Database:** SQL Editor → New query → paste everything from [`supabase/setup.sql`](supabase/setup.sql) → Run.
+   This makes the `profiles` table with row-level security (players can only change their own profile).
+3. **Password rule on the server too:** Authentication → Sign In / Providers → Email:
+   minimum password length **8**, password requirements **letters, digits and symbols**.
+4. **Links in emails:** Authentication → URL Configuration: set **Site URL** to your game link
+   (`https://adreanlau.github.io/Locked-in-Singapore/`) and add the same link under **Redirect URLs**.
+5. **Email confirmation:** Supabase's built-in email sender only sends a few emails per hour. For a small group
+   of friends you can turn off **Confirm email** (Authentication → Sign In / Providers → Email), or set up
+   your own SMTP under Authentication → Emails so confirmation and password-reset emails always arrive.
 
-Tokens, ranks and notebook pages are saved in each player's own browser.
+Multiplayer uses Realtime Presence and Broadcast on a channel per **World code**; nothing about movement or
+chat is stored. If you turned on "private channels only" under Realtime settings, turn it off.
 
 ## Hosting on GitHub Pages
 
@@ -59,5 +64,5 @@ npm start          # serves on http://localhost:8000
 ```
 
 Source: `src/main.js` (game, UI, controls), `src/world.js` (the five places, NPCs),
-`src/rooms.js` (procedural escape rooms and puzzles), `src/net.js` (Supabase multiplayer),
+`src/rooms.js` (procedural escape rooms and puzzles), `src/net.js` (Supabase multiplayer), `src/supa.js` (accounts and profiles), `src/avatar.js` (character looks),
 `src/audio.js` (music and sound effects), `src/tex.js` (procedural textures).

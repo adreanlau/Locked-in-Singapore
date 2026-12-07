@@ -272,7 +272,38 @@ kbd{font:700 13px Nunito,sans-serif;background:var(--panel);border:1px solid var
 .prog{display:flex;gap:4px;margin-left:4px}.prog i{width:10px;height:10px;border-radius:50%;background:#ffffff33}.prog i.d{background:#3fd17a}.prog i.c{background:#ffd76a}
 .title .t.low{color:#ff6a5a}
 .tbar{display:flex;align-items:center;gap:6px;font-size:13px;color:#cfe0d8;white-space:nowrap}
-#wrow:not([hidden]){display:grid;gap:6px}.wnote{margin:4px 0 0;font-size:13px;color:#a9c1b8}#invL{font:600 13px Nunito,sans-serif;padding:8px 10px;border-radius:10px;border:1px solid #0002}
+#wrow:not([hidden]){display:grid;gap:6px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;background:#ffffff12;border-radius:12px;padding:4px;gap:4px}
+.tabs button{border:0;background:transparent;color:#cfe0d8;border-radius:9px;min-height:40px;font-weight:800}
+.tabs button[aria-selected=true]{background:#fff;color:#10241f}
+#authF,.col{display:grid;gap:8px}
+.pwrow{display:flex;gap:8px}.pwrow input{flex:1;min-width:0}
+.ghost.sm{min-height:36px;padding:4px 10px;font-size:14px}
+.ghost.light{color:#fff;border-color:#ffffff44}
+.ghost small{font-weight:600;opacity:.75}
+.linkb{background:none;border:0;color:#ffd76a;font-weight:800;text-decoration:underline;padding:6px 2px;min-height:36px}
+.pwl{list-style:none;margin:0;padding:0;display:grid;gap:3px;font-size:14px}
+.pwl li{color:#ffb4a8}.pwl li::before{content:'✗  '}.pwl li.ok{color:#8fe0a8}.pwl li.ok::before{content:'✓  '}
+.amsg{margin:0;min-height:1.2em;font-size:15px;font-weight:700;color:#ffb4a8}.amsg.good{color:#8fe0a8}
+.or{display:flex;align-items:center;gap:10px;color:#a9c1b8;font-size:13px}.or::before,.or::after{content:'';flex:1;height:1px;background:#ffffff26}
+.hello{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.hello h2{font-size:26px;color:#fff;word-break:break-all}.hello small{color:#a9c1b8;font-weight:700}
+#vReady{display:grid;gap:10px}#vReady[hidden],#vAuth[hidden]{display:none}#vAuth{display:grid;gap:12px}
+#cc{position:fixed;inset:0;z-index:30;background:#071210;overflow:auto;color:#f1ede2}
+.ccw{display:grid;grid-template-columns:minmax(260px,1fr) minmax(300px,520px);gap:20px;min-height:100%;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.ccv{position:sticky;top:0;display:grid;align-content:center;gap:8px;height:min(100vh,760px)}
+#ccCv{width:100%;height:min(70vh,600px);border-radius:18px;background:radial-gradient(circle at 50% 40%,#2a4a42,#0b1c18);touch-action:none;cursor:grab}
+.ccz{display:flex;gap:8px;justify-content:center}.ccz [aria-pressed=true]{background:#fff;color:#10241f}
+.ccp{display:grid;gap:14px;align-content:start;padding-bottom:20px}
+.ccp h2{font-size:30px;color:#fff}
+.ccp label{font-weight:800;font-size:14px;color:#a9c1b8}
+.ccp input{border-radius:10px;border:1px solid #ffffff33;background:#ffffff10;color:#fff;padding:10px 12px;font:700 18px Nunito,sans-serif;min-height:48px}
+.og{display:grid;gap:6px}.og h3{font:800 14px Nunito,sans-serif;color:#a9c1b8;margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{border:2px solid #ffffff33;background:#ffffff0d;color:#fff;border-radius:999px;padding:6px 12px;min-height:38px;font-weight:700}
+.chips button[aria-pressed=true]{background:#ffd76a;color:#10241f;border-color:#ffd76a}
+.ccact{position:sticky;bottom:0;background:linear-gradient(#07121000,#071210 22%);padding:22px 0 10px;justify-content:flex-end}
+@media(max-width:760px){.ccw{grid-template-columns:1fr;gap:10px}.ccv{position:relative;height:auto}#ccCv{height:42vh}}
+.wnote{margin:4px 0 0;font-size:13px;color:#a9c1b8}#invL{font:600 13px Nunito,sans-serif;padding:8px 10px;border-radius:10px;border:1px solid #0002}
 @media(max-width:720px){.hb{padding:6px 10px;font-size:14px}.hud-top .lft{display:none}.hud-l{grid-auto-flow:column;align-items:center;right:max(10px,env(safe-area-inset-right))}.zone{padding:6px 12px}.zone p{display:none}.hud-r{top:calc(max(10px,env(safe-area-inset-top)) + 54px);left:max(10px,env(safe-area-inset-left));max-width:none;justify-content:flex-start;gap:6px}#mini{width:96px;height:96px;top:calc(max(10px,env(safe-area-inset-top)) + 108px)}#chat{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 150px);width:min(260px,60vw)}#chatLog{max-height:90px;font-size:13px}#prompt{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 150px)}#start{background:#05080ad9;align-items:start}.sc h1{font-size:40px}}
 </style></head><body>
 <div id="load"><div><h1>Locked In: Singapore</h1><p id="loadMsg">Building the city…</p><div class="bar"><i id="loadBar" style="width:4%"></i></div><p id="loadSub"></p></div></div>
@@ -322,12 +353,38 @@ kbd{font:700 13px Nunito,sans-serif;background:var(--panel);border:1px solid var
   <h1>Locked In: <span>Singapore</span></h1>
   <p>Walk around Singapore with everyone else who's online. Find the glowing tokens, step inside, and escape room after room. Harder missions mean more rooms, a countdown and bigger rewards.</p>
   <div class="glass who">
-    <label for="pname">Your name</label><input id="pname" maxlength="18" placeholder="Pick a name" autocomplete="nickname">
-    <label>Your shirt</label><div class="sw" id="shirts"></div>
-    <div id="wrow" hidden><label for="wcode">World code</label><input id="wcode" maxlength="24" placeholder="public" autocomplete="off" autocapitalize="none" spellcheck="false"><p class="wnote">Pick the same code as your friends to play together, like <b>lau-family</b>. Leave it as <b>public</b> to meet everyone.</p></div>
-    <div class="row" style="margin-top:6px"><button class="pri go" id="playB">Play</button><button class="ghost" id="howB" style="color:#fff;border-color:#ffffff44">How missions work</button></div>
+    <div id="vAuth" hidden>
+      <div class="tabs" role="tablist"><button role="tab" id="tabIn" aria-selected="true">Sign in</button><button role="tab" id="tabUp" aria-selected="false">Create account</button></div>
+      <form id="authF" novalidate>
+        <label for="aEmail">Email</label><input id="aEmail" type="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" required>
+        <label for="aPw">Password</label><div class="pwrow"><input id="aPw" type="password" autocomplete="current-password" required><button type="button" class="ghost sm" id="aShow" aria-pressed="false">Show</button></div>
+        <div id="aPw2Row" class="col" hidden><label for="aPw2">Type the password again</label><input id="aPw2" type="password" autocomplete="new-password"></div>
+        <ul id="pwList" class="pwl" hidden aria-live="polite"></ul>
+        <p id="aMsg" class="amsg" role="alert"></p>
+        <div class="row"><button class="pri go" id="aGo" type="submit">Sign in</button><button type="button" class="linkb" id="aForgot">Forgot password?</button></div>
+      </form>
+      <div class="or"><span>or</span></div>
+      <button class="ghost light" id="guestB">Play as a guest <small>(solo, saved on this device)</small></button>
+    </div>
+    <div id="vReady" hidden>
+      <div class="hello"><div><small id="helloSub">Signed in</small><h2 id="helloName"></h2></div><button class="ghost light sm" id="lookB">Customise character</button></div>
+      <div id="guestRow" class="col" hidden><label for="pname">Your name</label><input id="pname" maxlength="16" placeholder="Pick a name" autocomplete="nickname"><p class="wnote">Guests play solo. <button class="linkb" id="toAuth">Sign in or create an account</button> to play online with friends.</p></div>
+      <div id="wrow" hidden><label for="wcode">World code</label><input id="wcode" maxlength="24" placeholder="public" autocomplete="off" autocapitalize="none" spellcheck="false"><p class="wnote">Pick the same code as your friends to play together, like <b>lau-family</b>. Leave it as <b>public</b> to meet everyone.</p></div>
+      <div class="row" style="margin-top:6px"><button class="pri go" id="playB">Play</button><button class="ghost light" id="howB">How missions work</button><button class="linkb" id="outB" hidden>Sign out</button></div>
+    </div>
   </div>
   <div class="rankp" id="rankp"></div>
+</div></section>
+
+<section id="cc" hidden aria-labelledby="ccT"><div class="ccw">
+  <div class="ccv"><canvas id="ccCv"></canvas><div class="ccz"><button class="ghost light sm" data-zoom="0" aria-pressed="true">Full body</button><button class="ghost light sm" data-zoom="1" aria-pressed="false">Face</button></div><p class="wnote" style="text-align:center">Drag to turn around</p></div>
+  <div class="ccp">
+    <h2 id="ccT">Your character</h2>
+    <div id="ignRow" class="col"><label for="ign">In-game name <small>(what other players see)</small></label><input id="ign" maxlength="16" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="e.g. Merlion_Max"><p class="wnote" id="ignMsg">3 to 16 letters, numbers or _</p></div>
+    <div id="ccOpts"></div>
+    <p id="ccMsg" class="amsg" role="alert"></p>
+    <div class="row ccact"><button class="ghost light" id="ccRand">Surprise me</button><button class="ghost light" id="ccCancel">Cancel</button><button class="pri" id="ccSave">Save character</button></div>
+  </div>
 </div></section>
 
 <button id="nbBtn" aria-label="Open notebook">Notes</button>

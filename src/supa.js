@@ -1,0 +1,63 @@
+// Supabase: one client for accounts (Auth), player profiles (the `profiles` table) and multiplayer (Realtime).
+// The table and its security rules are in supabase/setup.sql.
+import { createClient } from '@supabase/supabase-js';
+
+export let sb = null;
+export function initSupa(cfg) {
+  sb = createClient(cfg.supabaseUrl, cfg.supabaseKey, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: 'lockedin.auth' },
+    realtime: { params: { eventsPerSecond: 8 } },
+  });
+  return sb;
+}
+
+// password rule: 8+ characters with a letter, a number and a special character
+export const pwChecks = pw => [
+  [pw.length >= 8, 'At least 8 characters'],
+  [/[A-Za-z]/.test(pw), 'At least one letter'],
+  [/[0-9]/.test(pw), 'At least one number'],
+  [/[^A-Za-z0-9]/.test(pw), 'At least one special character, like ! @ # ?'],
+];
+export const pwOK = pw => pwChecks(pw).every(c => c[0]);
+export const emailOK = e => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
+// in-game name: what other players see. Letters, numbers and underscores, 3 to 16 long.
+export const IGN_RE = /^[A-Za-z0-9_]{3,16}$/;
+
+const here = () => location.origin + location.pathname;
+function friendly(error) {
+  const m = String((error && (error.message || error.error_description)) || error || '');
+  if (/invalid login/i.test(m)) return 'Wrong email or password.';
+  if (/not confirmed/i.test(m)) return 'Please confirm your email first. Check your inbox (and spam) for the link.';
+  if (/already registered|already exists/i.test(m)) return 'That email already has an account. Sign in instead.';
+  if (/rate limit|too many/i.test(m)) return 'Too many tries. Please wait a few minutes and try again.';
+  if (/password/i.test(m) && /weak|short|character|should/i.test(m)) return 'That password is too weak. Use 8+ characters with a letter, a number and a special character.';
+  if (/failed to fetch|network/i.test(m)) return "Can't reach the game server. Check your internet connection.";
+  return m || 'Something went wrong. Please try again.';
+}
+const wrap = async p => { try { const r = await p; if (r.error) return { error: friendly(r.error) }; return { data: r.data }; } catch (e) { return { error: friendly(e) }; } };
+
+export const signUp = (email, password) => wrap(sb.auth.signUp({ email, password, options: { emailRedirectTo: here() } }));
+export const signIn = (email, password) => wrap(sb.auth.signInWithPassword({ email, password }));
+export const signOut = () => wrap(sb.auth.signOut());
+export const sendReset = email => wrap(sb.auth.resetPasswordForEmail(email, { redirectTo: here() }));
+export const setPassword = password => wrap(sb.auth.updateUser({ password }));
+export const currentSession = async () => { const r = await wrap(sb.auth.getSession()); return r.data ? r.data.session : null; };
+
+const COLS = 'id,ign,look,tokens,progress';
+export const getProfile = uid => wrap(sb.from('profiles').select(COLS).eq('id', uid).maybeSingle());
+export async function ignTaken(ign, uid) {
+  const like = ign.replace(/[\\%_]/g, m => '\\' + m); // match the name exactly, ignoring case
+  const r = await wrap(sb.from('profiles').select('id').ilike('ign', like).limit(2));
+  if (r.error) return { error: r.error };
+  return { data: (r.data || []).some(x => x.id !== uid) };
+}
+export async function createProfile(row) {
+  const r = await wrap(sb.from('profiles').insert(row).select(COLS).single());
+  if (r.error && /duplicate|unique|23505/i.test(r.error)) return { error: 'That name is taken. Try another one.' };
+  return r;
+}
+export async function updateProfile(uid, patch) {
+  const r = await wrap(sb.from('profiles').update(Object.assign({ updated_at: new Date().toISOString() }, patch)).eq('id', uid).select(COLS).single());
+  if (r.error && /duplicate|unique|23505/i.test(r.error)) return { error: 'That name is taken. Try another one.' };
+  return r;
+}

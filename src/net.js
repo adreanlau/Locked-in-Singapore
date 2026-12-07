@@ -1,22 +1,13 @@
 // Supabase Realtime multiplayer. Gives main.js the same small interface the Claude "room" capability has:
 // presence(state), onPeers(fn), peers(), connected(), onConnection(fn), close().
-// Who is here comes from Realtime Presence (name, shirt, zone, mission); movement and chat go over
+// Who is here comes from Realtime Presence (name, look, zone, mission); movement and chat go over
 // Broadcast, throttled so a handful of friends stay well inside Supabase's free-tier message limits.
 // Nothing is stored in a database: no tables, no rows.
-import { createClient } from '@supabase/supabase-js';
 
-const ID_KEY = 'lockedin.peer';
-function myId() {
-  let id = null; try { id = sessionStorage.getItem(ID_KEY); } catch (e) { }
-  if (!id) { id = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); try { sessionStorage.setItem(ID_KEY, id); } catch (e) { } }
-  return id;
-}
 export const cleanWorld = w => (String(w || '').toLowerCase().trim().replace(/[\s_]+/g, '-').replace(/[^a-z0-9-]/g, '').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 24)) || 'public';
 
-export function connectSupabase(cfg, world) {
-  const client = createClient(cfg.supabaseUrl, cfg.supabaseKey, { auth: { persistSession: false, autoRefreshToken: false }, realtime: { params: { eventsPerSecond: 8 } } });
-  const me = myId();
-  const ch = client.channel('lockedin-v3-' + cleanWorld(world), { config: { presence: { key: me }, broadcast: { self: false, ack: false } } });
+export function connectSupabase(client, world, me) {
+  const ch = client.channel('lockedin-v4-' + cleanWorld(world), { config: { presence: { key: me }, broadcast: { self: false, ack: false } } });
   const live = {}; // peer id -> last broadcast state
   let state = null, ident = '', isUp = false, closed = false, lastSend = 0, sendT = null;
   const peerFns = [], connFns = [];

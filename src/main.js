@@ -8,6 +8,8 @@ import { A, audioInit, setVol, playSong, startAmb, stopAmb, sfx, chime } from '.
 import * as P from './tex.js';
 import { DIFF, MISSIONS, ITEMS, itemModel, buildMissionRoom, hintFor, roomsFor, removeIt, refreshCol, light, anim, morseAt } from './rooms.js';
 import { connectSupabase, cleanWorld } from './net.js';
+import { cleanLook, packLook, OPTS, TOP_COLS } from './avatar.js';
+import { sb, initSupa, pwChecks, pwOK, emailOK, IGN_RE, signUp, signIn, signOut, sendReset, setPassword, currentSession, getProfile, ignTaken, createProfile, updateProfile } from './supa.js';
 import { ZONES, buildZone, blockedW, makeAvatar, SHIRTS, randomLook, updateNPCs, npcTalk } from './world.js';
 import * as WORLD from './world.js';
 
@@ -43,6 +45,7 @@ if (typeof S.help !== 'object' || !S.help) S.help = {};
 if (!ZONES[S.zone]) S.zone = 'gardens';
 try { const w = new URLSearchParams(location.search).get('world'); if (w) S.world = cleanWorld(w); } catch (e) { }
 S.world = cleanWorld(S.world);
+if (!S.lk) S.lk = Object.assign({}, cleanLook({}), { tc: (S.look | 0) % 10 }); S.lk = cleanLook(S.lk);
 const NETCFG = (window.LOCKEDIN_CONFIG && /^https:\/\/[a-z0-9.-]+$/i.test(String(window.LOCKEDIN_CONFIG.supabaseUrl || '').replace(/\/$/, '')) && window.LOCKEDIN_CONFIG.supabaseKey) ? { supabaseUrl: String(window.LOCKEDIN_CONFIG.supabaseUrl).replace(/\/$/, ''), supabaseKey: String(window.LOCKEDIN_CONFIG.supabaseKey) } : null;
 let saveT; const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }, 250); };
 A.vol = S.vol; A.muted = S.muted; CTX.q = S.q;
@@ -143,8 +146,6 @@ function overlayOpen() { return !$('#md').hidden || !$('#nb').hidden || !$('#hel
 /* ================= WORLD ================= */
 const WP = { pos: new V3(), vy: 0, y: 0, yaw: 0, pitch: .32, ry: 0, dist: 5.2, speed: 0, av: null, near: null, stepAcc: 0 };
 let worldLook = null;
-function myLook() { const r = mkRng(hash(S.name || 'player')); const l = randomLook(r); l.shirt = SHIRTS[S.look % SHIRTS.length]; l.hat = null; return l; }
-function rebuildMe() { if (WP.av) { scene.remove(WP.av.g); dispose(WP.av.g); } WP.av = makeAvatar(myLook()); scene.add(WP.av.g); WP.av.g.visible = MODE === 'world' && playing; }
 function enterZone(id, at) {
   if (!glOK) return;
   if (R) leaveRoomScene();
@@ -254,7 +255,7 @@ function updateLabels(t) {
       const o = lab('npc' + n.name, 'bub'); if (o.txt !== n.bubble) { o.el.replaceChildren(); const b = document.createElement('b'); b.textContent = n.name; o.el.append(b, document.createTextNode(n.bubble)); o.txt = n.bubble; }
       place(o, p.x, 2.25, p.z, 26);
     }
-    if (chatMine && t < chatMine.until) { const o = lab('me-bub', 'bub'); if (o.txt !== chatMine.text) { o.el.replaceChildren(); const b = document.createElement('b'); b.textContent = S.name || 'You'; o.el.append(b, document.createTextNode(chatMine.text)); o.txt = chatMine.text; } place(o, WP.pos.x, WP.y + 2.3, WP.pos.z, 40); }
+    if (chatMine && t < chatMine.until) { const o = lab('me-bub', 'bub'); if (o.txt !== chatMine.text) { o.el.replaceChildren(); const b = document.createElement('b'); b.textContent = myName(); o.el.append(b, document.createTextNode(chatMine.text)); o.txt = chatMine.text; } place(o, WP.pos.x, WP.y + 2.3, WP.pos.z, 40); }
     for (const [k, p] of PEERS) {
       if (!p.av || !p.av.g.visible) continue; const g = p.av.g.position;
       const o = lab('pn' + k, 'lbl'); if (o.txt !== p.name) { o.el.textContent = p.name; o.txt = p.name; } place(o, g.x, 2.15, g.z, 50);
@@ -392,7 +393,7 @@ $('#dropB').onclick = () => drop();
 let sayT, dimT;
 function say(t) {
   const el = $('#say'); clearInterval(sayT); clearTimeout(dimT); $('#thought').classList.remove('dim');
-  $('#whoName').textContent = S.name.trim() || 'You'; $('#sayLive').textContent = t;
+  $('#whoName').textContent = myName(); $('#sayLive').textContent = t;
   if (RM) el.textContent = t; else { let i = 0; el.textContent = ''; sayT = setInterval(() => { el.textContent = t.slice(0, ++i); if (i >= t.length) clearInterval(sayT); }, 16); }
   dimT = setTimeout(() => $('#thought').classList.add('dim'), 7000);
 }
@@ -563,7 +564,7 @@ function finishMission() {
   if (MS.coins) lines.push([`Lucky coin${MS.coins > 1 ? 's' : ''} ×${MS.coins}`, MS.coins]);
   const earned = lines.reduce((a, l) => a + l[1], 0), before = rankOf(S.tokens);
   S.tokens += earned; S.ms[mid] = { clears: (prev ? prev.clears : 0) + 1, best: prev ? Math.min(prev.best, total) : total }; S.run = null;
-  const after = rankOf(S.tokens); S.rank = Math.max(S.rank || 0, after); save();
+  const after = rankOf(S.tokens); S.rank = Math.max(S.rank || 0, after); save(); pushProgress();
   stopAmb(); playSong(null); sfx.win(); if (after > before) setTimeout(() => sfx.rank(), 1200);
   modal(`<div class="win">${coinSvg(d.color)}<h3>Mission complete!</h3><p>${esc(m.name)} · <span class="dtag" style="--dc:${d.color}">${d.name}</span></p>
   <div class="stats"><div><b>${MS.n}</b><span>rooms</span></div><div><b>${fmt(total)}</b><span>time${MS.pen ? ` (incl. +${MS.pen}s)` : ''}</span></div><div><b>${MS.hints}</b><span>hints</span></div></div>
@@ -633,8 +634,8 @@ function diffTable() {
 function openHow() { modal(`<h3>How missions work</h3>${diffTable()}<div class="acts"><button class="pri" data-close>Got it</button></div>`); }
 function openProfile() {
   const byZone = Object.keys(ZONES).map(z => `<div><b>${ZONES[z].name}</b></div>` + Object.entries(MISSIONS).filter(([, m]) => m.zone === z).map(([id, m]) => { const st = S.ms[id], d = DIFF[m.diff]; return `<div><span><span class="dtag" style="--dc:${d.color}">${d.name}</span> ${esc(m.name)}</span><span>${st ? `✓ ×${st.clears} · best ${fmt(st.best)}` : '—'}</span></div>`; }).join('')).join('');
-  modal(`<h3>${esc(S.name || 'Your profile')}</h3><div class="prof"><div class="rankp">${rankPanel()}</div><b>Missions</b><div class="mlog">${byZone}</div><b>Ranks</b><div class="badges sm">${RANKS.slice(1).map(([n, name], i) => `<div class="bd${S.tokens >= n ? '' : ' lock'}">${badge(i + 1)}<b>${name}</b><span>${n} tokens</span></div>`).join('')}</div><b>Levels</b>${diffTable()}</div><div class="acts"><button class="ghost" id="editLook">Change name or shirt</button><button class="pri" data-close>Close</button></div>`);
-  $('#editLook').onclick = () => { closeModal(); showStart(); };
+  modal(`<h3>${esc(myName())}</h3><div class="prof"><div class="rankp">${rankPanel()}</div><b>Missions</b><div class="mlog">${byZone}</div><b>Ranks</b><div class="badges sm">${RANKS.slice(1).map(([n, name], i) => `<div class="bd${S.tokens >= n ? '' : ' lock'}">${badge(i + 1)}<b>${name}</b><span>${n} tokens</span></div>`).join('')}</div><b>Levels</b>${diffTable()}</div><div class="acts"><button class="ghost" id="editLook">Customise character</button>${online() ? '<button class="ghost" id="profOut">Sign out</button>' : ''}<button class="pri" data-close>Close</button></div>`);
+  $('#editLook').onclick = () => { closeModal(); freeLock(); openCreator(); }; const po = $('#profOut'); if (po) po.onclick = async () => { closeModal(); await signOut(); onSignedOut(); };
 }
 const MAP = { gardens: [66, 54], punggol: [84, 20], amk: [57, 29], ecp: [88, 46], changi: [107, 32] };
 function openTravel() {
@@ -644,24 +645,201 @@ function openTravel() {
   $$('#mdBody [data-go]').forEach(b => b.onclick = () => { const id = b.dataset.go; closeModal(); if (id === S.zone) return; sfx.whoosh(); transition(ZONES[id].name, ZONES[id].sub, () => enterZone(id)); });
 }
 $('#travelB').onclick = openTravel; $('#profB').onclick = openProfile; $('#howB').onclick = openHow;
+/* ================= accounts, start screen, character creator ================= */
+// AUTH.user / AUTH.profile are set when signed in to Supabase. Guests play solo with a local name and look.
+const AUTH = { user: null, profile: null, guest: false, tab: 'in', busy: false };
+const online = () => !!(AUTH.user && AUTH.profile);
+function myName() { return (online() ? AUTH.profile.ign : (S.name || '').trim()) || 'Player'; }
+function myLook() { return online() ? cleanLook(AUTH.profile.look) : cleanLook(S.lk); }
+function rebuildMe() { if (WP.av) { scene.remove(WP.av.g); dispose(WP.av.g); } WP.av = makeAvatar(myLook()); scene.add(WP.av.g); WP.av.g.visible = MODE === 'world' && playing; }
+
+function hideStartHud() { playing = false; freeLock(); $('#start').hidden = false; $('#whud').hidden = true; $('#nbBtn').hidden = true; $('#joy').hidden = $('#actB').hidden = $('#jumpB').hidden = true; if (WP.av) WP.av.g.visible = false; }
 function showStart() {
-  playing = false; freeLock(); $('#start').hidden = false; $('#whud').hidden = true; $('#nbBtn').hidden = true; $('#joy').hidden = $('#actB').hidden = $('#jumpB').hidden = true; if (WP.av) WP.av.g.visible = false;
-  $('#pname').value = S.name; $('#wcode').value = S.world; $('#wrow').hidden = !NETCFG; $('#rankp').innerHTML = rankPanel();
-  $('#shirts').innerHTML = SHIRTS.map((c, i) => `<button style="background:${c}" data-s="${i}" aria-label="Shirt colour ${i + 1}" aria-pressed="${S.look === i}"></button>`).join('');
+  hideStartHud();
+  const needAuth = NETCFG && !online() && !AUTH.guest;
+  $('#vAuth').hidden = !needAuth; $('#vReady').hidden = needAuth;
+  if (needAuth) setTab(AUTH.tab);
+  else {
+    $('#helloName').textContent = online() ? AUTH.profile.ign : (S.name || 'Guest');
+    $('#helloSub').textContent = online() ? 'Signed in as' : NETCFG ? 'Playing as a guest' : 'Welcome';
+    $('#guestRow').hidden = online(); $('#pname').value = S.name;
+    $('#toAuth').closest('.wnote').hidden = !NETCFG;
+    $('#wrow').hidden = !online(); $('#wcode').value = S.world; $('#outB').hidden = !online();
+  }
+  $('#rankp').innerHTML = rankPanel();
   updLockMsg();
 }
-$('#shirts').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; S.look = +b.dataset.s; save(); $$('#shirts button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
-$('#pname').oninput = e => { S.name = e.target.value.slice(0, 18); save(); };
+function setTab(t) {
+  AUTH.tab = t; const up = t === 'up';
+  $('#tabIn').setAttribute('aria-selected', !up); $('#tabUp').setAttribute('aria-selected', up);
+  $('#aPw2Row').hidden = !up; $('#pwList').hidden = !up; $('#aForgot').hidden = up;
+  $('#aPw').autocomplete = up ? 'new-password' : 'current-password';
+  $('#aGo').textContent = up ? 'Create account' : 'Sign in'; authMsg(''); pwList();
+}
+function authMsg(t, good) { const m = $('#aMsg'); m.textContent = t; m.classList.toggle('good', !!good); }
+function pwList() { const pw = $('#aPw').value; $('#pwList').innerHTML = pwChecks(pw).map(([ok, t]) => `<li class="${ok ? 'ok' : ''}">${t}</li>`).join(''); }
+$('#tabIn').onclick = () => setTab('in'); $('#tabUp').onclick = () => setTab('up');
+$('#aPw').oninput = pwList;
+$('#aShow').onclick = () => { const show = $('#aPw').type === 'password'; $('#aPw').type = $('#aPw2').type = show ? 'text' : 'password'; $('#aShow').textContent = show ? 'Hide' : 'Show'; $('#aShow').setAttribute('aria-pressed', show); };
+$('#authF').onsubmit = async e => {
+  e.preventDefault(); if (AUTH.busy) return;
+  const email = $('#aEmail').value.trim(), pw = $('#aPw').value, up = AUTH.tab === 'up';
+  if (!emailOK(email)) return authMsg('Please enter a valid email address.');
+  if (up) {
+    if (!pwOK(pw)) { pwList(); return authMsg('Your password needs all four things on the list.'); }
+    if (pw !== $('#aPw2').value) return authMsg("The two passwords don't match.");
+  } else if (!pw) return authMsg('Please enter your password.');
+  AUTH.busy = true; $('#aGo').disabled = true; authMsg(up ? 'Creating your account…' : 'Signing in…', true);
+  const r = up ? await signUp(email, pw) : await signIn(email, pw);
+  AUTH.busy = false; $('#aGo').disabled = false;
+  if (r.error) return authMsg(r.error);
+  if (up && !(r.data && r.data.session)) { setTab('in'); return authMsg(`Almost there! We sent a confirmation link to ${email}. Open it, then sign in here.`, true); }
+  $('#aPw').value = $('#aPw2').value = '';
+  await afterSignIn(r.data.session.user);
+};
+$('#aForgot').onclick = async () => {
+  const email = $('#aEmail').value.trim(); if (!emailOK(email)) return authMsg('Type your email above first, then tap "Forgot password?".');
+  authMsg('Sending…', true); const r = await sendReset(email);
+  authMsg(r.error || `If ${email} has an account, a reset link is on its way. Open it on this device.`, !r.error);
+};
+$('#guestB').onclick = () => { AUTH.guest = true; showStart(); };
+$('#toAuth').onclick = () => { AUTH.guest = false; showStart(); };
+$('#outB').onclick = async () => { await signOut(); onSignedOut(); };
+$('#pname').oninput = e => { S.name = e.target.value.replace(BADCH, '').slice(0, 16); save(); $('#helloName').textContent = S.name || 'Guest'; };
 $('#wcode').onchange = e => { e.target.value = cleanWorld(e.target.value); };
+$('#lookB').onclick = () => openCreator();
+
+async function afterSignIn(user) {
+  AUTH.user = user; AUTH.guest = false;
+  const r = await getProfile(user.id);
+  if (r.error) { authMsg(r.error); return; }
+  if (!r.data) { openCreator(true); return; } // first time: pick a name and look
+  useProfile(r.data);
+}
+function useProfile(p) {
+  AUTH.profile = p;
+  // keep guest progress aside, then load the account's
+  if (!S.guestSave) S.guestSave = { tokens: S.tokens, ms: S.ms, rank: S.rank || 0 };
+  const pr = (p.progress && typeof p.progress === 'object') ? p.progress : {};
+  S.tokens = Math.max(0, p.tokens | 0); S.ms = (pr.ms && typeof pr.ms === 'object') ? pr.ms : {}; S.rank = Math.max(pr.rank | 0, rankOf(S.tokens)); save();
+  rebuildMe(); mpConnect();
+  if ($('#start').hidden) { mpPush(true); } else showStart();
+}
+function onSignedOut() {
+  AUTH.user = AUTH.profile = null; AUTH.guest = false;
+  if (ROOM && ROOM.close) ROOM.close(); ROOM = null; clearPeers(); PEERS.clear(); $('#onlTxt').textContent = 'Offline'; $('#onl').classList.add('off');
+  if (S.guestSave) { S.tokens = S.guestSave.tokens; S.ms = S.guestSave.ms; S.rank = S.guestSave.rank; delete S.guestSave; save(); }
+  rebuildMe(); showStart();
+}
+let progT;
+function pushProgress() {
+  if (!online()) return; clearTimeout(progT);
+  progT = setTimeout(async () => { const r = await updateProfile(AUTH.user.id, { tokens: S.tokens, progress: { ms: S.ms, rank: S.rank || 0 } }); if (r.data) AUTH.profile = r.data; }, 800);
+}
+
+// --- creator ---
+const CC = { open: false, first: false, look: null, rend: null, scene: null, cam: null, av: null, yaw: .5, zoom: 0, drag: null, raf: 0 };
+function openCreator(first = false) {
+  CC.first = first; CC.open = true; CC.look = myLook();
+  $('#cc').hidden = false; $('#ccMsg').textContent = '';
+  $('#ignRow').hidden = !(online() || first); $('#ign').value = online() ? AUTH.profile.ign : '';
+  $('#ignMsg').textContent = '3 to 16 letters, numbers or _'; $('#ignMsg').className = 'wnote';
+  $('#ccT').textContent = first ? 'Create your character' : 'Your character';
+  $('#ccCancel').textContent = first ? 'Sign out' : 'Cancel';
+  $('#ccSave').textContent = first ? 'Start playing' : 'Save character';
+  ccOpts(); ccInit(); ccBuild(); cancelAnimationFrame(CC.raf); CC.raf = requestAnimationFrame(ccLoop);
+  (first ? $('#ign') : $('#ccSave')).focus();
+}
+function closeCreator() { CC.open = false; $('#cc').hidden = true; cancelAnimationFrame(CC.raf); if (CC.av) { CC.scene.remove(CC.av.g); dispose(CC.av.g); CC.av = null; } if (CC.rend) { CC.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); CC.rend.dispose(); CC.rend.forceContextLoss(); CC.rend = CC.scene = null; } }
+function ccOpts() {
+  $('#ccOpts').innerHTML = OPTS.map(([k, label, list, kind]) => `<div class="og"><h3 id="og_${k}">${label}</h3><div class="${kind === 'swatch' ? 'sw' : 'chips'}" role="group" aria-labelledby="og_${k}">${list.map((v, i) => kind === 'swatch'
+    ? `<button data-k="${k}" data-v="${i}" style="background:${v}" aria-label="${label} ${i + 1}" aria-pressed="${CC.look[k] === i}"></button>`
+    : `<button data-k="${k}" data-v="${i}" aria-pressed="${CC.look[k] === i}">${v}</button>`).join('')}</div></div>`).join('');
+}
+$('#ccOpts').addEventListener('click', e => {
+  const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k; CC.look[k] = +b.dataset.v; sfx.click();
+  $$(`#ccOpts [data-k="${k}"]`).forEach(x => x.setAttribute('aria-pressed', x === b));
+  if (['ey', 'ec', 'no', 'mo', 'ea'].includes(k)) ccZoom(1); else if (['ts', 'bs', 'bc', 'fc'].includes(k)) ccZoom(0);
+  ccBuild();
+});
+$('#ccRand').onclick = () => { const r = mkRng((Math.random() * 1e9) >>> 0); const l = randomLook(r); delete l.hat; delete l.bag; CC.look = cleanLook(l); ccOpts(); ccBuild(); sfx.whoosh(); };
+$$('.ccz button').forEach(b => b.onclick = () => ccZoom(+b.dataset.zoom));
+function ccZoom(z) { CC.zoom = z; $$('.ccz button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.zoom === z)); }
+function ccInit() {
+  if (CC.rend) return;
+  const old = $('#ccCv'), cv = old.cloneNode(false); old.replaceWith(cv); // fresh canvas: the old one's context was released
+  try { CC.rend = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); } catch (e) { CC.rend = null; return; }
+  CC.rend.outputColorSpace = THREE.SRGBColorSpace; CC.rend.toneMapping = THREE.ACESFilmicToneMapping; CC.rend.shadowMap.enabled = true;
+  CC.scene = new THREE.Scene(); CC.cam = new THREE.PerspectiveCamera(30, 1, .05, 50);
+  CC.scene.add(new THREE.HemisphereLight('#fff6e8', '#2a3a34', 1.6));
+  const d = new THREE.DirectionalLight('#ffffff', 2.4); d.position.set(2, 4, 3); d.castShadow = true; CC.scene.add(d);
+  const f = new THREE.DirectionalLight('#9ac8ff', .8); f.position.set(-3, 2, -2); CC.scene.add(f);
+  const fl = new THREE.Mesh(new THREE.CircleGeometry(1.2, 40), new THREE.MeshStandardMaterial({ color: '#1d3a33', roughness: .9 })); fl.rotation.x = -PI / 2; fl.receiveShadow = true; CC.scene.add(fl);
+  CC.camY = 1.0; CC.camD = 4.6;
+  cv.addEventListener('pointerdown', e => { CC.drag = { x: e.clientX, id: e.pointerId }; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', e => { if (!CC.drag || e.pointerId !== CC.drag.id) return; CC.yaw += (e.clientX - CC.drag.x) * .01; CC.drag.x = e.clientX; });
+  const up = () => { CC.drag = null; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+}
+function ccBuild() { if (!CC.scene) return; if (CC.av) { CC.scene.remove(CC.av.g); dispose(CC.av.g); } CC.av = makeAvatar(CC.look); CC.scene.add(CC.av.g); }
+function ccLoop(t) {
+  if (!CC.open) return; CC.raf = requestAnimationFrame(ccLoop);
+  if (!CC.rend) return; const cv = CC.rend.domElement, w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== Math.round(w * Math.min(2, devicePixelRatio)) || cv.height !== Math.round(h * Math.min(2, devicePixelRatio))) { CC.rend.setPixelRatio(Math.min(2, devicePixelRatio)); CC.rend.setSize(w, h, false); CC.cam.aspect = w / Math.max(1, h); CC.cam.updateProjectionMatrix(); }
+  const ty = CC.zoom ? 1.72 : 1.0, td = CC.zoom ? 1.15 : 4.6; CC.camY += (ty - CC.camY) * .12; CC.camD += (td - CC.camD) * .12;
+  if (!CC.drag) CC.yaw += .004;
+  CC.cam.position.set(Math.sin(CC.yaw) * CC.camD, CC.camY + (CC.zoom ? .02 : .25), Math.cos(CC.yaw) * CC.camD); CC.cam.lookAt(0, CC.camY, 0);
+  CC.av.anim(0, .016); CC.rend.render(CC.scene, CC.cam);
+}
+let ignT;
+$('#ign').oninput = () => {
+  const v = $('#ign').value.trim(), m = $('#ignMsg'); clearTimeout(ignT);
+  if (!IGN_RE.test(v)) { m.textContent = v ? 'Use 3 to 16 letters, numbers or _ (no spaces).' : '3 to 16 letters, numbers or _'; m.className = 'wnote'; return; }
+  m.textContent = 'Checking…'; m.className = 'wnote';
+  ignT = setTimeout(async () => { const r = await ignTaken(v, AUTH.user && AUTH.user.id); if ($('#ign').value.trim() !== v) return; if (r.error) { m.textContent = ''; return; } m.textContent = r.data ? `"${v}" is taken. Try another.` : `"${v}" is available!`; m.className = 'amsg' + (r.data ? '' : ' good'); }, 400);
+};
+$('#ccCancel').onclick = async () => { if (CC.first) { closeCreator(); await signOut(); onSignedOut(); return; } closeCreator(); };
+$('#ccSave').onclick = async () => {
+  const msg = t => { $('#ccMsg').textContent = t; };
+  const look = cleanLook(CC.look);
+  if (!AUTH.user) { S.lk = look; save(); closeCreator(); rebuildMe(); mpPush(true); return; } // guest
+  const ign = $('#ign').value.trim();
+  if (!IGN_RE.test(ign)) { $('#ign').focus(); return msg('Pick an in-game name: 3 to 16 letters, numbers or _.'); }
+  $('#ccSave').disabled = true; msg('Saving…');
+  const t = await ignTaken(ign, AUTH.user.id);
+  if (t.data) { $('#ccSave').disabled = false; return msg(`"${ign}" is taken. Try another name.`); }
+  const r = CC.first
+    ? await createProfile({ id: AUTH.user.id, ign, look, tokens: S.tokens | 0, progress: { ms: S.ms, rank: S.rank || 0 } })
+    : await updateProfile(AUTH.user.id, { ign, look });
+  $('#ccSave').disabled = false;
+  if (r.error) return msg(r.error);
+  closeCreator(); useProfile(r.data); lastSig = ''; mpPush(true);
+};
+
 $('#playB').onclick = () => {
-  audioInit(); if (!S.name.trim()) { S.name = 'Player ' + (100 + Math.floor(Math.random() * 900)); save(); }
-  if (NETCFG) { const w = cleanWorld($('#wcode').value); if (w !== S.world) { S.world = w; save(); mpConnect(); } }
+  audioInit(); if (!online() && !S.name.trim()) { S.name = 'Player' + (100 + Math.floor(Math.random() * 900)); save(); }
+  if (online()) { const w = cleanWorld($('#wcode').value); if (w !== S.world) { S.world = w; save(); mpConnect(); } }
   $('#start').hidden = true; playing = true; rebuildMe();
   if (MODE !== 'world') enterZone(S.zone); else { const Z = WORLD.Z; WP.pos.set(Z.spawn[0], 0, Z.spawn[1]); WP.yaw = Z.spawn[2]; WP.ry = WP.yaw + PI; showHud(); WP.av.g.visible = true; }
   playSong(S.muted ? null : ZONES[S.zone].song); startAmb(ZONES[S.zone].amb);
   if (!S.help.world) showHelp('world'); else wantLock();
-  mpPush(true); chatSys(ROOM ? (NETCFG ? `You're in world "${S.world}". Friends with the same world code show up here.` : 'You are online. Other players in this place will show up here.') : 'Playing solo right now.');
+  mpPush(true); chatSys(ROOM ? (NETCFG ? `You're in world "${S.world}". Friends with the same world code show up here.` : 'You are online. Other players in this place will show up here.') : NETCFG ? 'Playing as a guest (solo). Sign in to play online.' : 'Playing solo right now.');
 };
+function passwordRecovery() {
+  modal(`<h3>Set a new password</h3><p>Choose a new password for your account.</p><div style="display:grid;gap:8px"><input id="npw" type="password" autocomplete="new-password" aria-label="New password" style="font:700 18px Nunito,sans-serif;padding:10px;border-radius:10px;border:1px solid var(--line)"><ul class="pwl" id="npwl" style="color:inherit"></ul><p class="msg" id="npwm"></p></div><div class="acts"><button class="ghost" data-close>Later</button><button class="pri" id="npwB">Save password</button></div>`);
+  const upd = () => { $('#npwl').innerHTML = pwChecks($('#npw').value).map(([ok, t]) => `<li style="color:${ok ? '#2f8f4a' : '#b03a2a'}">${ok ? '✓' : '✗'} ${t}</li>`).join(''); };
+  $('#npw').oninput = upd; upd(); $('#npw').focus();
+  $('#npwB').onclick = async () => { const pw = $('#npw').value; if (!pwOK(pw)) return $('#npwm').textContent = 'Your password needs all four things on the list.'; const r = await setPassword(pw); $('#npwm').textContent = r.error || 'Saved! You can use your new password from now on.'; if (!r.error) setTimeout(closeModal, 1200); };
+}
+async function authInit() {
+  if (!NETCFG) return;
+  initSupa(NETCFG);
+  sb.auth.onAuthStateChange((ev, session) => {
+    if (ev === 'PASSWORD_RECOVERY') setTimeout(passwordRecovery, 300);
+    if (ev === 'SIGNED_OUT' && AUTH.user) onSignedOut();
+  });
+  const s = await currentSession();
+  if (s && s.user) { authMsg('Signing you in…', true); await afterSignIn(s.user); }
+}
 
 /* ================= settings / mute ================= */
 const toggleMute = () => { audioInit(); S.muted = A.muted = !S.muted; setVol(); save(); if (!S.muted) playSong(MODE === 'world' ? ZONES[S.zone].song : MS ? DIFF[MISSIONS[MS.mid].diff].song : null); updMute(); };
@@ -717,12 +895,12 @@ function chatLine(name, text, cls = '') { const log = $('#chatLog'); const d = d
 const chatSys = t => chatLine('', t, 'sys');
 function sendChat() {
   const v = $('#chatIn').value.replace(BADCH, '').trim().slice(0, 80); $('#chatIn').value = ''; $('#chatIn').blur(); wantLock();
-  if (!v) return; chatMine = { text: v, until: performance.now() / 1000 + 7, at: Date.now() }; chatLine(S.name || 'You', v); sfx.talk(); mpPush(true);
+  if (!v) return; chatMine = { text: v, until: performance.now() / 1000 + 7, at: Date.now() }; chatLine(myName(), v); sfx.talk(); mpPush(true);
 }
 function mpPush(force) {
   if (!ROOM) return; const now = performance.now(); if (!force && now - lastPush < 120) return;
   const inRoom = MODE === 'room' && MS;
-  const st = { v: 3, n: (S.name || 'Player').slice(0, 18), c: S.look | 0, z: playing ? S.zone : '', m: inRoom ? MISSIONS[MS.mid].name : null, p: [Math.round(WP.pos.x * 10) / 10, Math.round(WP.pos.z * 10) / 10, Math.round(WP.ry * 100) / 100], mv: WP.speed > .3 ? 1 : 0, s: chatMine ? chatMine.text : null, st: chatMine ? chatMine.at : 0 };
+  const st = { v: 4, n: myName().slice(0, 16), L: packLook(myLook()), z: playing ? S.zone : '', m: inRoom ? MISSIONS[MS.mid].name : null, p: [Math.round(WP.pos.x * 10) / 10, Math.round(WP.pos.z * 10) / 10, Math.round(WP.ry * 100) / 100], mv: WP.speed > .3 ? 1 : 0, s: chatMine ? chatMine.text : null, st: chatMine ? chatMine.at : 0 };
   const sig = JSON.stringify(st); if (sig === lastSig) return; lastSig = sig; lastPush = now;
   ROOM.presence(st).catch(() => { });
 }
@@ -733,13 +911,13 @@ function peersChanged(list) {
   for (const p of list) {
     if (p.kind !== 'viewer') continue; online++;
     if (p.isMe && p.sameTab) continue;
-    const pr = p.presence || {}; if (pr.v !== 3) continue;
+    const pr = p.presence || {}; if (pr.v !== 4) continue;
     seen.add(p.peer);
     let o = PEERS.get(p.peer);
-    const name = safeStr(pr.n, 18) || 'Player', c = fin(pr.c, 0, SHIRTS.length - 1) | 0;
-    if (!o) { o = { name, c, av: null, tgt: new V3(), ry: 0, mv: 0, say: null, sayUntil: 0, st: 0, z: '', m: null, guest: !!p.guest }; PEERS.set(p.peer, o); }
-    if (o.av && o.c !== c) { scene.remove(o.av.g); dispose(o.av.g); o.av = null; }
-    o.name = name; o.c = c; o.z = safeStr(pr.z, 12); o.m = pr.m ? safeStr(pr.m, 60) : null;
+    const name = safeStr(pr.n, 16) || 'Player', look = cleanLook(pr.L), lk = packLook(look).join(',');
+    if (!o) { o = { name, look, lk, av: null, tgt: new V3(), ry: 0, mv: 0, say: null, sayUntil: 0, st: 0, z: '', m: null, guest: !!p.guest }; PEERS.set(p.peer, o); }
+    if (o.av && o.lk !== lk) { scene.remove(o.av.g); dispose(o.av.g); o.av = null; }
+    o.name = name; o.look = look; o.lk = lk; o.z = safeStr(pr.z, 12); o.m = pr.m ? safeStr(pr.m, 60) : null;
     const pp = Array.isArray(pr.p) ? pr.p : [0, 0, 0]; o.tgt.set(fin(pp[0], -500, 500), 0, fin(pp[1], -500, 500)); o.ry = fin(pp[2], -100, 100); o.mv = pr.mv ? 1 : 0;
     const st = fin(pr.st, 0, 1e15); if (pr.s && st !== o.st) { o.st = st; o.say = safeStr(pr.s, 80); o.sayUntil = performance.now() / 1000 + 7; if (o.z === S.zone && o.say) chatLine(o.name, o.say); }
   }
@@ -750,7 +928,7 @@ function peersChanged(list) {
 function updatePeers(dt) {
   for (const [k, o] of PEERS) {
     const show = MODE === 'world' && playing && o.z === S.zone && !o.m;
-    if (show && !o.av) { const look = randomLook(mkRng(hash(k))); look.shirt = SHIRTS[o.c]; o.av = makeAvatar(look); o.av.g.position.copy(o.tgt); scene.add(o.av.g); }
+    if (show && !o.av) { o.av = makeAvatar(o.look); o.av.g.position.copy(o.tgt); scene.add(o.av.g); }
     if (!o.av) continue; o.av.g.visible = show; if (!show) continue;
     const g = o.av.g, d = g.position.distanceTo(o.tgt);
     if (d > 25) g.position.copy(o.tgt); else g.position.lerp(o.tgt, Math.min(1, dt * 8));
@@ -761,8 +939,8 @@ function updatePeers(dt) {
 function hidePeers() { for (const o of PEERS.values()) if (o.av) o.av.g.visible = false; }
 function clearPeers() { for (const o of PEERS.values()) if (o.av) { scene.remove(o.av.g); dispose(o.av.g); o.av = null; } }
 $('#onl').onclick = () => {
-  const rows = [...PEERS.values()].map(o => `<div><i style="background:${SHIRTS[o.c]}"></i><span>${esc(o.name)}${o.guest ? ' (guest)' : ''}</span><span style="margin-left:auto;color:var(--mute)">${o.m ? 'in ' + esc(o.m) : o.z && ZONES[o.z] ? esc(ZONES[o.z].name) : 'on the start screen'}</span></div>`).join('');
-  modal(`<h3>Who's online</h3>${ROOM ? `<div class="pl"><div><i style="background:${SHIRTS[S.look]}"></i><b>${esc(S.name || 'You')} (you)</b><span style="margin-left:auto;color:var(--mute)">${MODE === 'room' && MS ? 'in ' + esc(MISSIONS[MS.mid].name) : esc(ZONES[S.zone].name)}</span></div>${rows || '<p style="color:var(--mute)">Nobody else is here right now. Share the game with friends and you\'ll see them walking around.</p>'}</div><p style="font-size:13px;color:var(--mute)">${NETCFG ? `World code <b>${esc(S.world)}</b>. Everyone in this world sees your name, shirt, position and chat while you play. Nothing is stored.` : 'Everyone who has this page open sees your name, shirt, position and chat messages while you play. Nothing is stored.'}</p>${NETCFG ? `<p style="margin:8px 0 4px;font-weight:800">Invite friends to this world</p><div style="display:flex;gap:8px"><input id="invL" readonly style="flex:1;min-width:0" value="${esc(inviteLink())}"><button class="ghost" id="invC">Copy</button></div>` : ''}` : '<p>Multiplayer isn\'t available in this view, so you\'re playing solo. Your tokens and notebook are still saved on this device.</p>'}<div class="acts"><button class="pri" data-close>Close</button></div>`);
+  const rows = [...PEERS.values()].map(o => `<div><i style="background:${TOP_COLS[o.look.tc]}"></i><span>${esc(o.name)}${o.guest ? ' (guest)' : ''}</span><span style="margin-left:auto;color:var(--mute)">${o.m ? 'in ' + esc(o.m) : o.z && ZONES[o.z] ? esc(ZONES[o.z].name) : 'on the start screen'}</span></div>`).join('');
+  modal(`<h3>Who's online</h3>${ROOM ? `<div class="pl"><div><i style="background:${TOP_COLS[myLook().tc]}"></i><b>${esc(myName())} (you)</b><span style="margin-left:auto;color:var(--mute)">${MODE === 'room' && MS ? 'in ' + esc(MISSIONS[MS.mid].name) : esc(ZONES[S.zone].name)}</span></div>${rows || '<p style="color:var(--mute)">Nobody else is here right now. Share the game with friends and you\'ll see them walking around.</p>'}</div><p style="font-size:13px;color:var(--mute)">${NETCFG ? `World code <b>${esc(S.world)}</b>. Everyone in this world sees your name, shirt, position and chat while you play. Nothing is stored.` : 'Everyone who has this page open sees your name, shirt, position and chat messages while you play. Nothing is stored.'}</p>${NETCFG ? `<p style="margin:8px 0 4px;font-weight:800">Invite friends to this world</p><div style="display:flex;gap:8px"><input id="invL" readonly style="flex:1;min-width:0" value="${esc(inviteLink())}"><button class="ghost" id="invC">Copy</button></div>` : ''}` : '<p>Multiplayer isn\'t available in this view, so you\'re playing solo. Your tokens and notebook are still saved on this device.</p>'}<div class="acts"><button class="pri" data-close>Close</button></div>`);
   const c = $('#invC'); if (c) c.onclick = () => { const l = $('#invL'); l.select(); (navigator.clipboard ? navigator.clipboard.writeText(l.value) : Promise.reject()).then(() => { c.textContent = 'Copied!'; }, () => { document.execCommand && document.execCommand('copy'); c.textContent = 'Copied!'; }); };
 };
 function inviteLink() { return location.origin + location.pathname + '?world=' + encodeURIComponent(S.world); }
@@ -771,14 +949,16 @@ function attachRoom() {
   ROOM.onConnection(c => { $('#onl').classList.toggle('off', !c); if (c) { lastSig = ''; mpPush(true); } $('#onlTxt').textContent = c ? `${Math.max(1, ROOM.peers().filter(p => p.kind === 'viewer').length)} online` : 'Connecting…'; });
   mpPush(true);
 }
+const TAB = Math.random().toString(36).slice(2, 8);
 function mpConnect() {
-  if (ROOM && ROOM.close) ROOM.close();
+  if (ROOM && ROOM.close) ROOM.close(); ROOM = null;
   clearPeers(); PEERS.clear(); lastSig = '';
-  try { ROOM = connectSupabase(NETCFG, S.world); } catch (e) { console.error(e); ROOM = null; return; }
+  if (!online() || !sb) { $('#onlTxt').textContent = 'Offline'; $('#onl').classList.add('off'); return; }
+  try { ROOM = connectSupabase(sb, S.world, AUTH.user.id.slice(0, 13) + '-' + TAB); } catch (e) { console.error(e); ROOM = null; return; }
   $('#onlTxt').textContent = 'Connecting…'; attachRoom();
 }
 async function mpInit() {
-  if (NETCFG) return mpConnect();
+  if (NETCFG) return authInit();
   for (let i = 0; i < 40 && !(window.claude && window.claude.use); i++) await new Promise(r => setTimeout(r, 125));
   if (!(window.claude && window.claude.use)) return;
   try { ROOM = await window.claude.use('room'); } catch (e) { ROOM = null; }

@@ -13,37 +13,9 @@ export const ZONES = {
 export let Z = null;
 let RND = Math.random; const ri = n => Math.floor(RND() * n), pick = a => a[ri(a.length)];
 
-/* ================= avatars ================= */
-export const SHIRTS = ['#e64a3b', '#2f7ae5', '#2fb36a', '#f2b632', '#9b59d0', '#ff7aa8', '#1fb5b5', '#f4f4f4', '#333a44', '#ff8a2a'];
-const SKINS = ['#f1c9a5', '#e0ac7e', '#c68a5c', '#8d5a3b', '#f6d7bd'];
-const HAIRS = ['#1d1612', '#3b2a1f', '#6b4a2a', '#9a9a9a', '#c9a15a', '#2a2a2a'];
-const PANTS = ['#2b3442', '#1f2a44', '#5a4a3a', '#3a3a3a', '#6b7a8a', '#c9b48a'];
-export function makeAvatar(o = {}) {
-  const g = new THREE.Group();
-  const sk = M(o.skin || SKINS[0], { roughness: .7 }), sh = M(o.shirt || SHIRTS[0], { roughness: .8 }), pa = M(o.pants || PANTS[0], { roughness: .85 }), hr = M(o.hair || HAIRS[0], { roughness: .9 }), sho = M('#222', { roughness: .6 });
-  const add = (geo, mat, x, y, z, p = g) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; p.add(m); return m; };
-  const torso = add(new THREE.CapsuleGeometry(.2, .36, 4, 10), sh, 0, 1.26, 0); torso.scale.set(1.15, 1, .75);
-  const head = new THREE.Group(); head.position.set(0, 1.72, 0); g.add(head);
-  add(new THREE.SphereGeometry(.16, 18, 14), sk, 0, 0, 0, head);
-  const hair = add(new THREE.SphereGeometry(.17, 18, 10, 0, PI * 2, 0, PI * .55), hr, 0, .02, -.01, head); hair.rotation.x = -.25;
-  if (o.hat) { add(new THREE.CylinderGeometry(.17, .18, .1, 16), M(o.hat), 0, .12, 0, head); const b = add(new THREE.BoxGeometry(.2, .02, .16), M(o.hat), 0, .08, .16, head); }
-  for (const x of [-.06, .06]) add(new THREE.SphereGeometry(.018, 8, 6), M('#1a1a1a'), x, .02, .145, head);
-  add(new THREE.CylinderGeometry(.06, .07, .08, 10), sk, 0, 1.56, 0);
-  const limb = (x, y, len, r, mat, hand) => { const p = new THREE.Group(); p.position.set(x, y, 0); g.add(p); add(new THREE.CapsuleGeometry(r, len, 4, 8), mat, 0, -len / 2 - r, 0, p); if (hand) add(new THREE.SphereGeometry(r * 1.1, 8, 6), sk, 0, -len - r * 2, 0, p); return p; };
-  const armL = limb(-.29, 1.48, .42, .055, sh, 1), armR = limb(.29, 1.48, .42, .055, sh, 1);
-  const legL = limb(-.11, .96, .62, .075, pa), legR = limb(.11, .96, .62, .075, pa);
-  for (const l of [legL, legR]) add(new THREE.BoxGeometry(.13, .08, .24), sho, 0, -.86, .04, l);
-  if (o.bag) add(new THREE.BoxGeometry(.3, .38, .14), M(o.bag, { roughness: .7 }), 0, 1.25, -.2);
-  const av = { g, head, armL, armR, legL, legR, phase: Math.random() * 6, anim(speed, dt) {
-    av.phase += dt * (3 + speed * 1.7) * (speed > .05 ? 1 : 0);
-    const k = Math.min(1, speed / 3), s = Math.sin(av.phase) * .7 * k;
-    legL.rotation.x = s; legR.rotation.x = -s; armL.rotation.x = -s * .8; armR.rotation.x = s * .8;
-    if (speed < .05) { legL.rotation.x *= .8; legR.rotation.x *= .8; }
-    torso.position.y = 1.26 + Math.abs(Math.cos(av.phase)) * .04 * k;
-  } };
-  return av;
-}
-export const randomLook = r => ({ shirt: SHIRTS[Math.floor(r() * SHIRTS.length)], skin: SKINS[Math.floor(r() * SKINS.length)], hair: HAIRS[Math.floor(r() * HAIRS.length)], pants: PANTS[Math.floor(r() * PANTS.length)], hat: r() < .25 ? ['#c8322b', '#1f4f8f', '#f4f4f4', '#2f6b3a'][Math.floor(r() * 4)] : null, bag: r() < .3 ? ['#3a3a3a', '#7a2531', '#1f4f8f'][Math.floor(r() * 3)] : null });
+/* ================= avatars (see avatar.js) ================= */
+import { makeAvatar, randomLook, SHIRTS } from './avatar.js';
+export { makeAvatar, randomLook, SHIRTS };
 
 /* ================= world helpers ================= */
 function addBox(x, z, w, d, ry = 0) { if (Math.abs(Math.sin(ry)) > .7) [w, d] = [d, w]; Z.boxes.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2 }); }
