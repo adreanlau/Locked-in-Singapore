@@ -384,7 +384,9 @@ const MOD = {
     solid(lg, .05);
     plane(.55, .77, M('#fff', { map: TX(P.morseChart()), roughness: .85 }), s2 === s ? .0 : 0, 1.95, .015, 0, s2.g); const chart = s2.g.children[s2.g.children.length - 1];
     inter(chart, 'chart', 'Morse code chart', { on: () => api.inspect('Morse code chart', `<div class="mo">${Object.entries(P.MORSE).map(([k, v]) => `<span>${k} ${v.replace(/\./g, '•').replace(/-/g, '–')}</span>`).join('')}</div><p style="margin-top:10px;font-size:20px">• short flash &nbsp; – long flash</p>`, 'Morse: short flash = dot, long flash = dash.') });
-    inter(lg, 'lamp', 'Signal lamp', { on: () => { if (!R.morse.on) { R.morse.on = true; R.morse.t0 = performance.now() / 1000; sfx.switch(); api.say("Click. The lamp's on… and it's blinking. Short and long flashes. Click it again to watch closely."); } else api.openMorse(); } });
+    inter(lg, 'lamp', 'Signal lamp', { on: () => { if (!R.morse.on) { R.morse.on = true; R.morse.t0 = performance.now() / 1000; sfx.switch(); api.say("Click. The lamp's on… and it's blinking. Short and long flashes. Click it again to watch closely."); api.sync('lamp', {}); } else api.openMorse(); } });
+    // a party member switched it on: same lamp, same flashes, here too
+    R.remote.lamp = by => { if (R.morse.on) return; R.morse.on = true; R.morse.t0 = performance.now() / 1000; sfx.switch(); api.say(`${by} switched the signal lamp on. It's blinking!`); };
     R.upd.push(() => { if (!R.morse.on) return; const on = morseAt(R.morse, performance.now() / 1000 - R.morse.t0).on; pl.intensity = on ? 22 : 0; lens.material.emissiveIntensity = on ? 4 : .1; glow.visible = !!on; });
     const T = tName(c.target);
     return { kind: 'a', ans: word, ptr: { short: `Switch on the signal lamp. It spells the ${T} word.`, html: `<p>Switch on the signal lamp.</p><p>It spells the word for the ${T}.</p>`, jot: `${T}: the signal lamp spells the word (Morse).` },
@@ -436,7 +438,8 @@ const MOD = {
     const clean = plane(1.1, .65, M('#c9d3cf', { roughness: .5 }), 0, .8, .012, 0, s.g); clean.receiveShadow = true;
     const uvm = plane(1.0, .5, new THREE.MeshBasicMaterial({ map: TX(P.uvLines([`${T.toUpperCase()}`, digits.join(' ')])), transparent: true, opacity: 0, depthWrite: false }), 0, .8, .018, 0, s.g); uvm.userData.noRay = 1;
     const reveal = () => api.inspect('Glowing writing', `<p style="color:#7a3fd6;font-size:34px">${T.toUpperCase()}: ${digits.join(' ')}</p>`, `UV wall: ${T} ${ans}`);
-    inter(clean, 'uvwall', 'Clean patch of wall', { on: () => R.f.uv ? reveal() : api.say("A weirdly clean patch of wall. Like someone wiped it… or wrote something I can't see."), use: { uv: () => { if (R.f.uv) return reveal(); R.f.uv = 1; sfx.glass(); anim(1.2, k => uvm.material.opacity = k); api.say(`Whoa! Writing appeared under the UV light: ${T.toUpperCase()} ${digits.join(' ')}.`); } } });
+    inter(clean, 'uvwall', 'Clean patch of wall', { on: () => R.f.uv ? reveal() : api.say("A weirdly clean patch of wall. Like someone wiped it… or wrote something I can't see."), use: { uv: () => { if (R.f.uv) return reveal(); R.f.uv = 1; sfx.glass(); anim(1.2, k => uvm.material.opacity = k); api.say(`Whoa! Writing appeared under the UV light: ${T.toUpperCase()} ${digits.join(' ')}.`); api.sync('uv', {}); } } });
+    R.remote.uv = by => { if (R.f.uv) return; R.f.uv = 1; sfx.glass(); anim(1.2, k => uvm.material.opacity = k); api.say(`${by} lit up the clean wall with the UV torch. There's writing: ${T.toUpperCase()} ${digits.join(' ')}.`); };
     const cr = new THREE.Group(); s.g.add(cr); cr.position.set(0, 0, .45); crateMesh(cr, 1.35); const it = inter(cr, 'crate', 'Heavy crate', { grab: 'slide', on: () => { if (!it.told) { it.told = 1; api.say("Heavy… but I can drag it. Why's it shoved against the wall?"); } } });
     return { kind: 'd', ans, item: 'uv', ptr: { short: `Some ink only shows in purple light.`, html: `<p>Some ink only shows in purple light.</p><p style="opacity:.7">Look for a wall someone wiped clean.</p>`, jot: `${T}: invisible ink, needs UV light.` },
       hints: [`Some writing here is invisible to normal eyes.`, `Get the UV torch, drag the crate on ${wallName(s)} away, then hold the torch (press its number) and use it on the clean patch.`, `The hidden writing says ${ans}.`] };
@@ -465,7 +468,7 @@ const POOL = { 1: ['clock', 'books', 'roman', 'count', 'colors', 'symbols', 'key
 export function buildMissionRoom(mid, idx, seed) {
   const mis = MISSIONS[mid], diff = mis.diff;
   RND = mkRng((seed * 131 + idx * 7919 + 17) >>> 0);
-  R = { group: new THREE.Group(), inter: [], cols: [], f: {}, o: {}, upd: [], anims: [], inv: [], eq: null, held: null, hover: null, steps: [], tops: [], spots: [], conts: [], coins: 0, morse: null, done: false };
+  R = { group: new THREE.Group(), inter: [], cols: [], f: {}, o: {}, upd: [], anims: [], inv: [], eq: null, held: null, hover: null, steps: [], tops: [], spots: [], conts: [], remote: {}, coins: 0, morse: null, done: false };
   CTX.R = R; CTX.g = R.group; uid = 0;
   const themeId = mis.themes[idx % mis.themes.length], th = THEMES[themeId]; R.themeId = themeId; R.bg = th.bg;
   W = 7.4 + ri(4) * .5; D = 6.4 + ri(3) * .5; H = 3.1; R.dims = { W, D, H };

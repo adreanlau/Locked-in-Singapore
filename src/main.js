@@ -1189,6 +1189,7 @@ function applyRemote(p) {
   else if (p.t === 'pick') { const it = find(d.id); if (it) removeIt(it); const k = String(d.id || '').slice(5); if (ITEMS[k] && !R.inv.includes(k)) { give(k); say(`${by} found the ${ITEMS[k].n.toLowerCase()}. It's in my bag too.`); } }
   else if (p.t === 'coin') { const it = find(d.id); if (it) { removeIt(it); MS.coins++; $('#luck').hidden = false; $('#luck').innerHTML = coinSvg() + ' ×' + MS.coins; say(`${by} found a lucky fish! +1 golden fish for each of us.`); } }
   else if (p.t === 'mv') { const it = find(d.id); if (it && !(R.held && R.held.it === it) && Number.isFinite(d.x) && Number.isFinite(d.z)) { it.obj.position.x = clamp(d.x, -20, 20); it.obj.position.z = clamp(d.z, -20, 20); it.moved = true; if (it.col) refreshCol(it.col); } }
+  else if ((p.t === 'lamp' || p.t === 'uv') && R.remote && R.remote[p.t]) R.remote[p.t](by);
   else if (p.t === 'pen') { MS.pen += clamp(+d.s || 0, 0, 60); }
   else if (p.t === 'hint') { MS.hints++; MS.pen += clamp(+d.s || 0, 0, 60); hintLabel(); }
 }
