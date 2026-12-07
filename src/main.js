@@ -153,10 +153,10 @@ function enterZone(id, at) {
   if (WORLD.Z) { scene.remove(WORLD.Z.group); dispose(WORLD.Z.group); }
   clearLabels(); clearPeers();
   const Z = buildZone(id); S.zone = id; save();
-  scene.add(Z.group); scene.background = null; scene.environment = ENV; scene.environmentIntensity = Z.night ? .25 : .55;
+  scene.add(Z.group); scene.background = null; scene.environment = ENV; scene.environmentIntensity = Z.night ? .3 : .4;
   scene.fog = new THREE.Fog(Z.fog[0], Z.fog[1], Z.fog[2]);
-  renderer.toneMappingExposure = Z.night ? 1.12 : 1.0; bloom.threshold = Z.night ? .82 : .95;
-  camera.near = .1; camera.far = 1000; camera.fov = 65; camera.updateProjectionMatrix();
+  renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = Z.night ? .95 : .85; bloom.threshold = 1.05; // neutral keeps the pastel colours
+  camera.near = .25; camera.far = 1000; camera.fov = 65; camera.updateProjectionMatrix();
   const sp = at || Z.spawn; WP.pos.set(sp[0], 0, sp[1]); WP.yaw = sp[2]; WP.ry = sp[2] + PI; WP.vy = 0; WP.y = 0; WP.pitch = .3;
   MODE = 'world'; if (!WP.av) rebuildMe(); else scene.add(WP.av.g); WP.av.g.visible = playing;
   $('#zname').textContent = ZONES[id].name; $('#zsub').textContent = ZONES[id].sub;
@@ -516,7 +516,7 @@ function enterRoom(idx) {
   MS.idx = idx; R = buildMissionRoom(MS.mid, idx, MS.seed); CTX.R = R; R.hintKey = ''; R.hintLvl = 0;
   scene.add(R.group); scene.environment = ENV; scene.environmentIntensity = .35;
   scene.background = new THREE.Color(R.bg); scene.fog = new THREE.FogExp2(scene.background.getHex(), .03);
-  renderer.toneMappingExposure = 1.05; bloom.threshold = .92;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; bloom.threshold = .92;
   camera.near = .05; camera.far = 60; camera.fov = 70; camera.updateProjectionMatrix();
   PL.pos.set(R.spawn.x, 0, R.spawn.z); PL.yaw = R.spawn.yaw; PL.pitch = -.05; PL.goto = null; PL.phase = 0;
   if (MS.party && SOC.party) { const i = Math.max(0, SOC.members.findIndex(m => m.u === AUTH.user.id)), off = [0, .9, -.9, 1.8][i] || 0; PL.pos.x += Math.cos(PL.yaw) * off; PL.pos.z -= Math.sin(PL.yaw) * off; } // party members stand side by side
@@ -784,12 +784,12 @@ function ccInit() {
   if (CC.rend) return;
   const old = $('#ccCv'), cv = old.cloneNode(false); old.replaceWith(cv); // fresh canvas: the old one's context was released
   try { CC.rend = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); } catch (e) { CC.rend = null; return; }
-  CC.rend.outputColorSpace = THREE.SRGBColorSpace; CC.rend.toneMapping = THREE.ACESFilmicToneMapping; CC.rend.shadowMap.enabled = true;
+  CC.rend.outputColorSpace = THREE.SRGBColorSpace; CC.rend.toneMapping = THREE.NeutralToneMapping; CC.rend.shadowMap.enabled = true;
   CC.scene = new THREE.Scene(); CC.cam = new THREE.PerspectiveCamera(30, 1, .05, 50);
-  CC.scene.add(new THREE.HemisphereLight('#fff6e8', '#2a3a34', 1.6));
+  CC.scene.add(new THREE.HemisphereLight('#fff6f0', '#d8b8d0', 1.9));
   const d = new THREE.DirectionalLight('#ffffff', 2.4); d.position.set(2, 4, 3); d.castShadow = true; CC.scene.add(d);
   const f = new THREE.DirectionalLight('#9ac8ff', .8); f.position.set(-3, 2, -2); CC.scene.add(f);
-  const fl = new THREE.Mesh(new THREE.CircleGeometry(1.2, 40), new THREE.MeshStandardMaterial({ color: '#1d3a33', roughness: .9 })); fl.rotation.x = -PI / 2; fl.receiveShadow = true; CC.scene.add(fl);
+  const fl = new THREE.Mesh(new THREE.CircleGeometry(1.2, 40), new THREE.MeshStandardMaterial({ color: '#ffd3e2', roughness: .9 })); fl.rotation.x = -PI / 2; fl.receiveShadow = true; CC.scene.add(fl);
   CC.camY = 1.0; CC.camD = 4.6;
   cv.addEventListener('pointerdown', e => { CC.drag = { x: e.clientX, id: e.pointerId }; cv.setPointerCapture(e.pointerId); });
   cv.addEventListener('pointermove', e => { if (!CC.drag || e.pointerId !== CC.drag.id) return; CC.yaw += (e.clientX - CC.drag.x) * .01; CC.drag.x = e.clientX; });
@@ -800,7 +800,7 @@ function ccLoop(t) {
   if (!CC.open) return; CC.raf = requestAnimationFrame(ccLoop);
   if (!CC.rend) return; const cv = CC.rend.domElement, w = cv.clientWidth, h = cv.clientHeight;
   if (cv.width !== Math.round(w * Math.min(2, devicePixelRatio)) || cv.height !== Math.round(h * Math.min(2, devicePixelRatio))) { CC.rend.setPixelRatio(Math.min(2, devicePixelRatio)); CC.rend.setSize(w, h, false); CC.cam.aspect = w / Math.max(1, h); CC.cam.updateProjectionMatrix(); }
-  const ty = CC.zoom ? 1.72 : 1.0, td = CC.zoom ? 1.15 : 4.6; CC.camY += (ty - CC.camY) * .12; CC.camD += (td - CC.camD) * .12;
+  const ty = CC.zoom ? 1.32 : .95, td = CC.zoom ? 2.0 : 4.2; CC.camY += (ty - CC.camY) * .12; CC.camD += (td - CC.camD) * .12;
   if (!CC.drag) CC.yaw += .004;
   CC.cam.position.set(Math.sin(CC.yaw) * CC.camD, CC.camY + (CC.zoom ? .02 : .25), Math.cos(CC.yaw) * CC.camD); CC.cam.lookAt(0, CC.camY, 0);
   CC.av.anim(0, .016); CC.rend.render(CC.scene, CC.cam);

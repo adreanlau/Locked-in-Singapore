@@ -306,7 +306,7 @@ export function starfield() { srand(91); const [c, g] = cv(1024, 512); g.clearRe
 export function grass(base = '#4f7d3a') { srand(61); const [c, g] = cv(512, 512); g.fillStyle = base; g.fillRect(0, 0, 512, 512); for (let i = 0; i < 9000; i++) { g.fillStyle = shade(base, (rnd() - .5) * .5); g.fillRect(rnd() * 512, rnd() * 512, 2, 3 + rnd() * 4); } return c; }
 export function paving(a = '#b9b0a2', b = '#a39a8c', n = 8) { srand(62); const [c, g] = cv(512, 512); const s = 512 / n; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { g.fillStyle = shade((x + y) % 2 ? a : b, (rnd() - .5) * .12); g.fillRect(x * s, y * s, s, s); } g.fillStyle = 'rgba(0,0,0,.25)'; for (let i = 0; i <= n; i++) { g.fillRect(i * s - 1, 0, 2, 512); g.fillRect(0, i * s - 1, 512, 2); } grain(g, 512, 512, 14); return c; }
 export function sand() { srand(63); const [c, g] = cv(512, 512); g.fillStyle = '#e2cf9f'; g.fillRect(0, 0, 512, 512); for (let i = 0; i < 12000; i++) { g.fillStyle = shade('#e2cf9f', (rnd() - .5) * .35); g.fillRect(rnd() * 512, rnd() * 512, 2, 2); } return c; }
-export function asphalt(lines = true) { srand(64); const [c, g] = cv(256, 512); g.fillStyle = '#3d3f43'; g.fillRect(0, 0, 256, 512); for (let i = 0; i < 5000; i++) { g.fillStyle = shade('#3d3f43', (rnd() - .5) * .5); g.fillRect(rnd() * 256, rnd() * 512, 2, 2); } if (lines) { g.fillStyle = '#e8e2c8'; for (let y = 0; y < 512; y += 128) g.fillRect(124, y, 8, 70); g.fillStyle = '#d8c25a'; g.fillRect(10, 0, 6, 512); g.fillRect(240, 0, 6, 512); } return c; }
+export function asphalt(lines = true) { srand(64); const [c, g] = cv(256, 512); g.fillStyle = '#8d88ab'; g.fillRect(0, 0, 256, 512); for (let i = 0; i < 5000; i++) { g.fillStyle = shade('#8d88ab', (rnd() - .5) * .5); g.fillRect(rnd() * 256, rnd() * 512, 2, 2); } if (lines) { g.fillStyle = '#e8e2c8'; for (let y = 0; y < 512; y += 128) g.fillRect(124, y, 8, 70); g.fillStyle = '#d8c25a'; g.fillRect(10, 0, 6, 512); g.fillRect(240, 0, 6, 512); } return c; }
 export function lattice(col = '#8c4b8f') { const [c, g] = cv(256, 256); g.fillStyle = shade(col, -.35); g.fillRect(0, 0, 256, 256); g.strokeStyle = col; g.lineWidth = 7; for (let i = -256; i < 512; i += 40) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 256, 256); g.stroke(); g.beginPath(); g.moveTo(i + 256, 0); g.lineTo(i, 256); g.stroke(); } return c; }
 export function concrete(base = '#9a978f') { srand(65); const [c, g] = cv(512, 512); g.fillStyle = base; g.fillRect(0, 0, 512, 512); for (let i = 0; i < 50; i++) { g.fillStyle = `rgba(0,0,0,${rnd() * .05})`; g.beginPath(); g.ellipse(rnd() * 512, rnd() * 512, 30 + rnd() * 90, 20 + rnd() * 50, rnd() * 3, 0, 7); g.fill(); } g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(0, 0, 512, 3); g.fillRect(0, 0, 3, 512); grain(g, 512, 512, 20); return c; }
 export function carpet(base = '#4a1420') { srand(66); const [c, g] = cv(256, 256); g.fillStyle = base; g.fillRect(0, 0, 256, 256); g.strokeStyle = shade(base, .25); g.lineWidth = 3; for (let x = 0; x < 256; x += 32) for (let y = 0; y < 256; y += 32) { g.beginPath(); g.arc(x + 16, y + 16, 9, 0, 7); g.stroke(); } grain(g, 256, 256, 18); return c; }
@@ -318,3 +318,53 @@ export function hdbFace(col, s = 1, lit = .3, night = false) {
   for (let r = 0; r < rows; r++) { g.fillStyle = col; g.fillRect(0, r * rh, 256, rh * .14); for (let k = 0; k < 4; k++) { g.fillStyle = night && rnd() < lit ? '#ffd98a' : '#4b5866'; g.fillRect(k * 64 + 10, r * rh + rh * .32, 44, rh * .44); g.fillStyle = '#d6d0c4'; g.fillRect(k * 64 + 8, r * rh + rh * .8, 48, 3); } }
   grain(g, 256, 512, 8); return c;
 }
+
+/* ---------- cute world ---------- */
+// soft pastel lawn with tiny flowers
+export function cuteGrass(base = '#8fd69a') {
+  srand(81); const [c, g] = cv(512, 512); g.fillStyle = base; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 40; i++) { g.fillStyle = shade(base, (rnd() - .4) * .16); g.beginPath(); g.ellipse(rnd() * 512, rnd() * 512, 30 + rnd() * 60, 20 + rnd() * 40, rnd() * 3, 0, 7); g.fill(); }
+  for (let i = 0; i < 5000; i++) { g.fillStyle = shade(base, (rnd() - .5) * .22); g.fillRect(rnd() * 512, rnd() * 512, 2, 3 + rnd() * 3); }
+  const cols = ['#ffffff', '#ffd1e6', '#fff1a8', '#e2d4ff'];
+  for (let i = 0; i < 70; i++) { const x = rnd() * 512, y = rnd() * 512, r = 2.2 + rnd() * 2, col = cols[i % 4]; g.fillStyle = col; for (let k = 0; k < 5; k++) { const a = k / 5 * 6.283; g.beginPath(); g.arc(x + Math.cos(a) * r, y + Math.sin(a) * r, r * .8, 0, 7); g.fill(); } g.fillStyle = '#ffc94a'; g.beginPath(); g.arc(x, y, r * .6, 0, 7); g.fill(); }
+  return c;
+}
+// rounded candy tiles
+export function candyTiles(a = '#ffd9e6', b = '#fff4f8', grout = '#ffffff', n = 8) {
+  srand(82); const [c, g] = cv(512, 512); g.fillStyle = grout; g.fillRect(0, 0, 512, 512); const s = 512 / n;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { g.fillStyle = shade((x + y) % 2 ? a : b, (rnd() - .5) * .06); const p = 3, r = s * .22; const x0 = x * s + p, y0 = y * s + p, w = s - p * 2; g.beginPath(); g.moveTo(x0 + r, y0); g.arcTo(x0 + w, y0, x0 + w, y0 + w, r); g.arcTo(x0 + w, y0 + w, x0, y0 + w, r); g.arcTo(x0, y0 + w, x0, y0, r); g.arcTo(x0, y0, x0 + w, y0, r); g.fill(); }
+  return c;
+}
+// red berry skin with golden seeds (strawberry props and the strawberry house roof)
+export function berry(n = 14) {
+  srand(83); const [c, g] = cv(512, 256); g.fillStyle = '#ef4656'; g.fillRect(0, 0, 512, 256);
+  for (let i = 0; i < 2000; i++) { g.fillStyle = shade('#ef4656', (rnd() - .5) * .18); g.fillRect(rnd() * 512, rnd() * 256, 2, 3); }
+  for (let r = 1; r < n; r++) { const y = r * 256 / n, k = Math.max(3, Math.round(26 * Math.sin(y / 256 * Math.PI))); for (let i = 0; i < k; i++) { const x = (i + (r % 2) * .5) * 512 / k; g.fillStyle = '#ffd86b'; g.beginPath(); g.ellipse(x, y, 4, 7, 0, 0, 7); g.fill(); g.fillStyle = '#fff4c0'; g.beginPath(); g.ellipse(x - 1, y - 2, 1.5, 2.5, 0, 0, 7); g.fill(); } }
+  return c;
+}
+// rounded sign with a white border; corners are transparent
+export function cuteSign(text, bg = '#ff8fb8', fg = '#ffffff', w = 512, h = 128, size = 64) {
+  const [c, g] = cv(w, h); const r = h * .45, p = 6;
+  const path = (x0, y0, x1, y1, rr) => { g.beginPath(); g.moveTo(x0 + rr, y0); g.arcTo(x1, y0, x1, y1, rr); g.arcTo(x1, y1, x0, y1, rr); g.arcTo(x0, y1, x0, y0, rr); g.arcTo(x0, y0, x1, y0, rr); g.closePath(); };
+  g.fillStyle = '#ffffff'; path(0, 0, w, h, r); g.fill(); g.fillStyle = bg; path(p * 2, p * 2, w - p * 2, h - p * 2, r - p * 2); g.fill();
+  g.fillStyle = 'rgba(255,255,255,.25)'; path(p * 3, p * 3, w - p * 3, h * .45, r * .6); g.fill();
+  g.fillStyle = fg; g.font = `800 ${size}px Nunito`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, h / 2 + size * .04, w - h * .8);
+  // tiny paw prints at both ends
+  for (const x of [h * .42, w - h * .42]) { g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.ellipse(x, h * .56, h * .09, h * .075, 0, 0, 7); g.fill(); for (const [dx, dy] of [[-.09, -.08], [-.03, -.13], [.03, -.13], [.09, -.08]]) { g.beginPath(); g.arc(x + dx * h, h * .56 + dy * h, h * .032, 0, 7); g.fill(); } }
+  return c;
+}
+// a pink paw print (for path decals and the token coins)
+export function paw(col = '#ff8fb8') { const [c, g] = cv(128, 128); g.fillStyle = col; g.beginPath(); g.ellipse(64, 78, 30, 25, 0, 0, 7); g.fill(); for (const [x, y] of [[30, 46], [50, 30], [78, 30], [98, 46]]) { g.beginPath(); g.ellipse(x, y, 12, 14, 0, 0, 7); g.fill(); } return c; }
+// pastel apartment face: rounded windows with flower boxes
+export function cuteFacade(base = '#ffe0ec', trim = '#ffffff', win = '#bfe6ff', cols = 4, rows = 12, s = 1) {
+  srand(s); const [c, g] = cv(256, 512); g.fillStyle = base; g.fillRect(0, 0, 256, 512); const cw = 256 / cols, rh = 512 / rows;
+  for (let r = 0; r < rows; r++) { g.fillStyle = trim; g.fillRect(0, r * rh, 256, rh * .1); for (let k = 0; k < cols; k++) {
+    const x = k * cw + cw * .2, y = r * rh + rh * .26, w = cw * .6, h = rh * .5; g.fillStyle = trim; g.beginPath(); g.roundRect(x - 3, y - 3, w + 6, h + 6, 12); g.fill();
+    g.fillStyle = rnd() < .2 ? '#fff3b0' : win; g.beginPath(); g.roundRect(x, y, w, h, 10); g.fill(); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(x + w * .15, y + h * .15, w * .15, h * .5);
+    if (rnd() < .35) { g.fillStyle = '#ffb3cf'; g.fillRect(x, y, w * .3, h); g.fillRect(x + w * .7, y, w * .3, h); }
+    if (rnd() < .4) { g.fillStyle = '#9ed28a'; g.fillRect(x - 2, y + h - 2, w + 4, 7); for (let f = 0; f < 4; f++) { g.fillStyle = ['#ff7fa8', '#ffd84a', '#ffffff', '#c7a6ff'][f]; g.beginPath(); g.arc(x + 4 + f * w / 4, y + h - 3, 3.2, 0, 7); g.fill(); } }
+  } }
+  return c;
+}
+// make any painted canvas pastel: lighten every pixel toward white
+export function pastel(c, k = .36) { const g = c.getContext('2d'); const id = g.getImageData(0, 0, c.width, c.height), d = id.data; for (let i = 0; i < d.length; i += 4) { d[i] += (255 - d[i]) * k; d[i + 1] += (255 - d[i + 1]) * k * .94; d[i + 2] += (255 - d[i + 2]) * k; } g.putImageData(id, 0, 0); return c; }

@@ -269,10 +269,13 @@ function makeContainer(type) {
 }
 
 /* ================= pointer notes ================= */
-function noteMesh(text, w = .3, h = .22) { const m = plane(w, h, M('#fff', { map: TX(P.paper(text, { w: 384, h: 280, size: 34 })), roughness: .8 }), 0, 0, 0); m.rotation.x = -PI / 2; return m; }
+// Flat things lying on a surface (notes, scraps). Each one sits a hair higher than the last and wins the depth
+// test against the surface under it, so overlapping papers never flicker (z-fighting).
+function flat(m) { R.stk = (R.stk || 0) + 1; m.position.y = .003 + (R.stk % 16) * .0016; const ms = Array.isArray(m.material) ? m.material : [m.material]; for (const x of ms) { x.polygonOffset = true; x.polygonOffsetFactor = -1 - (R.stk % 16) * .25; x.polygonOffsetUnits = -4 - (R.stk % 16); } m.castShadow = false; return m; }
+function noteMesh(text, w = .3, h = .22) { const m = plane(w, h, M('#fff', { map: TX(P.paper(text, { w: 384, h: 280, size: 34 })), roughness: .8 }), 0, 0, 0); m.rotation.x = -PI / 2; return flat(m); }
 function placeNote(where, ptr, idx) {
   // where: 'open' or a container
-  const n = new THREE.Group(); const m = noteMesh(ptr.short); n.add(m); m.position.y = .004;
+  const n = new THREE.Group(); const m = noteMesh(ptr.short); n.add(m);
   const it = inter(n, 'ptr' + idx, ptr.label || 'Note', { on: () => { R.f['ptr' + idx] = 1; api.inspect(ptr.title || 'A note', ptr.html, ptr.jot); } });
   if (where === 'open') {
     const t = topSpot(); if (t) { n.position.set(t.x, t.y, t.z); n.rotation.y = RND() * 1.2 - .6; R.group.add(n); }
@@ -396,7 +399,7 @@ const MOD = {
   scraps(c) {
     const n = c.diff >= 3 ? 4 : 3; const digits = Array.from({ length: n }, () => ri(10)); const where = [];
     for (let i = 0; i < n; i++) {
-      const g = new THREE.Group(); const m = plane(.2, .156, M('#fff', { map: TX(P.scrap(i + 1, n, digits[i])), transparent: true, alphaTest: .5, roughness: .8 }), 0, .004, 0, g); m.rotation.x = -PI / 2;
+      const g = new THREE.Group(); const m = plane(.2, .156, M('#fff', { map: TX(P.scrap(i + 1, n, digits[i])), transparent: true, alphaTest: .5, roughness: .8 }), 0, .004, 0, g); m.rotation.x = -PI / 2; flat(m);
       let desc;
       if (c.diff >= 2 && i < (c.diff >= 3 ? 2 : 1)) { const hd = hider(pick(['crate', 'boxes', 'barrel'])); if (hd) { hd.place(g); R.group.add(g); hd.build(); desc = `under ${hd.desc}`; } }
       if (!desc) { const t = RND() < .6 ? topSpot() : null; if (t) { g.position.set(t.x, t.y, t.z); desc = `on ${t.desc}`; } else { const sp = spotOr(.2); g.position.set(sp.x, 0, sp.z); desc = 'on the floor'; } R.group.add(g); }
@@ -499,7 +502,7 @@ export function buildMissionRoom(mid, idx, seed) {
 }
 function placeNoteFor(where, p, i) {
   if (p.canvas) {
-    const n = new THREE.Group(); const m = plane(.3, .18, M('#fff', { map: TX(p.canvas()), roughness: .8 }), 0, .004, 0, n); m.rotation.x = -PI / 2;
+    const n = new THREE.Group(); const m = plane(.3, .18, M('#fff', { map: TX(p.canvas()), roughness: .8 }), 0, .004, 0, n); m.rotation.x = -PI / 2; flat(m);
     const it = inter(n, 'ptr' + i, 'Note', { on: () => { R.f['ptr' + i] = 1; api.inspect('A note', p.html, p.jot); } });
     if (where === 'open') { const t = topSpot(); if (t) n.position.set(t.x, t.y, t.z); R.group.add(n); } else where.addContent(n);
     return it;
