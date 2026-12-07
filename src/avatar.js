@@ -92,6 +92,16 @@ function hoodTex(kind) {
 }
 
 // soft felt look: a plush sheen on good quality, plain matte otherwise
+function bandanaTex(col) {
+  return tex('bandana' + col, () => {
+    const W = 256, H = 160, [c, g] = canvas(W, H); const tri = () => { g.beginPath(); g.moveTo(4, 6); g.lineTo(W - 4, 6); g.quadraticCurveTo(W * .62, H * .55, W / 2 + 6, H - 8); g.quadraticCurveTo(W / 2, H, W / 2 - 6, H - 8); g.quadraticCurveTo(W * .38, H * .55, 4, 6); g.closePath(); };
+    g.fillStyle = col; tri(); g.fill(); g.save(); tri(); g.clip();
+    g.fillStyle = 'rgba(255,255,255,.85)'; for (let y = 12; y < H; y += 22) for (let x = (y / 22 % 2) * 13 + 6; x < W; x += 26) { g.beginPath(); g.arc(x, y, 4.2, 0, 7); g.fill(); }
+    g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(0, 0, W, 14);
+    g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 3; g.setLineDash([7, 6]); g.beginPath(); g.moveTo(16, 18); g.quadraticCurveTo(W * .4, H * .55, W / 2, H - 20); g.quadraticCurveTo(W * .6, H * .55, W - 16, 18); g.stroke(); g.restore();
+    return c;
+  });
+}
 function plush(col, map) {
   const o = { color: map ? '#ffffff' : col, map: map || null, roughness: .92, metalness: 0 };
   if (CTX.q === 'high') return new THREE.MeshPhysicalMaterial(Object.assign(o, { sheen: 1, sheenRoughness: .55, sheenColor: new THREE.Color('#ffffff').lerp(new THREE.Color(col || '#fff'), .4) }));
@@ -123,12 +133,18 @@ export function makeAvatar(look = {}) {
   };
   const armL = arm(-1), armR = arm(1);
   // tail
-  const tail = new THREE.Group(); tail.position.set(0, .4, -.34); g.add(tail);
-  if (L.bs === 2) add(S(.11, 14, 10), plainFur, 0, .02, -.05, tail);
+  const tail = new THREE.Group(); tail.position.set(0, .42, -.33); g.add(tail);
+  if (L.bs === 2) { const pom = add(S(.12, 16, 12), plainFur, 0, .03, -.06, tail); pom.scale.set(1, .9, .8); for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2; add(S(.06, 10, 8), plainFur, Math.cos(a) * .07, .03 + Math.sin(a) * .07, -.1, tail); } }
   else {
-    const fat = L.bs === 1 ? .085 : .05, curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, .1, -.22), new THREE.Vector3(.04, .36, -.3), new THREE.Vector3(.1, .55, -.2)]);
-    add(new THREE.TubeGeometry(curve, 20, fat, 10), plainFur, 0, 0, 0, tail, true);
-    add(S(fat * (L.bs === 1 ? 1.5 : 1.15), 12, 8), pat === 0 ? M(mix(fur, -.3)) : plainFur, .1, .55, -.2, tail);
+    const fluffy = L.bs === 1, curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, .05, -.16), new THREE.Vector3(.03, .22, -.27), new THREE.Vector3(.07, .44, -.25), new THREE.Vector3(.13, .58, -.14)]);
+    const tipM = pat === 0 ? plush(mix(fur, -.25).replace(/rgb\((\d+),(\d+),(\d+)\)/, (m, r, g2, b) => '#' + [r, g2, b].map(v => (+v).toString(16).padStart(2, '0')).join(''))) : plainFur;
+    // one smooth tube whose thickness follows a profile along its length
+    const seg = 40, rad = 16, geo = new THREE.TubeGeometry(curve, seg, 1, rad, false), pos = geo.attributes.position, c = new THREE.Vector3(), v = new THREE.Vector3();
+    const prof = t => fluffy ? .045 + .105 * Math.pow(Math.sin(PI * (t * .82 + .06)), .7) : .052 * (1 - t * .4);
+    for (let i = 0; i <= seg; i++) { const t = i / seg; curve.getPointAt(t, c); for (let k = 0; k <= rad; k++) { const idx = i * (rad + 1) + k; v.fromBufferAttribute(pos, idx).sub(c); const a = k / rad * PI * 2, tuft = fluffy ? 1 + .09 * Math.sin(a * 6 + t * 26) : 1; v.multiplyScalar(prof(t) * tuft); v.add(c); pos.setXYZ(idx, v.x, v.y, v.z); } }
+    geo.computeVertexNormals(); add(geo, plainFur, 0, 0, 0, tail, true);
+    const end = curve.getPointAt(1), r1 = prof(1); const cap = add(S(r1, 16, 12), tipM, end.x, end.y, end.z, tail); if (fluffy) cap.scale.set(1.05, 1.15, 1.05);
+    add(S(prof(0), 12, 8), plainFur, 0, 0, 0, tail);
   }
 
   // head
@@ -161,7 +177,7 @@ export function makeAvatar(look = {}) {
   if (L.mo === 0) w();
   else if (L.mo === 1) { const a = add(new THREE.TorusGeometry(.05, .0065, 6, 18, PI), mouthM, 0, my + .02, mz - .004, head); a.rotation.set(-.35, 0, PI); }
   else if (L.mo === 2) { const m = add(S(.05, 16, 10, 0), dark, 0, my - .005, mz - .01, head); m.scale.set(1.05, .75, .35); add(S(.026, 12, 8), pink, 0, my - .022, mz + .004, head).scale.set(1.1, .6, .5); }
-  else if (L.mo === 3) { w(); const t = add(S(.026, 12, 8), pink, .018, my - .03, mz + .002, head); t.scale.set(1, 1.2, .55); }
+  else if (L.mo === 3) { w(); const t = add(S(.022, 14, 10), pink, 0, my - .024, mz - .006, head); t.scale.set(1.15, 1.15, .5); const cr = add(new THREE.BoxGeometry(.0035, .018, .004), M('#e0607e', { roughness: .5 }), 0, my - .026, mz + .005, head); cr.rotation.x = -.35; }
   else { const o = add(new THREE.TorusGeometry(.022, .008, 8, 16), mouthM, 0, my - .01, mz, head); o.rotation.x = -.35; }
 
   // ears (hidden under the bunny and froggy hoods)
@@ -201,7 +217,13 @@ export function makeAvatar(look = {}) {
     bell();
   } else if (L.ts === 2) { for (const k of [-1, 1]) { const b = add(new THREE.ConeGeometry(.07, .12, 10), cm, k * .065, .96, .39); b.rotation.z = k * PI / 2; } add(S(.03, 10, 8), cm, 0, .96, .4); }
   else if (L.ts === 3) { const sc = add(new THREE.TorusGeometry(.32, .07, 10, 28), cm, 0, 1.0, .02); sc.rotation.x = PI / 2; const t = add(new THREE.BoxGeometry(.12, .3, .05), cm, .14, .82, .38); t.rotation.z = .2; }
-  else if (L.ts === 4) { const b = add(new THREE.ConeGeometry(.2, .26, 3), cm, 0, .9, .32); b.rotation.set(PI, 0, 0); b.scale.z = .35; }
+  else if (L.ts === 4) {
+    const bm = new THREE.MeshStandardMaterial({ map: bandanaTex(COLLAR_COLS[L.tc]), transparent: true, alphaTest: .5, side: THREE.DoubleSide, roughness: .8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+    const cloth = add(new THREE.SphereGeometry(.438, 28, 16, PI / 2 - .95, 1.9, .42, 1.05), bm, 0, .62, 0, g, true); cloth.scale.set(1, 1.02, .93);
+    const band = add(new THREE.TorusGeometry(.31, .035, 8, 32), cm, 0, 1.0, .0); band.rotation.x = PI / 2 + .12;
+    for (const k of [-1, 1]) { const e = add(S(.055, 10, 8), cm, k * .05, .98, -.3); e.scale.set(1.3, .7, .6); e.rotation.z = k * .5; }
+    add(S(.035, 10, 8), cm, 0, .98, -.32);
+  }
   if (L.bag) { const bg = add(new THREE.CapsuleGeometry(.16, .12, 6, 12), M(L.bag, { roughness: .8 }), 0, .7, -.42); bg.scale.z = .6; }
 
   // a pink tongue for grooming and yawning, hidden most of the time

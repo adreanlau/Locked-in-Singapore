@@ -460,6 +460,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline-color:#f
 #friN{animation:none}
 #friN.bump{animation:dotpop .6s cubic-bezier(.2,1.8,.4,1)}
 @keyframes dotpop{0%{transform:scale(0)}60%{transform:scale(1.5)}100%{transform:scale(1)}}
+.myw{background:#f2fbff;border:2px solid #d4effa;border-radius:18px;padding:4px 12px 10px;margin:0 0 12px}.myw h4{margin-top:8px!important}.myw .addf{flex-wrap:wrap}.myw .addf input{flex:1 1 140px}
 </style></head><body>
 <div id="load"><div><h1>Locked In: Singapore</h1><p id="loadMsg">Building the city…</p><div class="bar"><i id="loadBar" style="width:4%"></i></div><p id="loadSub"></p></div></div>
 
@@ -500,6 +501,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline-color:#f
     <label>Sound effects<input type="range" id="vFx" min="0" max="1" step="0.05"></label>
     <label>Mouse speed<input type="range" id="vSens" min="0.4" max="2" step="0.1"></label>
     <div><b style="font-size:14px">Graphics</b><div class="seg" id="qSeg"><button data-q="high">High</button><button data-q="low">Fast</button></div></div>
+    <button class="pri" id="setDone">Done</button>
   </div>
   <div id="help" hidden><div class="glass"><h3>How to play</h3><ul id="helpList"></ul><button class="pri" id="helpOk">Let's go</button></div></div>
   <div id="fade"><div><h2 id="fadeT"></h2><p id="fadeS"></p></div></div>

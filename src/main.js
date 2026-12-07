@@ -869,6 +869,10 @@ const toggleMute = () => { audioInit(); S.muted = A.muted = !S.muted; setVol(); 
 const updMute = () => { for (const id of ['#mute', '#wmute']) { $(id).setAttribute('aria-pressed', !S.muted); $(id).textContent = S.muted ? 'Muted' : 'Music'; } };
 $('#mute').onclick = toggleMute; $('#wmute').onclick = toggleMute; updMute();
 const setToggle = () => { const h = $('#setp').hidden = !$('#setp').hidden; $('#setb').setAttribute('aria-expanded', !h); $('#wset').setAttribute('aria-expanded', !h); };
+// any tap outside the settings panel (or its own Done button) closes it
+document.addEventListener('pointerdown', e => { if ($('#setp').hidden) return; if (e.target.closest('#setp,#setb,#wset')) return; setToggle(); }, { capture: true });
+$('#help').addEventListener('click', e => { if (e.target === $('#help')) $('#helpOk').click(); });
+$('#setDone').onclick = () => { if (!$('#setp').hidden) setToggle(); };
 $('#setb').onclick = setToggle; $('#wset').onclick = setToggle;
 $('#vMus').value = S.vol.music; $('#vFx').value = S.vol.sfx; $('#vSens').value = S.sens;
 $('#vMus').oninput = e => { S.vol.music = +e.target.value; setVol(); save(); };
@@ -1033,6 +1037,7 @@ let toastN = 0;
 // little icons for the speech-bubble notifications
 const TICON = {
   friend: '<svg class="ic" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="21" fill="#ffe0ec"/><path d="M9 16 11 7 18 12Z M35 16 33 7 26 12Z" fill="#ff8fbc"/><path d="M22 34c-7-4.6-11-8.6-11-13a5.4 5.4 0 0 1 11-2.2A5.4 5.4 0 0 1 33 21c0 4.4-4 8.4-11 13z" fill="#ff5c96"/><circle cx="17.5" cy="20" r="2" fill="#fff" opacity=".8"/></svg>',
+  world: '<svg class="ic" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="21" fill="#dff3ff"/><path d="M10 22 22 11l12 11" fill="none" stroke="#5ac8e8" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M13 21v11h18V21" fill="#fff" stroke="#5ac8e8" stroke-width="2.6" stroke-linejoin="round"/><path d="M22 30c-3.6-2.4-5.6-4.4-5.6-6.6a2.8 2.8 0 0 1 5.6-1.1 2.8 2.8 0 0 1 5.6 1.1c0 2.2-2 4.2-5.6 6.6z" fill="#ff5c96"/></svg>',
   party: '<svg class="ic" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="21" fill="#efe6ff"/><path d="M12 33 18 13 31 26Z" fill="#9a6cff"/><path d="M15.2 22.5 24.8 32.2M13.4 28.4 19 34" stroke="#ffd35a" stroke-width="2.6"/><circle cx="29" cy="12" r="2.2" fill="#ff5c96"/><circle cx="34" cy="19" r="1.8" fill="#ffc23a"/><circle cx="24" cy="9" r="1.6" fill="#5ac8e8"/><path d="M33 9l1 2.4 2.4 1-2.4 1-1 2.4-1-2.4-2.4-1 2.4-1z" fill="#ffc23a"/></svg>'
 };
 function toast(html, btns = [], ttl = 8000, kind = '') {
@@ -1050,6 +1055,10 @@ function onDM(p) {
     if (SOC.party && SOC.party.pid === p.pid) return;
     toast(`<b>${esc(n)}</b> invited you to a party`, [['Join', () => acceptParty(p.pid, p.from, n, cleanWorld(p.w), ZONES[p.z] ? p.z : null), 'pri'], ['Decline', () => SOC.lobby && SOC.lobby.dm(p.from, { k: 'party_no', n: AUTH.profile.ign })]], 60000, 'party');
   } else if (p.k === 'party_no') toast(`${esc(n)} declined your party invite.`);
+  else if (p.k === 'world_inv' && typeof p.w === 'string') {
+    const w = cleanWorld(p.w), z = ZONES[p.z] ? p.z : null; if (w === S.world) return;
+    toast(`<b>${esc(n)}</b> invited you to their world <b>${esc(w)}</b>`, [['Go there', () => joinWorld(w, z), 'pri'], ['Not now', () => { }]], 60000, 'world');
+  }
   else if (p.k === 'friend_req') refreshFriends(true).then(() => { const f = SOC.friends.find(x => x.uid === p.from && x.incoming && x.status === 'pending'); if (f) toast(`<b>${esc(n)}</b> wants to be your friend`, [['Accept', () => acceptFriend(f), 'pri'], ['Decline', () => declineFriend(f)]], 60000, 'friend'); });
   else if (p.k === 'friend_ok') { refreshFriends(true); toast(`<b>${esc(n)}</b> accepted your friend request!`, [], 8000, 'friend'); }
   else if (p.k === 'friend_ref') refreshFriends(true);
@@ -1075,19 +1084,20 @@ async function declineFriend(f) { const r = await removeFriendship(f.id); if (r.
 function where(o) { if (!o) return 'Offline'; if (o.m) return `In a mission: ${esc(safeStr(o.m, 60))}`; const z = ZONES[o.z]; return `${z ? esc(z.name) : 'On the start screen'} · world <b>${esc(cleanWorld(o.w))}</b>`; }
 function openFriends() { freeLock(); modal(`<div class="fr"></div>`); renderFriends(); }
 function renderFriends() {
-  const box = $('#mdBody .fr'); if (!box) return; const keep = box.querySelector('#addIn') ? box.querySelector('#addIn').value : '';
+  const box = $('#mdBody .fr'); if (!box) return; const keep = box.querySelector('#addIn') ? box.querySelector('#addIn').value : ''; const keepW = box.querySelector('#wIn') && document.activeElement === box.querySelector('#wIn') ? box.querySelector('#wIn').value : null;
   const inc = SOC.friends.filter(f => f.incoming && f.status === 'pending'), out = SOC.friends.filter(f => !f.incoming && f.status === 'pending');
   const fr = SOC.friends.filter(f => f.status === 'accepted').sort((a, b) => (!!onlineOf(b.uid) - !!onlineOf(a.uid)) || a.ign.localeCompare(b.ign));
   const inParty = uid => SOC.members.some(m => m.u === uid);
   const party = SOC.party ? `<section><h4>Your party (${SOC.members.length}/${PARTY_MAX})</h4>${SOC.members.map((m, i) => `<div class="frow"><i class="dot on"></i><span><b>${esc(safeStr(m.n, 16))}</b>${i === 0 ? ' <small class="crown">leader</small>' : ''}${m.u === AUTH.user.id ? ' <small>(you)</small>' : ''}</span></div>`).join('')}<div class="acts" style="justify-content:flex-start;margin-top:6px"><button class="ghost" data-a="leave">Leave party</button></div><p class="hint2">${iLead() ? 'You lead. Open any mission and tap <b>Enter with party</b>, and everyone comes in with you.' : `${esc(safeStr(leaderOf() && leaderOf().n, 16))} leads. When they enter a mission, you'll be asked to join.`}</p></section>` : '';
   box.innerHTML = `<h3>Friends</h3>
+  <section class="myw"><h4>Your world</h4><form class="addf" id="wF"><input id="wIn" maxlength="24" value="${esc(S.world)}" autocapitalize="none" spellcheck="false" aria-label="World code"><button class="ghost">Switch</button><button type="button" class="ghost" data-a="copy">Copy link</button></form><p class="hint2">Friends with the same world code play together. Invite a friend below and they can hop straight in.</p></section>
   <form class="addf" id="addF"><input id="addIn" maxlength="16" placeholder="Add a friend by in-game name" autocapitalize="none" spellcheck="false" aria-label="Friend's in-game name"><button class="pri">Add</button></form><p class="msg" id="addMsg" aria-live="polite"></p>
   ${party}
   ${inc.length ? `<section><h4>Friend requests</h4>${inc.map(f => `<div class="frow"><i class="dot${onlineOf(f.uid) ? ' on' : ''}"></i><span><b>${esc(f.ign)}</b> wants to be friends</span><button class="pri sm" data-a="acc" data-id="${f.id}">Accept</button><button class="ghost sm" data-a="dec" data-id="${f.id}">Decline</button></div>`).join('')}</section>` : ''}
-  <section><h4>Friends (${fr.length})</h4>${fr.length ? fr.map(f => { const o = onlineOf(f.uid); return `<div class="frow"><i class="dot${o ? ' on' : ''}"></i><span><b>${esc(f.ign)}</b><small>${where(o)}</small></span>${o && !inParty(f.uid) ? `<button class="pri sm" data-a="inv" data-u="${f.uid}">Invite to party</button>` : ''}${o && cleanWorld(o.w) !== S.world ? `<button class="ghost sm" data-a="go" data-u="${f.uid}">Join world</button>` : ''}<button class="ghost sm x2" data-a="rm" data-id="${f.id}" aria-label="Remove ${esc(f.ign)}">Remove</button></div>`; }).join('') : '<p class="hint2">No friends yet. Add someone by their in-game name, or tap <b>Add friend</b> next to a player in the Online list.</p>'}</section>
+  <section><h4>Friends (${fr.length})</h4>${fr.length ? fr.map(f => { const o = onlineOf(f.uid); return `<div class="frow"><i class="dot${o ? ' on' : ''}"></i><span><b>${esc(f.ign)}</b><small>${where(o)}</small></span>${o && !inParty(f.uid) ? `<button class="pri sm" data-a="inv" data-u="${f.uid}">Invite to party</button>` : ''}${o && cleanWorld(o.w) !== S.world ? `<button class="ghost sm" data-a="wi" data-u="${f.uid}">Invite to my world</button><button class="ghost sm" data-a="go" data-u="${f.uid}">Join their world</button>` : ''}<button class="ghost sm x2" data-a="rm" data-id="${f.id}" aria-label="Remove ${esc(f.ign)}">Remove</button></div>`; }).join('') : '<p class="hint2">No friends yet. Add someone by their in-game name, or tap <b>Add friend</b> next to a player in the Online list.</p>'}</section>
   ${out.length ? `<section><h4>Sent requests</h4>${out.map(f => `<div class="frow"><i class="dot"></i><span><b>${esc(f.ign)}</b><small>Waiting for them to accept</small></span><button class="ghost sm" data-a="dec" data-id="${f.id}">Cancel</button></div>`).join('')}</section>` : ''}
   <div class="acts"><button class="pri" data-close>Close</button></div>`;
-  if (keep) $('#addIn').value = keep;
+  if (keep) $('#addIn').value = keep; if (keepW !== null) { $('#wIn').value = keepW; $('#wIn').focus(); }
   $('#addF').onsubmit = async e => { e.preventDefault(); const m = $('#addMsg'); m.textContent = 'Looking…'; m.textContent = await addFriendByName($('#addIn').value); if (/sent|now friends/.test(m.textContent)) $('#addIn').value = ''; };
   box.onclick = async e => {
     const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a, f = SOC.friends.find(x => String(x.id) === b.dataset.id);
@@ -1096,12 +1106,19 @@ function renderFriends() {
     else if (a === 'inv') { b.disabled = true; b.textContent = 'Invited'; inviteToParty(b.dataset.u); }
     else if (a === 'go') { const o = onlineOf(b.dataset.u); if (o) { closeModal(); joinWorld(cleanWorld(o.w), ZONES[o.z] ? o.z : null); } }
     else if (a === 'leave') { leaveParty(); renderFriends(); }
+    else if (a === 'wi') { b.disabled = true; b.textContent = 'Invited'; inviteToWorld(b.dataset.u); }
+    else if (a === 'copy') { try { await navigator.clipboard.writeText(inviteLink()); b.textContent = 'Copied!'; } catch (er) { b.textContent = 'Copy failed'; } }
   };
+  $('#wF').onsubmit = e => { e.preventDefault(); const w = cleanWorld($('#wIn').value); $('#wIn').value = w; if (w !== S.world) { joinWorld(w, null); renderFriends(); } };
 }
 function joinWorld(w, zone) {
   if (w !== S.world) { S.world = w; save(); mpConnect(); toast(`You're now in world <b>${esc(w)}</b>.`); }
   if (zone && zone !== S.zone && MODE === 'world' && playing) { sfx.whoosh(); transition(ZONES[zone].name, ZONES[zone].sub, () => enterZone(zone)); }
   lobbyPush();
+}
+function inviteToWorld(uid) {
+  if (!SOC.lobby) return; SOC.lobby.dm(uid, { k: 'world_inv', n: AUTH.profile.ign, w: S.world, z: S.zone });
+  const o = onlineOf(uid); toast(`World invite sent${o ? ` to <b>${esc(safeStr(o.n, 16))}</b>` : ''}.`, [], 4000, 'world');
 }
 // --- party ---
 function ensureParty() { if (!SOC.party) { SOC.party = joinParty(newPartyId(), meRef(), TAB, { members: onMembers, ev: onPartyEv }); SOC.members = [{ u: AUTH.user.id, n: AUTH.profile.ign, j: Date.now() }]; partyBar(); lobbyPush(); } return SOC.party; }
