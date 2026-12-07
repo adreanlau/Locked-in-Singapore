@@ -17,6 +17,10 @@ create unique index if not exists profiles_ign_unique on public.profiles (lower(
 
 alter table public.profiles enable row level security;
 
+-- newer Supabase projects don't expose new tables automatically: let signed-in players use this one
+-- (row-level security below still limits each player to changing only their own row)
+grant select, insert, update on public.profiles to authenticated;
+
 drop policy if exists "profiles readable by players" on public.profiles;
 create policy "profiles readable by players" on public.profiles
   for select to authenticated using (true);
