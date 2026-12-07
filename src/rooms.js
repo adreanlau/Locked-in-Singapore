@@ -181,7 +181,18 @@ function freeSpot(r = .45, margin = .55) {
   return null;
 }
 function spotOr(r) { return freeSpot(r) || freeSpot(r * .6, .4) || { x: (RND() - .5) * (W - 2.4), z: -D / 2 + 1.2 + RND() * (D - 3.4) }; }
-function topSpot() { if (!R.tops.length) return null; const t = pick(R.tops); const lx = (RND() - .5) * (t.w - .16), lz = (RND() - .5) * (t.d - .16); const c = Math.cos(t.ry || 0), s = Math.sin(t.ry || 0); return { x: t.x + lx * c + lz * s, z: t.z - lx * s + lz * c, y: t.y, desc: t.desc }; }
+// A free patch on a table/cabinet top. Each patch is reserved, so notes, scraps and countable objects never pile
+// up on each other (a cactus sitting on a torn scrap hid it completely). No room left: null, caller uses the floor.
+function topSpot(r = .15) {
+  if (!R.tops.length) return null; const used = R.topUsed = R.topUsed || [];
+  for (let k = 0; k < 40; k++) {
+    const t = pick(R.tops); const mw = Math.max(0, t.w - .16), md = Math.max(0, t.d - .16); const lx = (RND() - .5) * mw, lz = (RND() - .5) * md;
+    const c = Math.cos(t.ry || 0), s = Math.sin(t.ry || 0); const x = t.x + lx * c + lz * s, z = t.z - lx * s + lz * c;
+    if (used.some(u => Math.abs(u.y - t.y) < .05 && Math.hypot(u.x - x, u.z - z) < u.r + r)) continue;
+    used.push({ x, z, y: t.y, r }); return { x, z, y: t.y, desc: t.desc };
+  }
+  return null;
+}
 
 /* ================= props ================= */
 const wd = c => M('#fff', { map: TX(P.wood(c, 3, 1, 512, 256, 6)), roughness: .55 });
@@ -249,7 +260,7 @@ const PROPS = {
 
 /* ================= containers ================= */
 const CONT = {
-  safe: { label: 'Steel safe', noun: 'safe', need: 'lo', build(g) { const st = M('#59656b', { metalness: .7, roughness: .4 }); const z0 = .35; box(.66, .04, .55, st, 0, 0, z0, g); box(.66, .04, .55, st, 0, .62, z0, g); box(.04, .62, .55, st, -.31, .02, z0, g); box(.04, .62, .55, st, .31, .02, z0, g); box(.66, .62, .04, st, 0, .02, z0 - .25, g); const piv = grp(-.31, .04, z0 + .26, 0, g); box(.62, .58, .04, st, .31, 0, 0, piv); box(.08, .08, .03, M('#c9d1d3', { metalness: .9 }), .5, .25, .03, piv); return { piv, panel: [piv, .31, .38, .025], spot: new V3(0, .07, z0 - .05), top: { y: .66, d: .5, off: z0 } }; }, open: (o, k) => o.piv.rotation.y = -1.8 * ease(k) },
+  safe: { label: 'Steel safe', noun: 'safe', need: 'lo', build(g) { const st = M('#59656b', { metalness: .7, roughness: .4 }); const z0 = .35; box(.66, .04, .55, st, 0, 0, z0, g); box(.66, .04, .55, st, 0, .62, z0, g); box(.04, .62, .55, st, -.31, .02, z0, g); box(.04, .62, .55, st, .31, .02, z0, g); box(.66, .62, .04, st, 0, .02, z0 - .25, g); const piv = grp(-.31, .04, z0 + .26, 0, g); box(.62, .58, .04, st, .31, 0, 0, piv); box(.08, .08, .03, M('#c9d1d3', { metalness: .9 }), .5, .25, .03, piv); return { piv, panel: [piv, .31, .38, .025], spot: new V3(0, .07, z0 + .07), top: { y: .66, d: .5, off: z0 } }; }, open: (o, k) => o.piv.rotation.y = -1.8 * ease(k) },
   chest: { label: 'Wooden chest', noun: 'chest', need: 'lo', build(g) { const m = M('#fff', { map: TX(P.chestTex()), roughness: .6 }); const z0 = .38; box(.9, .45, .55, m, 0, 0, z0, g); box(.84, .02, .49, M('#1a0f08'), 0, .44, z0, g); const piv = grp(0, .45, z0 - .275, 0, g); box(.9, .12, .55, m, 0, 0, .275, piv); return { piv, panel: [piv, 0, -.07, .556], spot: new V3(0, .46, z0), top: null }; }, open: (o, k) => o.piv.rotation.x = -1.9 * ease(k) },
   cabinet: { label: 'Wooden cabinet', noun: 'cabinet', need: 'both', build(g) { const cw = M('#fff', { map: TX(P.wood('#5a3420', 1, 4, 256, 256, 12)), roughness: .5 }); const z0 = .27; box(.9, .03, .5, cw, 0, .15, z0, g); box(.9, .04, .52, cw, 0, 1.25, z0, g); box(.03, 1.1, .5, cw, -.44, .15, z0, g); box(.03, 1.1, .5, cw, .44, .15, z0, g); box(.9, 1.1, .02, cw, 0, .15, z0 - .24, g); box(.86, .02, .46, cw, 0, .7, z0, g); for (const x of [-.4, .4]) for (const z of [-.2, .2]) box(.04, .15, .04, cw, x, 0, z0 + z, g); const piv = grp(-.45, .15, z0 + .25, 0, g); box(.9, 1.1, .03, M('#fff', { map: TX(P.panelDoor('#5a3420')), roughness: .5 }), .45, 0, .015, piv); return { piv, panel: [piv, .72, .62, .032], spot: new V3(0, .72, z0), top: { y: 1.29, d: .45, off: z0 } }; }, open: (o, k) => o.piv.rotation.y = -1.9 * ease(k) },
   locker: { label: 'Metal locker', noun: 'locker', need: 'both', build(g) { const m = M('#4f6f88', { metalness: .6, roughness: .4 }); const z0 = .27; box(.6, .04, .5, m, 0, 0, z0, g); box(.6, .04, .5, m, 0, 1.8, z0, g); box(.03, 1.8, .5, m, -.285, 0, z0, g); box(.03, 1.8, .5, m, .285, 0, z0, g); box(.6, 1.8, .02, m, 0, 0, z0 - .24, g); box(.55, .02, .46, m, 0, 1.15, z0, g); const piv = grp(-.3, .04, z0 + .25, 0, g); box(.6, 1.76, .03, m, .3, 0, .015, piv); for (let i = 0; i < 4; i++) box(.3, .015, .01, M('#2b3a46'), .3, 1.45 + i * .05, .033, piv); return { piv, panel: [piv, .45, 1.0, .032], spot: new V3(0, 1.17, z0), top: null }; }, open: (o, k) => o.piv.rotation.y = -1.9 * ease(k) },
@@ -391,7 +402,7 @@ const MOD = {
   count(c) {
     if (R.counting) return null;
     const kinds = shuffle(Object.keys(COUNTABLE)).slice(0, 3); const max = c.diff >= 3 ? 6 : 4; const nums = kinds.map(() => 1 + ri(max)); R.counting = kinds;
-    kinds.forEach((k, ki) => { for (let i = 0; i < nums[ki]; i++) { const t = RND() < .55 ? topSpot() : null; const g = new THREE.Group(); COUNTABLE[k].build(g); if (t) g.position.set(t.x, t.y, t.z); else { const sp = spotOr(.22); g.position.set(sp.x, 0, sp.z); } g.rotation.y = RND() * 6; R.group.add(g); inter(g, k + i, COUNTABLE[k].one[0].toUpperCase() + COUNTABLE[k].one.slice(1), { on: () => api.say(`A ${COUNTABLE[k].one}. Am I counting these?`) }); } });
+    kinds.forEach((k, ki) => { for (let i = 0; i < nums[ki]; i++) { const t = RND() < .55 ? topSpot(.1) : null; const g = new THREE.Group(); COUNTABLE[k].build(g); if (t) g.position.set(t.x, t.y, t.z); else { const sp = spotOr(.22); g.position.set(sp.x, 0, sp.z); } g.rotation.y = RND() * 6; R.group.add(g); inter(g, k + i, COUNTABLE[k].one[0].toUpperCase() + COUNTABLE[k].one.slice(1), { on: () => api.say(`A ${COUNTABLE[k].one}. Am I counting these?`) }); } });
     const ans = nums.join(''), T = tName(c.target), L = kinds.map(k => COUNTABLE[k].n);
     return { kind: 'd', ans, ptr: { short: `${T.toUpperCase()}: count the ${L[0]}, the ${L[1]}, then the ${L[2]}.`, html: `<p>The ${T} code: how many…</p><p>1. ${L[0]}<br>2. ${L[1]}<br>3. ${L[2]}</p>`, jot: `${T}: count ${L.join(', ')} (in that order).` },
       hints: [`Some things in this room show up more than once…`, `Count every ${COUNTABLE[kinds[0]].one}, ${COUNTABLE[kinds[1]].one} and ${COUNTABLE[kinds[2]].one}. Look on tables and on top of furniture too.`, `${nums[0]} ${L[0]}, ${nums[1]} ${L[1]}, ${nums[2]} ${L[2]}: code ${ans}.`] };
@@ -399,10 +410,10 @@ const MOD = {
   scraps(c) {
     const n = c.diff >= 3 ? 4 : 3; const digits = Array.from({ length: n }, () => ri(10)); const where = [];
     for (let i = 0; i < n; i++) {
-      const g = new THREE.Group(); const m = plane(.2, .156, M('#fff', { map: TX(P.scrap(i + 1, n, digits[i])), transparent: true, alphaTest: .5, roughness: .8 }), 0, .004, 0, g); m.rotation.x = -PI / 2; flat(m);
+      const g = new THREE.Group(); const m = plane(.2, .156, M('#fff', { map: TX(P.scrap(i + 1, n, digits[i])), transparent: true, alphaTest: .5, roughness: .8 }), 0, .004, 0, 0, g); m.rotation.x = -PI / 2; flat(m);
       let desc;
       if (c.diff >= 2 && i < (c.diff >= 3 ? 2 : 1)) { const hd = hider(pick(['crate', 'boxes', 'barrel'])); if (hd) { hd.place(g); R.group.add(g); hd.build(); desc = `under ${hd.desc}`; } }
-      if (!desc) { const t = RND() < .6 ? topSpot() : null; if (t) { g.position.set(t.x, t.y, t.z); desc = `on ${t.desc}`; } else { const sp = spotOr(.2); g.position.set(sp.x, 0, sp.z); desc = 'on the floor'; } R.group.add(g); }
+      if (!desc) { const t = RND() < .6 ? topSpot(.13) : null; if (t) { g.position.set(t.x, t.y, t.z); desc = `on ${t.desc}`; } else { const sp = spotOr(.2); g.position.set(sp.x, 0, sp.z); desc = 'on the floor'; } R.group.add(g); }
       g.rotation.y = RND() * 2 - 1; where.push(desc);
       inter(g, 'scrap' + (i + 1), `Torn paper (piece ${i + 1})`, { on: () => api.inspect(`Torn paper, piece ${i + 1} of ${n}`, `<p style="font-size:60px;text-align:center;margin:0">${digits[i]}</p>`, `Scrap ${i + 1} of ${n}: ${digits[i]}`) });
     }
@@ -502,9 +513,9 @@ export function buildMissionRoom(mid, idx, seed) {
 }
 function placeNoteFor(where, p, i) {
   if (p.canvas) {
-    const n = new THREE.Group(); const m = plane(.3, .18, M('#fff', { map: TX(p.canvas()), roughness: .8 }), 0, .004, 0, n); m.rotation.x = -PI / 2; flat(m);
+    const n = new THREE.Group(); const m = plane(.3, .18, M('#fff', { map: TX(p.canvas()), roughness: .8 }), 0, .004, 0, 0, n); m.rotation.x = -PI / 2; flat(m);
     const it = inter(n, 'ptr' + i, 'Note', { on: () => { R.f['ptr' + i] = 1; api.inspect('A note', p.html, p.jot); } });
-    if (where === 'open') { const t = topSpot(); if (t) n.position.set(t.x, t.y, t.z); R.group.add(n); } else where.addContent(n);
+    if (where === 'open') { const t = topSpot(); if (t) n.position.set(t.x, t.y, t.z); else { const sp = spotOr(.3); n.position.set(sp.x, 0, sp.z); } R.group.add(n); } else where.addContent(n);
     return it;
   }
   return placeNote(where, p, i);
