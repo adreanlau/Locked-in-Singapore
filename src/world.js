@@ -78,12 +78,38 @@ export function blockedW(x, z, r = .35) {
 function ground(canvas, rep, col = '#fff', size = 600) { ovN = 0; const t = PT(canvas, rep, rep); const g = plane(size, size, M(col, { map: t, roughness: .95 }), 0, 0, 0); g.rotation.x = -PI / 2; g.receiveShadow = true; return g; }
 function patch(canvas, x, z, w, d, rep = [1, 1], y = .02, ry = 0, rough = .9) { const t = PT(canvas, rep[0], rep[1]); const p = plane(w, d, M('#fff', { map: t, roughness: rough }), x, .03 + ovN * .012, z); p.rotation.set(-PI / 2, 0, ry); p.receiveShadow = true; return OV(p); }
 function disc(canvas, x, z, r, rep = 4, y = .03) { const t = PT(canvas, rep, rep); const p = mesh(new THREE.CircleGeometry(r, 48), M('#fff', { map: t, roughness: .9 }), x, .03 + ovN * .012, z); p.rotation.x = -PI / 2; p.castShadow = false; p.receiveShadow = true; return OV(p); }
-function water(x, z, w, d, col = '#1d4b63', y = -.15) {
+// Water sits just above the ground plane (it used to be under it, so grass covered every sea and river).
+// Waves are moved on the GPU: they only rise from the base level and calm down near the edges, so the
+// ground never shows through a trough and the shoreline stays put.
+function water(x, z, w, d, col = '#1d4b63', amp = .12) {
   const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.fillStyle = col; g.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 160; i++) { g.strokeStyle = `rgba(255,255,255,${.04 + Math.random() * .08})`; g.lineWidth = 1 + Math.random() * 2; const yy = Math.random() * 256, xx = Math.random() * 256; g.beginPath(); g.moveTo(xx, yy); g.quadraticCurveTo(xx + 10, yy - 3, xx + 22, yy); g.stroke(); }
-  const t = TX(P.pastel(c, .3), w / 12, d / 12); const m = plane(w, d, M('#fff', { map: t, roughness: .18, metalness: .25, envMapIntensity: 1.1 }), x, y, z); m.rotation.x = -PI / 2; m.castShadow = false; m.material.userData.keep = true;
-  Z.upd.push((dt, tt) => { t.offset.x = tt * .01; t.offset.y = Math.sin(tt * .2) * .02; });
+  for (let i = 0; i < 160; i++) { g.strokeStyle = `rgba(255,255,255,${.05 + Math.random() * .1})`; g.lineWidth = 1 + Math.random() * 2; const yy = Math.random() * 256, xx = Math.random() * 256; g.beginPath(); g.moveTo(xx, yy); g.quadraticCurveTo(xx + 10, yy - 3, xx + 22, yy); g.stroke(); }
+  const t = TX(P.pastel(c, .18), w / 12, d / 12);
+  const mat = M('#fff', { map: t, roughness: .12, metalness: .2, envMapIntensity: 1.2 }); mat.userData.keep = true;
+  const U = { uT: { value: 0 }, uA: { value: amp }, uH: { value: new THREE.Vector2(w / 2, d / 2) } };
+  mat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = 'uniform float uT; uniform float uA; uniform vec2 uH;\n' +
+      'float wv(vec2 p) { float s = sin(p.x * .21 + uT * 1.4) * .5 + sin(p.y * .33 - uT * 1.9) * .45 + sin((p.x * .6 + p.y) * .13 + uT * .8) * .35;' +
+      ' float f = smoothstep(0., 5., uH.x - abs(p.x)) * smoothstep(0., 5., uH.y - abs(p.y)); return uA * (s + 1.3) * .385 * f; }\n' + sh.vertexShader;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <beginnormal_vertex>', 'float e = .6; float hx = wv(position.xy + vec2(e, 0.)) - wv(position.xy - vec2(e, 0.)); float hy = wv(position.xy + vec2(0., e)) - wv(position.xy - vec2(0., e));\nvec3 objectNormal = normalize(vec3(-hx / (2. * e), -hy / (2. * e), 1.));')
+      .replace('#include <begin_vertex>', 'vec3 transformed = vec3(position); transformed.z += wv(position.xy);');
+  };
+  const sx = Math.min(240, Math.ceil(w / 2.5)), sz = Math.min(160, Math.ceil(d / 2.5));
+  const m = mesh(new THREE.PlaneGeometry(w, d, sx, sz), mat, x, .05, z); m.rotation.x = -PI / 2; m.castShadow = false; m.receiveShadow = false;
+  Z.upd.push((dt, tt) => { U.uT.value = tt; t.offset.x = tt * .012; t.offset.y = Math.sin(tt * .2) * .02; });
   return m;
+}
+// Foamy waves washing up a beach along x at shoreline z (sea towards +z): two soft white bands that slide in and fade.
+function foam(x, z, w) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 64; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(.45, 'rgba(255,255,255,.95)'); gr.addColorStop(.6, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.beginPath(); g.moveTo(0, 64); for (let i = 0; i <= 512; i += 16) g.lineTo(i, 14 + Math.sin(i * .09) * 8 + Math.sin(i * .031) * 6); g.lineTo(512, 64); g.fill();
+  const bands = [0, 1].map(k => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.set(w / 30, 1); t.offset.x = k * .37;
+    const mt = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, opacity: 0 }); mt.userData.keep = true;
+    const m = mesh(new THREE.PlaneGeometry(w, 3.2), mt, x, .075 + k * .004, z); m.rotation.x = -PI / 2; m.castShadow = m.receiveShadow = false; return { m, mt, t, k }; });
+  Z.upd.push((dt, tt) => { for (const b of bands) { const ph = ((tt * .16 + b.k * .5) % 1); const e = Math.sin(ph * PI); b.m.position.z = z + 3.2 - ph * 6.5; b.mt.opacity = e * .9; b.t.offset.x += dt * .004 * (b.k ? -1 : 1); } });
 }
 function sky(stops, stars = false, sun = null, cloud = 14, cloudCol = '#ffffff') {
   const t = TX(P.skyGrad(stops)); if (cloud) clouds(cloud, cloudCol); const s = new THREE.Mesh(new THREE.SphereGeometry(480, 32, 16), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false, depthWrite: false })); s.renderOrder = -10; Z.group.add(s); Z.sky = s;
@@ -192,7 +218,7 @@ const BUILD = {
     patch(P.candyTiles('#d8c8ff', '#fff6fb'), 0, 48, 6, 60, [1, 10]);
     patch(P.candyTiles('#d8c8ff', '#fff6fb'), -30, 22, 60, 5, [10, 1], .021);
     pawPath(0, 76, 0, 22, 22, '#ff9ec4');
-    water(0, -150, 600, 170, '#4fb0d8', -.2); box(600, .6, 1, M('#4a4a52'), 0, 0, -63);
+    water(0, -150, 600, 170, '#3a9fe0', .18); box(600, .6, 1, M('#4a4a52'), 0, 0, -63);
     // Supertrees with a light show
     const trees = [[0, -18, 30], [16, -6, 25], [-17, -8, 27], [10, -30, 22], [-12, -32, 24], [24, -24, 18], [-26, -22, 19], [4, 4, 17], [-6, -46, 21]];
     const pts = [];
@@ -276,7 +302,7 @@ const BUILD = {
     Z.fog = ['#f0c8d4', 90, 430];
     ground(P.cuteGrass('#8fd69a'), 120);
     // waterway along z with bridges
-    water(0, 0, 18, 200, '#6ac8e0', -.4); patch(P.planks('#9a7a52'), -10.5, 0, 3, 200, [1, 40], .03); patch(P.planks('#9a7a52'), 10.5, 0, 3, 200, [1, 40], .03);
+    water(0, 0, 18, 200, '#45b2e6', .07); patch(P.planks('#9a7a52'), -10.5, 0, 3, 200, [1, 40], .03); patch(P.planks('#9a7a52'), 10.5, 0, 3, 200, [1, 40], .03);
     for (const z of [-30, 30]) { box(18, .5, 4, M('#d8d0c0', { roughness: .7 }), 0, 0, z); for (const s of [-1.9, 1.9]) box(18, 1.1, .12, M('#ff7a2a'), 0, .5, z + s); }
     addBox(0, -60, 18, 56); addBox(0, 0, 18, 56); addBox(0, 60, 18, 56);
     const cols = ['#5ac8b8', '#ffb347', '#ff7fa8', '#7f9cf5', '#9ed36a', '#c38cf0'];
@@ -335,7 +361,7 @@ const BUILD = {
     Z.fog = ['#dcf0fa', 90, 470];
     ground(P.cuteGrass('#94da8e'), 120);
     patch(P.sand(), 0, 32, 600, 40, [50, 4], .02);
-    water(0, 200, 800, 300, '#5ad0e0', -.1); box(600, .3, 1, M('#d8c690'), 0, -.2, 52);
+    water(0, 202, 800, 300, '#2f9be6', .3); foam(0, 52.5, 600);
     patch(P.asphalt(), 0, 4, 5, 300, [1, 30], .03, PI / 2); patch(P.paving('#c9b48a', '#b8a378', 4), 0, -4, 300, 3, [60, 1], .031);
     for (let i = 0; i < 30; i++) palm(-85 + i * 6 + RND() * 3, 16 + RND() * 8, .9 + RND() * .4);
     for (let i = 0; i < 14; i++) rainTree(-85 + i * 13 + RND() * 4, -30 - RND() * 14, 1 + RND() * .3);
