@@ -4,7 +4,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { THREE, CTX, api, PI, V3, clamp, ease, esc, mkRng, fx, dispose } from './core.js';
-import { A, audioInit, setVol, playSong, startAmb, stopAmb, sfx, chime } from './audio.js';
+import { A, audioInit, setVol, playSong, startAmb, stopAmb, sfx } from './audio.js';
 import * as P from './tex.js';
 import { DIFF, MISSIONS, ITEMS, itemModel, buildMissionRoom, hintFor, roomsFor, removeIt, refreshCol, light, anim, morseAt } from './rooms.js';
 import { connectSupabase, cleanWorld } from './net.js';
@@ -201,7 +201,7 @@ function updateWorld(dt, t) {
   }
   WP.speed = moved;
   WP.vy -= 16 * dt; WP.y = Math.max(0, WP.y + WP.vy * dt); if (WP.y === 0) WP.vy = 0;
-  const av = WP.av; av.g.position.set(WP.pos.x, WP.y, WP.pos.z); av.g.rotation.y = WP.ry; av.anim(WP.y > 0 ? 0 : moved, dt);
+  const av = WP.av; av.g.position.set(WP.pos.x, WP.y, WP.pos.z); av.g.rotation.y = WP.ry; av.anim(WP.y > 0 ? 0 : moved, dt, WP.y > 0);
   if (moved > .5 && WP.y === 0) { WP.stepAcc += moved * dt; if (WP.stepAcc > (run ? 1.3 : .9)) { WP.stepAcc = 0; sfx.step(); } }
   // camera
   const tgt = new V3(WP.pos.x, WP.y + 1.65, WP.pos.z);
@@ -810,7 +810,7 @@ function ccLoop(t) {
   const ty = CC.zoom ? 1.32 : .95, td = CC.zoom ? 2.0 : 4.2; CC.camY += (ty - CC.camY) * .12; CC.camD += (td - CC.camD) * .12;
   if (!CC.drag) CC.yaw += .004;
   CC.cam.position.set(Math.sin(CC.yaw) * CC.camD, CC.camY + (CC.zoom ? .02 : .25), Math.cos(CC.yaw) * CC.camD); CC.cam.lookAt(0, CC.camY, 0);
-  CC.av.anim(0, .016); CC.rend.render(CC.scene, CC.cam);
+  CC.av.anim(0, .016, CC.zoom === 1); CC.rend.render(CC.scene, CC.cam);
 }
 let ignT;
 $('#ign').oninput = () => {
@@ -1025,27 +1025,33 @@ async function refreshFriends(quiet) {
 }
 function friendsBadge() {
   $('#friB').hidden = !online(); const n = SOC.friends.filter(f => f.incoming && f.status === 'pending').length;
-  $('#friN').hidden = !n; $('#friN').textContent = n;
+  const was = +$('#friN').textContent || 0; $('#friN').hidden = !n; $('#friN').textContent = n;
+  if (n > was) { const b = $('#friN'); b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); }
 }
 // --- toasts ---
 let toastN = 0;
-function toast(html, btns = [], ttl = 8000) {
-  const id = 't' + (++toastN), el = document.createElement('div'); el.className = 'toast'; el.id = id; el.setAttribute('role', 'status');
-  el.innerHTML = `<div>${html}</div>${btns.length ? `<div class="tb">${btns.map((b, i) => `<button class="${b[2] || 'ghost'}" data-i="${i}">${b[0]}</button>`).join('')}</div>` : ''}`;
+// little icons for the speech-bubble notifications
+const TICON = {
+  friend: '<svg class="ic" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="21" fill="#ffe0ec"/><path d="M9 16 11 7 18 12Z M35 16 33 7 26 12Z" fill="#ff8fbc"/><path d="M22 34c-7-4.6-11-8.6-11-13a5.4 5.4 0 0 1 11-2.2A5.4 5.4 0 0 1 33 21c0 4.4-4 8.4-11 13z" fill="#ff5c96"/><circle cx="17.5" cy="20" r="2" fill="#fff" opacity=".8"/></svg>',
+  party: '<svg class="ic" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="21" fill="#efe6ff"/><path d="M12 33 18 13 31 26Z" fill="#9a6cff"/><path d="M15.2 22.5 24.8 32.2M13.4 28.4 19 34" stroke="#ffd35a" stroke-width="2.6"/><circle cx="29" cy="12" r="2.2" fill="#ff5c96"/><circle cx="34" cy="19" r="1.8" fill="#ffc23a"/><circle cx="24" cy="9" r="1.6" fill="#5ac8e8"/><path d="M33 9l1 2.4 2.4 1-2.4 1-1 2.4-1-2.4-2.4-1 2.4-1z" fill="#ffc23a"/></svg>'
+};
+function toast(html, btns = [], ttl = 8000, kind = '') {
+  const id = 't' + (++toastN), el = document.createElement('div'); el.className = 'toast' + (kind ? ' ask' : ''); el.id = id; el.setAttribute('role', 'status');
+  el.innerHTML = `${kind ? TICON[kind] : ''}<div>${html}</div>${btns.length ? `<div class="tb">${btns.map((b, i) => `<button class="${b[2] || 'ghost'}" data-i="${i}">${b[0]}</button>`).join('')}</div>` : ''}`;
   const kill = () => { el.classList.add('out'); setTimeout(() => el.remove(), 250); };
   el.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (!b) return; kill(); btns[+b.dataset.i][1](); });
   $('#toasts').prepend(el); while ($('#toasts').children.length > 4) $('#toasts').lastChild.remove();
-  chime(); if (ttl) setTimeout(kill, ttl); return kill;
+  sfx.pop(); if (ttl) setTimeout(kill, ttl); return kill;
 }
 // --- direct messages ---
 function onDM(p) {
   const n = safeStr(p.n, 16) || 'Someone';
   if (p.k === 'party_inv' && typeof p.pid === 'string' && /^[a-z0-9]{6,20}$/.test(p.pid)) {
     if (SOC.party && SOC.party.pid === p.pid) return;
-    toast(`<b>${esc(n)}</b> invited you to a party`, [['Join', () => acceptParty(p.pid, p.from, n, cleanWorld(p.w), ZONES[p.z] ? p.z : null), 'pri'], ['Decline', () => SOC.lobby && SOC.lobby.dm(p.from, { k: 'party_no', n: AUTH.profile.ign })]], 60000);
+    toast(`<b>${esc(n)}</b> invited you to a party`, [['Join', () => acceptParty(p.pid, p.from, n, cleanWorld(p.w), ZONES[p.z] ? p.z : null), 'pri'], ['Decline', () => SOC.lobby && SOC.lobby.dm(p.from, { k: 'party_no', n: AUTH.profile.ign })]], 60000, 'party');
   } else if (p.k === 'party_no') toast(`${esc(n)} declined your party invite.`);
-  else if (p.k === 'friend_req') refreshFriends(true).then(() => { const f = SOC.friends.find(x => x.uid === p.from && x.incoming && x.status === 'pending'); if (f) toast(`<b>${esc(n)}</b> wants to be your friend`, [['Accept', () => acceptFriend(f), 'pri'], ['Decline', () => declineFriend(f)]], 60000); });
-  else if (p.k === 'friend_ok') { refreshFriends(true); toast(`<b>${esc(n)}</b> accepted your friend request!`); }
+  else if (p.k === 'friend_req') refreshFriends(true).then(() => { const f = SOC.friends.find(x => x.uid === p.from && x.incoming && x.status === 'pending'); if (f) toast(`<b>${esc(n)}</b> wants to be your friend`, [['Accept', () => acceptFriend(f), 'pri'], ['Decline', () => declineFriend(f)]], 60000, 'friend'); });
+  else if (p.k === 'friend_ok') { refreshFriends(true); toast(`<b>${esc(n)}</b> accepted your friend request!`, [], 8000, 'friend'); }
   else if (p.k === 'friend_ref') refreshFriends(true);
 }
 async function addFriendByName(name) {
@@ -1118,7 +1124,7 @@ function onMembers(list) {
   const mine = list.findIndex(m => m.u === AUTH.user.id);
   if (mine >= PARTY_MAX) { leaveParty(true); toast('That party is already full.'); return; }
   const before = new Set(lastMembers.map(m => m.u));
-  for (const m of list) if (!before.has(m.u) && m.u !== AUTH.user.id && lastMembers.length) toast(`<b>${esc(safeStr(m.n, 16))}</b> joined the party.`, [], 4000);
+  for (const m of list) if (!before.has(m.u) && m.u !== AUTH.user.id && lastMembers.length) toast(`<b>${esc(safeStr(m.n, 16))}</b> joined the party.`, [], 4000, 'party');
   for (const m of lastMembers) if (!list.some(x => x.u === m.u) && m.u !== AUTH.user.id) { toast(`${esc(safeStr(m.n, 16))} left the party.`, [], 4000); removePartyAvatar(m.u); }
   lastMembers = list; SOC.members = list.length ? list : SOC.members; partyBar(); lobbyPush();
   if (!$('#md').hidden && $('#mdBody .fr')) renderFriends();
@@ -1152,7 +1158,7 @@ function onPartyEv(p) {
       modal(`<h3>${esc(by)} is entering a mission</h3><p><span class="dtag" style="--dc:${d.color}">${d.name}</span> <b>${esc(m.name)}</b> · ${roomRange(d)}</p><p>Your party plays the same rooms together: locks, items and moved objects are shared, and everyone gets their own golden fish.</p><div class="acts"><button class="ghost" data-close>Not this time</button><button class="pri" id="pJoin">Join now (${n})</button></div>`);
       const iv = setInterval(() => { if ($('#md').hidden || !$('#pJoin')) return clearInterval(iv); n--; $('#pJoin').textContent = `Join now (${n})`; if (n <= 0) { clearInterval(iv); go(); } }, 1000);
       $('#pJoin').onclick = () => { clearInterval(iv); go(); };
-    } else toast(`<b>${esc(by)}</b> started <b>${esc(m.name)}</b>`, [['Join', go, 'pri'], ['Skip', () => { }]], 30000);
+    } else toast(`<b>${esc(by)}</b> started <b>${esc(m.name)}</b>`, [['Join', go, 'pri'], ['Skip', () => { }]], 30000, 'party');
     return;
   }
   if (!MS || !MS.party || p.s !== MS.seed) return;

@@ -136,9 +136,9 @@ export function makeAvatar(look = {}) {
   const skull = add(S(.4, 32, 24), headM, 0, 0, 0, head, true); skull.scale.set(1.12, .95, 1);
 
   // eyes: big glossy eyes with sparkles
-  const eyeM = M(EYE_COLS[L.ec], { roughness: .15, emissive: EYE_COLS[L.ec], emissiveIntensity: .12 });
+  const eyeM = M(EYE_COLS[L.ec], { roughness: .15, emissive: EYE_COLS[L.ec], emissiveIntensity: .12 }), eyes = [];
   for (const s of [-1, 1]) {
-    const e = new THREE.Group(); e.position.set(s * .162, -.02, .345); e.rotation.y = s * .38; head.add(e); if (L.ey === 2) e.scale.setScalar(1.2);
+    const e = new THREE.Group(); e.position.set(s * .162, -.02, .345); e.rotation.y = s * .38; head.add(e); if (L.ey === 2) e.scale.setScalar(1.2); e.userData.sy = e.scale.y; eyes.push(e);
     if (L.ey === 1) { add(new THREE.TorusGeometry(.06, .016, 8, 18, PI), dark, 0, -.015, .02, e); continue; }
     const o = add(S(.112, 22, 16), dark, 0, 0, 0, e); o.scale.set(.84, 1, .42);
     const ir = add(S(.094, 22, 16), eyeM, 0, -.01, .012, e); ir.scale.set(.82, .95, .42);
@@ -204,14 +204,65 @@ export function makeAvatar(look = {}) {
   else if (L.ts === 4) { const b = add(new THREE.ConeGeometry(.2, .26, 3), cm, 0, .9, .32); b.rotation.set(PI, 0, 0); b.scale.z = .35; }
   if (L.bag) { const bg = add(new THREE.CapsuleGeometry(.16, .12, 6, 12), M(L.bag, { roughness: .8 }), 0, .7, -.42); bg.scale.z = .6; }
 
+  // a pink tongue for grooming and yawning, hidden most of the time
+  const tongue = add(S(.032, 12, 8), pink, 0, -.192, .366, head); tongue.scale.set(1.1, .8, .6); tongue.visible = false;
+  // everything sits in a rig so idle poses can lean, sit and spin without touching the avatar's world transform
+  const rig = new THREE.Group(); while (g.children.length) rig.add(g.children[0]); g.add(rig);
+  const DUR = { lick: 3.4, scratch: 2.6, stretch: 2.8, sit: 5, wash: 3.2, chase: 2.4, tilt: 2.6, bat: 2.4 }, ACTS = Object.keys(DUR);
+  const sm = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
   const av = {
-    g, head, armL, armR, legL, legR, phase: Math.random() * 6, anim(speed, dt) {
+    g, head, armL, armR, legL, legR, phase: Math.random() * 6, idle: { still: 0, next: 1.5 + Math.random() * 3, act: null, u: 0, last: '' },
+    anim(speed, dt, busy) {
       av.phase += dt * (4 + speed * 2) * (speed > .05 ? 1 : 0); const t = performance.now() / 1000;
       const k = Math.min(1, speed / 3), s = Math.sin(av.phase) * .65 * k;
-      legL.rotation.x = s; legR.rotation.x = -s; armL.rotation.x = -1.05 - s * .5; armR.rotation.x = -1.05 + s * .5;
+      legL.rotation.set(s, 0, 0); legR.rotation.set(-s, 0, 0); armL.rotation.set(-1.05 - s * .5, 0, -.18); armR.rotation.set(-1.05 + s * .5, 0, .18);
       const hop = Math.abs(Math.cos(av.phase)) * .06 * k; body.position.y = .62 + hop; head.position.y = 1.3 + hop * 1.2;
-      head.rotation.z = Math.sin(t * 1.3 + av.phase) * .05; tail.rotation.z = Math.sin(t * 3) * .25; tail.rotation.y = Math.sin(t * 1.7) * .2;
+      head.rotation.set(0, 0, Math.sin(t * 1.3 + av.phase) * .05); tail.rotation.set(0, Math.sin(t * 1.7) * .2, Math.sin(t * 3) * .25);
       body.scale.y = 1.02 + Math.sin(t * 2.2) * .012 * (1 - k); // breathing
+      rig.rotation.set(0, 0, 0); rig.position.y = 0; tongue.visible = false; for (const e of eyes) e.scale.y = e.userData.sy;
+      // idle: stand still for a moment and the kitty starts doing cat things
+      const I = av.idle;
+      if (speed > .05 || busy) { I.still = 0; I.act = null; return; }
+      I.still += dt;
+      if (!I.act && I.still > I.next) { let a; do a = ACTS[Math.floor(Math.random() * ACTS.length)]; while (a === I.last); I.act = I.last = a; I.u = 0; }
+      if (!I.act) return;
+      I.u += dt; const D = DUR[I.act], u = I.u;
+      if (u >= D) { I.act = null; I.still = 0; I.next = 2.5 + Math.random() * 5; return; }
+      const w = sm(Math.min(u / .45, (D - u) / .45)), shut = c => { for (const e of eyes) e.scale.y = e.userData.sy * (1 - c * w); };
+      switch (I.act) {
+        case 'lick': // raise a paw to the mouth and lick it
+          armR.rotation.x = -1.05 - (1.35 + Math.sin(u * 14) * .12) * w; armR.rotation.z = .18 - .75 * w;
+          head.rotation.x = (.22 + Math.sin(u * 14) * .06) * w; head.rotation.y = .3 * w; shut(.85);
+          if (w > .6) { tongue.visible = true; tongue.scale.y = .8 + Math.max(0, Math.sin(u * 14)) * .5; }
+          break;
+        case 'scratch': // hind leg kicks at the ear, head tilted into it
+          rig.rotation.z = -.16 * w; legL.rotation.z = (-1.2 + Math.sin(u * 28) * .2) * w; legL.rotation.x = -.35 * w;
+          head.rotation.z += .38 * w; head.rotation.y = -.2 * w; armL.rotation.z = -.18 - .35 * w; shut(.8);
+          break;
+        case 'stretch': // big stretch and a yawn
+          armL.rotation.x = armR.rotation.x = -1.05 - .95 * w; rig.rotation.x = .28 * w; head.rotation.x = -.45 * w; tail.rotation.x = -.5 * w; shut(.9);
+          if (w > .7 && u > D * .3 && u < D * .75) { tongue.visible = true; tongue.scale.set(1.5, 1.3, .6); } else tongue.scale.set(1.1, .8, .6);
+          break;
+        case 'sit': // sit down, look around, swish the tail
+          rig.position.y = -.1 * w; rig.rotation.x = -.12 * w; legL.rotation.x = legR.rotation.x = -1.3 * w;
+          head.rotation.y = Math.sin(u * 1.2) * .55 * w; tail.rotation.y += Math.sin(u * 4) * .6 * w;
+          if (u > D * .55 && u < D * .7) shut(.95);
+          break;
+        case 'wash': // both paws rub the face
+          armL.rotation.x = -1.05 - (1.15 + Math.sin(u * 9) * .25) * w; armR.rotation.x = -1.05 - (1.15 + Math.sin(u * 9 + PI) * .25) * w;
+          armL.rotation.z = -.18 + .62 * w; armR.rotation.z = .18 - .62 * w; head.rotation.x = (.12 + Math.sin(u * 9) * .05) * w; shut(.9);
+          break;
+        case 'chase': // spin round after the tail
+          rig.rotation.y = sm(u / D) * PI * 2; rig.position.y = Math.abs(Math.sin(u * 9)) * .05 * w; head.rotation.y = -.6 * w;
+          legL.rotation.x = Math.sin(u * 16) * .45 * w; legR.rotation.x = -Math.sin(u * 16) * .45 * w; tail.rotation.y += Math.sin(u * 12) * .5 * w;
+          break;
+        case 'tilt': // curious head tilt, one side then the other
+          head.rotation.z += (u < D / 2 ? .4 : -.4) * w; head.rotation.x = -.12 * w; for (const e of eyes) e.scale.y = e.userData.sy * (1 + .12 * w);
+          break;
+        case 'bat': // bat at something in the air
+          armR.rotation.x = -1.05 - (.9 + Math.max(0, Math.sin(u * 10)) * .5) * w; armR.rotation.z = .18 - .3 * w; head.rotation.x = -.25 * w; rig.rotation.x = .08 * w;
+          break;
+      }
     }
   };
   return av;
