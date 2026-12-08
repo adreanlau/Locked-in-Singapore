@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Locked In">
+<meta name="theme-color" content="#ffd6e6"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png">
 <title>Locked In: Singapore</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;800&family=Special+Elite&display=swap" rel="stylesheet">
@@ -475,7 +478,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline-color:#f
 .wvdet .acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:10px}.wvdet .acts button{justify-content:center;margin:0;white-space:nowrap;padding-left:12px;padding-right:12px}
 .wvdet .acts .ghost,.wvdet .acts .pri{display:inline-flex;align-items:center;gap:6px}.wvdet .icn{width:22px;height:22px;flex:none}.wvdet h3 .icn{width:26px;height:26px;vertical-align:-4px;margin-right:6px}
 #whud .hb{display:inline-flex;align-items:center;gap:6px}#whud .hb .icn{width:22px;height:22px;flex:none}
-#whud .hud-r{max-width:min(820px,70vw);flex-wrap:nowrap}#whud .hud-r .hb{padding:8px 13px}
+#whud .hud-r{max-width:min(820px,70vw);flex-wrap:nowrap}#whud .hud-r .hb{padding:8px 13px}#whud .hud-r .hb,#whud .hud-r .tk{white-space:nowrap}#whud .hud-r #fsB{width:44px;padding:0;border-radius:50%;justify-content:center;flex:none}#whud #fsB .lb{display:none}#whud #fsB .icn{width:27px;height:27px}
 @media(max-width:1180px) and (min-width:721px) and (min-height:501px){#whud .hud-r .hb{width:44px;height:44px;padding:0;border-radius:50%;justify-content:center;position:relative}#whud .hud-r .hb .lb{display:none}#whud .hud-r .hb .icn{width:27px;height:27px}}
 .wvtabs svg{width:22px;height:22px;vertical-align:middle}.toast .icn{width:22px;height:22px;vertical-align:-5px}
 #wvClose{display:inline-flex;align-items:center;gap:4px}#wvClose .icn{width:20px;height:20px}
@@ -557,7 +560,7 @@ svg.fish{width:28px;height:28px;flex:none;vertical-align:middle}
   <!-- world HUD -->
   <div id="whud">
     <div class="hud-l"><div class="glass zone"><h2 id="zname"></h2><p id="zsub"></p></div><button class="glass online off" id="onl"><i></i><span id="onlTxt">Offline</span></button></div>
-    <div class="hud-r"><div class="glass tk" id="wtok"></div><button class="glass hb" id="friB" hidden>Friends<span class="badge" id="friN" hidden></span></button><button class="glass hb" id="travelB">Travel</button><button class="glass hb" id="profB">Profile</button><button class="glass hb" id="wmute" aria-pressed="true">Music</button><button class="glass hb" id="wset" aria-expanded="false">Settings</button></div>
+    <div class="hud-r"><div class="glass tk" id="wtok"></div><button class="glass hb" id="friB" hidden>Friends<span class="badge" id="friN" hidden></span></button><button class="glass hb" id="travelB">Travel</button><button class="glass hb" id="profB">Profile</button><button class="glass hb" id="wmute" aria-pressed="true">Music</button><button class="glass hb" id="wset" aria-expanded="false">Settings</button><button class="glass hb" id="fsB">Full screen</button></div>
     <canvas id="mini" width="300" height="300" role="button" tabindex="0" aria-label="Mini map. Tap or press M to open the big map"></canvas><span id="miniTip" aria-hidden="true">Tap for big map</span>
     <button class="glass" id="prompt" hidden><kbd id="pKey">E</kbd><span><span id="pTxt"></span><small id="pSub"></small></span></button>
     <div id="chat"><div id="chatLog" aria-live="polite"></div><input id="chatIn" maxlength="80" placeholder="Press Enter to chat" autocomplete="off" aria-label="Chat message"></div>

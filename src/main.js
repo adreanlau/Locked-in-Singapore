@@ -994,8 +994,30 @@ async function authInit() {
 /* ================= settings / mute ================= */
 const toggleMute = () => { audioInit(); S.muted = A.muted = !S.muted; setVol(); save(); if (!S.muted) playSong(vaultOpen() ? 'vault' : MODE === 'world' ? ZONES[S.zone].song : MS ? DIFF[MISSIONS[MS.mid].diff].song : null); updMute(); };
 // world HUD buttons: a drawn icon plus a label (the label hides on phones)
-function hudBtn(id, ic, label) { const b = $(id), badge = b.querySelector('.badge'); b.innerHTML = `${ic}<span class="lb">${label}</span>`; if (badge) b.append(badge); b.setAttribute('aria-label', label); }
+function hudBtn(id, ic, label) { const b = $(id), badge = b.querySelector('.badge'); b.innerHTML = `${ic}<span class="lb">${label}</span>`; if (badge) b.append(badge); b.setAttribute('aria-label', label); b.title = label; }
 hudBtn('#friB', ICON.friends, 'Friends'); hudBtn('#travelB', ICON.travel, 'Travel'); hudBtn('#profB', ICON.profile, 'Profile'); hudBtn('#wset', ICON.settings, 'Settings'); hudBtn('#wvClose', ICON.close, 'Close');
+/* ---------- full screen: the Fullscreen API where there is one; iPhone Safari has none, so explain Add to Home Screen ---------- */
+const FS = {
+  el: () => document.fullscreenElement || document.webkitFullscreenElement,
+  can: () => !!(document.fullscreenEnabled || document.webkitFullscreenEnabled),
+  app: () => matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone === true,
+};
+function fsUpd() { const on = !!FS.el(); hudBtn('#fsB', on ? ICON.unfull : ICON.full, on ? 'Exit full screen' : 'Full screen'); $('#fsB').hidden = FS.app() && !FS.can(); }
+async function toggleFull() {
+  const d = document.documentElement;
+  if (FS.el()) { try { await (document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen()); } catch (e) { } return; }
+  if (FS.can()) {
+    try { await (d.requestFullscreen ? d.requestFullscreen({ navigationUI: 'hide' }) : d.webkitRequestFullscreen()); } catch (e) { toast("Your browser didn't allow full screen just now. Try again.", [], 5000); }
+    return;
+  }
+  const ios = /iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  toast(ios
+    ? `${ICON.full} <b>Full screen on iPhone</b><br>Safari only lets games go full screen from the Home Screen:<br>1. Tap the <b>Share</b> button <span aria-hidden="true">(square with an arrow)</span><br>2. Choose <b>Add to Home Screen</b>, then <b>Add</b><br>3. Open Locked In from your Home Screen. Sign in once there and you're set!`
+    : `${ICON.full} This browser can't go full screen. Try adding the game to your home screen from the browser menu.`, [['Got it', () => { }, 'pri']], 30000);
+}
+$('#fsB').onclick = toggleFull;
+for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => { fsUpd(); setTimeout(() => dispatchEvent(new Event('resize')), 60); });
+fsUpd();
 const updMute = () => { for (const id of ['#mute', '#wmute']) $(id).setAttribute('aria-pressed', !S.muted); $('#mute').textContent = S.muted ? 'Muted' : 'Music'; hudBtn('#wmute', S.muted ? ICON.muted : ICON.music, S.muted ? 'Muted' : 'Music'); };
 $('#mute').onclick = toggleMute; $('#wmute').onclick = toggleMute; updMute();
 const setToggle = () => { const h = $('#setp').hidden = !$('#setp').hidden; $('#setb').setAttribute('aria-expanded', !h); $('#wset').setAttribute('aria-expanded', !h); };

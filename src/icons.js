@@ -33,6 +33,8 @@ export const ICON = {
   music: svg(note('#ff9cc4', '#ffc4dc')),
   muted: svg(`<g opacity=".55">${note('#e6d6de')}</g><path d="M4 4 L20 20" stroke="#fff" stroke-width="4.4" stroke-linecap="round"/><path d="M4 4 L20 20" stroke="#ff5c96" stroke-width="2.2" stroke-linecap="round"/>`),
   settings: svg(`<path d="${gear(12, 12, 10, 7.4, 8)}" fill="#d4c0fa" ${O}/><circle cx="12" cy="12" r="4.4" fill="#fff" ${O}/>${heart(12, 12.2, .72, '#ff8fb8', false)}`),
+  full: svg(`<rect x="3" y="3" width="18" height="18" rx="5" fill="#bfe4ff" ${O}/><path d="M7 10.4 V7 H10.4 M13.6 7 H17 V10.4 M17 13.6 V17 H13.6 M10.4 17 H7 V13.6" fill="none" stroke="${INK}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>${heart(12, 12.2, .55, '#ff8fb8', false)}`),
+  unfull: svg(`<rect x="3" y="3" width="18" height="18" rx="5" fill="#bfe4ff" ${O}/><path d="M7 10 H10 V7 M14 7 V10 H17 M17 14 H14 V17 M10 17 V14 H7" fill="none" stroke="${INK}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`),
   close: svg(`<path d="M7 7 L17 17 M17 7 L7 17" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>`),
   gift: svg(`<rect x="4" y="10.5" width="16" height="10" rx="1.6" fill="#ffc4dc" ${O}/><rect x="3" y="7.4" width="18" height="4" rx="1.3" fill="#ff9cc4" ${O}/>
     <rect x="10.7" y="7.4" width="2.6" height="13.1" fill="#ffe08a" ${O}/><path d="M12 7.4 C9 3 5.6 4.6 7.6 7.4 Z M12 7.4 C15 3 18.4 4.6 16.4 7.4 Z" fill="#ffe08a" ${O}/>`),
