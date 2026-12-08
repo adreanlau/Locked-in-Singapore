@@ -11,7 +11,7 @@ import { connectSupabase, cleanWorld } from './net.js';
 import { cleanLook, packLook, OPTS, TOP_COLS } from './avatar.js';
 import { SLOT_KEYS, itemId, itemOf } from './wardrobe.js';
 import { Particles, trail } from './sparkle.js';
-import { openVault, closeVault } from './shop.js';
+import { openVault, closeVault, vaultOpen } from './shop.js';
 import { Show, COOLDOWN } from './fireworks.js';
 import { joinLobby, joinParty, newPartyId, PARTY_MAX, loadFriends, findPlayer, sendRequest, acceptRequest, removeFriendship } from './social.js';
 import { sb, initSupa, pwChecks, pwOK, emailOK, IGN_RE, signUp, signIn, signOut, sendReset, setPassword, currentSession, getProfile, ignTaken, createProfile, updateProfile } from './supa.js';
@@ -240,6 +240,7 @@ let promptKey = '';
 function setPrompt(n) {
   const k = n ? (n.kind === 'mission' ? 'm' + n.m.id : n.kind === 'vault' ? 'vault' : n.kind === 'fw' ? 'fw' + Math.ceil(fwCool()) : 'n' + n.n.name) : '';
   if (k === promptKey) return; promptKey = k; const p = $('#prompt');
+  const ab = $('#actB'), word = n ? { mission: 'Enter', vault: 'Shop', fw: 'Launch', npc: 'Talk' }[n.kind] : ''; ab.textContent = word || 'E'; ab.classList.toggle('word', !!word); ab.setAttribute('aria-label', word || 'Interact');
   if (!n || overlayOpen()) { p.hidden = true; return; }
   p.hidden = false; $('#pKey').textContent = TOUCH ? 'Tap' : 'E';
   if (n.kind === 'mission') { const m = MISSIONS[n.m.id], d = DIFF[m.diff]; $('#pTxt').textContent = 'Enter the room'; $('#pSub').textContent = `${m.name} · ${d.name} · ${roomRange(d)}`; }
@@ -295,9 +296,9 @@ function openShop() {
       S.earned = lifetime(); S.tokens -= it.price; S.own.push(it.id); save(); pushProgress(); renderTok(); return { ok: true };
     },
     wear: wearItem,
-    onClose() { cvEl.focus({ preventScroll: true }); updLockMsg(); },
+    onClose() { cvEl.focus({ preventScroll: true }); updLockMsg(); if (MODE === 'world' && playing) { playSong(S.muted ? null : ZONES[S.zone].song); startAmb(ZONES[S.zone].amb); } },
   });
-  updLockMsg();
+  playSong(S.muted ? null : 'vault'); stopAmb(); updLockMsg();
 }
 // put on (i = 1..10) or take off (i = 0) a Wonder Vault item, save it and show everyone
 function wearItem(k, i) {
@@ -942,7 +943,7 @@ async function authInit() {
 }
 
 /* ================= settings / mute ================= */
-const toggleMute = () => { audioInit(); S.muted = A.muted = !S.muted; setVol(); save(); if (!S.muted) playSong(MODE === 'world' ? ZONES[S.zone].song : MS ? DIFF[MISSIONS[MS.mid].diff].song : null); updMute(); };
+const toggleMute = () => { audioInit(); S.muted = A.muted = !S.muted; setVol(); save(); if (!S.muted) playSong(vaultOpen() ? 'vault' : MODE === 'world' ? ZONES[S.zone].song : MS ? DIFF[MISSIONS[MS.mid].diff].song : null); updMute(); };
 const updMute = () => { for (const id of ['#mute', '#wmute']) { $(id).setAttribute('aria-pressed', !S.muted); $(id).textContent = S.muted ? 'Muted' : 'Music'; } };
 $('#mute').onclick = toggleMute; $('#wmute').onclick = toggleMute; updMute();
 const setToggle = () => { const h = $('#setp').hidden = !$('#setp').hidden; $('#setb').setAttribute('aria-expanded', !h); $('#wset').setAttribute('aria-expanded', !h); };
@@ -1226,11 +1227,11 @@ function onMembers(list) {
 }
 // place the party bar and the mini map under the HUD buttons, however many rows they wrap into
 function layoutHud() {
-  if (MODE !== 'world' || $('#whud').hidden) { $('#partyBar').style.top = ''; return; }
-  const small = innerWidth <= 720, hr = $('#whud .hud-r').getBoundingClientRect(), hl = $('#whud .hud-l').getBoundingClientRect();
+  if (MODE !== 'world' || $('#whud').hidden) { $('#partyBar').style.top = ''; $('#labels').style.clipPath = ''; return; }
+  const small = innerWidth <= 720 || innerHeight <= 500, hr = $('#whud .hud-r').getBoundingClientRect(), hl = $('#whud .hud-l').getBoundingClientRect();
   const pb = $('#partyBar'), mini = $('#mini'), tip = $('#miniTip');
-  if (small) { const top = Math.round(hr.bottom + 8); mini.style.top = top + 'px'; tip.style.top = (top + mini.offsetHeight + 4) + 'px'; pb.style.top = top + 'px'; }
-  else { mini.style.top = tip.style.top = ''; pb.style.top = Math.round(hl.bottom + 8) + 'px'; }
+  if (small) { const top = Math.round(hr.bottom + 8); mini.style.top = top + 'px'; tip.style.top = (top + mini.offsetHeight + 4) + 'px'; pb.style.top = top + 'px'; $('#prompt').style.top = top + 'px'; $('#prompt').style.bottom = 'auto'; $('#labels').style.clipPath = `inset(${top - 4}px 0 0 0)`; }
+  else { mini.style.top = tip.style.top = ''; pb.style.top = Math.round(hl.bottom + 8) + 'px'; $('#prompt').style.top = $('#prompt').style.bottom = ''; $('#labels').style.clipPath = ''; }
 }
 addEventListener('resize', layoutHud);
 function partyBar() {

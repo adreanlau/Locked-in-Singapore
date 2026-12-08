@@ -154,6 +154,24 @@ const SONGS = {
     if (st === 0) pad(t, C[2] + 12, sd * 16, .01, 900);
   } },
 
+  // Wonder Vault: chill-hop shopping groove. Soft four-on-the-floor, swung hats, Rhodes stabs, a bouncy bass
+  // and a sparkly bell hook, so it feels upbeat without getting loud.
+  vault: { bpm: 102, swing: .58, play(s, t, sd) {
+    const bar = (s / 16 | 0) % 4, st = s % 16, round = (s / 64 | 0) % 2;
+    const C = [[41, 57, 60, 64, 67], [40, 55, 59, 62, 64], [38, 53, 57, 60, 64], [43, 53, 57, 60, 62]][bar];
+    if (st % 4 === 0) kick(t, st === 0 ? .3 : .22);
+    if (bar === 3 && st === 14) kick(t, .16);
+    if (st === 4 || st === 12) { snare(t, .03); noiz(t + .012, .05, { g: .02, f: 1400, type: 'bandpass', q: 1.2, out: A.mus }); }
+    if (st % 4 === 2) hat(t, .012, 7000, .09); else hat(t, .0045, 9000, .025);
+    if (st === 0) { C.slice(1).forEach((n, i) => ep(t + i * .012, n, 1.3, .026)); pad(t, C[2] + 12, sd * 15, .006, 1500); }
+    if (st === 7 || st === 10) C.slice(1, 4).forEach((n, i) => ep(t + i * .01, n, .35, .02));
+    const bl = { 0: [0, .45], 3: [12, .14], 6: [0, .3], 10: [7, .3], 13: [10, .16] }[st]; if (bl) bass(t, C[0] + bl[0], bl[1], .15);
+    const mel = round ? [[[2, 76], [4, 79], [7, 81], [10, 79], [12, 76]], [[2, 74], [6, 76], [10, 71]], [[2, 77], [4, 76], [7, 74], [10, 72], [12, 74]], [[4, 72], [8, 74], [12, 79]]][bar]
+      : [[[0, 72], [7, 76]], [[2, 74], [10, 71]], [[0, 69], [7, 72]], [[4, 74], [12, 67]]][bar];
+    for (const [p, n] of mel) if (p === st) { tone(t, mf(n), .5, { type: 'triangle', g: .03, pluck: 1 }); tone(t, mf(n) * 2, .3, { type: 'sine', g: .012, pluck: 1 }); }
+    if (st === 15 && bar % 2) [84, 88, 91, 96].forEach((n, i) => tone(t + i * sd * .25, mf(n), .25, { type: 'sine', g: .008, pluck: 1, out: A.mus }));
+  } },
+
   light: { bpm: 64, play(s, t, sd) {
     const bar = (s / 16 | 0) % 4, st = s % 16;
     const C = [[38, 50, 53, 57], [34, 50, 53, 58], [31, 50, 55, 58], [33, 49, 52, 57]][bar];
