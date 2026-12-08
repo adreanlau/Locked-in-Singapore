@@ -461,6 +461,56 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline-color:#f
 #friN.bump{animation:dotpop .6s cubic-bezier(.2,1.8,.4,1)}
 @keyframes dotpop{0%{transform:scale(0)}60%{transform:scale(1.5)}100%{transform:scale(1)}}
 .myw{background:#f2fbff;border:2px solid #d4effa;border-radius:18px;padding:4px 12px 10px;margin:0 0 12px}.myw h4{margin-top:8px!important}.myw .addf{flex-wrap:wrap}.myw .addf input{flex:1 1 140px}
+/* ---------- Wonder Vault ---------- */
+#wv{position:fixed;inset:0;z-index:30;overflow:auto;background:#fff6fa radial-gradient(#ffe3a3 2px,transparent 2.6px) 0 0/28px 28px;color:var(--ink)}
+.wvw{display:grid;grid-template-columns:minmax(280px,420px) 1fr;gap:22px;min-height:100%;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.wvv{position:sticky;top:0;display:grid;align-content:start;gap:8px;max-height:100vh;padding-top:4px}
+.wvv .wnote{text-align:center;margin:0;font-size:13px}
+#wvCv{width:100%;height:min(54vh,470px);border-radius:24px;background:radial-gradient(circle at 50% 38%,#fffaf0,#ffe1a8 52%,#ffb8d6);touch-action:none;cursor:grab;box-shadow:inset 0 0 0 3px #ffd36a,0 6px 0 #f2c04a}
+.wvdet{background:#fff;border:2px solid #ffd6e6;border-radius:18px;padding:12px 16px;box-shadow:0 4px 0 #f6c9db;min-height:120px}
+.wvdet h3{font-size:22px;color:var(--acc)}.wvdet p{margin:.35em 0}
+.dh{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.fxtag{background:linear-gradient(90deg,#ffe3f0,#fff3c4);border:2px solid #ffd36a;border-radius:999px;padding:2px 10px;font-weight:800;font-size:13px;color:#a8602a}
+.fxtag.plain{background:#fff0f6;border-color:#f6d2e2;color:var(--mute)}
+.wvdet .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.wvdet .pri{display:inline-flex;align-items:center;gap:4px}
+.wvnote{font-size:14px;color:var(--mute)}
+.wvp{display:grid;gap:12px;align-content:start;padding-bottom:24px}
+.wvtop{position:sticky;top:0;z-index:2;display:grid;gap:10px;background:linear-gradient(#fff6fa 85%,#fff6fa00);padding:4px 0 8px;margin-top:-4px}
+.wvh{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.wvh>div:first-child{margin-right:auto}
+.wvh h2{font-size:clamp(32px,4vw,46px);background:linear-gradient(90deg,#ff5c96,#ffb63a 50%,#ff5c96);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 0 #fff)}
+.wvh small{font-weight:800;color:var(--mute);text-transform:uppercase;letter-spacing:.12em;font-size:12px}
+.wvbal{display:flex;align-items:center;gap:6px;background:#fff;border:2px solid #ffd36a;border-radius:999px;padding:4px 16px 4px 6px;font:600 22px Fredoka,sans-serif;box-shadow:0 3px 0 #f2c04a;color:#8a5a10}
+svg.fish{width:28px;height:28px;flex:none;vertical-align:middle}
+.wvtabs{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:thin}
+.wvtabs button{flex:none;display:flex;align-items:center;gap:6px;border:2px solid #f6d2e2;background:#fff;border-radius:999px;padding:6px 14px;min-height:42px;font-weight:800;color:#9b6f8c;box-shadow:0 3px 0 #f6d2e2}
+.wvtabs [aria-selected=true]{background:linear-gradient(#ff9cc4,#ff5c96);color:#fff;border-color:#e0457f;box-shadow:0 3px 0 #e0457f}
+.wvtabs .getf{border-color:#ffd36a;color:#a8602a;box-shadow:0 3px 0 #f2c04a}
+.wvtabs .getf[aria-selected=true]{background:linear-gradient(#ffe07a,#ffb63a);color:#5b3550;border-color:#e29a1a}
+.wvgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.wvc{display:grid;gap:4px;align-content:start;text-align:left;background:#fff;border:2px solid #f6d2e2;border-radius:18px;padding:8px 8px 10px;box-shadow:0 4px 0 #f6d2e2;transition:transform .12s}
+.wvc:hover{transform:translateY(-2px)}
+.wvc[aria-pressed=true]{border-color:var(--acc);box-shadow:0 4px 0 var(--pinkd)}
+.wvc.fx{background:linear-gradient(#fff,#fff8e6)}
+.wvc .th{position:relative;display:block;aspect-ratio:1;border-radius:12px;background:radial-gradient(circle at 50% 45%,#fff,#ffe6f0);overflow:hidden}
+.wvc.fx .th{background:radial-gradient(circle at 50% 45%,#fffbe8,#ffe1a8)}
+.wvc img{width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .3s}.wvc img.in{opacity:1}
+.wvc b{font:600 16px/1.15 Fredoka,sans-serif;color:var(--ink)}
+.wvc small{display:flex;align-items:center;gap:3px;font-weight:800;font-size:14px}.wvc small.pr{color:#b0701a}.wvc small.ok{color:#2f9a6a}
+.wvc small svg.fish{width:20px;height:20px}
+.fxb,.st{position:absolute;font-style:normal;font-weight:800;font-size:11px;border-radius:999px;padding:2px 7px}
+.fxb{top:6px;left:6px;background:#fff3c4;color:#a8602a;border:1.5px solid #ffd36a}
+.st{bottom:6px;right:6px;color:#fff}.st.own{background:#5cb884}.st.wear{background:var(--acc)}
+.packs{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
+.pack{position:relative;display:grid;gap:4px;justify-items:center;text-align:center;background:linear-gradient(#fff,#fff8e6);border:2px solid #ffd36a;border-radius:20px;padding:16px 14px 14px;box-shadow:0 4px 0 #f2c04a}
+.pack b{font:600 24px Fredoka,sans-serif;color:#8a5a10}.pack small{color:var(--mute);font-weight:700}
+.pack .pri{min-width:120px;margin-top:6px}
+.pile{display:flex;justify-content:center;flex-wrap:wrap;max-width:150px;min-height:72px;align-content:flex-end;padding:0 6px}
+.pile span{margin:-7px -5px 0}.pile svg{width:36px;height:36px}
+.ptag{position:absolute;top:-11px;right:10px;background:var(--acc);color:#fff;font-style:normal;font-weight:800;font-size:12px;border-radius:999px;padding:2px 10px}
+.wvnote.full{grid-column:1/-1;text-align:center}
+@media(max-width:760px){.wvw{display:flex;flex-direction:column;gap:10px}.wvp{display:contents}.wvtop{position:relative;order:0}.wvv{position:relative;max-height:none;order:1}#wvGrid{order:2}#wvCv{height:32vh}.wvgrid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}.wvdet{min-height:0}}
 </style></head><body>
 <div id="load"><div><h1>Locked In: Singapore</h1><p id="loadMsg">Building the city…</p><div class="bar"><i id="loadBar" style="width:4%"></i></div><p id="loadSub"></p></div></div>
 
@@ -534,6 +584,14 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline-color:#f
   <div class="rankp" id="rankp"></div>
 </div></section>
 
+<section id="wv" hidden role="dialog" aria-modal="true" aria-labelledby="wvT"><div class="wvw">
+  <div class="wvv"><canvas id="wvCv" aria-label="Your kitty trying on the item"></canvas><p class="wnote">Drag to turn around</p><div id="wvDet" class="wvdet" aria-live="polite"></div></div>
+  <div class="wvp">
+    <div class="wvtop"><header class="wvh"><div><small>Premium kitty boutique</small><h2 id="wvT">Wonder Vault</h2></div><div id="wvBal" class="wvbal" aria-label="Your golden fish"></div><button class="ghost light" id="wvClose">Close</button></header>
+    <div id="wvTabs" class="wvtabs" role="tablist" aria-label="Item types"></div></div>
+    <div id="wvGrid" class="wvgrid"></div>
+  </div>
+</div></section>
 <section id="cc" hidden aria-labelledby="ccT"><div class="ccw">
   <div class="ccv"><canvas id="ccCv"></canvas><div class="ccz"><button class="ghost light sm" data-zoom="0" aria-pressed="true">Full body</button><button class="ghost light sm" data-zoom="1" aria-pressed="false">Face</button></div><p class="wnote" style="text-align:center">Drag to turn around</p></div>
   <div class="ccp">

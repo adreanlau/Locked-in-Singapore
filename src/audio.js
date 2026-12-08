@@ -240,7 +240,18 @@ const S0 = {
   talk(t) { for (let i = 0; i < 4; i++) tone(t + i * .07, 300 + Math.random() * 250, .05, { type: 'triangle', g: .025, pluck: 1, out: A.fx }); },
   // a bubbly pop for notifications: a quick upward blip, a tiny click and a sparkle
   pop(t) { tone(t, 420, .08, { g: .26, pluck: 1, glide: 1500, out: A.fx }); noiz(t, .012, { g: .1, f: 3200, type: 'bandpass', q: 2 }); tone(t + .07, 1975, .14, { type: 'triangle', g: .035, pluck: 1, out: A.fx }); },
-  spin(t) { noiz(t, .6, { g: .05, f: 900, type: 'bandpass', q: 4 }); }
+  spin(t) { noiz(t, .6, { g: .05, f: 900, type: 'bandpass', q: 4 }); },
+  // Wonder Vault purchase: a till bell, coins tumbling, then a happy little run
+  buy(t) {
+    noiz(t, .03, { g: .25, f: 3000, type: 'bandpass', q: 2 });
+    tone(t + .02, 2093, .55, { type: 'triangle', g: .07, pluck: 1, out: A.fx }); tone(t + .02, 2637, .65, { type: 'triangle', g: .05, pluck: 1, out: A.fx });
+    [0, .06, .12, .2, .26].forEach((d, i) => tone(t + .14 + d, 1568 + i * 220, .16, { type: 'square', g: .022, pluck: 1, lp: 5000, out: A.fx }));
+    [72, 76, 79, 84].forEach((n, i) => pl(t + .45 + i * .08, n, .5, .05, 'triangle', A.fx));
+  },
+  // fireworks; v = loudness by distance, d = sound delay (light arrives first)
+  fwLaunch(t, v = 1) { noiz(t, 1, { g: .09 * v, f: 1700, type: 'bandpass', q: 3, a: .05 }); tone(t, 700, 1.2, { type: 'sine', g: .025 * v, glide: 2600, out: A.fx }); },
+  fwBoom(t, v = 1, d = 0) { t += d; noiz(t, 2.4, { g: .55 * v, f: 150, type: 'lowpass' }); noiz(t, .3, { g: .35 * v, f: 1000, type: 'lowpass' }); tone(t, 75, .9, { g: .3 * v, pluck: 1, glide: 32, out: A.fx }); },
+  fwCrackle(t, v = 1, d = 0) { t += d + .5; for (let i = 0; i < 16; i++) noiz(t + Math.random() * 1.2, .02, { g: (.05 + Math.random() * .1) * v, f: 2500 + Math.random() * 3000, type: 'bandpass', q: 2 }); },
 };
 export const sfx = {};
 for (const k in S0) sfx[k] = (...a) => { if (A.ctx && A.ctx.state === 'running') try { S0[k](A.ctx.currentTime + .005, ...a); } catch (e) { } };

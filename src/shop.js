@@ -1,0 +1,183 @@
+// The Wonder Vault: a shop in every zone where golden fish buy premium outfits.
+// main.js passes in a small ctx (balance, ownership, wearing, saving) so this file only does UI.
+import { THREE, PI, dispose, esc } from './core.js';
+import { makeAvatar, cleanLook } from './avatar.js';
+import { SLOTS, SLOT_KEYS, ITEMS, FX_NAMES, PRICE, itemId, itemOf } from './wardrobe.js';
+import { Particles, trail, T } from './sparkle.js';
+
+// cash top-ups. Prices are suggestions; real payments need the owner's own payment links
+// (window.LOCKEDIN_CONFIG.fishPacks = { f1000: 'https://buy.stripe.com/...', ... }) and a server that credits the fish.
+export const PACKS = [
+  { id: 'f1000', fish: 1000, price: 'S$1.98', art: 1 },
+  { id: 'f2800', fish: 2800, price: 'S$4.98', art: 2, tag: '+13% bonus' },
+  { id: 'f6000', fish: 6000, price: 'S$9.98', art: 3, tag: 'Popular' },
+  { id: 'f13000', fish: 13000, price: 'S$19.98', art: 4, tag: 'Best value' },
+];
+const $ = s => document.querySelector(s);
+const SLOT_ICON = { pc: '🎩', pe: '🕶️', pm: '🍭', pb: '🛏️', ps: '👟', pt: '👕', pp: '👗', pn: '📿', pr: '💎' };
+// camera framing for thumbnails and the preview zoom: [look-at y, distance]
+const FRAME = { pc: [1.42, 2.3], pe: [1.32, 1.7], pm: [1.2, 1.7], pr: [1.2, 2.1], pn: [1.0, 2.3], pt: [.82, 3.1], pp: [.55, 3.1], pb: [.8, 3.2], ps: [.22, 2.1] };
+const FX_EMOJI = { hearts: '💗', sparkle: '✨', stars: '⭐', petals: '🌸', bubbles: '🫧', rainbow: '🌈', fish: '🐟', puffs: '☁️' };
+
+const V = { open: false, ctx: null, tab: 'pc', sel: null, arm: 0, rend: null, scene: null, cam: null, av: null, ps: null, pa: null, yaw: .4, drag: null, raf: 0, last: 0, thumbs: new Map(), tq: [], trend: null, tscene: null, tcam: null, zoom: false, burstT: 0 };
+
+export function openVault(ctx) {
+  V.ctx = ctx; V.open = true; V.sel = null; V.arm = 0;
+  $('#wv').hidden = false; ctx.onOpen && ctx.onOpen();
+  initPreview(); tabs(); setTab(V.tab); balance(); detail();
+  cancelAnimationFrame(V.raf); V.last = performance.now(); V.raf = requestAnimationFrame(loop);
+  $('#wvClose').focus();
+}
+export function closeVault() {
+  if (!V.open) return; V.open = false; $('#wv').hidden = true; cancelAnimationFrame(V.raf); V.tq = [];
+  if (V.av) { V.scene.remove(V.av.g); dispose(V.av.g); V.av = null; }
+  if (V.rend) { V.ps.dispose(); V.pa.dispose(); V.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); V.rend.dispose(); V.rend.forceContextLoss(); V.rend = V.scene = null; }
+  if (V.trend) { V.trend.dispose(); V.trend.forceContextLoss(); V.trend = null; V.tscene = null; }
+  V.ctx && V.ctx.onClose && V.ctx.onClose();
+}
+export const vaultOpen = () => V.open;
+
+/* ---------- preview ---------- */
+function initPreview() {
+  if (V.rend) return;
+  const old = $('#wvCv'), cv = old.cloneNode(false); old.replaceWith(cv);
+  try { V.rend = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); } catch (e) { V.rend = null; return; }
+  V.rend.outputColorSpace = THREE.SRGBColorSpace; V.rend.toneMapping = THREE.NeutralToneMapping; V.rend.shadowMap.enabled = true;
+  V.scene = new THREE.Scene(); V.cam = new THREE.PerspectiveCamera(30, 1, .05, 60);
+  V.scene.add(new THREE.HemisphereLight('#fff6f0', '#d8b8d0', 1.9));
+  const d = new THREE.DirectionalLight('#ffffff', 2.4); d.position.set(2, 4, 3); d.castShadow = true; d.shadow.mapSize.set(1024, 1024); V.scene.add(d);
+  const f = new THREE.DirectionalLight('#ffd9a0', 1); f.position.set(-3, 2, -2); V.scene.add(f);
+  // golden pedestal
+  const gold = new THREE.MeshStandardMaterial({ color: '#f2c04a', metalness: .8, roughness: .3 });
+  const ped = new THREE.Mesh(new THREE.CylinderGeometry(.75, .82, .14, 48), gold); ped.position.y = -.07; ped.receiveShadow = true; V.scene.add(ped);
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(.7, .7, .02, 48), new THREE.MeshStandardMaterial({ color: '#ffd6e6', roughness: .8 })); top.position.y = .005; top.receiveShadow = true; V.scene.add(top);
+  V.ps = new Particles(800, false); V.pa = new Particles(1200, true); V.scene.add(V.ps.points, V.pa.points);
+  cv.addEventListener('pointerdown', e => { V.drag = { x: e.clientX, id: e.pointerId }; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', e => { if (!V.drag || e.pointerId !== V.drag.id) return; V.yaw += (e.clientX - V.drag.x) * .01; V.drag.x = e.clientX; });
+  const up = () => { V.drag = null; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+}
+// what the preview kitty wears: your outfit, plus whatever you are looking at
+function tryLook() {
+  const l = cleanLook(V.ctx.look());
+  if (V.sel) l[V.sel.k] = V.sel.i;
+  return l;
+}
+function buildPreview() {
+  if (!V.scene) return;
+  if (V.av) { V.scene.remove(V.av.g); dispose(V.av.g); }
+  V.av = makeAvatar(tryLook()); V.av.g.traverse(o => { if (o.isMesh) o.castShadow = true; }); V.scene.add(V.av.g);
+}
+function loop(now) {
+  if (!V.open) return; V.raf = requestAnimationFrame(loop);
+  const dt = Math.min(.05, (now - V.last) / 1000); V.last = now; if (!V.rend) return;
+  const cv = V.rend.domElement, w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== Math.round(w * Math.min(2, devicePixelRatio)) || cv.height !== Math.round(h * Math.min(2, devicePixelRatio))) { V.rend.setPixelRatio(Math.min(2, devicePixelRatio)); V.rend.setSize(w, h, false); V.cam.aspect = w / Math.max(1, h); V.cam.updateProjectionMatrix(); }
+  if (!V.drag) V.yaw += dt * .35;
+  const k = V.sel && V.zoom ? V.sel.k : null, F = k ? FRAME[k] : [.95, 4.6];
+  const ty = k ? F[0] * .85 + .15 : F[0], dist = (k ? F[1] * 1.55 : F[1]) * (V.cam.aspect < .8 ? 1.25 : 1);
+  V.camY = V.camY === undefined ? ty : V.camY + (ty - V.camY) * Math.min(1, dt * 5); V.camD = V.camD === undefined ? dist : V.camD + (dist - V.camD) * Math.min(1, dt * 5);
+  V.cam.position.set(Math.sin(V.yaw) * V.camD, V.camY + .25, Math.cos(V.yaw) * V.camD); V.cam.lookAt(0, V.camY, 0);
+  if (V.av) { V.av.anim(0, dt); trail(V.av, V.ps, V.pa, dt); }
+  if (V.burstT > 0) V.burstT -= dt;
+  V.ps.setScale(V.cam, cv.height); V.pa.setScale(V.cam, cv.height); V.ps.update(dt); V.pa.update(dt);
+  V.rend.render(V.scene, V.cam);
+  // thumbnails trickle in one per frame so opening the shop stays smooth
+  if (V.tq.length) thumbNext();
+}
+function celebrate() {
+  const cols = ['#ff5c96', '#ffd84a', '#8fd0ff', '#9be58a', '#c9a6f7'].map(c => new THREE.Color(c));
+  for (let i = 0; i < 90; i++) { const a = Math.random() * PI * 2, u = Math.random() * 2 - 1, s = 1.2 + Math.random() * 1.6, r = Math.sqrt(1 - u * u); V.pa.emit({ x: 0, y: 1.2, z: 0, vx: Math.cos(a) * r * s, vy: u * s + 1.2, vz: Math.sin(a) * r * s, g: 2.5, drag: 1.2, life: 1.4 + Math.random() * .6, size: .1 + Math.random() * .1, color: cols[i % 5], tile: i % 3 ? T.sparkle : T.star, spin: 3, flicker: .3 }); }
+  for (let i = 0; i < 16; i++) V.ps.emit({ x: (Math.random() - .5) * 1.2, y: .4 + Math.random() * 1.4, z: (Math.random() - .5) * 1.2, vy: .6, life: 1.8, size: .14 + Math.random() * .1, color: new THREE.Color('#ffc23a'), tile: T.fish, sway: .5, fadeIn: .2 });
+}
+
+/* ---------- thumbnails ---------- */
+function thumbScene() {
+  if (V.trend) return true;
+  const c = document.createElement('canvas'); c.width = c.height = 200;
+  try { V.trend = new THREE.WebGLRenderer({ canvas: c, antialias: true, alpha: true }); } catch (e) { return false; }
+  V.trend.outputColorSpace = THREE.SRGBColorSpace; V.trend.toneMapping = THREE.NeutralToneMapping; V.trend.setSize(200, 200, false);
+  V.tscene = new THREE.Scene(); V.tscene.add(new THREE.HemisphereLight('#ffffff', '#d8b8d0', 2.1)); const d = new THREE.DirectionalLight('#fff', 2.2); d.position.set(2, 3, 4); V.tscene.add(d);
+  V.tcam = new THREE.PerspectiveCamera(30, 1, .05, 30); return true;
+}
+function thumbNext() {
+  const id = V.tq.shift(); if (!id || V.thumbs.has(id) || !thumbScene()) return;
+  const it = itemOf(id); const l = cleanLook(V.ctx.look()); for (const k of SLOT_KEYS) l[k] = 0; l[it.k] = it.i;
+  if (it.k !== 'pc' && l.hs < 8) l.hs = 8; // plain head so the item stands out
+  const av = makeAvatar(l); av.anim(0, .016); av.g.rotation.y = it.k === 'pb' ? .35 : it.k === 'pr' ? -.55 : -.3; V.tscene.add(av.g);
+  const [y, d] = FRAME[it.k]; V.tcam.position.set(0, y + (it.k === 'ps' ? .55 : .12), d); V.tcam.lookAt(0, y, 0);
+  V.trend.render(V.tscene, V.tcam); const url = V.trend.domElement.toDataURL('image/png');
+  V.tscene.remove(av.g); dispose(av.g); V.thumbs.set(id, url);
+  const im = document.querySelector(`#wvGrid [data-id="${id}"] img`); if (im) { im.src = url; im.classList.add('in'); }
+}
+
+/* ---------- UI ---------- */
+const fishSvg = () => V.ctx.coin('#ffd76a', 'fish');
+function balance() { $('#wvBal').innerHTML = `${fishSvg()}<b>${V.ctx.tokens().toLocaleString()}</b>`; }
+function tabs() {
+  $('#wvTabs').innerHTML = SLOTS.map(s => `<button role="tab" data-tab="${s.k}" aria-selected="${V.tab === s.k}"><span aria-hidden="true">${SLOT_ICON[s.k]}</span>${esc(s.name)}</button>`).join('') + `<button role="tab" class="getf" data-tab="fish" aria-selected="${V.tab === 'fish'}"><span aria-hidden="true">🐟</span>Get Fish</button>`;
+  $('#wvTabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); };
+}
+function setTab(t) {
+  V.tab = t; V.arm = 0;
+  document.querySelectorAll('#wvTabs [data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
+  if (t === 'fish') { V.sel = null; packs(); buildPreview(); detail(); return; }
+  const look = V.ctx.look();
+  // jump to what you are wearing in this slot, else the first item
+  const cur = look[t] | 0; V.sel = itemOf(itemId(t, cur || 1));
+  $('#wvGrid').className = 'wvgrid';
+  $('#wvGrid').innerHTML = ITEMS[t].map((it, i) => {
+    const id = itemId(t, i + 1), own = V.ctx.owns(id), wear = cur === i + 1, price = it.fx ? PRICE.fx : PRICE.plain, th = V.thumbs.get(id);
+    return `<button class="wvc${it.fx ? ' fx' : ''}" data-id="${id}" aria-pressed="${V.sel && V.sel.id === id}">
+      <span class="th"><img alt="" ${th ? `src="${th}" class="in"` : ''}>${it.fx ? `<i class="fxb" title="${esc(FX_NAMES[it.fx])}">${FX_EMOJI[it.fx]} Effect</i>` : ''}${wear ? '<i class="st wear">Wearing</i>' : own ? '<i class="st own">Owned</i>' : ''}</span>
+      <b>${esc(it.name)}</b>${own ? '<small class="ok">In your wardrobe</small>' : `<small class="pr">${fishSvg()}${price}</small>`}</button>`;
+  }).join('');
+  $('#wvGrid').onclick = e => { const b = e.target.closest('[data-id]'); if (!b) return; select(b.dataset.id); };
+  V.tq = ITEMS[t].map((_, i) => itemId(t, i + 1)).filter(id => !V.thumbs.has(id));
+  buildPreview(); detail();
+}
+function select(id) {
+  V.sel = itemOf(id); V.arm = 0; V.zoom = true;
+  document.querySelectorAll('#wvGrid [data-id]').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === id));
+  buildPreview(); detail(); V.ctx.sfx('pick');
+}
+function detail() {
+  const el = $('#wvDet');
+  if (!V.sel) { el.innerHTML = V.tab === 'fish' ? `<h3>Top up golden fish</h3><p>Fish from escape rooms and fish you buy here spend the same way. Your rank only counts fish you earned in missions.</p>` : ''; return; }
+  const it = V.sel, own = V.ctx.owns(it.id), wear = (V.ctx.look()[it.k] | 0) === it.i, bal = V.ctx.tokens(), short = it.price - bal;
+  let acts;
+  if (wear) acts = `<button class="ghost light" id="wvOff">Take it off</button>`;
+  else if (own) acts = `<button class="pri" id="wvWear">Wear it</button>`;
+  else if (short > 0) acts = `<button class="pri" disabled>${fishSvg()}${it.price}</button><button class="ghost light" id="wvMore">Need ${short.toLocaleString()} more fish</button>`;
+  else acts = `<button class="pri" id="wvBuy">${V.arm ? `Spend ${it.price} fish?` : `Buy for ${fishSvg()}${it.price}`}</button>${V.arm ? '<button class="ghost light" id="wvNo">Not yet</button>' : ''}`;
+  el.innerHTML = `<div class="dh"><h3>${esc(it.name)}</h3>${it.fx ? `<span class="fxtag">${FX_EMOJI[it.fx]} ${esc(FX_NAMES[it.fx])} follow you</span>` : `<span class="fxtag plain">${esc(SLOTS.find(s => s.k === it.k).name)}</span>`}</div>
+    <p>${esc(it.desc)}</p><p class="wvnote">${own ? (wear ? 'You are wearing this. Everyone in the world can see it.' : 'You own this. Put it on any time.') : `Try it on: the kitty here is wearing it. ${it.fx ? 'Effect items are ' + PRICE.fx : 'Clothes are ' + PRICE.plain} golden fish.`}</p>
+    <div class="acts">${acts}</div>`;
+  const on = (id, f) => { const b = $(id); if (b) b.onclick = f; };
+  on('#wvWear', () => { V.ctx.wear(it.k, it.i); V.ctx.sfx('pop'); refresh(); });
+  on('#wvOff', () => { V.ctx.wear(it.k, 0); V.ctx.sfx('drop'); refresh(); });
+  on('#wvMore', () => setTab('fish'));
+  on('#wvNo', () => { V.arm = 0; detail(); });
+  on('#wvBuy', () => {
+    if (!V.arm) { V.arm = 1; detail(); $('#wvBuy') && $('#wvBuy').focus(); return; }
+    V.arm = 0; const r = V.ctx.buy(it); if (!r.ok) { V.ctx.toast(esc(r.msg || 'Could not buy that.')); detail(); return; }
+    V.ctx.wear(it.k, it.i); V.ctx.sfx('buy'); celebrate(); refresh();
+    V.ctx.toast(`<b>${esc(it.name)}</b> is yours! You are wearing it now.`);
+  });
+}
+function refresh() { balance(); const keep = V.sel; setTab(V.tab); if (keep) { V.sel = keep; document.querySelectorAll('#wvGrid [data-id]').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === keep.id)); buildPreview(); detail(); } }
+function packs() {
+  const cfg = (window.LOCKEDIN_CONFIG && window.LOCKEDIN_CONFIG.fishPacks) || null, signed = V.ctx.signedIn();
+  $('#wvGrid').className = 'wvgrid packs';
+  $('#wvGrid').innerHTML = PACKS.map(p => `<div class="pack">${p.tag ? `<i class="ptag">${esc(p.tag)}</i>` : ''}<div class="pile">${Array.from({ length: 1 + p.art * 2 }, (_, i) => `<span style="--i:${i}">${fishSvg()}</span>`).join('')}</div>
+    <b>${p.fish.toLocaleString()} fish</b><small>enough for ${Math.floor(p.fish / PRICE.plain)} outfit pieces</small><button class="pri" data-pack="${p.id}">${esc(p.price)}</button></div>`).join('') +
+    `<p class="wvnote full">${!cfg ? 'Cash top-ups are coming soon. Until then, escape rooms are the way to earn golden fish!' : signed ? 'Payments open in a secure checkout page. Fish arrive in your account once the payment goes through.' : 'Sign in to buy fish with cash, so they are saved to your account.'}</p>`;
+  $('#wvGrid').onclick = e => {
+    const b = e.target.closest('[data-pack]'); if (!b) return;
+    const url = cfg && cfg[b.dataset.pack];
+    if (!url) { V.ctx.toast('Cash top-ups are coming soon. Keep escaping rooms to earn golden fish!'); return; }
+    if (!signed) { V.ctx.toast('Sign in first so the fish go to your account.'); return; }
+    // Stripe payment links accept client_reference_id, which the server uses to credit the right player
+    let u; try { u = new URL(url); } catch (e) { u = null; } if (!u || u.protocol !== 'https:') { V.ctx.toast('That top-up link is not set up correctly yet.'); return; }
+    u.searchParams.set('client_reference_id', V.ctx.uid()); window.open(u.toString(), '_blank', 'noopener');
+  };
+}

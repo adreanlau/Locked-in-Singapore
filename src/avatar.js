@@ -1,6 +1,7 @@
 // Player and NPC characters: chubby plush kitties in fruit hoods. A "look" is a small object of option indexes,
 // so it can be saved to a profile, sent to other players, and checked cheaply. makeAvatar builds the 3D kitty.
 import { THREE, M, PI, CTX } from './core.js';
+import { SLOT_KEYS, SIZES as WSIZES, ITEMS as WITEMS, dress, fxOf } from './wardrobe.js';
 
 export const FURS = ['#f7b25c', '#f6e3c4', '#fbf6ee', '#b9bcc6', '#4a3f44', '#b07a52', '#ee8f4d', '#d9c2a3'];
 export const PATTERNS = ['Tabby stripes', 'Plain', 'White socks', 'Calico patches', 'Spots', 'Tuxedo'];
@@ -27,9 +28,11 @@ export const OPTS = [
   ['bc', 'Blush', BLUSH_COLS, 'swatch'],
   ['fc', 'Paw beans', BEAN_COLS, 'swatch'],
 ];
-export const KEYS = ['sk', 'hs', 'hc', 'ey', 'ec', 'no', 'mo', 'ea', 'ts', 'tc', 'bs', 'bc', 'fc']; // saved order: never change
-const SIZE = Object.fromEntries(OPTS.map(o => [o[0], o[2].length]));
-export const defaultLook = () => ({ sk: 0, hs: 0, hc: 0, ey: 0, ec: 0, no: 0, mo: 0, ea: 0, ts: 1, tc: 0, bs: 0, bc: 0, fc: 0 });
+const BASE_KEYS = ['sk', 'hs', 'hc', 'ey', 'ec', 'no', 'mo', 'ea', 'ts', 'tc', 'bs', 'bc', 'fc'];
+// saved order: never change. Wonder Vault slots (0 = nothing, 1..10 = item) come after the basic options.
+export const KEYS = [...BASE_KEYS, ...SLOT_KEYS];
+const SIZE = Object.assign(Object.fromEntries(OPTS.map(o => [o[0], o[2].length])), WSIZES);
+export const defaultLook = () => Object.assign({ sk: 0, hs: 0, hc: 0, ey: 0, ec: 0, no: 0, mo: 0, ea: 0, ts: 1, tc: 0, bs: 0, bc: 0, fc: 0 }, Object.fromEntries(SLOT_KEYS.map(k => [k, 0])));
 // anything from storage or the network goes through here: unknown keys dropped, numbers clamped
 export function cleanLook(v) {
   const l = defaultLook(); if (!v || typeof v !== 'object') return l;
@@ -39,7 +42,9 @@ export function cleanLook(v) {
 }
 export const packLook = l => KEYS.map(k => l[k] | 0);
 export function randomLook(r) {
-  const l = {}; for (const k of KEYS) l[k] = Math.floor(r() * SIZE[k]);
+  const l = {}; for (const k of BASE_KEYS) l[k] = Math.floor(r() * SIZE[k]);
+  // townsfolk show off a Wonder Vault item or two
+  for (const k of SLOT_KEYS) l[k] = 0; const nP = r() < .45 ? 1 + Math.floor(r() * 2) : 0; for (let i = 0; i < nP; i++) { const k = SLOT_KEYS[Math.floor(r() * SLOT_KEYS.length)]; l[k] = 1 + Math.floor(r() * WITEMS[k].length); }
   if (r() < .3) l.bag = ['#ff9db0', '#8fd3ff', '#ffe066', '#b08cf0'][Math.floor(r() * 4)];
   return l;
 }
@@ -110,6 +115,7 @@ function plush(col, map) {
 
 export function makeAvatar(look = {}) {
   const L = Object.assign(cleanLook(look), { bag: look.bag });
+  const HS = L.pc ? 8 : L.hs, TS = L.pn ? 5 : L.ts; // a Wonder Vault cap replaces the hood, a necklace the collar
   const g = new THREE.Group();
   const fur = FURS[L.sk], pat = L.hc, tux = pat === 5, furC = tux ? '#3e3640' : fur;
   const headM = plush(furC, furTex(fur, pat, 'head')), bodyM = plush(furC, furTex(fur, pat, 'body'));
@@ -181,16 +187,16 @@ export function makeAvatar(look = {}) {
   else { const o = add(new THREE.TorusGeometry(.022, .008, 8, 16), mouthM, 0, my - .01, mz, head); o.rotation.x = -.35; }
 
   // ears (hidden under the bunny and froggy hoods)
-  const earsOn = L.hs !== 6 && L.hs !== 7;
+  const earsOn = HS !== 6 && HS !== 7, earGs = [];
   if (earsOn) for (const s of [-1, 1]) {
-    const hooded = L.hs < 8, e = new THREE.Group(); e.position.set(s * (hooded ? .29 : .25), hooded ? .37 : .25, hooded ? -.04 : -.02); e.rotation.set(L.ea === 2 ? .7 : 0, 0, -s * (hooded ? .42 : .48)); head.add(e); const big = (L.ea === 3 ? 1.35 : 1.12) * (hooded ? 1 : .95);
+    const hooded = HS < 8, e = new THREE.Group(); earGs.push({ g: e, s }); e.position.set(s * (hooded ? .29 : .25), hooded ? .37 : .25, hooded ? -.04 : -.02); e.rotation.set(L.ea === 2 ? .7 : 0, 0, -s * (hooded ? .42 : .48)); head.add(e); const big = (L.ea === 3 ? 1.35 : 1.12) * (hooded ? 1 : .95);
     if (L.ea === 1) { const r = add(S(.11, 14, 10), plainFur, 0, .06, 0, e, true); r.scale.set(1, .95, .55); add(S(.07, 12, 8), pink, 0, .05, .04, e).scale.set(1, .9, .4); }
     else { const c = add(new THREE.ConeGeometry(.12 * big, .22 * big, 4), plainFur, 0, .1 * big, 0, e, true); c.rotation.y = PI / 4; c.scale.z = .55; const i = add(new THREE.ConeGeometry(.075 * big, .15 * big, 4), pink, 0, .085 * big, .03, e); i.rotation.y = PI / 4; i.scale.z = .35; }
     if (L.ea === 4 && s === 1) { const bowM = M(COLLAR_COLS[L.tc], { roughness: .6 }); for (const k of [-1, 1]) { const b = add(new THREE.ConeGeometry(.05, .09, 8), bowM, k * .045, .04, .05, e); b.rotation.z = k * PI / 2; } add(S(.022, 8, 6), bowM, 0, .04, .05, e); }
   }
 
   // hood: a felt cap that frames the face, tilted back like a real hood
-  if (L.hs < 8) {
+  if (HS < 8) {
     const hd = new THREE.Group(); hd.position.set(0, .04, -.02); hd.rotation.x = -.55; head.add(hd);
     const hm = plush(HOOD_COL[L.hs], hoodTex(L.hs)); hm.side = THREE.DoubleSide;
     const cap = add(new THREE.SphereGeometry(.5, 36, 20, 0, PI * 2, 0, PI * .6), hm, 0, 0, 0, hd, true); cap.scale.set(1.06, 1, 1.02);
@@ -211,19 +217,21 @@ export function makeAvatar(look = {}) {
   // collar
   const cc = COLLAR_COLS[L.tc], cm = plush(cc), gold = M('#f6c84e', { metalness: .45, roughness: .3, emissive: '#7a5a10', emissiveIntensity: .35 });
   const bell = () => { add(S(.055, 14, 10), gold, 0, .935, .37); add(new THREE.BoxGeometry(.06, .008, .01), M('#6a4a10'), 0, .925, .425); };
-  if (L.ts === 0 || L.ts === 1) {
-    const band = add(new THREE.TorusGeometry(.33, .045, 10, 32), L.ts === 1 ? plush(cc) : cm, 0, 1.0, .02); band.rotation.x = PI / 2; band.scale.set(1, .95, 1);
-    if (L.ts === 1) { const leafM = plush('#8cc95a'); for (let i = 0; i < 12; i++) { const a = i / 12 * PI * 2; const l = add(S(.11, 12, 8), leafM, Math.sin(a) * .36, .985, Math.cos(a) * .34 + .02); l.rotation.set(0, a, 0); l.scale.set(.62, .14, 1); l.rotateX(.35); } }
+  if (TS === 0 || TS === 1) {
+    const band = add(new THREE.TorusGeometry(.33, .045, 10, 32), TS === 1 ? plush(cc) : cm, 0, 1.0, .02); band.rotation.x = PI / 2; band.scale.set(1, .95, 1);
+    if (TS === 1) { const leafM = plush('#8cc95a'); for (let i = 0; i < 12; i++) { const a = i / 12 * PI * 2; const l = add(S(.11, 12, 8), leafM, Math.sin(a) * .36, .985, Math.cos(a) * .34 + .02); l.rotation.set(0, a, 0); l.scale.set(.62, .14, 1); l.rotateX(.35); } }
     bell();
-  } else if (L.ts === 2) { for (const k of [-1, 1]) { const b = add(new THREE.ConeGeometry(.07, .12, 10), cm, k * .065, .96, .39); b.rotation.z = k * PI / 2; } add(S(.03, 10, 8), cm, 0, .96, .4); }
-  else if (L.ts === 3) { const sc = add(new THREE.TorusGeometry(.32, .07, 10, 28), cm, 0, 1.0, .02); sc.rotation.x = PI / 2; const t = add(new THREE.BoxGeometry(.12, .3, .05), cm, .14, .82, .38); t.rotation.z = .2; }
-  else if (L.ts === 4) {
+  } else if (TS === 2) { for (const k of [-1, 1]) { const b = add(new THREE.ConeGeometry(.07, .12, 10), cm, k * .065, .96, .39); b.rotation.z = k * PI / 2; } add(S(.03, 10, 8), cm, 0, .96, .4); }
+  else if (TS === 3) { const sc = add(new THREE.TorusGeometry(.32, .07, 10, 28), cm, 0, 1.0, .02); sc.rotation.x = PI / 2; const t = add(new THREE.BoxGeometry(.12, .3, .05), cm, .14, .82, .38); t.rotation.z = .2; }
+  else if (TS === 4) {
     const bm = new THREE.MeshStandardMaterial({ map: bandanaTex(COLLAR_COLS[L.tc]), transparent: true, alphaTest: .5, side: THREE.DoubleSide, roughness: .8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
     const cloth = add(new THREE.SphereGeometry(.438, 28, 16, PI / 2 - .95, 1.9, .42, 1.05), bm, 0, .62, 0, g, true); cloth.scale.set(1, 1.02, .93);
     const band = add(new THREE.TorusGeometry(.31, .035, 8, 32), cm, 0, 1.0, .0); band.rotation.x = PI / 2 + .12;
     for (const k of [-1, 1]) { const e = add(S(.055, 10, 8), cm, k * .05, .98, -.3); e.scale.set(1.3, .7, .6); e.rotation.z = k * .5; }
     add(S(.035, 10, 8), cm, 0, .98, -.32);
   }
+  // Wonder Vault items
+  const wearUps = dress({ head, body: g, legs: [legL, legR], ears: earGs, add }, L);
   if (L.bag) { const bg = add(new THREE.CapsuleGeometry(.16, .12, 6, 12), M(L.bag, { roughness: .8 }), 0, .7, -.42); bg.scale.z = .6; }
 
   // a pink tongue for grooming and yawning, hidden most of the time
@@ -233,9 +241,10 @@ export function makeAvatar(look = {}) {
   const DUR = { lick: 3.4, scratch: 2.6, stretch: 2.8, sit: 5, wash: 3.2, chase: 2.4, tilt: 2.6, bat: 2.4 }, ACTS = Object.keys(DUR);
   const sm = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
   const av = {
-    g, head, armL, armR, legL, legR, phase: Math.random() * 6, idle: { still: 0, next: 1.5 + Math.random() * 3, act: null, u: 0, last: '' },
+    g, head, armL, armR, legL, legR, fx: fxOf(L), phase: Math.random() * 6, idle: { still: 0, next: 1.5 + Math.random() * 3, act: null, u: 0, last: '' },
     anim(speed, dt, busy) {
-      av.phase += dt * (4 + speed * 2) * (speed > .05 ? 1 : 0); const t = performance.now() / 1000;
+      av.phase += dt * (4 + speed * 2) * (speed > .05 ? 1 : 0); const t = performance.now() / 1000; av.speed = speed;
+      for (const f of wearUps) f(t);
       const k = Math.min(1, speed / 3), s = Math.sin(av.phase) * .65 * k;
       legL.rotation.set(s, 0, 0); legR.rotation.set(-s, 0, 0); armL.rotation.set(-1.05 - s * .5, 0, -.18); armR.rotation.set(-1.05 + s * .5, 0, .18);
       const hop = Math.abs(Math.cos(av.phase)) * .06 * k; body.position.y = .62 + hop; head.position.y = 1.3 + hop * 1.2;

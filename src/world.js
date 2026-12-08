@@ -99,6 +99,7 @@ function water(x, z, w, d, col = '#1d4b63', amp = .12) {
   };
   const sx = Math.min(240, Math.ceil(w / 2.5)), sz = Math.min(160, Math.ceil(d / 2.5));
   const m = mesh(new THREE.PlaneGeometry(w, d, sx, sz), mat, x, .05, z); m.rotation.x = -PI / 2; m.castShadow = false; m.receiveShadow = false;
+  (Z.wet = Z.wet || []).push([x - w / 2, x + w / 2, z - d / 2, z + d / 2]);
   Z.upd.push((dt, tt) => { U.uT.value = tt; t.offset.x = tt * .012; t.offset.y = Math.sin(tt * .2) * .02; });
   return m;
 }
@@ -156,7 +157,7 @@ function rainTree(x, z, s = 1) { // puffy candy-floss tree
   const k = 3 + ri(2); for (let i = 0; i < k; i++) { const a = i / k * PI * 2; sph((1.8 + RND() * .6) * s, m, x + Math.cos(a) * 1.3 * s, (4.3 + RND() * .8) * s, z + Math.sin(a) * 1.3 * s, null, 18, 14); }
   sph(2.1 * s, m, x, 5.6 * s, z, null, 18, 14);
   if (RND() < .5) { const f = M(pick(['#ff6f8a', '#ffffff', '#ffd84a']), { roughness: .5 }); f.userData.keep = true; for (let i = 0; i < 7; i++) { const a = RND() * 6.28, e = RND() * 1.2; sph(.22 * s, f, x + Math.cos(a) * Math.cos(e) * 2.7 * s, (4.8 + Math.sin(e) * 2.2) * s, z + Math.sin(a) * Math.cos(e) * 2.7 * s, null, 8, 6); } }
-  addCirc(x, z, .5 * s);
+  addCirc(x, z, .5 * s); (Z.canopy = Z.canopy || []).push([x, z, 3.4 * s]);
 }
 function palm(x, z, s = 1) {
   const lean = (RND() - .5) * .3; const g = grp(x, 0, z, RND() * 6); const tr = cyl(.14 * s, .22 * s, 7 * s, M('#8a6a48', { roughness: 1 }), 0, 0, 0, g, 8); tr.rotation.z = lean;
@@ -457,13 +458,123 @@ export function updateNPCs(dt, t, px, pz) {
 }
 export function npcTalk(n, t) { n.bubble = pick(n.lines); n.bubbleT = t + 6; n.face = t + 4; n.wait = Math.max(n.wait, 4); return n.bubble; }
 
+/* ================= Wonder Vault + fireworks launcher (one of each per zone) ================= */
+const KEEP = m => { m.userData.keep = true; return m; };
+// local (lx, lz) of a group at (x, z) turned by ry -> world
+const toW = (x, z, ry, lx, lz) => [x + lx * Math.cos(ry) + lz * Math.sin(ry), z - lx * Math.sin(ry) + lz * Math.cos(ry)];
+function lotClear(x, z, r) {
+  for (const rr of [0, r * .5, r, r + 1, r + 2.5]) for (let a = 0; a < 16; a++) if (blockedW(x + Math.cos(a / 16 * PI * 2) * rr, z + Math.sin(a / 16 * PI * 2) * rr, .3)) return false;
+  for (const c of Z.canopy || []) if (Math.hypot(c[0] - x, c[1] - z) < c[2] + r) return false; // keep out from under big trees
+  for (const w of Z.wet || []) if (x > w[0] - r - 1 && x < w[1] + r + 1 && z > w[2] - r - 1 && z < w[3] + r + 1) return false;
+  for (const m of Z.missions) if (Math.hypot(m.x - x, m.z - z) < r + 8) return false;
+  for (const s of Z.spots) if (Math.hypot(s.cx - x, s.cz - z) < r + s.r + 3) return false;
+  return Math.hypot(Z.spawn[0] - x, Z.spawn[1] - z) > r + 3;
+}
+// try spots around the spawn (side, forward in metres, as the player first looks), further out each round
+function findLot(r, prefs) {
+  const [sx, sz, yaw] = Z.spawn, fx_ = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
+  for (let k = 0; k < 9; k++) for (const [sd, fw] of prefs) { const s = 1 + k * .2, x = sx + rx * sd * s + fx_ * fw * s, z = sz + rz * sd * s + fz * fw * s; if (lotClear(x, z, r)) return [x, z]; }
+  for (let k = 0; k < 400; k++) { const a = RND() * PI * 2, d = 10 + RND() * 45, x = sx + Math.cos(a) * d, z = sz + Math.sin(a) * d; if (lotClear(x, z, r)) return [x, z]; }
+  return null;
+}
+function wonderVault(x, z) {
+  const ry = Math.atan2(Z.spawn[0] - x, Z.spawn[1] - z), g = grp(x, 0, z, ry), L = (lx, lz) => toW(x, z, ry, lx, lz);
+  const marble = KEEP(M('#fff4f8', { roughness: .45 })), pink = KEEP(M('#ffb8d6', { roughness: .5 })), gold = KEEP(M('#ffc94a', { metalness: .85, roughness: .25 })), dome = KEEP(M('#ffd6ea', { roughness: .3, metalness: .1 }));
+  cyl(4.1, 4.3, .35, marble, 0, 0, 0, g, 48);
+  cyl(3.3, 3.3, 4.2, pink, 0, .35, 0, g, 48);
+  for (const y of [.62, 4.45]) { const t = mesh(new THREE.TorusGeometry(3.33, .13, 10, 64), gold, 0, y, 0, g); t.rotation.x = PI / 2; }
+  for (let i = 0; i < 12; i++) { const a = i / 12 * PI * 2 + PI / 12; if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < .8) continue; const b = box(.36, 3.7, .2, marble, Math.sin(a) * 3.36, .62, Math.cos(a) * 3.36, g); b.rotation.y = a; }
+  mesh(new THREE.SphereGeometry(3.45, 48, 24, 0, PI * 2, 0, PI / 2), dome, 0, 4.55, 0, g);
+  for (let i = 0; i < 8; i++) { const r = mesh(new THREE.TorusGeometry(3.47, .075, 6, 40, PI / 2), gold, 0, 4.55, 0, g); r.rotation.y = i / 8 * PI * 2; }
+  sph(.4, gold, 0, 8.05, 0, g);
+  const gemM = KEEP(new THREE.MeshStandardMaterial({ color: '#ff8fc8', emissive: '#ff4fa0', emissiveIntensity: .9, metalness: .3, roughness: .15 }));
+  const gem = mesh(new THREE.OctahedronGeometry(.7), gemM, 0, 9.1, 0, g); gem.scale.y = 1.4;
+  glowSprite('#ffd36a', 6, 0, 9.1, 0, g);
+  // the entrance: a marble portal with a round gold vault door swung wide open
+  box(4.6, 4.0, 1.6, marble, 0, .35, 3.1, g);
+  const arch = mesh(new THREE.CylinderGeometry(2.3, 2.3, 1.6, 40, 1, false, -PI / 2, PI), marble, 0, 4.35, 3.1, g); arch.rotation.x = PI / 2;
+  const ring = mesh(new THREE.TorusGeometry(1.62, .22, 12, 48), gold, 0, 2.25, 3.93, g);
+  const glowM = KEEP(new THREE.MeshStandardMaterial({ color: '#ffe08a', emissive: '#ffb020', emissiveIntensity: 1.2, roughness: .6 }));
+  const hole = mesh(new THREE.CircleGeometry(1.45, 40), glowM, 0, 2.25, 3.91, g); hole.castShadow = false;
+  // treasure peeking out: little gold coin stacks and a pink gem inside the glow
+  for (const [cx, n] of [[-.7, 5], [-.2, 8], [.45, 6], [.85, 3]]) for (let k = 0; k < n; k++) cyl(.22, .22, .05, gold, cx + (k % 2) * .02, .95 + k * .055, 3.75, g, 18);
+  const hinge = grp(1.7, 2.25, 4.0, 0, g); hinge.rotation.y = 1.95;
+  const dr = mesh(new THREE.CylinderGeometry(1.5, 1.5, .4, 48), gold, -1.55, 0, 0, hinge); dr.rotation.x = PI / 2;
+  for (const rr of [1.15, .75]) { const t = mesh(new THREE.TorusGeometry(rr, .05, 6, 40), KEEP(M('#e0a020', { metalness: .9, roughness: .3 })), -1.55, 0, .21, hinge); }
+  const wheel = grp(-1.55, 0, .3, 0, hinge); mesh(new THREE.TorusGeometry(.45, .06, 8, 28), marble, 0, 0, 0, wheel); for (let i = 0; i < 3; i++) { const b = mesh(new THREE.BoxGeometry(1.1, .08, .08), marble, 0, 0, 0, wheel); b.rotation.z = i * PI / 3; } sph(.12, marble, 0, 0, .04, wheel);
+  for (let i = 0; i < 14; i++) { const a = i / 14 * PI * 2; sph(.07, marble, -1.55 + Math.cos(a) * 1.35, Math.sin(a) * 1.35, .21, hinge); }
+  box(3.4, .16, 1.1, marble, 0, 0, 4.4, g); box(2.8, .16, .8, marble, 0, .16, 4.3, g);
+  signBoard('WONDER VAULT', 0, 4.95, 3.92, 0, 4.2, .85, '#ff5c96', '#fff', 1.1, g);
+  // golden fish swimming around the dome
+  const fishes = []; for (let i = 0; i < 4; i++) { const t = new THREE.Group(); g.add(t); const f = goldFish(.38, t); fishes.push({ t, f, a: i / 4 * PI * 2 }); }
+  Z.upd.push((dt, t) => {
+    gem.rotation.y = t * 1.2; gem.position.y = 9.1 + Math.sin(t * 1.7) * .15; gemM.emissiveIntensity = .7 + Math.sin(t * 3) * .3; glowM.emissiveIntensity = 1.05 + Math.sin(t * 2.2) * .2;
+    for (const o of fishes) { const a = o.a + t * .45; o.t.position.set(Math.sin(a) * 4.3, 6.2 + Math.sin(t * 1.3 + o.a) * .5, Math.cos(a) * 4.3); o.t.rotation.y = a + PI / 2; o.f.tail.rotation.y = Math.sin(t * 9 + o.a) * .45; }
+    wheel.rotation.z = Math.sin(t * .6) * .4;
+  });
+  addCirc(x, z, 4.3); const [px, pz] = L(0, 3.3); addCirc(px, pz, 2.4);
+  // display pedestals for the showroom kitties (dressed after the zone is styled)
+  const peds = [];
+  for (const sd of [-1, 1]) { const lx = sd * 3.4, lz = 5.4; cyl(.62, .7, .45, marble, lx, 0, lz, g, 32); const top = cyl(.64, .64, .06, gold, lx, .45, lz, g, 32); const [wx, wz] = L(lx, lz); addCirc(wx, wz, .75); peds.push({ x: wx, z: wz, ry }); }
+  const [sx, sz] = L(0, 6.3);
+  Z.spots.push({ kind: 'vault', x: sx, z: sz, cx: x, cz: z, r: 4.6, peds });
+}
+function fireworksLauncher(x, z) {
+  const ry = Math.atan2(Z.spawn[0] - x, Z.spawn[1] - z), g = grp(x, 0, z, ry), L = (lx, lz) => toW(x, z, ry, lx, lz);
+  cyl(2.3, 2.5, .3, KEEP(M('#8a6ad8', { roughness: .5 })), 0, 0, 0, g, 40);
+  cyl(2.1, 2.1, .06, KEEP(M('#3a2a5a', { roughness: .8 })), 0, .3, 0, g, 40);
+  const cols = ['#ff5c96', '#ffd84a', '#7fd3ff', '#9be58a', '#c9a6f7', '#ff9f5a', '#ff8fbc'];
+  for (let i = 0; i < 20; i++) { const a = i / 20 * PI * 2; const b = box(.5, .12, .2, KEEP(M(i % 2 ? '#ffd84a' : '#ff5c96', { roughness: .5 })), Math.sin(a) * 2.42, .1, Math.cos(a) * 2.42, g); b.rotation.y = a + PI / 2; }
+  const gold = KEEP(M('#ffc94a', { metalness: .8, roughness: .3 })), dark = KEEP(M('#2a1a3a', { roughness: .9 }));
+  const tops = [];
+  for (let i = 0; i < 7; i++) {
+    const a = i / 6 * PI * 2, r = i === 6 ? 0 : 1.15, px = Math.sin(a) * r, pz = Math.cos(a) * r - .2, h = i === 6 ? 1.6 : 1.1 + (i % 3) * .15;
+    const tg = grp(px, .36, pz, 0, g); tg.rotation.set(Math.cos(a) * .14 * (r ? 1 : 0), 0, -Math.sin(a) * .14 * (r ? 1 : 0));
+    cyl(.27, .3, h, KEEP(M(cols[i], { roughness: .45 })), 0, 0, 0, tg, 20);
+    for (const y of [.2, h - .25]) { const t = mesh(new THREE.TorusGeometry(.29, .035, 6, 24), gold, 0, y, 0, tg); t.rotation.x = PI / 2; }
+    const lip = mesh(new THREE.TorusGeometry(.25, .05, 8, 24), gold, 0, h, 0, tg); lip.rotation.x = PI / 2;
+    const hole = mesh(new THREE.CircleGeometry(.24, 20), dark, 0, h - .02, 0, tg); hole.rotation.x = -PI / 2;
+    const top = new THREE.Object3D(); top.position.set(0, h, 0); tg.add(top); tops.push(top);
+  }
+  // control podium with a big pink button
+  const podM = KEEP(M('#ffffff', { roughness: .5 }));
+  box(1.0, .95, .75, podM, 0, 0, 3.4, g); const plate = box(1.1, .1, .85, KEEP(M('#ffd84a', { roughness: .4 })), 0, .95, 3.4, g); plate.rotation.x = -.2;
+  const btnM = KEEP(new THREE.MeshStandardMaterial({ color: '#ff3f7f', emissive: '#ff2f6f', emissiveIntensity: .8, roughness: .25 }));
+  const btn = sph(.27, btnM, 0, 1.08, 3.42, g, 24, 16); btn.scale.set(1, .55, 1);
+  const guard = mesh(new THREE.TorusGeometry(.32, .05, 8, 28), gold, 0, 1.06, 3.42, g); guard.rotation.x = PI / 2 - .2;
+  for (const sd of [-1, 1]) { cyl(.07, .07, 2.9, podM, sd * 1.5, 0, 3.5, g, 10); sph(.14, gold, sd * 1.5, 2.95, 3.5, g); const [wx, wz] = L(sd * 1.5, 3.5); addCirc(wx, wz, .15); }
+  signBoard('FIREWORKS!', 0, 2.65, 3.56, 0, 3.0, .75, '#8a6ad8', '#fff', 1.1, g);
+  const glow = glowSprite('#ff6fae', 1.4, 0, 1.15, 3.42, g);
+  addCirc(x, z, 2.5); const [bx, bz] = L(0, 3.4); addCirc(bx, bz, .65);
+  g.updateMatrixWorld(true);
+  const tubes = tops.map(o => o.getWorldPosition(new V3()));
+  const [sx, sz] = L(0, 4.5);
+  const spot = { kind: 'fw', x: sx, z: sz, cx: x, cz: z, r: 2.8, tubes, cool: 0 };
+  Z.spots.push(spot);
+  Z.upd.push((dt, t) => { const ready = !spot.cool; btnM.emissiveIntensity = ready ? .7 + Math.sin(t * 4) * .35 : .15; glow.visible = ready; btn.position.y = 1.08 - (spot.press > 0 ? .06 : 0); if (spot.press > 0) spot.press -= dt; });
+}
+// the vault's showroom kitties: townsfolk-style looks dressed in Wonder Vault pieces, slowly turning
+const SHOWCASE = [{ pc: 4, pt: 10, pp: 9, pn: 3 }, { pc: 5, pe: 2, pb: 9, ps: 8 }, { pe: 3, pt: 8, pp: 8, pr: 4 }, { pc: 6, pm: 4, pt: 9, ps: 9 }, { pc: 2, pn: 2, pp: 10, pb: 6 }, { pe: 7, pt: 5, ps: 7, pr: 10 }];
+function dressShowroom() {
+  const v = Z.spots.find(s => s.kind === 'vault'); Z.showroom = []; if (!v) return;
+  const zi = Object.keys(ZONES).indexOf(Z.id);
+  v.peds.forEach((p, i) => {
+    const look = Object.assign(randomLook(RND), SHOWCASE[(zi * 2 + i) % SHOWCASE.length]); delete look.bag;
+    const av = makeAvatar(look); av.g.position.set(p.x, .51, p.z); av.g.rotation.y = p.ry; Z.group.add(av.g); Z.showroom.push(av);
+    const ph = i * PI; Z.upd.push((dt, t) => { av.g.rotation.y = p.ry + Math.sin(t * .5 + ph) * 1.1; av.anim(0, dt); });
+  });
+}
+
 /* ================= build / dispose ================= */
 export function buildZone(id) {
   RND = mkRng(id.length * 9173 + id.charCodeAt(0) * 31);
-  Z = { id, group: new THREE.Group(), boxes: [], circs: [], upd: [], missions: [], npcs: [], camBlock: [], bounds: [-80, 80, -80, 80], spawn: [0, 0, 0] };
+  Z = { id, group: new THREE.Group(), boxes: [], circs: [], upd: [], missions: [], npcs: [], spots: [], showroom: [], wet: [], camBlock: [], bounds: [-80, 80, -80, 80], spawn: [0, 0, 0] };
   CTX.g = Z.group;
   BUILD[id]();
+  const vl = findLot(4.8, [[-10, 15], [-13, 10], [10, 15], [-15, 19], [13, 10], [0, 21], [-7, 24]]); if (vl) wonderVault(vl[0], vl[1]);
+  const fl = findLot(3, [[10, 13], [13, 9], [-10, 13], [15, 17], [0, 17], [8, 21], [-13, 5], [16, 2], [4, 26]]); if (fl) fireworksLauncher(fl[0], fl[1]);
   cutify(Z.group);
+  dressShowroom();
   makeNPCs(id, 11);
   makeBirds(Z, id, RND, freePoint);
   return Z;

@@ -1,0 +1,157 @@
+// GPU point particles: one draw call per blend mode, a painted sprite atlas,
+// used by Wonder Vault effect trails and the fireworks.
+import { THREE } from './core.js';
+
+// atlas tiles
+export const T = { dot: 0, heart: 1, star: 2, sparkle: 3, petal: 4, bubble: 5, fish: 6, puff: 7, ring: 8, note: 9, glow: 10 };
+const N = 4, TS = 64; // 4x4 tiles of 64px
+let ATLAS = null;
+function atlas() {
+  if (ATLAS) return ATLAS;
+  const c = document.createElement('canvas'); c.width = c.height = N * TS; const g = c.getContext('2d');
+  const tile = (i, f) => { g.save(); g.translate((i % N) * TS + TS / 2, Math.floor(i / N) * TS + TS / 2); f(); g.restore(); };
+  const rad = (r, stops) => { const gr = g.createRadialGradient(0, 0, 0, 0, 0, r); stops.forEach(([o, col]) => gr.addColorStop(o, col)); return gr; };
+  // soft dot
+  tile(T.dot, () => { g.fillStyle = rad(30, [[0, '#fff'], [.35, 'rgba(255,255,255,.85)'], [1, 'rgba(255,255,255,0)']]); g.fillRect(-32, -32, 64, 64); });
+  // heart
+  tile(T.heart, () => { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, 20); g.bezierCurveTo(-30, 0, -22, -24, 0, -10); g.bezierCurveTo(22, -24, 30, 0, 0, 20); g.fill(); g.fillStyle = 'rgba(255,255,255,.0)'; });
+  // star
+  tile(T.star, () => { g.fillStyle = '#fff'; g.beginPath(); for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2 - Math.PI / 2, r = k % 2 ? 11 : 26; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); g.fill(); });
+  // 4-point sparkle with glow
+  tile(T.sparkle, () => { g.fillStyle = rad(14, [[0, 'rgba(255,255,255,.9)'], [1, 'rgba(255,255,255,0)']]); g.fillRect(-32, -32, 64, 64); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, -30); g.quadraticCurveTo(3, -3, 30, 0); g.quadraticCurveTo(3, 3, 0, 30); g.quadraticCurveTo(-3, 3, -30, 0); g.quadraticCurveTo(-3, -3, 0, -30); g.fill(); });
+  // petal
+  tile(T.petal, () => { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, -24); g.bezierCurveTo(20, -14, 16, 14, 0, 24); g.bezierCurveTo(-16, 14, -20, -14, 0, -24); g.fill(); g.strokeStyle = 'rgba(0,0,0,.12)'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -16); g.lineTo(0, 18); g.stroke(); });
+  // bubble
+  tile(T.bubble, () => { g.fillStyle = rad(26, [[0, 'rgba(255,255,255,.08)'], [.8, 'rgba(255,255,255,.35)'], [.95, 'rgba(255,255,255,.95)'], [1, 'rgba(255,255,255,0)']]); g.beginPath(); g.arc(0, 0, 26, 0, Math.PI * 2); g.fill(); g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); g.ellipse(-9, -10, 6, 3.5, -.7, 0, Math.PI * 2); g.fill(); });
+  // little fish
+  tile(T.fish, () => { g.fillStyle = '#fff'; g.beginPath(); g.ellipse(4, 0, 18, 11, 0, 0, Math.PI * 2); g.fill(); g.beginPath(); g.moveTo(-10, 0); g.lineTo(-26, -12); g.lineTo(-24, 0); g.lineTo(-26, 12); g.closePath(); g.fill(); g.fillStyle = 'rgba(0,0,0,.55)'; g.beginPath(); g.arc(13, -3, 2.6, 0, Math.PI * 2); g.fill(); g.strokeStyle = 'rgba(0,0,0,.15)'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, 9, -1, 1); g.stroke(); });
+  // cloud puff
+  tile(T.puff, () => { g.fillStyle = rad(30, [[0, 'rgba(255,255,255,1)'], [.6, 'rgba(255,255,255,.9)'], [1, 'rgba(255,255,255,0)']]); for (const [x, y, r] of [[-10, 4, 16], [10, 4, 16], [0, -6, 18]]) { g.save(); g.translate(x, y); g.scale(r / 30, r / 30); g.beginPath(); g.arc(0, 0, 30, 0, Math.PI * 2); g.fill(); g.restore(); } });
+  // ring
+  tile(T.ring, () => { g.strokeStyle = '#fff'; g.lineWidth = 5; g.beginPath(); g.arc(0, 0, 22, 0, Math.PI * 2); g.stroke(); });
+  // music note
+  tile(T.note, () => { g.fillStyle = '#fff'; g.beginPath(); g.ellipse(-6, 14, 10, 7, -.4, 0, Math.PI * 2); g.fill(); g.fillRect(2, -22, 4, 36); g.beginPath(); g.moveTo(6, -22); g.quadraticCurveTo(20, -14, 16, 0); g.quadraticCurveTo(14, -10, 6, -12); g.fill(); });
+  // big glow for flashes
+  tile(T.glow, () => { g.fillStyle = rad(32, [[0, 'rgba(255,255,255,1)'], [.2, 'rgba(255,255,255,.6)'], [1, 'rgba(255,255,255,0)']]); g.fillRect(-32, -32, 64, 64); });
+  ATLAS = new THREE.CanvasTexture(c); ATLAS.colorSpace = THREE.SRGBColorSpace; ATLAS.generateMipmaps = true; ATLAS.minFilter = THREE.LinearMipmapLinearFilter;
+  return ATLAS;
+}
+
+const VS = `
+attribute float size; attribute float alpha; attribute float tile; attribute float rot; attribute vec3 col;
+uniform float uScale;
+varying vec3 vC; varying float vA; varying float vT; varying float vR;
+void main() {
+  vC = col; vA = alpha; vT = tile; vR = rot;
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  gl_PointSize = size * uScale / max(.1, -mv.z);
+  gl_Position = projectionMatrix * mv;
+}`;
+const FS = `
+uniform sampler2D uMap; varying vec3 vC; varying float vA; varying float vT; varying float vR;
+void main() {
+  if (vA < .004) discard;
+  vec2 p = gl_PointCoord - .5; float c = cos(vR), s = sin(vR); p = vec2(c * p.x - s * p.y, s * p.x + c * p.y) + .5;
+  if (p.x < 0. || p.x > 1. || p.y < 0. || p.y > 1.) discard;
+  vec2 uv = (vec2(mod(vT, 4.), floor(vT / 4.)) + vec2(p.x, p.y)) / 4.; uv.y = 1. - uv.y;
+  vec4 t = texture2D(uMap, uv);
+  gl_FragColor = vec4(vC * t.rgb, t.a * vA);
+  #include <colorspace_fragment>
+}`;
+
+export class Particles {
+  constructor(max = 2000, additive = false) {
+    this.max = max; this.n = 0;
+    const g = new THREE.BufferGeometry();
+    this.pos = new Float32Array(max * 3); this.col = new Float32Array(max * 3); this.size = new Float32Array(max); this.alpha = new Float32Array(max); this.tile = new Float32Array(max); this.rot = new Float32Array(max);
+    const A = (name, arr, k) => { const a = new THREE.BufferAttribute(arr, k); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); return a; };
+    this.aPos = A('position', this.pos, 3); this.aCol = A('col', this.col, 3); this.aSize = A('size', this.size, 1); this.aAlpha = A('alpha', this.alpha, 1); this.aTile = A('tile', this.tile, 1); this.aRot = A('rot', this.rot, 1);
+    g.setDrawRange(0, 0); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
+    // per particle simulation state
+    this.vel = new Float32Array(max * 3); this.life = new Float32Array(max); this.age = new Float32Array(max); this.s0 = new Float32Array(max); this.a0 = new Float32Array(max);
+    this.grav = new Float32Array(max); this.drag = new Float32Array(max); this.spin = new Float32Array(max); this.grow = new Float32Array(max); this.flick = new Float32Array(max); this.sway = new Float32Array(max); this.fadeIn = new Float32Array(max);
+    this.c0 = new Float32Array(max * 3); this.c1 = new Float32Array(max * 3);
+    this.mat = new THREE.ShaderMaterial({ uniforms: { uMap: { value: atlas() }, uScale: { value: 400 } }, vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending });
+    this.points = new THREE.Points(g, this.mat); this.points.frustumCulled = false; this.points.renderOrder = additive ? 12 : 11;
+    this.geo = g; this.t = 0; this.onBurst = null;
+  }
+  setScale(cam, h) { this.mat.uniforms.uScale.value = h / (2 * Math.tan(cam.fov * Math.PI / 360)); }
+  // o: {x,y,z, vx,vy,vz, life, size, color:[r,g,b] or THREE.Color, to:[r,g,b] (colour at death), tile, g (gravity), drag, spin, rot, grow (size mult at death), alpha, flicker, sway, fadeIn}
+  emit(o) {
+    if (this.n >= this.max) return -1;
+    const i = this.n++, i3 = i * 3;
+    this.pos[i3] = o.x; this.pos[i3 + 1] = o.y; this.pos[i3 + 2] = o.z;
+    this.vel[i3] = o.vx || 0; this.vel[i3 + 1] = o.vy || 0; this.vel[i3 + 2] = o.vz || 0;
+    const c = o.color || [1, 1, 1], r = c.r !== undefined ? c.r : c[0], gg = c.g !== undefined ? c.g : c[1], b = c.b !== undefined ? c.b : c[2];
+    this.c0[i3] = r; this.c0[i3 + 1] = gg; this.c0[i3 + 2] = b;
+    const t = o.to || [r, gg, b]; this.c1[i3] = t.r !== undefined ? t.r : t[0]; this.c1[i3 + 1] = t.g !== undefined ? t.g : t[1]; this.c1[i3 + 2] = t.b !== undefined ? t.b : t[2];
+    this.col[i3] = r; this.col[i3 + 1] = gg; this.col[i3 + 2] = b;
+    this.life[i] = o.life || 1; this.age[i] = 0; this.s0[i] = o.size || .2; this.size[i] = o.fadeIn ? 0 : this.s0[i]; this.a0[i] = o.alpha === undefined ? 1 : o.alpha; this.alpha[i] = o.fadeIn ? 0 : this.a0[i];
+    this.tile[i] = o.tile || 0; this.rot[i] = o.rot || 0; this.grav[i] = o.g || 0; this.drag[i] = o.drag || 0; this.spin[i] = o.spin || 0; this.grow[i] = o.grow === undefined ? 1 : o.grow; this.flick[i] = o.flicker || 0; this.sway[i] = o.sway || 0; this.fadeIn[i] = o.fadeIn || 0;
+    return i;
+  }
+  kill(i) { // move the last live particle into slot i
+    const j = --this.n; if (i === j) return;
+    const c3 = (a, k) => { a[i * k] = a[j * k]; if (k === 3) { a[i * 3 + 1] = a[j * 3 + 1]; a[i * 3 + 2] = a[j * 3 + 2]; } };
+    for (const a of [this.pos, this.vel, this.col, this.c0, this.c1]) c3(a, 3);
+    for (const a of [this.size, this.alpha, this.tile, this.rot, this.life, this.age, this.s0, this.a0, this.grav, this.drag, this.spin, this.grow, this.flick, this.sway, this.fadeIn]) a[i] = a[j];
+  }
+  update(dt) {
+    this.t += dt; const P = this.pos, V = this.vel;
+    for (let i = 0; i < this.n; i++) {
+      const a = (this.age[i] += dt), L = this.life[i];
+      if (a >= L) { this.kill(i); i--; continue; }
+      const k = a / L, i3 = i * 3, d = this.drag[i] ? Math.exp(-this.drag[i] * dt) : 1;
+      V[i3] *= d; V[i3 + 1] = V[i3 + 1] * d - this.grav[i] * dt; V[i3 + 2] *= d;
+      let sx = 0, sz = 0; if (this.sway[i]) { const w = Math.sin(a * 2.4 + i) * this.sway[i]; sx = w * dt; sz = Math.cos(a * 1.9 + i * 1.7) * this.sway[i] * dt; }
+      P[i3] += V[i3] * dt + sx; P[i3 + 1] += V[i3 + 1] * dt; P[i3 + 2] += V[i3 + 2] * dt + sz;
+      this.rot[i] += this.spin[i] * dt;
+      const fi = this.fadeIn[i] ? Math.min(1, a / this.fadeIn[i]) : 1;
+      this.size[i] = this.s0[i] * (1 + (this.grow[i] - 1) * k) * (this.fadeIn[i] ? .4 + .6 * fi : 1);
+      let al = this.a0[i] * fi * (k > .6 ? 1 - (k - .6) / .4 : 1);
+      if (this.flick[i]) al *= 1 - this.flick[i] * (Math.sin(a * 37 + i * 3.1) * .5 + .5);
+      this.alpha[i] = al;
+      for (let c = 0; c < 3; c++) this.col[i3 + c] = this.c0[i3 + c] + (this.c1[i3 + c] - this.c0[i3 + c]) * k;
+    }
+    this.geo.setDrawRange(0, this.n);
+    for (const a of [this.aPos, this.aCol, this.aSize, this.aAlpha, this.aTile, this.aRot]) { a.needsUpdate = true; a.clearUpdateRanges(); a.addUpdateRange(0, this.n * a.itemSize); }
+  }
+  clear() { this.n = 0; this.geo.setDrawRange(0, 0); }
+  dispose() { this.geo.dispose(); this.mat.dispose(); }
+}
+
+/* ---------- Wonder Vault effect trails ---------- */
+const C = h => new THREE.Color(h);
+const PINKS = ['#ff5c96', '#ff8fbc', '#ff3f7f', '#ffb3cf'].map(C), GOLD = ['#ffd84a', '#ffe98a', '#fff3b0', '#ffc23a'].map(C);
+const PETAL = ['#ffc2d6', '#ffd6e6', '#ff9fc0', '#ffffff'].map(C), RAIN = ['#ff8fa3', '#ffd07a', '#fff07a', '#9be58a', '#8fd0ff', '#b9a0ff'].map(C);
+const pick = (a, r) => a[Math.floor(r * a.length) % a.length];
+// fx kinds: hearts, sparkle, stars, petals, bubbles, rainbow, fish, puffs
+// rates are particles per second [idle, moving]
+const KINDS = {
+  hearts: { rate: [2.2, 5], soft: 1 }, sparkle: { rate: [5, 9], add: 1 }, stars: { rate: [2.5, 6], add: 1 }, petals: { rate: [2.5, 7], soft: 1 },
+  bubbles: { rate: [2, 4], soft: 1 }, rainbow: { rate: [1, 26], soft: 1 }, fish: { rate: [1.2, 3], soft: 1 }, puffs: { rate: [.6, 12], soft: 1 },
+};
+// av: avatar {g, fx, speed}; soft / add: Particles; dt
+export function trail(av, soft, add, dt, scale = 1) {
+  if (!av.fx || !av.fx.length || !av.g.visible) return;
+  const g = av.g, p = g.position, mv = (av.speed || 0) > .6, ry = g.rotation.y, bx = -Math.sin(ry), bz = -Math.cos(ry); // behind the kitty
+  av.fxAcc = av.fxAcc || {};
+  for (const k of av.fx) {
+    const K = KINDS[k]; if (!K) continue;
+    av.fxAcc[k] = (av.fxAcc[k] || 0) + dt * K.rate[mv ? 1 : 0];
+    while (av.fxAcc[k] >= 1) {
+      av.fxAcc[k] -= 1; const r = Math.random, s = scale;
+      const ox = (r() - .5) * .9 * s, oz = (r() - .5) * .9 * s;
+      switch (k) {
+        case 'hearts': soft.emit({ x: p.x + ox + bx * .3 * s, y: p.y + (1 + r() * 1.1) * s, z: p.z + oz + bz * .3 * s, vy: .45 * s, life: 2.2, size: (.16 + r() * .14) * s, color: pick(PINKS, r()), tile: T.heart, sway: .35 * s, fadeIn: .25, grow: 1.2 }); break;
+        case 'sparkle': add.emit({ x: p.x + ox * 1.4, y: p.y + (.2 + r() * 1.9) * s, z: p.z + oz * 1.4, vy: .15 * s, life: .7 + r() * .6, size: (.12 + r() * .16) * s, color: pick(GOLD, r()), tile: T.sparkle, spin: 2, fadeIn: .12, flicker: .4, grow: .3 }); break;
+        case 'stars': add.emit({ x: p.x + ox * 1.2, y: p.y + (.6 + r() * 1.5) * s, z: p.z + oz * 1.2, vy: .3 * s, life: 1.6, size: (.14 + r() * .12) * s, color: pick(GOLD, r()), tile: T.star, spin: 1.2 * (r() < .5 ? -1 : 1), fadeIn: .2, flicker: .25, grow: .6 }); break;
+        case 'petals': soft.emit({ x: p.x + ox + bx * .4 * s, y: p.y + (1.2 + r() * .9) * s, z: p.z + oz + bz * .4 * s, vx: bx * .2, vy: -.25 * s, vz: bz * .2, life: 2.6, size: (.13 + r() * .08) * s, color: pick(PETAL, r()), tile: T.petal, spin: (r() - .5) * 4, rot: r() * 6, sway: .6 * s }); break;
+        case 'bubbles': soft.emit({ x: p.x + ox, y: p.y + (.8 + r() * 1) * s, z: p.z + oz, vy: .5 * s, life: 2.4, size: (.12 + r() * .16) * s, color: C(r() < .5 ? '#cfe9ff' : '#ffd6f0'), tile: T.bubble, sway: .4 * s, fadeIn: .2, alpha: .9 }); break;
+        case 'rainbow': { const h = (performance.now() / 1000 * 1.4) % 1, col = new THREE.Color().setHSL(h, .85, .72); soft.emit({ x: p.x + bx * .35 * s + (r() - .5) * .25 * s, y: p.y + (.15 + r() * .25) * s, z: p.z + bz * .35 * s + (r() - .5) * .25 * s, vy: .05, life: 1.6, size: (.2 + r() * .1) * s, color: col, tile: T.dot, grow: .4, alpha: .95 }); break; }
+        case 'fish': soft.emit({ x: p.x + ox * 1.6, y: p.y + (.7 + r() * 1.2) * s, z: p.z + oz * 1.6, vx: (r() - .5) * .6, vy: .35 * s, life: 2.4, size: (.2 + r() * .1) * s, color: pick(GOLD, r()), tile: T.fish, spin: (r() - .5) * 1.2, sway: .5 * s, fadeIn: .25 }); break;
+        case 'puffs': soft.emit({ x: p.x + ox * .7 + bx * .2, y: p.y + .1 * s, z: p.z + oz * .7 + bz * .2, vx: (r() - .5) * .5, vy: .25, vz: (r() - .5) * .5, life: 1.2, size: (.28 + r() * .15) * s, color: C('#ffffff'), tile: T.puff, grow: 1.8, alpha: .9, drag: 1.5 }); break;
+      }
+    }
+  }
+}
