@@ -1,0 +1,50 @@
+// Little hand-drawn icons in the game's style: pastel fills, a soft plum outline, round corners.
+// Each is a 24x24 SVG string, so it can go straight into innerHTML.
+const INK = '#6e3b55';
+const O = `stroke="${INK}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"`;
+const svg = (body, label = '') => `<svg class="icn" viewBox="0 0 24 24" width="24" height="24" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}>${body}</svg>`;
+
+// a kitty head in a 12 x 11 box, for friends / profile
+const kitty = (fill, ear = '#ff9cc0') => `<path d="M1 6 L1.6 .8 L4.6 3.3 Q6 2.9 7.4 3.3 L10.4 .8 L11 6 Q11 10.6 6 10.6 Q1 10.6 1 6 Z" fill="${fill}" ${O}/>
+  <path d="M2.3 2.7 L2.6 4.6 L3.7 3.8 Z M9.7 2.7 L9.4 4.6 L8.3 3.8 Z" fill="${ear}"/>
+  <circle cx="4.1" cy="6.3" r=".85" fill="${INK}"/><circle cx="7.9" cy="6.3" r=".85" fill="${INK}"/>
+  <ellipse cx="2.9" cy="7.9" rx="1" ry=".6" fill="#ff8fb0" opacity=".75"/><ellipse cx="9.1" cy="7.9" rx="1" ry=".6" fill="#ff8fb0" opacity=".75"/>
+  <path d="M5.4 7.7 Q6 8.4 6.6 7.7" fill="none" stroke="${INK}" stroke-width=".8" stroke-linecap="round"/>`;
+const heart = (x, y, s, fill = '#ff8fb8', stroke = true) => `<path transform="translate(${x} ${y}) scale(${s})" d="M0 3 C-4 0 -3.2 -3 -1.5 -3 C-.6 -3 0 -2.3 0 -1.6 C0 -2.3 .6 -3 1.5 -3 C3.2 -3 4 0 0 3Z" fill="${fill}" ${stroke ? `stroke="${INK}" stroke-width="${(1.2 / s).toFixed(2)}" stroke-linejoin="round"` : ''}/>`;
+function gear(cx, cy, R, r, n) {
+  let d = ''; const w1 = .2, w2 = .34;
+  for (let k = 0; k < n; k++) {
+    const a = k / n * Math.PI * 2, p = (ang, rad) => `${(cx + Math.cos(ang) * rad).toFixed(2)} ${(cy + Math.sin(ang) * rad).toFixed(2)}`;
+    d += `${k ? 'L' : 'M'}${p(a - w2, r)} L${p(a - w1, R)} L${p(a + w1, R)} L${p(a + w2, r)} `;
+  }
+  return d + 'Z';
+}
+const note = (fill, bar = fill) => `<path d="M9.6 17 V5.6 L19.6 3 V15" fill="none" stroke="${INK}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M9.6 5.6 L19.6 3 V6.4 L9.6 9 Z" fill="${bar}" ${O}/>
+  <ellipse cx="7" cy="17.4" rx="3.1" ry="2.4" transform="rotate(-20 7 17.4)" fill="${fill}" ${O}/>
+  <ellipse cx="17" cy="15.4" rx="3.1" ry="2.4" transform="rotate(-20 17 15.4)" fill="${fill}" ${O}/>`;
+
+export const ICON = {
+  friends: svg(`<g transform="translate(10 2.6) scale(1.05)">${kitty('#ffe08a', '#ffb86b')}</g><g transform="translate(1.2 8) scale(1.15)">${kitty('#ffc4dc')}</g>`),
+  profile: svg(`<g transform="translate(2.4 3.6) scale(1.6)">${kitty('#fff4e6')}</g><path d="M15.6 4.4 L19.6 2.4 L19.4 6.6 Z M15.6 4.4 L12.2 2.2 L12.4 6.4 Z" fill="#ff8fb8" ${O}/><circle cx="15.6" cy="4.4" r="1.3" fill="#ff5c96" ${O}/>`),
+  travel: svg(`<path d="M12 2.4 C6.6 2.4 4 6.4 4 10 C4 13.6 7.6 15.6 9.8 17.6 H14.2 C16.4 15.6 20 13.6 20 10 C20 6.4 17.4 2.4 12 2.4 Z" fill="#ffc4dc" ${O}/>
+    <path d="M12 2.4 C9.6 4.6 9.2 13 9.8 17.6 H14.2 C14.8 13 14.4 4.6 12 2.4 Z" fill="#ffe08a" ${O}/>
+    <path d="M9.9 17.6 L10.4 19.6 M14.1 17.6 L13.6 19.6" fill="none" ${O}/><rect x="9.4" y="19.4" width="5.2" height="3.2" rx="1" fill="#f0b47e" ${O}/>`),
+  music: svg(note('#ff9cc4', '#ffc4dc')),
+  muted: svg(`<g opacity=".55">${note('#e6d6de')}</g><path d="M4 4 L20 20" stroke="#fff" stroke-width="4.4" stroke-linecap="round"/><path d="M4 4 L20 20" stroke="#ff5c96" stroke-width="2.2" stroke-linecap="round"/>`),
+  settings: svg(`<path d="${gear(12, 12, 10, 7.4, 8)}" fill="#d4c0fa" ${O}/><circle cx="12" cy="12" r="4.4" fill="#fff" ${O}/>${heart(12, 12.2, .72, '#ff8fb8', false)}`),
+  close: svg(`<path d="M7 7 L17 17 M17 7 L7 17" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>`),
+  gift: svg(`<rect x="4" y="10.5" width="16" height="10" rx="1.6" fill="#ffc4dc" ${O}/><rect x="3" y="7.4" width="18" height="4" rx="1.3" fill="#ff9cc4" ${O}/>
+    <rect x="10.7" y="7.4" width="2.6" height="13.1" fill="#ffe08a" ${O}/><path d="M12 7.4 C9 3 5.6 4.6 7.6 7.4 Z M12 7.4 C15 3 18.4 4.6 16.4 7.4 Z" fill="#ffe08a" ${O}/>`),
+  // Wonder Vault tabs
+  pc: svg(`<path d="M4 15.4 C4 9.4 7.4 6 12 6 C16.6 6 20 9.4 20 15.4 Z" fill="#ff9cc4" ${O}/><path d="M12 6 C11 9 11 12.6 12 15.4" fill="none" ${O}/><path d="M10.5 15.4 H21 C22.6 15.4 22.6 18 21 18 H10.5 C9.3 18 9.3 15.4 10.5 15.4 Z" fill="#ff5c96" ${O}/><circle cx="12" cy="5.4" r="1.4" fill="#ffe08a" ${O}/>`),
+  pe: svg(`<path d="M3.4 11.6 L1.8 9.4 M20.6 11.6 L22.2 9.4 M10.8 12 Q12 10.6 13.2 12" fill="none" ${O}/><circle cx="7.2" cy="13" r="3.8" fill="#bfe4ff" ${O}/><circle cx="16.8" cy="13" r="3.8" fill="#bfe4ff" ${O}/><path d="M5.4 12 Q6 10.6 7.4 10.4 M15 12 Q15.6 10.6 17 10.4" fill="none" stroke="#fff" stroke-width="1.3" stroke-linecap="round"/>`),
+  pm: svg(`<path d="M13.4 13.6 L20.4 21.2" stroke="${INK}" stroke-width="3.8" stroke-linecap="round"/><path d="M13.4 13.6 L20.4 21.2" stroke="#fff4e6" stroke-width="1.6" stroke-linecap="round"/><circle cx="10" cy="9.4" r="6.6" fill="#ffc4dc" ${O}/>
+    <path d="M10 9.4 C10 8.2 11.8 8.2 11.8 9.6 C11.8 11.6 8.2 11.6 8.2 9.2 C8.2 6.4 13.6 6.4 13.6 9.8 C13.6 13.6 6.4 13.6 6.4 9" fill="none" stroke="#ff5c96" stroke-width="1.4" stroke-linecap="round"/>`),
+  pb: svg(`<rect x="3.6" y="7" width="16.8" height="10" rx="2" fill="#d4c0fa" ${O}/><ellipse cx="4" cy="12" rx="2" ry="5" fill="#bba2f0" ${O}/><ellipse cx="20" cy="12" rx="2" ry="5" fill="#bba2f0" ${O}/><path d="M9 7.4 V16.6 M15 7.4 V16.6" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/>`),
+  ps: svg(`<path d="M3 16 V10.4 C3 9.4 4 8.9 5 9.4 L8 11 C10 12 12 12 13 11 L14.6 10 C17.2 11 21 12.6 21 15.4 V16 Z" fill="#b6ecd0" ${O}/><rect x="2.4" y="16" width="19.2" height="3.2" rx="1.6" fill="#fff" ${O}/><path d="M8.6 12.2 L10 10.6 M11 12.4 L12.2 10.8" fill="none" ${O}/>`),
+  pt: svg(`<path d="M8 4 L3.6 6.6 L2.2 11 L6 12.2 V20.4 H18 V12.2 L21.8 11 L20.4 6.6 L16 4 C15 6.2 9 6.2 8 4 Z" fill="#ffe08a" ${O}/>${heart(12, 13.2, .85)}`),
+  pp: svg(`<rect x="7" y="4" width="10" height="3.2" rx="1.2" fill="#ff9cc4" ${O}/><path d="M7 7.2 H17 L21 19 C17 20.6 7 20.6 3 19 Z" fill="#ffc4dc" ${O}/><path d="M10 7.6 L8.6 19.6 M14 7.6 L15.4 19.6" fill="none" stroke="#ff9cc4" stroke-width="1.3" stroke-linecap="round"/>`),
+  pn: svg(`<path d="M4 3.6 C4 11.4 8 14.6 12 14.6 C16 14.6 20 11.4 20 3.6" fill="none" stroke="#e0a83a" stroke-width="1.8" stroke-linecap="round"/><circle cx="5.2" cy="9" r="1.2" fill="#fff" ${O}/><circle cx="18.8" cy="9" r="1.2" fill="#fff" ${O}/><circle cx="8.4" cy="13" r="1.2" fill="#fff" ${O}/><circle cx="15.6" cy="13" r="1.2" fill="#fff" ${O}/>${heart(12, 18.2, .95)}`),
+  pr: svg(`<path d="M12 2.4 C12 1 14.4 1 14.4 2.6 C14.4 3.6 13.4 4 12.4 4.6" fill="none" ${O}/><path d="M7 9.2 L9.8 5 H14.2 L17 9.2 L12 20.6 Z" fill="#bfe4ff" ${O}/><path d="M7 9.2 H17 M9.8 5 L12 9.2 L14.2 5 M12 9.2 V20.6" fill="none" stroke="${INK}" stroke-width="1" stroke-linejoin="round"/><path d="M9.2 8 L10.2 6.4" stroke="#fff" stroke-width="1.2" stroke-linecap="round"/>`),
+};

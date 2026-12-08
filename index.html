@@ -472,7 +472,13 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline-color:#f
 .dh{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
 .fxtag{background:linear-gradient(90deg,#ffe3f0,#fff3c4);border:2px solid #ffd36a;border-radius:999px;padding:2px 10px;font-weight:800;font-size:13px;color:#a8602a}
 .fxtag.plain{background:#fff0f6;border-color:#f6d2e2;color:var(--mute)}
-.wvdet .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.wvdet .acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:10px}.wvdet .acts button{justify-content:center;margin:0;white-space:nowrap;padding-left:12px;padding-right:12px}
+.wvdet .acts .ghost,.wvdet .acts .pri{display:inline-flex;align-items:center;gap:6px}.wvdet .icn{width:22px;height:22px;flex:none}.wvdet h3 .icn{width:26px;height:26px;vertical-align:-4px;margin-right:6px}
+#whud .hb{display:inline-flex;align-items:center;gap:6px}#whud .hb .icn{width:22px;height:22px;flex:none}
+#whud .hud-r{max-width:min(820px,70vw);flex-wrap:nowrap}#whud .hud-r .hb{padding:8px 13px}
+@media(max-width:1180px) and (min-width:721px) and (min-height:501px){#whud .hud-r .hb{width:44px;height:44px;padding:0;border-radius:50%;justify-content:center;position:relative}#whud .hud-r .hb .lb{display:none}#whud .hud-r .hb .icn{width:27px;height:27px}}
+.wvtabs svg{width:22px;height:22px;vertical-align:middle}.toast .icn{width:22px;height:22px;vertical-align:-5px}
+#wvClose{display:inline-flex;align-items:center;gap:4px}#wvClose .icn{width:20px;height:20px}
 .wvdet .pri{display:inline-flex;align-items:center;gap:4px}
 .wvnote{font-size:14px;color:var(--mute)}
 .wvtest{font:800 11px Nunito,sans-serif;font-style:normal;text-transform:uppercase;letter-spacing:.08em;background:#8a6ad8;color:#fff;border-radius:999px;padding:2px 8px;margin-left:2px}
@@ -517,18 +523,19 @@ svg.fish{width:28px;height:28px;flex:none;vertical-align:middle}
 .pile span{margin:-7px -5px 0}.pile svg{width:36px;height:36px}
 .ptag{position:absolute;top:-11px;right:10px;background:var(--acc);color:#fff;font-style:normal;font-weight:800;font-size:12px;border-radius:999px;padding:2px 10px}
 .wvnote.full{grid-column:1/-1;text-align:center}
+@media(max-width:760px){.wvh{display:grid;grid-template-columns:1fr auto auto;grid-template-areas:"sub sub x" "ttl bal x";column-gap:8px;row-gap:0;align-items:center}.wvh>div:first-child{display:contents}.wvh small{grid-area:sub}.wvh h2{grid-area:ttl;font-size:30px;white-space:nowrap}#wvBal{grid-area:bal;font-size:18px;padding:3px 10px 3px 4px}#wvBal svg.fish{width:24px;height:24px}#wvClose{grid-area:x;width:44px;height:44px;padding:0;justify-content:center;align-self:start}#wvClose .lb{display:none}#wvClose .icn{width:24px;height:24px}.wvtest{font-size:9px;padding:1px 6px}}
+.wvtabs [aria-selected=true] svg{background:#fff;border-radius:50%;padding:2px;box-sizing:content-box;width:20px;height:20px}
 @media(max-width:760px){.wvw{display:flex;flex-direction:column;gap:10px}.wvp{display:contents}.wvtop{position:relative;order:0}.wvv{position:relative;max-height:none;order:1}#wvGrid{order:2}#wvCv{height:32vh}.wvgrid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}.wvdet{min-height:0}}
 /* ---------- phone HUD (portrait and landscape): compact icon buttons, prompt up top, out of the chat's way ---------- */
 @media(max-width:720px),(max-height:500px){
 #whud .hud-l{grid-auto-flow:column;align-items:center;right:auto}#whud .zone p{display:none}
 #whud .hud-r{left:max(10px,env(safe-area-inset-left));right:auto;max-width:none;justify-content:flex-start}
 #whud .hud-l{gap:6px}#whud .zone{padding:5px 12px;border-radius:14px}#whud .zone h2{font-size:16px}
-#whud .online{min-height:32px;padding:4px 10px;font-size:13px}
+#whud .zone,#whud .online{min-height:36px;box-sizing:border-box;display:flex;align-items:center}#whud .online{padding:4px 12px;font-size:13px}
 #whud .hud-r{flex-wrap:nowrap;gap:6px;top:calc(max(10px,env(safe-area-inset-top)) + 46px)}
-#whud .hud-r .tk{min-height:40px;padding:3px 10px 3px 4px;gap:4px;font-size:15px}#whud .hud-r .tk .coin{width:28px;height:28px}
-#whud .hud-r .hb{position:relative;width:40px;height:40px;min-height:40px;padding:0;font-size:0;border-radius:50%;display:grid;place-items:center;flex:none}
-#whud .hud-r .hb::before{font-size:19px;line-height:1}
-#friB::before{content:'👥'}#travelB::before{content:'🧭'}#profB::before{content:'🐱'}#wmute::before{content:'🎵'}#wmute[aria-pressed=false]::before{content:'🔇'}#wset::before{content:'⚙️'}
+#whud .hud-r .tk{height:40px;box-sizing:border-box;padding:3px 10px 3px 4px;gap:4px;font-size:15px}#whud .hud-r .tk .coin{width:28px;height:28px}
+#whud .hud-r .hb{position:relative;width:40px;height:40px;min-height:40px;padding:0;border-radius:50%;display:grid;place-items:center;flex:none;box-sizing:border-box}
+#whud .hud-r .hb .lb{display:none}#whud .hud-r .hb .icn{width:27px;height:27px}
 #whud .hud-r #friN{font-size:11px;top:-5px;right:-5px;min-width:18px;height:18px;line-height:18px}
 #mini{width:104px!important;height:104px!important}#miniTip{width:104px;font-size:11px}
 #prompt{left:max(10px,env(safe-area-inset-left));transform:none;max-width:calc(100vw - 140px);padding:6px 12px 6px 6px;min-height:44px;font-size:15px;gap:8px;line-height:1.2;text-align:left}

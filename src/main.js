@@ -13,6 +13,7 @@ import { SLOT_KEYS, itemId, itemOf } from './wardrobe.js';
 import { Particles, trail } from './sparkle.js';
 import { openVault, closeVault, vaultOpen } from './shop.js';
 import { Show, COOLDOWN } from './fireworks.js';
+import { ICON } from './icons.js';
 import { joinLobby, joinParty, newPartyId, PARTY_MAX, loadFriends, findPlayer, sendRequest, acceptRequest, removeFriendship, giftsFor, sendGiftRow, openGifts, sentTo, ownedBy, namesOf, isTester } from './social.js';
 import { sb, initSupa, pwChecks, pwOK, emailOK, IGN_RE, signUp, signIn, signOut, sendReset, setPassword, currentSession, getProfile, ignTaken, createProfile, updateProfile } from './supa.js';
 import { ZONES, buildZone, blockedW, makeAvatar, SHIRTS, randomLook, updateNPCs, npcTalk } from './world.js';
@@ -69,7 +70,8 @@ A.vol = S.vol; A.muted = S.muted; CTX.q = S.q;
 /* ================= renderer ================= */
 const cvEl = $('#cv');
 let renderer, composer, bloom, ENV, scene, camera, glOK = true;
-const TESTER = { on: false }; // unlimited Wonder Vault fish (supabase testers table)
+const TESTER = { on: false }; // unlimited Wonder Vault fish: the owner's account, plus anyone in the supabase testers table
+const OWNER_IGNS = ['adrex']; // in-game names are unique (ignoring capitals), so only that account matches
 const PS = { soft: null, add: null }; // world particles: effect trails + fireworks
 const FW = { shows: [], seen: new Set(), mine: null, light: null, coolUntil: 0 };
 function initGL() {
@@ -339,7 +341,7 @@ async function openMyGifts() {
     const names = await namesOf([...new Set(rows.map(g => g.sender))]);
     for (const g of rows) {
       const it = itemOf(g.item), who = esc(names[g.sender] || 'A friend'), got = fresh.includes(g);
-      toast(got ? `🎁 <b>${who}</b> sent you <b>${esc(it.name)}</b>!` : `🎁 <b>${who}</b> sent you <b>${esc(it.name)}</b>, but you already had it.`, got ? [['Wear it', () => wearItem(it.k, it.i), 'pri'], ['Later', () => { }]] : [], 20000, 'friend');
+      toast(got ? `${ICON.gift} <b>${who}</b> sent you <b>${esc(it.name)}</b>!` : `${ICON.gift} <b>${who}</b> sent you <b>${esc(it.name)}</b>, but you already had it.`, got ? [['Wear it', () => wearItem(it.k, it.i), 'pri'], ['Later', () => { }]] : [], 20000, 'friend');
     }
     if (fresh.length) sfx.buy();
   } finally { giftBusy = false; }
@@ -864,7 +866,7 @@ function useProfile(p) {
   const pr = (p.progress && typeof p.progress === 'object') ? p.progress : {};
   S.tokens = Math.max(0, p.tokens | 0); S.ms = (pr.ms && typeof pr.ms === 'object') ? pr.ms : {}; S.own = cleanOwn(pr.own); S.earned = Math.max(pr.earned | 0, S.tokens); S.rank = Math.max(pr.rank | 0, rankOf(S.earned)); save();
   rebuildMe(); mpConnect(); socialStart();
-  TESTER.on = false; isTester(p.id).then(v => { TESTER.on = v; renderTok(); }); setTimeout(openMyGifts, 1500);
+  TESTER.on = OWNER_IGNS.includes(String(p.ign || '').toLowerCase()); renderTok(); if (!TESTER.on) isTester(p.id).then(v => { if (AUTH.profile === p || (AUTH.profile && AUTH.profile.id === p.id)) { TESTER.on = TESTER.on || v; renderTok(); } }); setTimeout(openMyGifts, 1500);
   if ($('#start').hidden) { mpPush(true); } else showStart();
   if (needsMakeover() && !CC.open) openCreator('makeover');
 }
@@ -991,7 +993,10 @@ async function authInit() {
 
 /* ================= settings / mute ================= */
 const toggleMute = () => { audioInit(); S.muted = A.muted = !S.muted; setVol(); save(); if (!S.muted) playSong(vaultOpen() ? 'vault' : MODE === 'world' ? ZONES[S.zone].song : MS ? DIFF[MISSIONS[MS.mid].diff].song : null); updMute(); };
-const updMute = () => { for (const id of ['#mute', '#wmute']) { $(id).setAttribute('aria-pressed', !S.muted); $(id).textContent = S.muted ? 'Muted' : 'Music'; } };
+// world HUD buttons: a drawn icon plus a label (the label hides on phones)
+function hudBtn(id, ic, label) { const b = $(id), badge = b.querySelector('.badge'); b.innerHTML = `${ic}<span class="lb">${label}</span>`; if (badge) b.append(badge); b.setAttribute('aria-label', label); }
+hudBtn('#friB', ICON.friends, 'Friends'); hudBtn('#travelB', ICON.travel, 'Travel'); hudBtn('#profB', ICON.profile, 'Profile'); hudBtn('#wset', ICON.settings, 'Settings'); hudBtn('#wvClose', ICON.close, 'Close');
+const updMute = () => { for (const id of ['#mute', '#wmute']) $(id).setAttribute('aria-pressed', !S.muted); $('#mute').textContent = S.muted ? 'Muted' : 'Music'; hudBtn('#wmute', S.muted ? ICON.muted : ICON.music, S.muted ? 'Muted' : 'Music'); };
 $('#mute').onclick = toggleMute; $('#wmute').onclick = toggleMute; updMute();
 const setToggle = () => { const h = $('#setp').hidden = !$('#setp').hidden; $('#setb').setAttribute('aria-expanded', !h); $('#wset').setAttribute('aria-expanded', !h); };
 // any tap outside the settings panel (or its own Done button) closes it

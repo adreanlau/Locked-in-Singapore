@@ -1,6 +1,7 @@
 // The Wonder Vault: a shop in every zone where golden fish buy premium outfits.
 // main.js passes in a small ctx (balance, ownership, wearing, saving) so this file only does UI.
 import { THREE, PI, dispose, esc } from './core.js';
+import { ICON } from './icons.js';
 import { makeAvatar, cleanLook } from './avatar.js';
 import { SLOTS, SLOT_KEYS, ITEMS, FX_NAMES, PRICE, itemId, itemOf } from './wardrobe.js';
 import { Particles, trail, T } from './sparkle.js';
@@ -14,7 +15,7 @@ export const PACKS = [
   { id: 'f13000', fish: 13000, price: 'S$19.98', art: 4, tag: 'Best value' },
 ];
 const $ = s => document.querySelector(s);
-const SLOT_ICON = { pc: '🎩', pe: '🕶️', pm: '🍭', pb: '🛏️', ps: '👟', pt: '👕', pp: '👗', pn: '📿', pr: '💎' };
+const SLOT_ICON = ICON;
 // camera framing for thumbnails and the preview zoom: [look-at y, distance]
 const FRAME = { pc: [1.42, 2.3], pe: [1.32, 1.7], pm: [1.2, 1.7], pr: [1.2, 2.1], pn: [1.0, 2.3], pt: [.82, 3.1], pp: [.55, 3.1], pb: [.8, 3.2], ps: [.22, 2.1] };
 const FX_EMOJI = { hearts: '💗', sparkle: '✨', stars: '⭐', petals: '🌸', bubbles: '🫧', rainbow: '🌈', fish: '🐟', puffs: '☁️' };
@@ -77,7 +78,7 @@ function loop(now) {
   const ty = k ? F[0] * .85 + .15 : F[0], dist = (k ? F[1] * 1.55 : F[1]) * (V.cam.aspect < .8 ? 1.25 : 1);
   V.camY = V.camY === undefined ? ty : V.camY + (ty - V.camY) * Math.min(1, dt * 5); V.camD = V.camD === undefined ? dist : V.camD + (dist - V.camD) * Math.min(1, dt * 5);
   V.cam.position.set(Math.sin(V.yaw) * V.camD, V.camY + .25, Math.cos(V.yaw) * V.camD); V.cam.lookAt(0, V.camY, 0);
-  if (V.av) { V.av.anim(0, dt); trail(V.av, V.ps, V.pa, dt); }
+  if (V.av) { V.av.anim(0, dt, true); trail(V.av, V.ps, V.pa, dt); } // busy: no idle licking/yawning, so the face stays put for trying things on
   if (V.burstT > 0) V.burstT -= dt;
   V.ps.setScale(V.cam, cv.height); V.pa.setScale(V.cam, cv.height); V.ps.update(dt); V.pa.update(dt);
   V.rend.render(V.scene, V.cam);
@@ -114,7 +115,7 @@ function thumbNext() {
 const fishSvg = () => V.ctx.coin('#ffd76a', 'fish');
 function balance() { const t = V.ctx.tokens(); $('#wvBal').innerHTML = `${fishSvg()}<b>${t === Infinity ? '∞' : t.toLocaleString()}</b>${V.ctx.tester && V.ctx.tester() ? '<i class="wvtest">Tester</i>' : ''}`; }
 function tabs() {
-  $('#wvTabs').innerHTML = SLOTS.map(s => `<button role="tab" data-tab="${s.k}" aria-selected="${V.tab === s.k}"><span aria-hidden="true">${SLOT_ICON[s.k]}</span>${esc(s.name)}</button>`).join('') + `<button role="tab" class="getf" data-tab="fish" aria-selected="${V.tab === 'fish'}"><span aria-hidden="true">🐟</span>Get Fish</button>`;
+  $('#wvTabs').innerHTML = SLOTS.map(s => `<button role="tab" data-tab="${s.k}" aria-selected="${V.tab === s.k}"><span aria-hidden="true">${SLOT_ICON[s.k]}</span>${esc(s.name)}</button>`).join('') + `<button role="tab" class="getf" data-tab="fish" aria-selected="${V.tab === 'fish'}"><span aria-hidden="true">${fishSvg()}</span>Get Fish</button>`;
   $('#wvTabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); };
 }
 function setTab(t) {
@@ -145,12 +146,12 @@ function detail() {
   if (!V.sel) { el.innerHTML = V.tab === 'fish' ? `<h3>Top up golden fish</h3><p>Fish from escape rooms and fish you buy here spend the same way. Your rank only counts fish you earned in missions.</p>` : ''; return; }
   const it = V.sel, own = V.ctx.owns(it.id), wear = (V.ctx.look()[it.k] | 0) === it.i, bal = V.ctx.tokens(), short = it.price - bal;
   if (V.gift) return giftPanel(it);
-  const giftB = own ? `<button class="ghost light" id="wvGift">🎁 Give it away</button>` : short > 0 ? '' : `<button class="ghost light" id="wvGift">🎁 Buy as a gift</button>`;
+  const giftB = own ? `<button class="ghost light" id="wvGift">${ICON.gift}Give it away</button>` : short > 0 ? '' : `<button class="ghost light" id="wvGift">${ICON.gift}Buy as a gift</button>`;
   let acts;
   if (wear) acts = `<button class="ghost light" id="wvOff">Take it off</button>`;
   else if (own) acts = `<button class="pri" id="wvWear">Wear it</button>`;
   else if (short > 0) acts = `<button class="pri" disabled>${fishSvg()}${it.price}</button><button class="ghost light" id="wvMore">Need ${short.toLocaleString()} more fish</button>`;
-  else acts = `<button class="pri" id="wvBuy">${V.arm ? `Spend ${it.price} fish?` : `Buy for ${fishSvg()}${it.price}`}</button>${V.arm ? '<button class="ghost light" id="wvNo">Not yet</button>' : ''}`;
+  else acts = `<button class="pri" id="wvBuy">${V.arm ? `Spend ${it.price} fish?` : `Buy ${fishSvg()}${it.price}`}</button>${V.arm ? '<button class="ghost light" id="wvNo">Not yet</button>' : ''}`;
   el.innerHTML = `<div class="dh"><h3>${esc(it.name)}</h3>${it.fx ? `<span class="fxtag">${FX_EMOJI[it.fx]} ${esc(FX_NAMES[it.fx])} follow you</span>` : `<span class="fxtag plain">${esc(SLOTS.find(s => s.k === it.k).name)}</span>`}</div>
     <p>${esc(it.desc)}</p><p class="wvnote">${own ? (wear ? 'You are wearing this. Everyone in the world can see it.' : 'You own this. Put it on any time.') : `Try it on: the kitty here is wearing it. ${it.fx ? 'Effect items are ' + PRICE.fx : 'Clothes are ' + PRICE.plain} golden fish.`}</p>
     <div class="acts">${acts}${V.arm ? '' : giftB}</div>`;
@@ -172,12 +173,12 @@ function giftPanel(it) {
   const el = $('#wvDet'), G = V.gift, fr = (V.ctx.friends ? V.ctx.friends() : []).sort((a, b) => (b.on - a.on) || a.ign.localeCompare(b.ign));
   const what = G.buy ? `Buy <b>${esc(it.name)}</b> for ${fishSvg()}${it.price} and send it` : `Give your <b>${esc(it.name)}</b> away`;
   if (G.to) {
-    el.innerHTML = `<div class="dh"><h3>🎁 Send a gift</h3></div><p>${what} to <b>${esc(G.to.ign)}</b>?</p>
+    el.innerHTML = `<div class="dh"><h3>${ICON.gift}Send a gift</h3></div><p>${what} to <b>${esc(G.to.ign)}</b>?</p>
       <p class="wvnote">${G.buy ? 'You pay, they get it. It shows up in their wardrobe next time they play.' : 'It leaves your wardrobe and goes into theirs. You can buy it again later.'}</p>
       ${G.msg ? `<p class="wvmsg">${esc(G.msg)}</p>` : ''}
       <div class="acts"><button class="pri" id="wvSend" ${G.busy ? 'disabled' : ''}>${G.busy ? 'Sending…' : `Send to ${esc(G.to.ign)}`}</button><button class="ghost light" id="wvBack">Back</button></div>`;
   } else {
-    el.innerHTML = `<div class="dh"><h3>🎁 Who is it for?</h3></div><p>${what} to…</p>
+    el.innerHTML = `<div class="dh"><h3>${ICON.gift}Who is it for?</h3></div><p>${what} to…</p>
       ${fr.length ? `<div class="wvfr">${fr.map((f, i) => `<button data-f="${i}"><i class="${f.on ? 'on' : ''}"></i>${esc(f.ign)}</button>`).join('')}</div>` : '<p class="wvnote">No friends yet. Type their in-game name instead.</p>'}
       <form class="wvname" id="wvName"><input id="wvIgn" maxlength="16" placeholder="Or type a player's name" autocomplete="off" aria-label="Player name"><button class="pri" ${G.busy ? 'disabled' : ''}>Next</button></form>
       ${G.msg ? `<p class="wvmsg">${esc(G.msg)}</p>` : ''}
@@ -200,7 +201,7 @@ function giftPanel(it) {
     G.busy = false;
     if (!r.ok) { G.msg = r.msg || 'The gift could not be sent.'; detail(); return; }
     V.gift = null; V.ctx.sfx('buy'); celebrate(); refresh();
-    V.ctx.toast(`🎁 <b>${esc(it.name)}</b> is on its way to <b>${esc(G.to.ign)}</b>!`);
+    V.ctx.toast(`${ICON.gift} <b>${esc(it.name)}</b> is on its way to <b>${esc(G.to.ign)}</b>!`);
   });
 }
 function refresh() { balance(); const keep = V.sel; setTab(V.tab); if (keep) { V.sel = keep; document.querySelectorAll('#wvGrid [data-id]').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === keep.id)); buildPreview(); detail(); } }
