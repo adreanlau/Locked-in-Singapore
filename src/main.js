@@ -9,10 +9,10 @@ import * as P from './tex.js';
 import { DIFF, MISSIONS, ITEMS, itemModel, buildMissionRoom, hintFor, roomsFor, removeIt, refreshCol, light, anim, morseAt } from './rooms.js';
 import { connectSupabase, cleanWorld } from './net.js';
 import { cleanLook, packLook, OPTS, TOP_COLS } from './avatar.js';
-import { SLOT_KEYS, itemId, itemOf } from './wardrobe.js';
+import { SLOTS, SLOT_KEYS, itemId, itemOf } from './wardrobe.js';
 import { Particles, trail } from './sparkle.js';
 import { openVault, closeVault, vaultOpen } from './shop.js';
-import { Show, COOLDOWN } from './fireworks.js';
+import { Show, COOLDOWN, holidayAt } from './fireworks.js';
 import { ICON } from './icons.js';
 import { joinLobby, joinParty, newPartyId, PARTY_MAX, loadFriends, findPlayer, sendRequest, acceptRequest, removeFriendship, giftsFor, sendGiftRow, openGifts, sentTo, ownedBy, namesOf, isTester } from './social.js';
 import { sb, initSupa, pwChecks, pwOK, emailOK, IGN_RE, signUp, signIn, signOut, sendReset, setPassword, currentSession, getProfile, ignTaken, createProfile, updateProfile } from './supa.js';
@@ -271,7 +271,7 @@ function startShow(id, at) {
   const Z = WORLD.Z, sp = Z && Z.spots.find(s => s.kind === 'fw'); if (!sp) return false;
   FW.seen.add(id); const el = clamp((Date.now() - at) / 1000, 0, 2); // clocks differ between players: never skip much
   const aw = new V3(sp.cx - sp.x, 0, sp.cz - sp.z).normalize();
-  FW.shows.push(new Show(hash(id), el, { night: !!Z.night, away: aw, tubes: sp.tubes, add: PS.add, soft: PS.soft, cam: camera, light: FW.light, sound: fwSound }));
+  FW.shows.push(new Show(hash(id), el, { holiday: holidayAt(at), night: !!Z.night, away: aw, tubes: sp.tubes, add: PS.add, soft: PS.soft, cam: camera, light: FW.light, sound: fwSound }));
   FW.coolUntil = Math.max(FW.coolUntil, performance.now() / 1000 + COOLDOWN - el);
   return true;
 }
@@ -279,7 +279,8 @@ function launchFireworks(sp) {
   if (fwCool()) { sfx.wrong(); return; }
   const id = TAB + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36), at = Date.now();
   sp.press = .3; sfx.click(); FW.mine = { id, at, z: S.zone }; WP.yaw = Math.atan2(sp.x - sp.cx, sp.z - sp.cz); WP.pitch = -.5; startShow(id, at); mpPush(true);
-  chatSys(online() ? `You launched fireworks! Everyone in ${ZONES[S.zone].name} can see them.` : 'You launched fireworks!');
+  const hol = holidayAt(at), what = hol ? `${hol.name} fireworks` : 'fireworks';
+  chatSys(online() ? `You launched ${what}! Everyone in ${ZONES[S.zone].name} can see them.` : `You launched ${what}!`);
 }
 function updateFireworks(dt) {
   for (let i = FW.shows.length - 1; i >= 0; i--) { FW.shows[i].update(dt); if (FW.shows[i].done) FW.shows.splice(i, 1); }
@@ -570,7 +571,11 @@ const updProg = () => { $('#rprog').innerHTML = Array.from({ length: MS.n }, (_,
 /* ================= modals, locks, morse ================= */
 let LK = null;
 function modal(html) { $('#mdBody').onclick = null; for (const k in keys) keys[k] = false; JOY.x = JOY.y = 0; freeLock(); $('#mdBody').innerHTML = html; $('#md').hidden = false; $('#prompt').hidden = true; promptKey = '-'; const b = $('#mdBody').querySelector('.pri'); (b || $('#md .x')).focus(); updLockMsg(); }
-function closeModal() { $('#md').hidden = true; LK = null; MV.open = false; cvEl.focus({ preventScroll: true }); updLockMsg(); }
+function closeModal() {
+  $('#md').hidden = true; LK = null; MV.open = false; cvEl.focus({ preventScroll: true }); updLockMsg();
+  // the mission is over: closing its summary (×, tapping outside, Esc) takes you back out instead of leaving you in a finished room
+  const ms = MS; if (ms && ms.finished && MODE === 'room') setTimeout(() => { if (MS === ms && MODE === 'room' && $('#md').hidden && !$('#fade').classList.contains('on')) backToWorld(); }, 60);
+}
 function inspect(title, html, note) {
   sfx.page();
   modal(`<h3>${title}</h3><div class="paper">${html}</div><div class="acts">${note ? '<button class="ghost" id="jot">Jot it in my notebook</button>' : ''}<button class="pri" data-close>Got it</button></div>`);
@@ -677,6 +682,7 @@ $('#hint').onclick = hint;
 function coinFound() { MS.coins++; $('#luck').hidden = false; $('#luck').innerHTML = coinSvg() + ' ×' + MS.coins; say('A little golden fish! +1 fish when I get out.'); }
 function roomCleared() {
   if (R.done) return; R.done = true; if (R.held) drop();
+  if (!$('#md').hidden) closeModal(); // a keypad or note left open (say a party member opened the door first) must not linger over the finish
   say(MS.idx + 1 < MS.n ? "It's open! On to the next room." : "It's open! I'm out!");
   const piv = R.o.door; sfx.door(); const l = light(new THREE.PointLight('#fff2d0', 0, 12, 1.6), 0, 1.8, R.doorZ - .4);
   anim(1.3, k => { piv.rotation.y = -1.7 * ease(k); l.intensity = 30 * k; });
@@ -701,7 +707,7 @@ function finishMission() {
   if (MS.coins) lines.push([`Lucky fish ×${MS.coins}`, MS.coins]);
   const earned = lines.reduce((a, l) => a + l[1], 0), before = rankOf(lifetime());
   S.tokens += earned; S.earned = lifetime() + earned; S.ms[mid] = { clears: (prev ? prev.clears : 0) + 1, best: prev ? Math.min(prev.best, total) : total }; S.run = null;
-  const after = rankOf(lifetime()); S.rank = Math.max(S.rank || 0, after); save(); pushProgress();
+  const after = rankOf(lifetime()); S.rank = Math.max(S.rank || 0, after); save(); pushProgress(); MS.finished = true; LK = null;
   stopAmb(); playSong(null); sfx.win(); if (after > before) setTimeout(() => sfx.rank(), 1200);
   modal(`<div class="win">${coinSvg(d.color)}<h3>Mission complete!</h3><p>${esc(m.name)} · <span class="dtag" style="--dc:${d.color}">${d.name}</span></p>
   <div class="stats"><div><b>${MS.n}</b><span>rooms</span></div><div><b>${fmt(total)}</b><span>time${MS.pen ? ` (incl. +${MS.pen}s)` : ''}</span></div><div><b>${MS.hints}</b><span>hints</span></div></div>
@@ -713,7 +719,7 @@ function finishMission() {
   partyAgain(mid); $('#back').onclick = () => { closeModal(); backToWorld(); };
 }
 function failMission() {
-  if (!MS || R.done) return; R.done = true; const m = MISSIONS[MS.mid], mid = MS.mid; S.run = null; save();
+  if (!MS || R.done) return; R.done = true; MS.finished = true; if (!$('#md').hidden) closeModal(); LK = null; const m = MISSIONS[MS.mid], mid = MS.mid; S.run = null; save();
   stopAmb(); playSong(null); sfx.jam();
   modal(`<div class="win"><h3>Time's up!</h3><p>${esc(m.name)}: you got through ${MS.idx} of ${MS.n} rooms.</p><p style="color:var(--mute)">No golden fish this time. The codes will be different on your next try.</p><div class="acts" style="justify-content:center"><button class="ghost" id="back">Back to the city</button><button class="pri" id="again">Try again</button></div></div>`);
   partyAgain(mid); $('#back').onclick = () => { closeModal(); backToWorld(); };
@@ -903,12 +909,19 @@ function closeCreator() { CC.open = false; $('#cc').hidden = true; cancelAnimati
 function ccOpts() {
   $('#ccOpts').innerHTML = OPTS.map(([k, label, list, kind]) => `<div class="og"><h3 id="og_${k}">${label}</h3><div class="${kind === 'swatch' ? 'sw' : 'chips'}" role="group" aria-labelledby="og_${k}">${list.map((v, i) => kind === 'swatch'
     ? `<button data-k="${k}" data-v="${i}" style="background:${v}" aria-label="${label} ${i + 1}" aria-pressed="${CC.look[k] === i}"></button>`
-    : `<button data-k="${k}" data-v="${i}" aria-pressed="${CC.look[k] === i}">${v}</button>`).join('')}</div></div>`).join('');
+    : `<button data-k="${k}" data-v="${i}" aria-pressed="${CC.look[k] === i}">${v}</button>`).join('')}</div></div>`).join('') + ccWardrobe();
+}
+// clothes from the Wonder Vault (bought or gifted) can be put on and taken off here too
+function ccWardrobe() {
+  const mine = SLOTS.map(sl => [sl, S.own.map(itemOf).filter(it => it && it.k === sl.k).sort((a, b) => a.i - b.i)]).filter(x => x[1].length);
+  const head = `<div class="og ccvault"><h3>${ICON.gift} My Wonder Vault wardrobe</h3>`;
+  if (!mine.length) return head + `<p class="wnote">Clothes you buy or get as gifts in the Wonder Vault show up here.</p></div>`;
+  return head + mine.map(([sl, list]) => `<div class="ccws"><h4>${ICON[sl.k] || ''}${esc(sl.name)}</h4><div class="chips" role="group" aria-label="${esc(sl.name)}"><button data-k="${sl.k}" data-v="0" aria-pressed="${!CC.look[sl.k]}">None</button>${list.map(it => `<button data-k="${sl.k}" data-v="${it.i}" aria-pressed="${CC.look[sl.k] === it.i}">${esc(it.name)}</button>`).join('')}</div></div>`).join('') + '</div>';
 }
 $('#ccOpts').addEventListener('click', e => {
   const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k; CC.look[k] = +b.dataset.v; sfx.click();
   $$(`#ccOpts [data-k="${k}"]`).forEach(x => x.setAttribute('aria-pressed', x === b));
-  if (['ey', 'ec', 'no', 'mo', 'ea'].includes(k)) ccZoom(1); else if (['ts', 'bs', 'bc', 'fc'].includes(k)) ccZoom(0);
+  if (['ey', 'ec', 'no', 'mo', 'ea', 'pc', 'pe', 'pm', 'pr'].includes(k)) ccZoom(1); else if (['ts', 'bs', 'bc', 'fc', 'pb', 'ps', 'pt', 'pp', 'pn'].includes(k)) ccZoom(0);
   ccBuild();
 });
 $('#ccRand').onclick = () => { const r = mkRng((Math.random() * 1e9) >>> 0); const l = randomLook(r); delete l.hat; delete l.bag; for (const k of SLOT_KEYS) l[k] = CC.look[k]; CC.look = cleanLook(l); ccOpts(); ccBuild(); sfx.whoosh(); };
@@ -916,7 +929,7 @@ $$('.ccz button').forEach(b => b.onclick = () => ccZoom(+b.dataset.zoom));
 function ccZoom(z) { CC.zoom = z; $$('.ccz button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.zoom === z)); }
 function ccInit() {
   if (CC.rend) return;
-  const old = $('#ccCv'), cv = old.cloneNode(false); old.replaceWith(cv); // fresh canvas: the old one's context was released
+  const old = $('#ccCv'), cv = old.cloneNode(false); cv.removeAttribute('width'); cv.removeAttribute('height'); old.replaceWith(cv); CC.sz = ''; // fresh canvas (the old one's context was released); size the camera on the first frame
   try { CC.rend = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); } catch (e) { CC.rend = null; return; }
   CC.rend.outputColorSpace = THREE.SRGBColorSpace; CC.rend.toneMapping = THREE.NeutralToneMapping; CC.rend.shadowMap.enabled = true;
   CC.scene = new THREE.Scene(); CC.cam = new THREE.PerspectiveCamera(30, 1, .05, 50);
@@ -932,8 +945,8 @@ function ccInit() {
 function ccBuild() { if (!CC.scene) return; if (CC.av) { CC.scene.remove(CC.av.g); dispose(CC.av.g); } CC.av = makeAvatar(CC.look); CC.scene.add(CC.av.g); }
 function ccLoop(t) {
   if (!CC.open) return; CC.raf = requestAnimationFrame(ccLoop);
-  if (!CC.rend) return; const cv = CC.rend.domElement, w = cv.clientWidth, h = cv.clientHeight;
-  if (cv.width !== Math.round(w * Math.min(2, devicePixelRatio)) || cv.height !== Math.round(h * Math.min(2, devicePixelRatio))) { CC.rend.setPixelRatio(Math.min(2, devicePixelRatio)); CC.rend.setSize(w, h, false); CC.cam.aspect = w / Math.max(1, h); CC.cam.updateProjectionMatrix(); }
+  if (!CC.rend) return; const cv = CC.rend.domElement, w = cv.clientWidth, h = cv.clientHeight, sz = `${w}x${h}x${devicePixelRatio}`;
+  if (sz !== CC.sz) { CC.sz = sz; CC.rend.setPixelRatio(Math.min(2, devicePixelRatio)); CC.rend.setSize(w, h, false); CC.cam.aspect = w / Math.max(1, h); CC.cam.updateProjectionMatrix(); }
   const ty = CC.zoom ? 1.32 : .95, td = CC.zoom ? 2.0 : 4.2; CC.camY += (ty - CC.camY) * .12; CC.camD += (td - CC.camD) * .12;
   if (!CC.drag) CC.yaw += .004;
   CC.cam.position.set(Math.sin(CC.yaw) * CC.camD, CC.camY + (CC.zoom ? .02 : .25), Math.cos(CC.yaw) * CC.camD); CC.cam.lookAt(0, CC.camY, 0);
@@ -949,7 +962,7 @@ $('#ign').oninput = () => {
 $('#ccCancel').onclick = async () => { if (CC.first) { closeCreator(); await signOut(); onSignedOut(); return; } if (CC.mk) CC.later = true; closeCreator(); if (CC.thenPlay) { CC.thenPlay = false; $('#playB').click(); } };
 $('#ccSave').onclick = async () => {
   const msg = t => { $('#ccMsg').textContent = t; };
-  const look = cleanLook(CC.look);
+  const look = ownedOnly(cleanLook(CC.look));
   if (!AUTH.user) { S.lk = look; S.kitty = 1; save(); closeCreator(); rebuildMe(); mpPush(true); if (CC.thenPlay) { CC.thenPlay = false; $('#playB').click(); } return; } // guest
   const ign = $('#ign').value.trim();
   if (!IGN_RE.test(ign)) { $('#ign').focus(); return msg('Pick an in-game name: 3 to 16 letters, numbers or _.'); }
@@ -1100,7 +1113,7 @@ function peersChanged(list) {
     if (o.av && o.lk !== lk) { scene.remove(o.av.g); dispose(o.av.g); o.av = null; }
     o.name = name; o.look = look; o.lk = lk; o.u = safeStr(pr.u, 64); o.z = safeStr(pr.z, 12); o.m = pr.m ? safeStr(pr.m, 60) : null;
     const pp = Array.isArray(pr.p) ? pr.p : [0, 0, 0]; o.tgt.set(fin(pp[0], -500, 500), 0, fin(pp[1], -500, 500)); o.ry = fin(pp[2], -100, 100); o.mv = pr.mv ? 1 : 0;
-    if (Array.isArray(pr.fw) && o.z === S.zone && !o.m) { const id = safeStr(pr.fw[0], 24), at = fin(pr.fw[1], 0, 1e15); if (id && !FW.seen.has(id) && Math.abs(Date.now() - at) < 25000 && startShow(id, at)) chatSys(`${o.name} launched fireworks!`); }
+    if (Array.isArray(pr.fw) && o.z === S.zone && !o.m) { const id = safeStr(pr.fw[0], 24), at = fin(pr.fw[1], 0, 1e15); if (id && !FW.seen.has(id) && Math.abs(Date.now() - at) < 25000 && startShow(id, at)) { const hol = holidayAt(at); chatSys(`${o.name} launched ${hol ? hol.name + " " : ""}fireworks!`); } }
     const st = fin(pr.st, 0, 1e15); if (pr.s && st !== o.st) { o.st = st; o.say = safeStr(pr.s, 80); o.sayUntil = performance.now() / 1000 + 7; if (o.z === S.zone && o.say) chatLine(o.name, o.say); }
   }
   for (const [k, o] of PEERS) if (!seen.has(k)) { if (o.av) { scene.remove(o.av.g); dispose(o.av.g); } PEERS.delete(k); }
@@ -1471,4 +1484,4 @@ async function boot() {
 boot();
 
 // test hooks (harmless in play)
-window.__lockedIn = { enterZone, openMission, startMission, act, drop, equip, hint, worldAct, get R() { return R; }, get MS() { return MS; }, get Z() { return WORLD.Z; }, get MODE() { return MODE; }, PL, WP, S: () => S, tryInteract: id => { const it = R && R.inter.find(x => x.id === id); if (it) tryInteract(it); return !!it; }, play: () => $('#playB').click(), backToWorld, SOC, PAV, openMap };
+window.__lockedIn = { _build: (mid, idx, seed) => { const r = buildMissionRoom(mid, idx, seed); const out = r.steps.map(s => s.res.mod + ":" + s.res.kind + ":" + s.res.ans); dispose(r.group); CTX.R = R; return out; }, MISSIONS, enterZone, openMission, startMission, act, drop, equip, hint, worldAct, get R() { return R; }, get MS() { return MS; }, get Z() { return WORLD.Z; }, get MODE() { return MODE; }, PL, WP, S: () => S, tryInteract: id => { const it = R && R.inter.find(x => x.id === id); if (it) tryInteract(it); return !!it; }, play: () => $('#playB').click(), backToWorld, SOC, PAV, openMap };

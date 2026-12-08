@@ -368,3 +368,74 @@ export function cuteFacade(base = '#ffe0ec', trim = '#ffffff', win = '#bfe6ff', 
 }
 // make any painted canvas pastel: lighten every pixel toward white
 export function pastel(c, k = .36) { const g = c.getContext('2d'); const id = g.getImageData(0, 0, c.width, c.height), d = id.data; for (let i = 0; i < d.length; i += 4) { d[i] += (255 - d[i]) * k; d[i + 1] += (255 - d[i + 1]) * k * .94; d[i + 2] += (255 - d[i + 2]) * k; } g.putImageData(id, 0, 0); return c; }
+
+/* ---------- posters for the newer puzzles ---------- */
+export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+export function calendarPage(month, day, days, start) {
+  const [c, g] = cv(512, 600); g.fillStyle = '#fffaf0'; g.fillRect(0, 0, 512, 600);
+  g.fillStyle = '#d8433c'; g.fillRect(0, 0, 512, 110); g.fillStyle = '#fff'; g.font = '800 54px Nunito'; g.textAlign = 'center'; g.fillText(MONTHS[month - 1].toUpperCase(), 256, 76);
+  g.fillStyle = '#9a8a7a'; g.font = '800 24px Nunito'; 'SMTWTFS'.split('').forEach((d, i) => g.fillText(d, 46 + i * 70, 150));
+  g.font = '700 34px Nunito';
+  for (let d = 1; d <= days; d++) {
+    const k = d - 1 + start, x = 46 + (k % 7) * 70, y = 205 + Math.floor(k / 7) * 74;
+    g.fillStyle = k % 7 === 0 ? '#d8433c' : '#3a3030'; g.fillText(String(d), x, y);
+    if (d === day) { g.strokeStyle = '#e0302a'; g.lineWidth = 6; g.beginPath(); g.ellipse(x, y - 12, 32, 28, -.2, 0, 7); g.stroke(); }
+  }
+  grain(g, 512, 600, 8); return c;
+}
+export const T9 = { 2: 'ABC', 3: 'DEF', 4: 'GHI', 5: 'JKL', 6: 'MNO', 7: 'PQRS', 8: 'TUV', 9: 'WXYZ' };
+export function phonePad() {
+  const [c, g] = cv(512, 680); g.fillStyle = '#2b3140'; g.fillRect(0, 0, 512, 680); g.textAlign = 'center';
+  g.fillStyle = '#ffd54f'; g.font = '800 40px Nunito'; g.fillText('OLD PHONE', 256, 62);
+  const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'];
+  keys.forEach((k, i) => {
+    const x = 110 + (i % 3) * 146, y = 150 + Math.floor(i / 3) * 132;
+    g.fillStyle = '#eef0f4'; g.beginPath(); g.roundRect(x - 60, y - 52, 120, 108, 22); g.fill();
+    g.fillStyle = '#2b3140'; g.font = '800 52px Nunito'; g.fillText(k, x, y + 8);
+    if (T9[k]) { g.font = '700 22px Nunito'; g.fillStyle = '#5a6478'; g.fillText(T9[k], x, y + 40); }
+  });
+  return c;
+}
+// rows: { terms: [shape index...], ops: ['+', '×', '−'], res: number }
+export function shapeSums(rows) {
+  const [c, g] = cv(512, 680); g.fillStyle = '#f3efe2'; g.fillRect(0, 0, 512, 680); g.textAlign = 'center';
+  g.fillStyle = '#222'; g.font = '800 42px Nunito'; g.fillText('SHAPE SUMS', 256, 64);
+  rows.forEach((r, ri) => {
+    const y = 170 + ri * 165, n = r.terms.length, w = n * 74 + (n - 1) * 44, x0 = 200 - w / 2;
+    r.terms.forEach((k, i) => { const x = x0 + 37 + i * 118; shape(g, k, x, y, 34, SHAPE_COL[k]); if (i < n - 1) { g.fillStyle = '#222'; g.font = '800 48px Nunito'; g.fillText(r.ops[i], x + 59, y + 16); } });
+    g.fillStyle = '#222'; g.font = '800 56px Nunito'; g.fillText('= ' + r.res, 420, y + 20);
+  });
+  grain(g, 512, 680, 10); return c;
+}
+export function bulbPanel(digits, labels) {
+  const [c, g] = cv(512, 600); g.fillStyle = '#23262e'; g.fillRect(0, 0, 512, 600); g.textAlign = 'center';
+  g.fillStyle = '#9aa3b5'; g.font = '800 30px Nunito'; g.fillText('POWER PANEL', 256, 50);
+  if (labels) { g.fillStyle = '#ffd54f'; g.font = '800 34px Nunito'; [8, 4, 2, 1].forEach((v, i) => g.fillText(String(v), 110 + i * 98, 106)); }
+  digits.forEach((d, r) => [8, 4, 2, 1].forEach((v, i) => {
+    const x = 110 + i * 98, y = 170 + r * 112, on = d & v;
+    if (on) { const gr = g.createRadialGradient(x, y, 4, x, y, 52); gr.addColorStop(0, 'rgba(255,230,120,.9)'); gr.addColorStop(1, 'rgba(255,200,60,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, 52, 0, 7); g.fill(); }
+    g.fillStyle = on ? '#fff3b0' : '#4a4f5c'; g.beginPath(); g.arc(x, y, 30, 0, 7); g.fill();
+    g.strokeStyle = '#11131a'; g.lineWidth = 5; g.stroke();
+  }));
+  return c;
+}
+export function seqPoster(rows) {
+  const [c, g] = cv(512, 680); g.fillStyle = '#eaf4ec'; g.fillRect(0, 0, 512, 680); g.textAlign = 'center';
+  g.fillStyle = '#2c5a3a'; g.font = '800 40px Nunito'; g.fillText('WHAT COMES NEXT?', 256, 64);
+  rows.forEach((r, i) => { const y = 170 + i * 140; g.fillStyle = '#ffffff'; g.beginPath(); g.roundRect(26, y - 56, 460, 96, 18); g.fill(); g.fillStyle = '#2b2a26'; g.font = '700 46px Nunito'; g.fillText(r.join('  ·  ') + '  ·  ?', 256, y + 6); });
+  grain(g, 512, 680, 8); return c;
+}
+export function letterGrid(grid) {
+  const [c, g] = cv(560, 600); g.fillStyle = '#fdf6e3'; g.fillRect(0, 0, 560, 600); g.textAlign = 'center';
+  g.fillStyle = '#7a4a2a'; g.font = '800 34px Nunito'; g.fillText('LETTER MAP', 280, 46);
+  'ABCDE'.split('').forEach((L, i) => { g.fillStyle = '#d8433c'; g.font = '800 34px Nunito'; g.fillText(L, 140 + i * 88, 100); });
+  for (let r = 0; r < 5; r++) {
+    g.fillStyle = '#2f6fbf'; g.font = '800 34px Nunito'; g.fillText(String(r + 1), 60, 160 + r * 88);
+    for (let col = 0; col < 5; col++) { const x = 140 + col * 88, y = 160 + r * 88; g.strokeStyle = '#d9c9a8'; g.lineWidth = 3; g.strokeRect(x - 42, y - 56, 84, 84); g.fillStyle = '#2b2a26'; g.font = '700 46px Nunito'; g.fillText(grid[r][col], x, y); }
+  }
+  grain(g, 560, 600, 8); return c;
+}
+export function letterBlock(ch, col) {
+  const [c, g] = cv(128, 128); g.fillStyle = '#f6e3c0'; g.fillRect(0, 0, 128, 128); g.strokeStyle = col; g.lineWidth = 10; g.strokeRect(8, 8, 112, 112);
+  g.fillStyle = col; g.font = '800 82px Nunito'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ch, 64, 70); return c;
+}

@@ -314,6 +314,7 @@ const COUNTABLE = {
   cactus: { n: 'cactus pots', one: 'cactus pot', build(p) { cyl(.07, .05, .09, M('#b5562f', { roughness: .8 }), 0, 0, 0, p, 12); const g = M('#3e8e41', { roughness: .7 }); cyl(.035, .035, .16, g, 0, .09, 0, p, 10); sph(.035, g, 0, .25, 0, p, 10, 8); cyl(.018, .018, .06, g, .045, .15, 0, p, 8); } },
   mug: { n: 'red mugs', one: 'red mug', build(p) { cyl(.04, .036, .09, M('#c8322b', { roughness: .35 }), 0, 0, 0, p, 14); mesh(new THREE.TorusGeometry(.025, .007, 6, 12), M('#c8322b', { roughness: .35 }), .045, .045, 0, p); } }
 };
+const ANAGRAMS = [['FISH', 'I swim and blow bubbles.'], ['MOON', 'I glow in the night sky.'], ['STAR', 'I twinkle, twinkle.'], ['KITE', 'I fly at Marina Barrage on a string.'], ['CAKE', 'A birthday treat with candles.'], ['RAIN', 'I fall from the clouds every afternoon.'], ['SHIP', 'I sail into Singapore\'s harbour.'], ['TREE', 'I give shade and have leaves.'], ['BIRD', 'I have wings and I sing.'], ['LION', 'The top half of the Merlion.'], ['SAND', 'Build castles with me at East Coast.'], ['GOLD', 'Shiny yellow treasure.'], ['WAVE', 'I crash on the beach.'], ['LEAF', 'I am green and grow on branches.'], ['RICE', 'Chicken ___ is a hawker favourite.'], ['MILO', 'Iced chocolate drink, dinosaur style.'], ['DOOR', 'You walk through me to get out.'], ['BELL', 'Ring me!'], ['PEARL', 'I hide inside an oyster.'], ['DURIAN', 'King of fruits. Very smelly.']];
 const SHAPES = ['star', 'circle', 'triangle', 'square', 'diamond', 'cross'];
 const shapeSvg = k => { const c = P.SHAPE_COL[k]; const d = ['M12 2l2.9 6.6 7.1.6-5.4 4.7 1.7 7-6.3-3.9L5.7 21l1.7-7L2 9.2l7.1-.6z', 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18z', 'M12 3l10 17H2z', 'M4 4h16v16H4z', 'M12 2l8 10-8 10-8-10z', 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z'][k]; return `<svg viewBox="0 0 24 24" width="40" height="40" style="vertical-align:middle"><path d="${d}" fill="${c}"/></svg>`; };
 
@@ -453,6 +454,88 @@ const MOD = {
     return { kind: 'c', ans, ptr: { short: `The ${T} likes colours. Follow the dots, ${dir}.`, html: `<p>The ${T} likes colours.</p><p>Follow the dots, <b>${dir}</b>.</p>`, jot: `${T}: colour dots painting, ${dir}.` },
       hints: [`Colours matter in this room.`, `The painting with four coloured dots on ${wallName(s)} gives the order. Read it ${dir}.`, `Set the dials to ${[...ans].map(k => P.CNAME[k]).join(', ')}.`] };
   },
+  calendar(c) {
+    const s = slot('hi'); if (!s) return null;
+    const month = 1 + ri(12), days = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1], MON = P.MONTHS[month - 1];
+    const shift = c.diff >= 3 ? pick([-3, -2, 2, 3, 7, -7]) : c.diff === 2 ? pick([0, 1, 7]) : 0;
+    let day = 1 + ri(days); for (let k = 0; k < 40 && (day + shift < 1 || day + shift > days); k++) day = 1 + ri(days); if (day + shift < 1 || day + shift > days) day = 14;
+    const goal = day + shift, ans = String(goal).padStart(2, '0') + String(month).padStart(2, '0'), T = tName(c.target);
+    plane(.6, .7, M('#fff', { map: TX(P.calendarPage(month, day, days, ri(7))), roughness: .8 }), 0, 1.9, .015, 0, s.g); const cal = s.g.children[s.g.children.length - 1];
+    inter(cal, 'calendar', 'Wall calendar', { on: () => api.say(`A ${MON} calendar. The ${day}${['th', 'st', 'nd', 'rd'][(day % 10 < 4 && Math.floor(day / 10) !== 1) ? day % 10 : 0]} is circled in red.`) });
+    const how = shift ? ` ${Math.abs(shift)} day${Math.abs(shift) > 1 ? 's' : ''} ${shift > 0 ? 'after' : 'before'} the circled day` : ' the circled day';
+    return { kind: 'd', ans, ptr: { short: `The ${T} opens on${how}.\nWrite it DD MM.`, html: `<p>The ${T} opens on${how}.</p><p>Write it as <b>day, then month</b>: DD MM.</p>`, jot: `${T}: calendar,${how}, as DDMM.` },
+      hints: [`There's a calendar on ${wallName(s)}.`, `The circled day is ${MON} ${day}. ${MON} is month ${month}.${shift ? ` Move ${Math.abs(shift)} day${Math.abs(shift) > 1 ? 's' : ''} ${shift > 0 ? 'later' : 'earlier'}: that's the ${goal}.` : ''} Day first, then month, 2 digits each.`, `Code ${ans}.`] };
+  },
+  phone(c) {
+    const s = slot('hi'); if (!s) return null;
+    const word = pick(WORDS), rev = c.diff >= 3 && RND() < .4, T = tName(c.target);
+    const dig = [...word].map(ch => Object.keys(P.T9).find(k => P.T9[k].includes(ch))); const ans = (rev ? [...dig].reverse() : dig).join('');
+    plane(.5, .66, M('#fff', { map: TX(P.phonePad()), roughness: .6 }), 0, 1.9, .015, 0, s.g); const pad = s.g.children[s.g.children.length - 1];
+    inter(pad, 'phone', 'Old phone keypad poster', { on: () => api.inspect('Old phone keypad', `<div class="pt">${Object.entries(P.T9).map(([k, v]) => `<span><b style="font-size:26px">${k}</b> ${v}</span>`).join('')}</div>`, 'Phone keys: ' + Object.entries(P.T9).map(([k, v]) => k + '=' + v).join(' ')) });
+    return { kind: 'd', ans, ptr: { short: `Dial ${word}${rev ? ' backwards' : ''}\nto open the ${T}.`, html: `<p style="font-size:30px">Dial <b>${word}</b>${rev ? ' <b>backwards</b>' : ''}</p><p>to open the ${T}.</p>`, jot: `${T}: dial ${word}${rev ? ' backwards' : ''} on a phone.` },
+      hints: [`Old phones had letters on their number keys.`, `The keypad poster on ${wallName(s)} shows which key each letter is on. Turn every letter of ${word} into its key${rev ? ', then read the numbers backwards' : ''}.`, `${word} → ${dig.join(' ')}${rev ? ', backwards' : ''}. Code ${ans}.`] };
+  },
+  shapemath(c) {
+    const s = slot('hi'); if (!s) return null;
+    const ks = shuffle([0, 1, 2, 3, 4, 5]).slice(0, 3), [ka, kb, kc] = ks, hard = c.diff >= 3;
+    let a = 1 + ri(4), b = 2 + ri(7), cc = 1 + ri(8); if (b === a) b = a + 1; if (cc >= b) cc = Math.max(0, b - 1 - ri(2));
+    const V = { [ka]: a, [kb]: b, [kc]: cc };
+    const rows = hard
+      ? [{ terms: [ka, ka, ka], ops: ['+', '+'], res: 3 * a }, { terms: [ka, kb], ops: ['×'], res: a * b }, { terms: [kb, kc], ops: ['−'], res: b - cc }]
+      : [{ terms: [ka, ka], ops: ['+'], res: 2 * a }, { terms: [ka, kb], ops: ['+'], res: a + b }, { terms: [kb, kc], ops: ['−'], res: b - cc }];
+    const seq = [kb, ka, kc, pick([ka, kb, kc])], ans = seq.map(k => V[k]).join(''), T = tName(c.target);
+    plane(.6, .8, M('#fff', { map: TX(P.shapeSums(rows)), roughness: .8 }), 0, 1.95, .015, 0, s.g); const pst = s.g.children[s.g.children.length - 1];
+    inter(pst, 'shapesum', 'Poster: SHAPE SUMS', { on: () => api.say('Shape sums. Each shape is a secret number…') });
+    return { kind: 'd', ans, ptr: { short: `${T.toUpperCase()}:`, canvas: () => P.symbolNote(seq, `${T}:`), html: `<p>${T}:</p><p>${seq.map(shapeSvg).join(' ')}</p>`, jot: `${T}: ${seq.map(k => SHAPES[k]).join(', ')} (use SHAPE SUMS)` },
+      hints: [`The SHAPE SUMS poster on ${wallName(s)} is a little maths puzzle.`, `Start with the top line: it only uses the ${SHAPES[ka]}, so ${SHAPES[ka]} = ${a}. Use that to find the ${SHAPES[kb]}, then the ${SHAPES[kc]}.`, `${SHAPES[ka]} = ${a}, ${SHAPES[kb]} = ${b}, ${SHAPES[kc]} = ${cc}. Code ${ans}.`] };
+  },
+  binary(c) {
+    const s = slot('hi'); if (!s) return null;
+    const digits = Array.from({ length: 4 }, () => 1 + ri(9)), ans = digits.join(''), T = tName(c.target), labels = c.diff < 4;
+    const g = grp(0, 1.55, .02, 0, s.g); box(.66, .78, .04, M('#3a3f4a', { metalness: .5, roughness: .4 }), 0, 0, 0, g);
+    const face = plane(.6, .7, new THREE.MeshBasicMaterial({ map: TX(P.bulbPanel(digits, labels)) }), 0, .39, .021, 0, g);
+    inter(g, 'bulbs', 'Panel of little bulbs', { on: () => api.say(`Rows of little bulbs, some lit, some dark.${labels ? ' There are numbers over the columns: 8, 4, 2, 1.' : ''}`) }); face.userData.noHL = 1;
+    return { kind: 'd', ans, ptr: { short: `The ${T}: read the power panel,\none row = one number, top first.`, html: `<p>Read the power panel.</p><p>One row of bulbs = one number. Top row first.</p>`, jot: `${T}: power panel bulbs, one number per row.` },
+      hints: [`The panel of bulbs on ${wallName(s)} is a code.`, `Each row is one number. From left to right the bulbs are worth 8, 4, 2 and 1: add up the lit ones in each row.`, `Rows: ${digits.join(', ')}. Code ${ans}.`] };
+  },
+  sequence(c) {
+    const s = slot('hi'); if (!s) return null;
+    const hard = c.diff >= 3, kinds = shuffle(hard ? ['up', 'down', 'half', 'fib', 'alt', 'fib'] : ['up', 'down', 'half', 'up']), rows = [], ans = [];
+    for (let i = 0; i < 4; i++) {
+      const k = kinds[i % kinds.length]; let r, x;
+      if (k === 'up') { x = 4 + ri(6); const d = 1 + ri(Math.floor(x / 4)); r = [x - 4 * d, x - 3 * d, x - 2 * d, x - d]; }
+      else if (k === 'down') { x = ri(10); const d = 1 + ri(3); r = [x + 4 * d, x + 3 * d, x + 2 * d, x + d]; }
+      else if (k === 'half') { x = 1 + ri(5); r = [16 * x, 8 * x, 4 * x, 2 * x]; }
+      else if (k === 'fib') { const [p, q] = pick([[1, 1], [0, 1], [1, 2], [2, 1], [0, 2], [1, 0]]); r = [p, q, p + q, p + 2 * q]; x = 2 * p + 3 * q; }
+      else { const p = 2 + ri(4), a = 2 + ri(2), b = 1; r = [p, p + a, p + a - b, p + 2 * a - b]; x = p + 2 * a - 2 * b; }
+      rows.push(r); ans.push(x);
+    }
+    const code = ans.join(''), T = tName(c.target);
+    plane(.6, .8, M('#fff', { map: TX(P.seqPoster(rows)), roughness: .8 }), 0, 1.95, .015, 0, s.g); const pst = s.g.children[s.g.children.length - 1];
+    inter(pst, 'seq', 'Poster: WHAT COMES NEXT?', { on: () => api.inspect('What comes next?', rows.map(r => `<p style="font-size:26px">${r.join(' · ')} · ?</p>`).join(''), `Next numbers: ${rows.map(r => r.join(',') + ',?').join(' / ')}`) });
+    return { kind: 'd', ans: code, ptr: { short: `${T.toUpperCase()}: the four missing\nnumbers, top to bottom.`, html: `<p>The ${T} code is the <b>four missing numbers</b> on the WHAT COMES NEXT? poster, top to bottom.</p>`, jot: `${T}: missing numbers on the WHAT COMES NEXT? poster.` },
+      hints: [`The WHAT COMES NEXT? poster on ${wallName(s)}.`, `Every line follows a rule: adding, taking away, halving${hard ? ', adding the two numbers before, or going up then down' : ''}. Find what comes after each line.`, `The missing numbers are ${ans.join(', ')}. Code ${code}.`] };
+  },
+  grid(c) {
+    const s = slot('hi'); if (!s) return null;
+    const word = pick(WORDS), AB = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', grid = Array.from({ length: 5 }, () => Array.from({ length: 5 }, () => AB[ri(26)]));
+    const cells = shuffle(Array.from({ length: 25 }, (_, i) => i)).slice(0, word.length), coords = cells.map((cell, i) => { const r = Math.floor(cell / 5), col = cell % 5; grid[r][col] = word[i]; return 'ABCDE'[col] + (r + 1); });
+    const T = tName(c.target);
+    plane(.62, .66, M('#fff', { map: TX(P.letterGrid(grid)), roughness: .8 }), 0, 1.9, .015, 0, s.g); const pst = s.g.children[s.g.children.length - 1];
+    inter(pst, 'lgrid', 'Poster: LETTER MAP', { on: () => api.inspect('Letter map', `<table style="font-size:24px;text-align:center;border-spacing:8px"><tr><td></td>${'ABCDE'.split('').map(L => `<td style="color:#d8433c"><b>${L}</b></td>`).join('')}</tr>${grid.map((row, r) => `<tr><td style="color:#2f6fbf"><b>${r + 1}</b></td>${row.map(L => `<td>${L}</td>`).join('')}</tr>`).join('')}</table>`, null) });
+    return { kind: 'a', ans: word, ptr: { short: `${T.toUpperCase()}: ${coords.join(' · ')}`, html: `<p style="font-size:30px;letter-spacing:3px">${coords.join(' · ')}</p><p>That spells the ${T} word.</p>`, jot: `${T} word: ${coords.join(' ')} on the letter map.` },
+      hints: [`The LETTER MAP on ${wallName(s)} works like a treasure map.`, `${coords[0]} means column ${coords[0][0]}, row ${coords[0][1]}. Look up each square in order.`, `${coords.join(', ')} spell ${word}.`] };
+  },
+  anagram(c) {
+    const [word, clue] = pick(ANAGRAMS); let scr = word; for (let k = 0; k < 12 && scr === word; k++) scr = shuffle([...word]).join('');
+    const g = new THREE.Group(), cols = ['#d8433c', '#2f6fbf', '#3a9b55', '#e0712a', '#8a4fc0'], sz = .085;
+    [...scr].forEach((ch, i) => { const mt = M('#fff', { map: TX(P.letterBlock(ch, cols[i % cols.length])), roughness: .7 }); const b = box(sz, sz, sz, [mt, mt, mt, M('#f6e3c0'), mt, mt], (i - (scr.length - 1) / 2) * (sz + .02), 0, 0, g); b.rotation.y = (RND() - .5) * .3; });
+    const t = topSpot(.25); if (t) g.position.set(t.x, t.y, t.z); else { const sp = spotOr(.3); g.position.set(sp.x, 0, sp.z); } g.rotation.y = (RND() - .5) * .8; R.group.add(g);
+    inter(g, 'blocks', 'Toy letter blocks', { on: () => api.say(`Toy letter blocks: ${[...scr].join(', ')}. That's not a word… yet.`) });
+    const T = tName(c.target);
+    return { kind: 'a', ans: word, ptr: { short: `${T.toUpperCase()}: fix the letter blocks.\nClue: ${clue}`, html: `<p>The ${T} word is hiding in the toy letter blocks.</p><p><b>Clue:</b> ${clue}</p>`, jot: `${T}: unscramble the letter blocks. Clue: ${clue}` },
+      hints: [`Those toy letter blocks spell something, just not in the right order.`, `The blocks say ${scr}. The clue: ${clue}`, `It's ${word}.`] };
+  },
   key(c) {
     if (R.keyUsed) return null; R.keyUsed = 1;
     const hd = hider(pick(['crate', 'boxes', 'barrel', 'rug'])); if (!hd) return null;
@@ -462,7 +545,11 @@ const MOD = {
       hints: [`The ${T} needs a key, not a code.`, `Something heavy is hiding the key. Try dragging ${hd.desc} aside.`, `The key is under ${hd.desc}. Pick it up, hold it (press its number), then use it on the ${T}.`] };
   }
 };
-const POOL = { 1: ['clock', 'books', 'roman', 'count', 'colors', 'symbols', 'key'], 2: ['clock', 'books', 'roman', 'count', 'colors', 'symbols', 'key', 'formula', 'caesar', 'scraps', 'uv', 'morse'], 3: ['clock', 'books', 'roman', 'count', 'colors', 'symbols', 'key', 'formula', 'caesar', 'scraps', 'uv', 'morse'] };
+const POOL = {
+  1: ['clock', 'books', 'roman', 'count', 'colors', 'symbols', 'key', 'calendar', 'anagram'],
+  2: ['clock', 'books', 'roman', 'count', 'colors', 'symbols', 'key', 'formula', 'caesar', 'scraps', 'uv', 'morse', 'calendar', 'phone', 'shapemath', 'sequence', 'anagram'],
+  3: ['clock', 'books', 'roman', 'colors', 'symbols', 'formula', 'caesar', 'scraps', 'uv', 'morse', 'calendar', 'phone', 'shapemath', 'sequence', 'binary', 'grid']
+};
 
 /* ================= the generator ================= */
 export function buildMissionRoom(mid, idx, seed) {
@@ -478,7 +565,11 @@ export function buildMissionRoom(mid, idx, seed) {
   table((RND() - .5) * 1.4, -.4 + (RND() - .5) * .6, (RND() - .5) * .3);
   // steps
   const nSteps = diff === 1 ? 2 : diff === 2 ? 2 + ri(2) : diff === 3 ? 3 : (idx < 3 ? 3 : 3 + ri(2));
-  const pool = shuffle([...POOL[Math.min(3, diff)]]);
+  // one shuffled order of puzzle types for the whole mission, and each room starts further along it,
+  // so a mission works through different puzzles before any type comes back
+  const mr = mkRng((seed * 97 + 11) >>> 0), order = [...POOL[Math.min(3, diff)]];
+  for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(mr() * (i + 1));[order[i], order[j]] = [order[j], order[i]]; }
+  const per = diff === 1 ? 2 : diff >= 4 ? 4 : 3, off = (idx * per) % order.length, pool = [...order.slice(off), ...order.slice(0, off)];
   const contTypes = shuffle(['safe', 'chest', 'cabinet', 'locker', 'desk']);
   const conts = []; for (let i = 0; i < nSteps - 1; i++) { const c2 = makeContainer(contTypes[i % contTypes.length]) || makeContainer('safe') || makeContainer('chest'); conts.push(c2); }
   const results = [];
