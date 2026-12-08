@@ -13,7 +13,7 @@ import { SLOT_KEYS, itemId, itemOf } from './wardrobe.js';
 import { Particles, trail } from './sparkle.js';
 import { openVault, closeVault, vaultOpen } from './shop.js';
 import { Show, COOLDOWN } from './fireworks.js';
-import { joinLobby, joinParty, newPartyId, PARTY_MAX, loadFriends, findPlayer, sendRequest, acceptRequest, removeFriendship } from './social.js';
+import { joinLobby, joinParty, newPartyId, PARTY_MAX, loadFriends, findPlayer, sendRequest, acceptRequest, removeFriendship, giftsFor, sendGiftRow, openGifts, sentTo, ownedBy, namesOf, isTester } from './social.js';
 import { sb, initSupa, pwChecks, pwOK, emailOK, IGN_RE, signUp, signIn, signOut, sendReset, setPassword, currentSession, getProfile, ignTaken, createProfile, updateProfile } from './supa.js';
 import { ZONES, buildZone, blockedW, makeAvatar, SHIRTS, randomLook, updateNPCs, npcTalk } from './world.js';
 import * as WORLD from './world.js';
@@ -69,6 +69,7 @@ A.vol = S.vol; A.muted = S.muted; CTX.q = S.q;
 /* ================= renderer ================= */
 const cvEl = $('#cv');
 let renderer, composer, bloom, ENV, scene, camera, glOK = true;
+const TESTER = { on: false }; // unlimited Wonder Vault fish (supabase testers table)
 const PS = { soft: null, add: null }; // world particles: effect trails + fireworks
 const FW = { shows: [], seen: new Set(), mine: null, light: null, coolUntil: 0 };
 function initGL() {
@@ -288,19 +289,63 @@ function updateFireworks(dt) {
 function openShop() {
   for (const k in keys) keys[k] = false; JOY.x = JOY.y = 0; freeLock(); $('#prompt').hidden = true; promptKey = '-';
   openVault({
-    look: () => myLook(), tokens: () => S.tokens, owns, coin: coinSvg, sfx: k => sfx[k] && sfx[k](), toast: h => toast(h, [], 6000),
+    look: () => myLook(), tokens: () => TESTER.on ? Infinity : S.tokens, tester: () => TESTER.on, owns, coin: coinSvg, sfx: k => sfx[k] && sfx[k](), toast: h => toast(h, [], 6000),
     signedIn: online, uid: () => AUTH.user ? AUTH.user.id : '',
     buy(it) {
       if (owns(it.id)) return { ok: true };
-      if (S.tokens < it.price) return { ok: false, msg: 'Not enough golden fish yet.' };
-      S.earned = lifetime(); S.tokens -= it.price; S.own.push(it.id); save(); pushProgress(); renderTok(); return { ok: true };
+      if (!TESTER.on && S.tokens < it.price) return { ok: false, msg: 'Not enough golden fish yet.' };
+      if (!TESTER.on) { S.earned = lifetime(); S.tokens -= it.price; }
+      S.own.push(it.id); save(); pushProgress(); renderTok(); return { ok: true };
     },
+    friends: () => SOC.friends.filter(f => f.status === 'accepted').map(f => ({ uid: f.uid, ign: f.ign, on: !!onlineOf(f.uid) })),
+    findPlayer: async name => { const r = await findPlayer(name); return r.error ? { error: r.error } : r.data ? { uid: r.data.id, ign: r.data.ign } : { error: `No player called "${name}".` }; },
+    sendGift, refreshFriends: () => refreshFriends(true),
     wear: wearItem,
     onClose() { cvEl.focus({ preventScroll: true }); updLockMsg(); if (MODE === 'world' && playing) { playSong(S.muted ? null : ZONES[S.zone].song); startAmb(ZONES[S.zone].amb); } },
   });
   playSong(S.muted ? null : 'vault'); stopAmb(); updLockMsg();
 }
 // put on (i = 1..10) or take off (i = 0) a Wonder Vault item, save it and show everyone
+/* ---------- gifts: buy an item for someone, or give away one you own ---------- */
+// to: { uid, ign }; buy: pay for a new one (true) or hand over your own (false)
+async function sendGift(it, to, buy) {
+  if (!online()) return { ok: false, msg: 'Sign in to send gifts.' };
+  if (!to || to.uid === AUTH.user.id) return { ok: false, msg: "You can't send a gift to yourself." };
+  if (buy && !TESTER.on && S.tokens < it.price) return { ok: false, msg: 'Not enough golden fish yet.' };
+  if (!buy && !owns(it.id)) return { ok: false, msg: "That isn't in your wardrobe." };
+  if ((await ownedBy(to.uid)).includes(it.id)) return { ok: false, msg: `${to.ign} already has ${it.name}.` };
+  const pend = await sentTo(AUTH.user.id, to.uid);
+  if (pend.missing) return { ok: false, msg: 'Gifts need a one-time setup: run supabase/gifts.sql in Supabase.' };
+  if ((pend.data || []).some(g => g.item === it.id)) return { ok: false, msg: `A ${it.name} is already on its way to ${to.ign}.` };
+  const r = await sendGiftRow(AUTH.user.id, to.uid, it.id);
+  if (r.missing) return { ok: false, msg: 'Gifts need a one-time setup: run supabase/gifts.sql in Supabase.' };
+  if (r.error) return { ok: false, msg: r.error };
+  if (buy) { if (!TESTER.on) { S.earned = lifetime(); S.tokens -= it.price; } }
+  else { if ((myLook()[it.k] | 0) === it.i) wearItem(it.k, 0); S.own = S.own.filter(x => x !== it.id); }
+  save(); pushProgress(); renderTok();
+  if (SOC.lobby) SOC.lobby.dm(to.uid, { k: 'gift', n: AUTH.profile.ign }); // if they are online, they open it right away
+  return { ok: true };
+}
+// open any gifts waiting for me: add them to my wardrobe, save, then remove them from the table
+let giftBusy = false;
+async function openMyGifts() {
+  if (!online() || giftBusy) return; giftBusy = true;
+  try {
+    const r = await giftsFor(AUTH.user.id); const rows = (r.data || []).filter(g => itemOf(g.item)); if (!rows.length) return;
+    const fresh = rows.filter(g => !owns(itemOf(g.item).id));
+    for (const g of fresh) if (!owns(itemOf(g.item).id)) S.own.push(itemOf(g.item).id);
+    if (fresh.length) { save(); const u = await updateProfile(AUTH.user.id, progressRow()); if (u.error) return; if (u.data) AUTH.profile = u.data; } // only open them once they are safely saved
+    await openGifts(rows.map(g => g.id));
+    const names = await namesOf([...new Set(rows.map(g => g.sender))]);
+    for (const g of rows) {
+      const it = itemOf(g.item), who = esc(names[g.sender] || 'A friend'), got = fresh.includes(g);
+      toast(got ? `🎁 <b>${who}</b> sent you <b>${esc(it.name)}</b>!` : `🎁 <b>${who}</b> sent you <b>${esc(it.name)}</b>, but you already had it.`, got ? [['Wear it', () => wearItem(it.k, it.i), 'pri'], ['Later', () => { }]] : [], 20000, 'friend');
+    }
+    if (fresh.length) sfx.buy();
+  } finally { giftBusy = false; }
+}
+setInterval(() => { if (online() && !document.hidden) openMyGifts(); }, 45000);
+
 function wearItem(k, i) {
   if (i && !owns(itemId(k, i))) return;
   const l = myLook(); l[k] = i;
@@ -717,7 +762,7 @@ function showHelp(which) {
 $('#helpOk').onclick = () => { $('#help').hidden = true; S.help[$('#help').dataset.w] = true; save(); cvEl.focus({ preventScroll: true }); wantLock(); updLockMsg(); };
 
 /* ================= start, profile, travel ================= */
-function renderTok() { const r = rankOf(lifetime()); $('#wtok').innerHTML = `${coinSvg()}<span>${S.tokens}</span><small>${RANKS[r][1]}</small>`; }
+function renderTok() { const r = rankOf(lifetime()); $('#wtok').innerHTML = `${coinSvg()}<span>${TESTER.on ? '∞' : S.tokens}</span><small>${RANKS[r][1]}</small>`; }
 function rankPanel() {
   const E = lifetime(), r = rankOf(E), nx = RANKS[r + 1];
   return `${badge(r)}<div><small>Your rank</small><h2>${RANKS[r][1]}</h2><div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="${nx ? nx[0] : E}" aria-valuenow="${E}"><i style="width:${nx ? Math.round((E - RANKS[r][0]) / (nx[0] - RANKS[r][0]) * 100) : 100}%"></i></div><p>${nx ? `<strong>${E}</strong> golden fish earned · ${nx[0] - E} more to ${nx[1]}` : `<strong>${E}</strong> golden fish earned · top rank reached`}${E !== S.tokens ? `<br><small>${S.tokens} to spend in the Wonder Vault</small>` : ''}</p></div>`;
@@ -819,11 +864,12 @@ function useProfile(p) {
   const pr = (p.progress && typeof p.progress === 'object') ? p.progress : {};
   S.tokens = Math.max(0, p.tokens | 0); S.ms = (pr.ms && typeof pr.ms === 'object') ? pr.ms : {}; S.own = cleanOwn(pr.own); S.earned = Math.max(pr.earned | 0, S.tokens); S.rank = Math.max(pr.rank | 0, rankOf(S.earned)); save();
   rebuildMe(); mpConnect(); socialStart();
+  TESTER.on = false; isTester(p.id).then(v => { TESTER.on = v; renderTok(); }); setTimeout(openMyGifts, 1500);
   if ($('#start').hidden) { mpPush(true); } else showStart();
   if (needsMakeover() && !CC.open) openCreator('makeover');
 }
 function onSignedOut() {
-  socialStop();
+  socialStop(); TESTER.on = false;
   AUTH.user = AUTH.profile = null; AUTH.guest = false;
   if (ROOM && ROOM.close) ROOM.close(); ROOM = null; clearPeers(); PEERS.clear(); $('#onlTxt').textContent = 'Offline'; $('#onl').classList.add('off');
   if (S.guestSave) { S.tokens = S.guestSave.tokens; S.ms = S.guestSave.ms; S.rank = S.guestSave.rank; S.own = cleanOwn(S.guestSave.own); S.earned = Math.max(S.guestSave.earned | 0, S.tokens); delete S.guestSave; save(); }
@@ -832,8 +878,9 @@ function onSignedOut() {
 let progT;
 function pushProgress() {
   if (!online()) return; clearTimeout(progT);
-  progT = setTimeout(async () => { const r = await updateProfile(AUTH.user.id, { tokens: S.tokens, progress: { ms: S.ms, rank: S.rank || 0, own: S.own, earned: lifetime() } }); if (r.data) AUTH.profile = r.data; }, 800);
+  progT = setTimeout(async () => { const r = await updateProfile(AUTH.user.id, progressRow()); if (r.data) AUTH.profile = r.data; }, 800);
 }
+const progressRow = () => ({ tokens: S.tokens, progress: { ms: S.ms, rank: S.rank || 0, own: S.own, earned: lifetime() } });
 
 // --- creator ---
 const CC = { open: false, first: false, look: null, rend: null, scene: null, cam: null, av: null, yaw: .5, zoom: 0, drag: null, raf: 0 };
@@ -1141,6 +1188,7 @@ function onDM(p) {
   else if (p.k === 'friend_req') refreshFriends(true).then(() => { const f = SOC.friends.find(x => x.uid === p.from && x.incoming && x.status === 'pending'); if (f) toast(`<b>${esc(n)}</b> wants to be your friend`, [['Accept', () => acceptFriend(f), 'pri'], ['Decline', () => declineFriend(f)]], 60000, 'friend'); });
   else if (p.k === 'friend_ok') { refreshFriends(true); toast(`<b>${esc(n)}</b> accepted your friend request!`, [], 8000, 'friend'); }
   else if (p.k === 'friend_ref') refreshFriends(true);
+  else if (p.k === 'gift') openMyGifts();
 }
 async function addFriendByName(name) {
   name = name.trim(); if (!IGN_RE.test(name)) return 'Type their in-game name (3 to 16 letters, numbers or _).';

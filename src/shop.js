@@ -19,10 +19,10 @@ const SLOT_ICON = { pc: '🎩', pe: '🕶️', pm: '🍭', pb: '🛏️', ps: '�
 const FRAME = { pc: [1.42, 2.3], pe: [1.32, 1.7], pm: [1.2, 1.7], pr: [1.2, 2.1], pn: [1.0, 2.3], pt: [.82, 3.1], pp: [.55, 3.1], pb: [.8, 3.2], ps: [.22, 2.1] };
 const FX_EMOJI = { hearts: '💗', sparkle: '✨', stars: '⭐', petals: '🌸', bubbles: '🫧', rainbow: '🌈', fish: '🐟', puffs: '☁️' };
 
-const V = { open: false, ctx: null, tab: 'pc', sel: null, arm: 0, rend: null, scene: null, cam: null, av: null, ps: null, pa: null, yaw: .4, drag: null, raf: 0, last: 0, thumbs: new Map(), tq: [], trend: null, tscene: null, tcam: null, zoom: false, burstT: 0 };
+const V = { open: false, ctx: null, tab: 'pc', sel: null, arm: 0, gift: null, rend: null, scene: null, cam: null, av: null, ps: null, pa: null, yaw: .4, drag: null, raf: 0, last: 0, thumbs: new Map(), tq: [], trend: null, tscene: null, tcam: null, zoom: false, burstT: 0 };
 
 export function openVault(ctx) {
-  V.ctx = ctx; V.open = true; V.sel = null; V.arm = 0;
+  V.ctx = ctx; V.open = true; V.sel = null; V.arm = 0; V.gift = null;
   $('#wv').hidden = false; ctx.onOpen && ctx.onOpen();
   initPreview(); tabs(); setTab(V.tab); balance(); detail();
   cancelAnimationFrame(V.raf); V.last = performance.now(); V.raf = requestAnimationFrame(loop);
@@ -112,13 +112,13 @@ function thumbNext() {
 
 /* ---------- UI ---------- */
 const fishSvg = () => V.ctx.coin('#ffd76a', 'fish');
-function balance() { $('#wvBal').innerHTML = `${fishSvg()}<b>${V.ctx.tokens().toLocaleString()}</b>`; }
+function balance() { const t = V.ctx.tokens(); $('#wvBal').innerHTML = `${fishSvg()}<b>${t === Infinity ? '∞' : t.toLocaleString()}</b>${V.ctx.tester && V.ctx.tester() ? '<i class="wvtest">Tester</i>' : ''}`; }
 function tabs() {
   $('#wvTabs').innerHTML = SLOTS.map(s => `<button role="tab" data-tab="${s.k}" aria-selected="${V.tab === s.k}"><span aria-hidden="true">${SLOT_ICON[s.k]}</span>${esc(s.name)}</button>`).join('') + `<button role="tab" class="getf" data-tab="fish" aria-selected="${V.tab === 'fish'}"><span aria-hidden="true">🐟</span>Get Fish</button>`;
   $('#wvTabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); };
 }
 function setTab(t) {
-  V.tab = t; V.arm = 0;
+  V.tab = t; V.arm = 0; V.gift = null;
   document.querySelectorAll('#wvTabs [data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
   if (t === 'fish') { V.sel = null; packs(); buildPreview(); detail(); return; }
   const look = V.ctx.look();
@@ -136,7 +136,7 @@ function setTab(t) {
   buildPreview(); detail();
 }
 function select(id) {
-  V.sel = itemOf(id); V.arm = 0; V.zoom = true;
+  V.sel = itemOf(id); V.arm = 0; V.gift = null; V.zoom = true;
   document.querySelectorAll('#wvGrid [data-id]').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === id));
   buildPreview(); detail(); V.ctx.sfx('pick');
 }
@@ -144,6 +144,8 @@ function detail() {
   const el = $('#wvDet');
   if (!V.sel) { el.innerHTML = V.tab === 'fish' ? `<h3>Top up golden fish</h3><p>Fish from escape rooms and fish you buy here spend the same way. Your rank only counts fish you earned in missions.</p>` : ''; return; }
   const it = V.sel, own = V.ctx.owns(it.id), wear = (V.ctx.look()[it.k] | 0) === it.i, bal = V.ctx.tokens(), short = it.price - bal;
+  if (V.gift) return giftPanel(it);
+  const giftB = own ? `<button class="ghost light" id="wvGift">🎁 Give it away</button>` : short > 0 ? '' : `<button class="ghost light" id="wvGift">🎁 Buy as a gift</button>`;
   let acts;
   if (wear) acts = `<button class="ghost light" id="wvOff">Take it off</button>`;
   else if (own) acts = `<button class="pri" id="wvWear">Wear it</button>`;
@@ -151,8 +153,9 @@ function detail() {
   else acts = `<button class="pri" id="wvBuy">${V.arm ? `Spend ${it.price} fish?` : `Buy for ${fishSvg()}${it.price}`}</button>${V.arm ? '<button class="ghost light" id="wvNo">Not yet</button>' : ''}`;
   el.innerHTML = `<div class="dh"><h3>${esc(it.name)}</h3>${it.fx ? `<span class="fxtag">${FX_EMOJI[it.fx]} ${esc(FX_NAMES[it.fx])} follow you</span>` : `<span class="fxtag plain">${esc(SLOTS.find(s => s.k === it.k).name)}</span>`}</div>
     <p>${esc(it.desc)}</p><p class="wvnote">${own ? (wear ? 'You are wearing this. Everyone in the world can see it.' : 'You own this. Put it on any time.') : `Try it on: the kitty here is wearing it. ${it.fx ? 'Effect items are ' + PRICE.fx : 'Clothes are ' + PRICE.plain} golden fish.`}</p>
-    <div class="acts">${acts}</div>`;
+    <div class="acts">${acts}${V.arm ? '' : giftB}</div>`;
   const on = (id, f) => { const b = $(id); if (b) b.onclick = f; };
+  on('#wvGift', () => { if (!V.ctx.signedIn()) { V.ctx.toast('Sign in to send gifts to other players.'); return; } const G = V.gift = { buy: !own, to: null, busy: false, msg: '' }; detail(); if (V.ctx.refreshFriends) Promise.resolve(V.ctx.refreshFriends()).then(() => { if (V.gift === G && !G.to && !G.busy) detail(); }); });
   on('#wvWear', () => { V.ctx.wear(it.k, it.i); V.ctx.sfx('pop'); refresh(); });
   on('#wvOff', () => { V.ctx.wear(it.k, 0); V.ctx.sfx('drop'); refresh(); });
   on('#wvMore', () => setTab('fish'));
@@ -162,6 +165,42 @@ function detail() {
     V.arm = 0; const r = V.ctx.buy(it); if (!r.ok) { V.ctx.toast(esc(r.msg || 'Could not buy that.')); detail(); return; }
     V.ctx.wear(it.k, it.i); V.ctx.sfx('buy'); celebrate(); refresh();
     V.ctx.toast(`<b>${esc(it.name)}</b> is yours! You are wearing it now.`);
+  });
+}
+/* gift flow: pick a friend (or type a name), confirm, send */
+function giftPanel(it) {
+  const el = $('#wvDet'), G = V.gift, fr = (V.ctx.friends ? V.ctx.friends() : []).sort((a, b) => (b.on - a.on) || a.ign.localeCompare(b.ign));
+  const what = G.buy ? `Buy <b>${esc(it.name)}</b> for ${fishSvg()}${it.price} and send it` : `Give your <b>${esc(it.name)}</b> away`;
+  if (G.to) {
+    el.innerHTML = `<div class="dh"><h3>🎁 Send a gift</h3></div><p>${what} to <b>${esc(G.to.ign)}</b>?</p>
+      <p class="wvnote">${G.buy ? 'You pay, they get it. It shows up in their wardrobe next time they play.' : 'It leaves your wardrobe and goes into theirs. You can buy it again later.'}</p>
+      ${G.msg ? `<p class="wvmsg">${esc(G.msg)}</p>` : ''}
+      <div class="acts"><button class="pri" id="wvSend" ${G.busy ? 'disabled' : ''}>${G.busy ? 'Sending…' : `Send to ${esc(G.to.ign)}`}</button><button class="ghost light" id="wvBack">Back</button></div>`;
+  } else {
+    el.innerHTML = `<div class="dh"><h3>🎁 Who is it for?</h3></div><p>${what} to…</p>
+      ${fr.length ? `<div class="wvfr">${fr.map((f, i) => `<button data-f="${i}"><i class="${f.on ? 'on' : ''}"></i>${esc(f.ign)}</button>`).join('')}</div>` : '<p class="wvnote">No friends yet. Type their in-game name instead.</p>'}
+      <form class="wvname" id="wvName"><input id="wvIgn" maxlength="16" placeholder="Or type a player's name" autocomplete="off" aria-label="Player name"><button class="pri" ${G.busy ? 'disabled' : ''}>Next</button></form>
+      ${G.msg ? `<p class="wvmsg">${esc(G.msg)}</p>` : ''}
+      <div class="acts"><button class="ghost light" id="wvBack">Cancel</button></div>`;
+    el.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { const f = fr[+b.dataset.f]; G.to = { uid: f.uid, ign: f.ign }; G.msg = ''; detail(); });
+    $('#wvName').onsubmit = async e => {
+      e.preventDefault(); const n = $('#wvIgn').value.trim(); if (!n || G.busy) return;
+      G.busy = true; G.msg = ''; detail();
+      const r = await V.ctx.findPlayer(n); if (V.gift !== G) return;
+      G.busy = false;
+      if (r.error) G.msg = r.error; else if (r.uid === V.ctx.uid()) G.msg = "That's you! Pick someone else."; else G.to = r;
+      detail();
+    };
+  }
+  const on = (id, f) => { const b = $(id); if (b) b.onclick = f; };
+  on('#wvBack', () => { if (G.to) { G.to = null; G.msg = ''; } else V.gift = null; detail(); });
+  on('#wvSend', async () => {
+    if (G.busy) return; G.busy = true; G.msg = ''; detail();
+    const r = await V.ctx.sendGift(it, G.to, G.buy); if (V.gift !== G) return;
+    G.busy = false;
+    if (!r.ok) { G.msg = r.msg || 'The gift could not be sent.'; detail(); return; }
+    V.gift = null; V.ctx.sfx('buy'); celebrate(); refresh();
+    V.ctx.toast(`🎁 <b>${esc(it.name)}</b> is on its way to <b>${esc(G.to.ign)}</b>!`);
   });
 }
 function refresh() { balance(); const keep = V.sel; setTab(V.tab); if (keep) { V.sel = keep; document.querySelectorAll('#wvGrid [data-id]').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === keep.id)); buildPreview(); detail(); } }
