@@ -41,7 +41,7 @@ export const vaultOpen = () => V.open;
 /* ---------- preview ---------- */
 function initPreview() {
   if (V.rend) return;
-  const old = $('#wvCv'), cv = old.cloneNode(false); old.replaceWith(cv);
+  const old = $('#wvCv'), cv = old.cloneNode(false); cv.removeAttribute('width'); cv.removeAttribute('height'); old.replaceWith(cv); V.sz = ''; // fresh camera: size it on the first frame
   try { V.rend = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); } catch (e) { V.rend = null; return; }
   V.rend.outputColorSpace = THREE.SRGBColorSpace; V.rend.toneMapping = THREE.NeutralToneMapping; V.rend.shadowMap.enabled = true;
   V.scene = new THREE.Scene(); V.cam = new THREE.PerspectiveCamera(30, 1, .05, 60);
@@ -72,7 +72,8 @@ function loop(now) {
   if (!V.open) return; V.raf = requestAnimationFrame(loop);
   const dt = Math.min(.05, (now - V.last) / 1000); V.last = now; if (!V.rend) return;
   const cv = V.rend.domElement, w = cv.clientWidth, h = cv.clientHeight;
-  if (cv.width !== Math.round(w * Math.min(2, devicePixelRatio)) || cv.height !== Math.round(h * Math.min(2, devicePixelRatio))) { V.rend.setPixelRatio(Math.min(2, devicePixelRatio)); V.rend.setSize(w, h, false); V.cam.aspect = w / Math.max(1, h); V.cam.updateProjectionMatrix(); }
+  const sz = `${w}x${h}x${devicePixelRatio}`;
+  if (sz !== V.sz) { V.sz = sz; V.rend.setPixelRatio(Math.min(2, devicePixelRatio)); V.rend.setSize(w, h, false); V.cam.aspect = w / Math.max(1, h); V.cam.updateProjectionMatrix(); }
   if (!V.drag) V.yaw += dt * .35;
   const k = V.sel && V.zoom ? V.sel.k : null, F = k ? FRAME[k] : [.95, 4.6];
   const ty = k ? F[0] * .85 + .15 : F[0], dist = (k ? F[1] * 1.55 : F[1]) * (V.cam.aspect < .8 ? 1.25 : 1);
