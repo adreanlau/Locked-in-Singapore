@@ -631,14 +631,22 @@ $('#wvClose').onclick = () => closeVault();
 const roomRange = d => d.rooms[0] === d.rooms[1] ? `${d.rooms[0]} rooms` : `${d.rooms[0]}–${d.rooms[1]} room${d.rooms[1] > 1 ? 's' : ''}`;
 
 /* ================= labels (name tags, bubbles, golden fish chips) ================= */
-const LBL = new Map(); let lblFrame = 0;
+const LBL = new Map(); let lblFrame = 0, LBOX = null; // LBOX: the phone HUD's area that labels must keep clear of
 function lab(key, cls, make) { let o = LBL.get(key); if (!o) { const el = document.createElement(cls === 'tokchip' ? 'button' : 'div'); el.className = cls; $('#labels').appendChild(el); o = { el, f: 0, txt: null }; make && make(el, o); LBL.set(key, o); } o.f = lblFrame; return o; }
 function clearLabels() { for (const o of LBL.values()) o.el.remove(); LBL.clear(); }
 const pv = new V3();
 function place(o, x, y, z, maxD = 60) {
   pv.set(x, y, z); const d = pv.distanceTo(camera.position); pv.project(camera);
   if (pv.z > 1 || d > maxD || Math.abs(pv.x) > 1.2 || Math.abs(pv.y) > 1.2) { o.el.style.display = 'none'; return false; }
-  o.el.style.display = ''; o.el.style.transform = `translate(${(pv.x * .5 + .5) * innerWidth}px,${(-pv.y * .5 + .5) * innerHeight}px) translate(-50%,-100%)`; return true;
+  o.el.style.display = ''; const sx = (pv.x * .5 + .5) * innerWidth; let sy = (-pv.y * .5 + .5) * innerHeight, op = 1;
+  // on phones the HUD buttons sit top-left: a speech bubble that would slide under them moves down to stay whole,
+  // and name tags and mission signs fade out instead of covering the buttons
+  if (LBOX) {
+    if (o.mt !== o.txt || !o.mw) { o.mw = o.el.offsetWidth; o.mh = o.el.offsetHeight; o.mt = o.txt; }
+    if (sx + o.mw / 2 > LBOX.l && sx - o.mw / 2 < LBOX.r && sy - o.mh < LBOX.b) { if (o.el.classList.contains('bub')) sy = LBOX.b + o.mh; else op = clamp((sy - LBOX.b) / Math.max(1, o.mh), 0, 1); }
+  }
+  if (o.op !== op) { o.op = op; o.el.style.opacity = op < 1 ? op.toFixed(2) : ''; o.el.style.visibility = op < .05 ? 'hidden' : ''; }
+  o.el.style.transform = `translate(${sx}px,${sy}px) translate(-50%,-100%)`; return true;
 }
 function updateLabels(t) {
   lblFrame++;
@@ -1602,11 +1610,11 @@ function onMembers(list) {
 }
 // place the party bar and the mini map under the HUD buttons, however many rows they wrap into
 function layoutHud() {
-  if (MODE !== 'world' || $('#whud').hidden) { $('#partyBar').style.top = ''; $('#labels').style.clipPath = ''; return; }
+  if (MODE !== 'world' || $('#whud').hidden) { $('#partyBar').style.top = ''; LBOX = null; return; }
   const small = innerWidth <= 720 || innerHeight <= 500, hr = $('#whud .hud-r').getBoundingClientRect(), hl = $('#whud .hud-l').getBoundingClientRect();
   const pb = $('#partyBar'), mini = $('#mini'), tip = $('#miniTip');
-  if (small) { const top = Math.round(hr.bottom + 8); mini.style.top = top + 'px'; tip.style.top = (top + mini.offsetHeight + 4) + 'px'; pb.style.top = top + 'px'; $('#prompt').style.top = top + 'px'; $('#prompt').style.bottom = 'auto'; $('#labels').style.clipPath = `inset(${top - 4}px 0 0 0)`; }
-  else { mini.style.top = tip.style.top = ''; pb.style.top = Math.round(hl.bottom + 8) + 'px'; $('#prompt').style.top = $('#prompt').style.bottom = ''; $('#labels').style.clipPath = ''; }
+  if (small) { const top = Math.round(hr.bottom + 8); mini.style.top = top + 'px'; tip.style.top = (top + mini.offsetHeight + 4) + 'px'; pb.style.top = top + 'px'; $('#prompt').style.top = top + 'px'; $('#prompt').style.bottom = 'auto'; LBOX = { l: Math.min(hl.left, hr.left) - 6, r: Math.max(hl.right, hr.right) + 6, b: top - 4 }; }
+  else { mini.style.top = tip.style.top = ''; pb.style.top = Math.round(hl.bottom + 8) + 'px'; $('#prompt').style.top = $('#prompt').style.bottom = ''; LBOX = null; }
   const pk = $('#pockB'); if (pk && !pk.hidden) pk.style.top = Math.round(tip.getBoundingClientRect().bottom + 8) + 'px';
 }
 addEventListener('resize', layoutHud);
