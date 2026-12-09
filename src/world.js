@@ -79,8 +79,8 @@ export function blockedW(x, z, r = .35) {
   return false;
 }
 function ground(canvas, rep, col = '#fff', size = 600) { ovN = 0; const t = PT(canvas, rep, rep); const g = plane(size, size, M(col, { map: t, roughness: .95 }), 0, 0, 0); g.rotation.x = -PI / 2; g.receiveShadow = true; return g; }
-function patch(canvas, x, z, w, d, rep = [1, 1], y = .02, ry = 0, rough = .9) { (Z.paths = Z.paths || []).push({ x, z, w, d, ry }); const t = PT(canvas, rep[0], rep[1]); const p = plane(w, d, M('#fff', { map: t, roughness: rough }), x, .03 + ovN * .012, z); p.rotation.set(-PI / 2, 0, ry); p.receiveShadow = true; return OV(p); }
-function disc(canvas, x, z, r, rep = 4, y = .03) { const t = PT(canvas, rep, rep); const p = mesh(new THREE.CircleGeometry(r, 48), M('#fff', { map: t, roughness: .9 }), x, .03 + ovN * .012, z); p.rotation.x = -PI / 2; p.castShadow = false; p.receiveShadow = true; return OV(p); }
+function patch(canvas, x, z, w, d, rep = [1, 1], y = .02, ry = 0, rough = .9) { (Z.paths = Z.paths || []).push({ x, z, w, d, ry, y: .03 + ovN * .012 }); const t = PT(canvas, rep[0], rep[1]); const p = plane(w, d, M('#fff', { map: t, roughness: rough }), x, .03 + ovN * .012, z); p.rotation.set(-PI / 2, 0, ry); p.receiveShadow = true; return OV(p); }
+function disc(canvas, x, z, r, rep = 4, y = .03) { (Z.discs = Z.discs || []).push({ x, z, r, y: .03 + ovN * .012 }); const t = PT(canvas, rep, rep); const p = mesh(new THREE.CircleGeometry(r, 48), M('#fff', { map: t, roughness: .9 }), x, .03 + ovN * .012, z); p.rotation.x = -PI / 2; p.castShadow = false; p.receiveShadow = true; return OV(p); }
 // Water sits just above the ground plane (it used to be under it, so grass covered every sea and river).
 // Waves are moved on the GPU: they only rise from the base level and calm down near the edges, so the
 // ground never shows through a trough and the shoreline stays put.

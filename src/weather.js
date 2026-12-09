@@ -3,6 +3,7 @@
 // 35-minute winter (snow, a white ground, the snowman) followed by tropical spells of sun or rain.
 import { THREE, CTX, clamp } from './core.js';
 import * as P from './tex.js';
+import { SNOWU, snowify, makePrints, updatePrints } from './snow.js';
 
 const MIN = 60000, DAYLEN = 24 * MIN, CYCLE = 90 * MIN, WINTER = 35 * MIN, SLOT = 11 * MIN;
 const hash = n => { let x = Math.imul(n ^ 0x5bd1e995, 0x27d4eb2d); x ^= x >>> 15; x = Math.imul(x, 0x165667b1); return ((x ^ x >>> 13) >>> 0) / 4294967296; };
@@ -76,24 +77,17 @@ function precip(n, snow) {
     uniforms: { uT: { value: 0 }, uSpd: { value: snow ? 1.6 : 22 }, uH: { value: snow ? 22 : 26 }, uR: { value: snow ? 26 : 22 }, uSize: { value: snow ? .32 : .8 }, uSnow: { value: snow ? 1 : 0 }, uC: { value: new THREE.Vector3() }, uA: { value: 0 }, uCol: { value: C(snow ? '#ffffff' : '#e4eeff') } } });
   const p = new THREE.Points(g, m); p.frustumCulled = false; p.renderOrder = 20; p.visible = false; return p;
 }
-function snowTex() {
-  const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
-  x.clearRect(0, 0, 256, 256);
-  for (let i = 0; i < 260; i++) { const px = Math.random() * 256, py = Math.random() * 256, r = 8 + Math.random() * 30; const gr = x.createRadialGradient(px, py, 0, px, py, r); gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(.7, 'rgba(250,252,255,.8)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; for (const dx of [-256, 0, 256]) for (const dy of [-256, 0, 256]) { x.save(); x.translate(dx, dy); x.beginPath(); x.arc(px, py, r, 0, 7); x.fill(); x.restore(); } }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(40, 40); return t;
-}
-
 // Z.sky (zone sky), Z.stars, Z.hemi, Z.sun, Z.sunSpr come from world.js
 export function initWeather(Z) {
   const hi = CTX.q === 'high';
   const ov = new THREE.Mesh(new THREE.SphereGeometry(476, 32, 16), new THREE.ShaderMaterial({ vertexShader: SKY_V, fragmentShader: SKY_F, side: THREE.BackSide, transparent: true, depthWrite: false, fog: false, uniforms: { uTop: { value: C('#fff') }, uMid: { value: C('#fff') }, uHor: { value: C('#fff') }, uA: { value: .9 } } }));
   ov.renderOrder = -9; Z.group.add(ov);
   const rain = precip(hi ? 2600 : 1300, false), snow = precip(hi ? 2400 : 1200, true); Z.group.add(rain, snow);
-  const b = Z.bounds, w = b[1] - b[0] + 60, d = b[3] - b[2] + 60;
-  const sg = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ color: '#ffffff', map: snowTex(), transparent: true, opacity: 0, depthWrite: false, roughness: .85, polygonOffset: true, polygonOffsetFactor: -60, polygonOffsetUnits: -120 }));
-  sg.material.map.repeat.set(w / 10, d / 10); sg.rotation.x = -Math.PI / 2; sg.position.set((b[0] + b[1]) / 2, .05, (b[2] + b[3]) / 2); sg.receiveShadow = true; sg.renderOrder = 60; sg.visible = false; Z.group.add(sg);
+  // snow settles on the town's own surfaces (avatars, cats and the snowman are left alone)
+  for (const n of Z.npcs) n.av.g.userData.noSnow = true; for (const a of Z.showroom || []) a.g.userData.noSnow = true; if (Z.snowman) Z.snowman.g.userData.noSnow = true;
+  snowify(Z.group); Z.prints = makePrints(Z, hi ? 520 : 360);
   const base = { hemi: Z.hemi ? Z.hemi.intensity : .8, sun: Z.sun ? Z.sun.intensity : 1.6 };
-  Z.wx = { ov, rain, snow, sg, base, t: 0, c: null, k: null, fogFar: Z.fog[2] };
+  Z.wx = { ov, rain, snow, base, t: 0, c: null, k: null, fogFar: Z.fog[2] };
   return Z.wx;
 }
 
@@ -125,7 +119,9 @@ export function updateWeather(Z, dt, cam) {
     p.visible = a > .01; if (!p.visible) continue;
     const pu = p.material.uniforms; pu.uT.value = W.t; pu.uC.value.copy(cam.position); pu.uA.value = a * (p === W.rain ? .85 : .95) * (p === W.snow ? (L < .3 ? .75 : 1) : 1);
   }
-  W.sg.visible = c.ground > .01; W.sg.material.opacity = c.ground * .92;
+  SNOWU.uSnow.value += (c.ground - SNOWU.uSnow.value) * Math.min(1, dt * 2); SNOWU.uSnowL.value = .35 + .65 * L;
+  for (const w of Z.winter || []) w(SNOWU.uSnow.value, dt);
+  updatePrints(Z, dt, L);
   if (Z.snowman) Z.snowman.show(c.winter && c.ground > .2, dt);
   return { c, exp: K.exp };
 }

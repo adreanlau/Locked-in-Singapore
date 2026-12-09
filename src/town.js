@@ -74,6 +74,9 @@ export function dressTown(H) {
       const pts = new THREE.Points(pg, new THREE.PointsMaterial({ size: .13, map: CTX.DOT, color: '#e6f8ff', transparent: true, depthWrite: false, opacity: .9 })); pts.position.set(x, 0, z); pts.frustumCulled = false; Z.group.add(pts);
       Z.upd.push(dt => { for (let i = 0; i < n; i++) { const s = st[i]; s.t += dt; if (s.t > 1.15) { s.t = 0; s.a = RND() * PI * 2; s.v = 1.4 + RND() * .9; } const r = s.v * s.t, y = 2.45 + 3.2 * s.t - 4.9 * s.t * s.t; pos[i * 3] = Math.cos(s.a) * r; pos[i * 3 + 1] = Math.max(.5, y); pos[i * 3 + 2] = Math.sin(s.a) * r; } pg.attributes.position.needsUpdate = true; });
       addCirc(x, z, 3.15); spots.push({ kind: 'wish', x, z, cx: x, cz: z, r: 3.2, rad: 2.9, cool: 0 });
+      // winter: the basin freezes into pale ice and the jets stop
+      const wBlue = new THREE.Color('#8fd8ff'), wIce = new THREE.Color('#e4f4ff');
+      (Z.winter = Z.winter || []).push(k => { const f = Math.min(1, k * 1.4); water.color.lerpColors(wBlue, wIce, f); water.roughness = .08 + f * .25; water.opacity = .82 + f * .15; pts.visible = f < .6; });
       // planters around the plaza
       for (let i = 0; i < 4; i++) { const a = i / 4 * PI * 2 + .4, px = x + Math.cos(a) * 6.2, pz = z + Math.sin(a) * 6.2; if (lotClear(px, pz, .9)) planter(px, pz); }
     }
@@ -91,6 +94,7 @@ export function dressTown(H) {
     if (p) {
       const [x, z] = p, ry = face(x, z), g = grp(x, 0, z, ry);
       const mm = K(new THREE.MeshStandardMaterial({ color: '#ffc6dc', roughness: .95, polygonOffset: true, polygonOffsetFactor: -30, polygonOffsetUnits: -60 }));
+      (Z.discs = Z.discs || []).push({ x, z, r: 6.2, y: .07 });
       const mat0 = mesh(new THREE.CircleGeometry(6.2, 40), mm, 0, .045, 0, g); mat0.rotation.x = -PI / 2; mat0.castShadow = false; mat0.renderOrder = 40;
       const post = mat('#8fd0ff'), plat = mat('#fff1a8'), red = mat('#ff8fa8'), yel = mat('#ffd84a', { roughness: .4 });
       // slide tower on the left
@@ -166,7 +170,7 @@ export function dressTown(H) {
     spots.push({ kind: 'cat', x, z, cx: x, cz: z, r: .8, rad: .2, name: nm, cat });
   }
   function catModel([c1, c2], x, z, ry) {
-    const g = live(x, z, ry); const fur = mat(c1, { roughness: .9 }), pink = mat('#ffb3c8'), dark = mat('#2a2230');
+    const g = live(x, z, ry); g.userData.noSnow = true; const fur = mat(c1, { roughness: .9 }), pink = mat('#ffb3c8'), dark = mat('#2a2230');
     const body = new THREE.Group(); g.add(body);
     const b = sph(.32, fur, 0, .2, 0, body, 18, 12); b.scale.set(.85, .62, 1.25);
     const head = new THREE.Group(); head.position.set(0, .36, .3); body.add(head);
@@ -344,6 +348,29 @@ export function dressTown(H) {
     for (let i = 0; i < 3; i++) { const p = lot(1, [8, 40]); if (!p) continue; const g = grp(p[0], 0, p[1], RND() * PI), st = mat('#c8ccd8', { metalness: .5, roughness: .35 });
       box(.8, .06, 1.1, st, 0, .2, 0, g); box(.8, .9, .05, st, 0, .2, -.55, g); for (const [a, b] of [[-.35, -.45], [.35, -.45], [-.35, .45], [.35, .45]]) sph(.07, mat('#3a3440'), a, .07, b, g, 8, 6);
       box(.7, .45, .9, mat(pick(PASTEL)), 0, .26, 0, g); box(.55, .3, .6, mat(pick(PASTEL)), 0, .71, -.1, g); addCirc(p[0], p[1], .6); }
+  }
+
+  /* ---------- winter extras: soft drifts and a little snow family (they grow in as snow settles) ---------- */
+  {
+    const spots2 = []; for (let i = 0; i < 46; i++) { const p = lot(1.2, i < 20 ? [6, 36] : null, { path: false }); if (p) spots2.push(p); }
+    const sm = K(new THREE.MeshStandardMaterial({ color: '#f6f9ff', roughness: .85, emissive: '#c8d6ff', emissiveIntensity: .08 }));
+    const geo = new THREE.SphereGeometry(1, 18, 8, 0, PI * 2, 0, PI / 2);
+    const im = new THREE.InstancedMesh(geo, sm, spots2.length * 2), mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+    let k = 0; for (const [x, z] of spots2) for (let j = 0; j < 2; j++) { const s = .5 + RND() * .9, a = RND() * PI * 2; e.set(0, a, 0); q.setFromEuler(e);
+      mtx.compose(new THREE.Vector3(x + (j ? Math.cos(a) * s * .8 : 0), 0, z + (j ? Math.sin(a) * s * .8 : 0)), q, new THREE.Vector3(s * 1.5, s * (.22 + RND() * .12), s)); im.setMatrixAt(k++, mtx); }
+    im.count = k; im.receiveShadow = true; im.userData.noSnow = true; im.visible = false; Z.group.add(im);
+    const fam = []; for (let i = 0; i < 3; i++) { const p = lot(.9, [8, 26]); if (p) fam.push(miniSnowman(p[0], p[1], .38 + i * .08)); }
+    (Z.winter = Z.winter || []).push(v => { im.visible = v > .02; im.scale.y = Math.min(1, v * 1.2); const f = Math.max(0, Math.min(1, (v - .55) / .35)); for (const g of fam) { g.visible = f > .01; g.scale.setScalar(g.userData.s * (.2 + .8 * f)); } });
+  }
+  function miniSnowman(x, z, s) {
+    const g = live(x, z, face(x, z)); g.userData.noSnow = true; g.userData.s = s; g.visible = false;
+    const sn = mat('#f8fbff', { roughness: .9 }), coal = mat('#2a2230', { roughness: .4 }), sc = mat(pick(['#ff7aa8', '#7fc8ff', '#9be36a', '#c8a0ff']), { roughness: .8 });
+    sph(.75, sn, 0, .65, 0, g, 18, 14); sph(.52, sn, 0, 1.55, 0, g, 16, 12); sph(.38, sn, 0, 2.2, 0, g, 16, 12);
+    for (const d of [-1, 1]) sph(.055, coal, d * .13, 2.3, .33, g, 8, 6);
+    const nose = mesh(new THREE.ConeGeometry(.06, .3, 8), mat('#ff9a3a'), 0, 2.22, .45, g); nose.rotation.x = PI / 2;
+    const scarf = mesh(new THREE.TorusGeometry(.4, .09, 8, 20), sc, 0, 1.92, 0, g); scarf.rotation.x = PI / 2;
+    for (const d of [-1, 1]) { const arm = cyl(.03, .04, .8, mat('#7a5232', { roughness: .9 }), 0, 0, 0, g, 5); arm.position.set(d * .75, 1.7, 0); arm.rotation.z = d * -1.1; }
+    return g;
   }
 
   CTX.g = prevG;

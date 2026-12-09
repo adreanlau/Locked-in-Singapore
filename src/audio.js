@@ -254,6 +254,8 @@ const S0 = {
   glass(t) { tone(t, 2400, .3, { g: .03, pluck: 1, out: A.fx }); tone(t, 3610, .2, { g: .02, pluck: 1, out: A.fx }); },
   jam(t) { tone(t, 90, .5, { type: 'square', g: .06, lp: 500, out: A.fx }); noiz(t, .3, { g: .2, f: 300, type: 'lowpass' }); },
   tick(t) { tone(t, 1600, .03, { type: 'square', g: .02, pluck: 1, lp: 4000, out: A.fx }); },
+  crunch(t) { noiz(t, .09, { g: .1, f: 700 + Math.random() * 300, type: 'bandpass', q: .9 }); noiz(t, .05, { g: .03, f: 3200, type: 'highpass' }); },
+  pomf(t) { noiz(t, .18, { g: .16, f: 420, type: 'lowpass', q: 1 }); noiz(t, .08, { g: .05, f: 2400, type: 'bandpass', q: .8 }); },
   whoosh(t) { noiz(t, .6, { g: .12, f: 800, type: 'bandpass', q: .7, a: .2 }); },
   talk(t) { for (let i = 0; i < 4; i++) tone(t + i * .07, 300 + Math.random() * 250, .05, { type: 'triangle', g: .025, pluck: 1, out: A.fx }); },
   // a bubbly pop for notifications: a quick upward blip, a tiny click and a sparkle

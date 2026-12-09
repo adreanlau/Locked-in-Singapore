@@ -6,6 +6,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { THREE, CTX, api, PI, V3, clamp, ease, esc, mkRng, fx, dispose } from './core.js';
 import { A, audioInit, setVol, playSong, startAmb, stopAmb, sfx, setWeather } from './audio.js';
 import { condAt, updateWeather, condLabel } from './weather.js';
+import { SNOWU, trackFeet } from './snow.js';
 import { treatModel } from './town.js';
 import { POEMS, QITEM, QICON, QUEST_FISH, questModel } from './quest.js';
 import * as P from './tex.js';
@@ -161,6 +162,7 @@ const ndc = (cx, cy) => { const r = cvEl.getBoundingClientRect(); return [(cx - 
 function primary(nx, ny) { if (MODE === 'world') worldAct(); else if (MODE === 'room') act(nx, ny); }
 $('#actB').addEventListener('click', () => { audioInit(); primary(0, 0); });
 $('#jumpB').addEventListener('click', () => jump());
+$('#sbB').addEventListener('click', () => throwSnowball());
 $('#prompt').addEventListener('click', () => worldAct());
 // joystick
 const JOY = { x: 0, y: 0 };
@@ -187,7 +189,7 @@ function enterZone(id, at) {
   renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = Z.night ? .95 : .85; bloom.threshold = 1.05; // neutral keeps the pastel colours
   camera.near = .25; camera.far = 1000; camera.fov = 65; camera.updateProjectionMatrix();
   const sp = at || Z.spawn; WP.pos.set(sp[0], 0, sp[1]); WP.yaw = sp[2]; WP.ry = sp[2] + PI; WP.vy = 0; WP.y = 0; WP.pitch = .3;
-  MODE = 'world'; if (!WP.av) rebuildMe(); else scene.add(WP.av.g); WP.av.g.visible = playing;
+  MODE = 'world'; clearSnowballs(); if (!WP.av) rebuildMe(); else scene.add(WP.av.g); WP.av.g.visible = playing;
   $('#zname').textContent = ZONES[id].name; $('#zsub').textContent = ZONES[id].sub;
   showHud();
   if (playing) { playSong(S.muted ? null : ZONES[id].song); startAmb(ZONES[id].amb); }
@@ -207,6 +209,7 @@ function updateWorld(dt, t) {
   Z.px = WP.pos.x; Z.pz = WP.pos.z;
   for (const f of Z.upd) f(dt, t);
   updateNPCs(dt, t, WP.pos.x, WP.pos.z);
+  if (SNOWU.uSnow.value > .3) for (const n of Z.npcs) { const p = n.av.g.position; if (Math.abs(p.x - camera.position.x) + Math.abs(p.z - camera.position.z) < 40) trackFeet(Z, n, p.x, p.z, 0, true); }
   if (!playing) { // attract mode: slow orbit
     const a = t * .05; camera.position.set(Z.spawn[0] + Math.sin(a) * 38, 14, Z.spawn[1] - 20 + Math.cos(a) * 38); camera.lookAt(Z.spawn[0], 8, Z.spawn[1] - 22);
     wxTick(Z, dt); return;
@@ -232,7 +235,10 @@ function updateWorld(dt, t) {
   if (WP.sit) { WP.ry = WP.sit.ry; if (WP.sit.obj) { WP.sit.obj.getWorldPosition(SV); WP.pos.set(SV.x, 0, SV.z); seatY = SV.y - .1; tilt = WP.sit.tilt(); } else WP.pos.set(WP.sit.x, 0, WP.sit.z); }
   if (WP.treat && (WP.treatT -= dt) <= 0) dropTreat();
   const av = WP.av; av.seated = !!WP.sit; av.g.position.set(WP.pos.x, WP.y + (WP.sit ? seatY : 0), WP.pos.z); av.g.rotation.set(tilt, WP.ry, 0, 'YXZ'); av.anim(WP.y > 0 ? 0 : moved, dt, WP.y > 0);
-  if (moved > .5 && WP.y === 0) { WP.stepAcc += moved * dt; if (WP.stepAcc > (run ? 1.3 : .9)) { WP.stepAcc = 0; sfx.step(); } }
+  const snowy = SNOWU.uSnow.value > .3;
+  if (moved > .5 && WP.y === 0) { WP.stepAcc += moved * dt; if (WP.stepAcc > (run ? 1.3 : .9)) { WP.stepAcc = 0; snowy ? sfx.crunch() : sfx.step(); } }
+  if (trackFeet(Z, 'me', WP.pos.x, WP.pos.z, WP.ry, WP.y === 0 && !WP.sit) && PS.soft) snowPuff(WP.pos.x, WP.pos.z, run ? 4 : 2);
+  updateSnowballs(Z, dt, t);
   // camera
   const tgt = new V3(WP.pos.x, WP.y + 1.65, WP.pos.z);
   const dir = new V3(Math.sin(WP.yaw) * Math.cos(WP.pitch), Math.sin(WP.pitch), Math.cos(WP.yaw) * Math.cos(WP.pitch));
@@ -295,6 +301,42 @@ function standUp() { const st = WP.sit; if (!st) return; WP.sit = null; st.who =
 /* ================= day, night and weather ================= */
 let wxKey = '', wxSnd = '';
 const WX_ICON = { day: '☀️', dawn: '🌅', dusk: '🌅', night: '🌙', rain: '🌧️', snow: '❄️' };
+/* ================= snow fun: puffs and snowballs ================= */
+function snowPuff(x, z, n = 2) { for (let i = 0; i < n; i++) { const a = Math.random() * PI * 2, v = .4 + Math.random() * .6; PS.soft.emit({ x: x + Math.cos(a) * .1, y: .06, z: z + Math.sin(a) * .1, vx: Math.cos(a) * v, vy: .8 + Math.random() * .7, vz: Math.sin(a) * v, color: [.95, .97, 1], life: .5 + Math.random() * .4, size: .1 + Math.random() * .08, tile: 0, g: -3, drag: 2.5 }); } }
+function snowSplat(x, y, z) { if (!PS.soft) return; for (let i = 0; i < 16; i++) { const a = Math.random() * PI * 2, u = Math.random(), v = 1.5 + Math.random() * 2.5; PS.soft.emit({ x, y, z, vx: Math.cos(a) * v * (1 - u * .5), vy: 1 + u * 3, vz: Math.sin(a) * v * (1 - u * .5), color: [.96, .98, 1], life: .5 + Math.random() * .5, size: .12 + Math.random() * .12, tile: 0, g: -9, drag: 1.5 }); } }
+const SB = { list: [], cool: 0, geo: null, mat: null, said: 0 };
+const SB_SAY = ['Oi! Got me!', 'Brrr, so cold lah!', 'Wah, you ah! Wait ah…', 'Hehe, snowball fight!', 'Nice shot leh!', 'Aiyo, my fur all wet now.'];
+function sbMesh() { if (!SB.geo) { SB.geo = new THREE.SphereGeometry(.13, 14, 10); SB.mat = new THREE.MeshStandardMaterial({ color: '#f8fbff', roughness: .8, emissive: '#c8d8ff', emissiveIntensity: .15 }); } const m = new THREE.Mesh(SB.geo, SB.mat); m.castShadow = true; scene.add(m); return m; }
+function canThrow() { return MODE === 'world' && playing && SNOWU.uSnow.value > .35; }
+function throwSnowball() {
+  if (!canThrow() || WP.sit || SB.cool > 0) return; SB.cool = .45;
+  const fx_ = -Math.sin(WP.yaw), fz = -Math.cos(WP.yaw); WP.ry = Math.atan2(fx_, fz);
+  const up = clamp(4.2 - WP.pitch * 3, 2.5, 8.5);  // look up to lob it further
+  SB.list.push({ m: sbMesh(), p: new V3(WP.pos.x + fx_ * .45, WP.y + 1.15, WP.pos.z + fz * .45), v: new V3(fx_ * 12.5, up, fz * 12.5), life: 3, mine: true });
+  sfx.whoosh();
+}
+function npcThrow(n) {
+  const p = n.av.g.position, dx = WP.pos.x - p.x, dz = WP.pos.z - p.z, d = Math.hypot(dx, dz); if (d > 30 || d < .8) return;
+  const sp = 9, T = d / sp, vy = (WP.y + .9 - 1.15 + 6 * T * T) / T;
+  n.ry = Math.atan2(dx, dz); SB.list.push({ m: sbMesh(), p: new V3(p.x + dx / d * .45, 1.15, p.z + dz / d * .45), v: new V3(dx / d * sp, vy, dz / d * sp), life: 3, mine: false, from: n });
+}
+function updateSnowballs(Z, dt, t) {
+  SB.cool = Math.max(0, SB.cool - dt);
+  const b = $('#sbB'), show = canThrow() && !overlayOpen(); if (b.hidden === show) { b.hidden = !show; if (show && !SB.said) { SB.said = 1; chatSys(TOUCH ? 'The snow is deep enough for snowballs! Tap the snowball button to throw one.' : 'The snow is deep enough for snowballs! Press Q to throw one (look up to throw further).'); } }
+  for (let i = SB.list.length - 1; i >= 0; i--) {
+    const s = SB.list[i]; s.v.y -= 12 * dt; s.p.addScaledVector(s.v, dt); s.life -= dt; s.m.position.copy(s.p);
+    let hit = s.life <= 0 || s.p.y <= .08 || (s.p.y < 2.5 && blockedW(s.p.x, s.p.z, .05));
+    if (!hit && s.mine) {
+      for (const n of Z.npcs) { const q = n.av.g.position; if (s.p.y < 1.9 && Math.hypot(q.x - s.p.x, q.z - s.p.z) < .55) { hit = true; n.bubble = SB_SAY[Math.floor(Math.random() * SB_SAY.length)]; n.bubbleT = t + 4; n.face = t + 2.5; n.wait = Math.max(n.wait, 3); if (Math.random() < .6) setTimeout(() => { if (MODE === 'world') npcThrow(n); }, 700 + Math.random() * 600); break; } }
+      for (const sp of Z.spots) if (!hit && sp.kind === 'cat' && s.p.y < .8 && Math.hypot(sp.x - s.p.x, sp.z - s.p.z) < .6) { hit = true; sp.cat.pet = 1.4; chatSys(`${sp.name} jumps up and shakes the snow off. Mrrow!`); }
+      const sm = Z.snowman; if (!hit && sm && sm.g.visible && s.p.y < 2.8 && Math.hypot(sm.x - s.p.x, sm.z - s.p.z) < .9) { hit = true; chatSys('The snowman laughs: “Ho ho, that tickles!”'); }
+      for (const o of PEERS.values()) if (!hit && o.av && o.av.g.visible && s.p.y < 1.9 && Math.hypot(o.av.g.position.x - s.p.x, o.av.g.position.z - s.p.z) < .55) hit = true;
+    } else if (!hit && !s.mine && s.p.y < 1.9 && Math.hypot(WP.pos.x - s.p.x, WP.pos.z - s.p.z) < .55) { hit = true; chatSys(`${s.from.name} got you back! Snowball fight!`); }
+    if (hit) { snowSplat(s.p.x, Math.max(.1, s.p.y), s.p.z); sfx.pomf(); scene.remove(s.m); SB.list.splice(i, 1); }
+  }
+}
+function clearSnowballs() { for (const s of SB.list) scene.remove(s.m); SB.list.length = 0; $('#sbB').hidden = true; }
+
 function wxTick(Z, dt) {
   const r = updateWeather(Z, dt, camera); if (!r) return; const c = r.c;
   renderer.toneMappingExposure = r.exp; scene.environmentIntensity = .1 + .3 * c.light;
@@ -793,7 +835,7 @@ function enterRoom(idx) {
   camera.near = .05; camera.far = 60; camera.fov = 70; camera.updateProjectionMatrix();
   PL.pos.set(R.spawn.x, 0, R.spawn.z); PL.yaw = R.spawn.yaw; PL.pitch = -.05; PL.goto = null; PL.phase = 0;
   if (MS.party && SOC.party) { const i = Math.max(0, SOC.members.findIndex(m => m.u === AUTH.user.id)), off = [0, .9, -.9, 1.8][i] || 0; PL.pos.x += Math.cos(PL.yaw) * off; PL.pos.z -= Math.sin(PL.yaw) * off; } // party members stand side by side
-  MODE = 'room'; showHud();
+  MODE = 'room'; clearSnowballs(); showHud();
   const mis = MISSIONS[MS.mid], d = DIFF[mis.diff];
   $('#rname').textContent = mis.name; $('#rroom').textContent = `${d.name} · Room ${idx + 1} of ${MS.n}`; updProg();
   $('#luck').hidden = !MS.coins; $('#luck').innerHTML = coinSvg() + ' ×' + MS.coins;
@@ -1212,6 +1254,7 @@ document.addEventListener('keydown', e => {
     if (e.code === 'Enter') { freeLock(); $('#chatIn').focus(); e.preventDefault(); return; }
     if (e.code === 'Space') { jump(); e.preventDefault(); return; }
     if (e.code === 'KeyE') { worldAct(); return; }
+    if (e.code === 'KeyQ') { throwSnowball(); return; }
   } else if (MODE === 'room') {
     if (e.code === 'KeyH') { hint(); return; }
     if (/^Digit[1-4]$/.test(e.code)) { const k = R && R.inv[+e.code.slice(5) - 1]; if (k) equip(k); return; }
@@ -1269,6 +1312,7 @@ function updatePeers(dt) {
     if (d > 25) g.position.copy(o.tgt); else g.position.lerp(o.tgt, Math.min(1, dt * 8));
     let dr = ((o.ry - g.rotation.y + PI * 3) % (PI * 2)) - PI; g.rotation.y += dr * Math.min(1, dt * 8);
     o.av.seated = !!o.si; o.av.anim(o.mv || d > .15 ? 4.5 : 0, dt);
+    if (WORLD.Z && trackFeet(WORLD.Z, o, g.position.x, g.position.z, g.rotation.y, !o.si && g.position.y < .05)) snowPuff(g.position.x, g.position.z, 2);
   }
 }
 function hidePeers() { for (const o of PEERS.values()) if (o.av) o.av.g.visible = false; }
