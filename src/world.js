@@ -2,6 +2,7 @@
 import { THREE, CTX, PI, V3, TX, M, mesh, box, cyl, sph, grp, plane, fx, glowSprite, mkRng, clamp, goldFish } from './core.js';
 import * as P from './tex.js';
 import { MISSIONS, DIFF } from './rooms.js';
+import { initWeather } from './weather.js';
 
 export const ZONES = {
   gardens: { name: 'Gardens by the Bay', sub: 'Marina South · starry evening', song: 'gardens', amb: 'night', map: [72, 64] },
@@ -115,11 +116,12 @@ function foam(x, z, w) {
 }
 function sky(stops, stars = false, sun = null, cloud = 14, cloudCol = '#ffffff') {
   const t = TX(P.skyGrad(stops)); if (cloud) clouds(cloud, cloudCol); const s = new THREE.Mesh(new THREE.SphereGeometry(480, 32, 16), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false, depthWrite: false })); s.renderOrder = -10; Z.group.add(s); Z.sky = s;
-  if (stars) { const st = new THREE.Mesh(new THREE.SphereGeometry(470, 32, 16, 0, PI * 2, 0, PI * .5), new THREE.MeshBasicMaterial({ map: TX(P.starfield(), 3, 1), side: THREE.BackSide, transparent: true, fog: false, depthWrite: false, blending: THREE.AdditiveBlending })); Z.group.add(st); }
-  if (sun) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: CTX.DOT, color: sun.col, fog: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); sp.scale.set(sun.size, sun.size, 1); sp.position.copy(new V3(...sun.dir).normalize().multiplyScalar(440)); Z.group.add(sp); }
+  // every zone gets stars: the day/night clock (weather.js) fades them in at night
+  { const st = new THREE.Mesh(new THREE.SphereGeometry(470, 32, 16, 0, PI * 2, 0, PI * .5), new THREE.MeshBasicMaterial({ map: TX(P.starfield(), 3, 1), side: THREE.BackSide, transparent: true, opacity: stars ? 1 : 0, fog: false, depthWrite: false, blending: THREE.AdditiveBlending })); st.renderOrder = -8; Z.group.add(st); Z.stars = st; }
+  if (sun) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: CTX.DOT, color: sun.col, fog: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); sp.scale.set(sun.size, sun.size, 1); sp.position.copy(new V3(...sun.dir).normalize().multiplyScalar(440)); sp.renderOrder = -7; Z.group.add(sp); Z.sunSpr = sp; }
 }
 function lights({ hemi, sun, amb = 0 }) {
-  Z.group.add(new THREE.HemisphereLight(hemi[0], hemi[1], hemi[2]));
+  Z.hemi = new THREE.HemisphereLight(hemi[0], hemi[1], hemi[2]); Z.group.add(Z.hemi);
   if (amb) Z.group.add(new THREE.AmbientLight('#ffffff', amb));
   const d = new THREE.DirectionalLight(sun.col, sun.int); Z.sunDir = new V3(...sun.dir).normalize();
   if (CTX.q === 'high') { d.castShadow = true; d.shadow.mapSize.set(2048, 2048); const c = d.shadow.camera; c.left = c.bottom = -45; c.right = c.top = 45; c.near = 1; c.far = 260; d.shadow.bias = -.0004; d.shadow.normalBias = .04; }
@@ -172,7 +174,9 @@ function lamp(x, z, col = '#ffe2a8', h = 4.2) { // candy-striped lamp with a kit
   const em = M('#ffffff', { roughness: .6 }); em.userData.keep = true; for (const s of [-1, 1]) { const e = mesh(new THREE.ConeGeometry(.12, .22, 4), em, x + s * .17, h + .55, z); e.rotation.z = -s * .4; e.castShadow = false; }
   if (Z.night) glowSprite(col, 2.4, x, h + .25, z); else b.material.emissiveIntensity = .5; addCirc(x, z, .15);
 }
-function bench(x, z, ry = 0) { const g = grp(x, 0, z, ry); const w = M(pick(CANDY), { roughness: .7 }); w.userData.keep = true; box(1.6, .06, .45, w, 0, .45, 0, g); box(1.6, .4, .05, w, 0, .55, -.2, g); for (const xx of [-.7, .7]) box(.06, .45, .45, M('#333'), xx, 0, 0, g); addBox(x, z, 1.6, .5, ry); }
+function bench(x, z, ry = 0) { const g = grp(x, 0, z, ry); const w = M(pick(CANDY), { roughness: .7 }); w.userData.keep = true; box(1.6, .06, .45, w, 0, .45, 0, g); box(1.6, .4, .05, w, 0, .55, -.2, g); for (const xx of [-.7, .7]) box(.06, .45, .45, M('#333'), xx, 0, 0, g); addBox(x, z, 1.6, .5, ry);
+  // two seats a kitty can sit on (facing away from the backrest, +z of the bench)
+  const c = Math.cos(ry), sn = Math.sin(ry); for (const sx of [-.4, .4]) Z.seats.push({ x: x + sx * c + .05 * sn, z: z - sx * sn + .05 * c, ry, fx: sn, fz: c, who: null }); }
 const FLW = {}; function flowers(x, z, r, n = 30) { // little daisies and tulips
   const cols = ['#ff8fb8', '#ffe066', '#ffffff', '#c7a6ff', '#ffb38a']; for (const c of cols) if (!FLW[c]) { FLW[c] = M(c, { roughness: .7 }); FLW[c].userData.keep = true; }
   const stem = M('#7cc95a'); stem.userData.keep = true; const mid = M('#ffc94a'); mid.userData.keep = true;
@@ -555,6 +559,38 @@ function fireworksLauncher(x, z) {
 }
 // the vault's showroom kitties: townsfolk-style looks dressed in Wonder Vault pieces, slowly turning
 const SHOWCASE = [{ pc: 4, pt: 10, pp: 9, pn: 3 }, { pc: 5, pe: 2, pb: 9, ps: 8 }, { pe: 3, pt: 8, pp: 8, pr: 4 }, { pc: 6, pm: 4, pt: 9, ps: 9 }, { pc: 2, pn: 2, pp: 10, pb: 6 }, { pe: 7, pt: 5, ps: 7, pr: 10 }];
+// the winter snowman: hidden until the weather turns to winter, then it pops up and hands out quests
+function snowman(x, z) {
+  const g = grp(x, 0, z, 0); const sx = x - Z.spawn[0], sz = z - Z.spawn[1]; g.rotation.y = Math.atan2(-sx, -sz); // faces the spawn point
+  const snow = M('#f8fbff', { roughness: .9, emissive: '#c8d8ff', emissiveIntensity: .12 }), coal = M('#2a2230', { roughness: .4 }), pink = M('#ff7aa8', { roughness: .7 }), hatM = M('#5a3a78', { roughness: .6 });
+  for (const m of [snow, coal, pink, hatM]) m.userData.keep = true;
+  const body = new THREE.Group(); g.add(body);
+  const b1 = sph(.78, snow, 0, .7, 0, body, 28, 20); b1.scale.y = .92; const b2 = sph(.56, snow, 0, 1.62, 0, body, 26, 18); const hd = sph(.44, snow, 0, 2.35, 0, body, 26, 18);
+  for (const [yy, zz] of [[1.78, .52], [1.55, .55], [.95, .74]]) sph(.06, coal, 0, yy, zz, body, 10, 8);
+  for (const s of [-1, 1]) {
+    sph(.075, coal, s * .15, 2.45, .38, body, 12, 10); sph(.025, M('#ffffff'), s * .15 + .02, 2.48, .45, body, 8, 6);
+    const bl = sph(.07, pink, s * .27, 2.3, .33, body, 10, 8); bl.scale.set(1, .55, .4); bl.material.userData.keep = true;
+    const arm = cyl(.025, .035, .9, M('#7a5232', { roughness: .9 }), 0, 0, 0, body, 6); arm.position.set(s * .85, 1.75, 0); arm.rotation.z = s * -1.05;
+    for (const t of [-1, 1]) { const f = cyl(.015, .02, .22, arm.material, 0, 0, 0, arm, 5); f.position.set(0, .38, 0); f.rotation.z = t * .6; }
+  }
+  for (const a of [-.5, -.25, 0, .25, .5]) sph(.025, coal, Math.sin(a) * .2, 2.22 - Math.cos(a * 2) * .04, .4, body, 8, 6);
+  const nose = mesh(new THREE.ConeGeometry(.07, .38, 14), M('#ff8a2a', { roughness: .6 }), 0, 2.36, .55, body); nose.rotation.x = PI / 2; nose.material.userData.keep = true;
+  const sc = mesh(new THREE.TorusGeometry(.42, .09, 12, 28), pink, 0, 2.0, 0, body); sc.rotation.x = PI / 2; sc.scale.set(1, 1, .9); box(.2, .55, .06, pink, .2, 1.45, .48, body).rotation.z = .15;
+  cyl(.5, .5, .05, hatM, 0, 2.7, 0, body, 28); cyl(.32, .34, .5, hatM, 0, 2.72, 0, body, 28); cyl(.345, .345, .1, pink, 0, 2.76, 0, body, 28);
+  // a golden fish floats above while the snowman has something for you
+  const mark = goldFish(.2, g); mark.g.position.set(0, 3.75, 0);
+  const circ = { x, z, r: .85 }, spot = { kind: 'snowman', x: x + Math.sin(g.rotation.y) * 1.1, z: z + Math.cos(g.rotation.y) * 1.1, cx: x, cz: z, r: 1.4, off: true };
+  Z.spots.push(spot);
+  let k = 0; g.visible = false; g.scale.setScalar(.001);
+  Z.snowman = { g, mark, spot, x, z, show(on, dt) {
+    const was = k > 0; k = clamp(k + (on ? dt : -dt) * 1.2, 0, 1);
+    const e = k < 1 ? 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2 : 1; // soft overshoot as it pops up
+    g.visible = k > 0; g.scale.setScalar(Math.max(.001, e)); spot.off = k < .9;
+    const i = Z.circs.indexOf(circ); if (k > .3 && i < 0) Z.circs.push(circ); else if (k <= .3 && i >= 0) Z.circs.splice(i, 1);
+    if (g.visible) { const t = performance.now() / 1000; mark.g.position.y = 3.75 + Math.sin(t * 2) * .12; mark.g.rotation.y = t * 1.5; mark.tail.rotation.y = Math.sin(t * 8) * .4; body.rotation.z = Math.sin(t * 1.3) * .02; }
+    return was !== k > 0;
+  } };
+}
 function dressShowroom() {
   const v = Z.spots.find(s => s.kind === 'vault'); Z.showroom = []; if (!v) return;
   const zi = Object.keys(ZONES).indexOf(Z.id);
@@ -568,14 +604,16 @@ function dressShowroom() {
 /* ================= build / dispose ================= */
 export function buildZone(id) {
   RND = mkRng(id.length * 9173 + id.charCodeAt(0) * 31);
-  Z = { id, group: new THREE.Group(), boxes: [], circs: [], upd: [], missions: [], npcs: [], spots: [], showroom: [], wet: [], camBlock: [], bounds: [-80, 80, -80, 80], spawn: [0, 0, 0] };
+  Z = { id, group: new THREE.Group(), boxes: [], circs: [], upd: [], missions: [], npcs: [], spots: [], seats: [], showroom: [], wet: [], camBlock: [], bounds: [-80, 80, -80, 80], spawn: [0, 0, 0] };
   CTX.g = Z.group;
   BUILD[id]();
   const vl = findLot(4.8, [[-10, 15], [-13, 10], [10, 15], [-15, 19], [13, 10], [0, 21], [-7, 24]]); if (vl) wonderVault(vl[0], vl[1]);
   const fl = findLot(3, [[10, 13], [13, 9], [-10, 13], [15, 17], [0, 17], [8, 21], [-13, 5], [16, 2], [4, 26]]); if (fl) fireworksLauncher(fl[0], fl[1]);
+  const sl = findLot(1.7, [[7, 9], [-7, 9], [5, 18], [-5, 18], [11, 6], [-11, 6], [0, 12], [9, 25], [-9, 25]]); if (sl) snowman(sl[0], sl[1]);
   cutify(Z.group);
   dressShowroom();
   makeNPCs(id, 11);
   makeBirds(Z, id, RND, freePoint);
+  initWeather(Z);
   return Z;
 }

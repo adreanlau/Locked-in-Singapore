@@ -281,6 +281,11 @@ export function makeAvatar(look = {}, opt = {}) {
       head.rotation.set(0, 0, Math.sin(t * 1.3 + av.phase) * .05); tail.rotation.set(0, Math.sin(t * 1.7) * .2, Math.sin(t * 3) * .25);
       body.scale.y = 1.02 + Math.sin(t * 2.2) * .012 * (1 - k); // breathing
       rig.rotation.set(0, 0, 0); rig.position.y = 0; tongue.visible = false; for (const e of eyes) e.scale.y = e.userData.sy;
+      // sitting on a bench: feet out in front, swinging, paws in the lap, looking around
+      if (av.seated) {
+        rig.position.y = -.1; rig.rotation.x = -.08; legL.rotation.x = -1.45 + Math.sin(t * 2.2) * .14; legR.rotation.x = -1.45 - Math.sin(t * 2.2) * .14;
+        armL.rotation.x = armR.rotation.x = -.55; head.rotation.y = Math.sin(t * .45) * .4; av.idle.still = 0; av.idle.act = null; return;
+      }
       // idle: stand still for a moment and the kitty starts doing cat things
       const I = av.idle;
       if (speed > .05 || busy) { I.still = 0; I.act = null; return; }

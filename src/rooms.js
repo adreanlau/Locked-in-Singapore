@@ -3,6 +3,7 @@
 import { THREE, CTX, api, PI, V3, TX, rep, M, BRASS, IRON, mesh, box, cyl, sph, grp, plane, fx, glowSprite, ease, mkRng, goldFish } from './core.js';
 import * as P from './tex.js';
 import { sfx } from './audio.js';
+import { QITEM, questModel } from './quest.js';
 
 /* ================= difficulty + missions ================= */
 export const DIFF = {
@@ -69,6 +70,18 @@ function dust(n, x0, x1, y0, y1, z0, z1, col = '#ffe9c4', size = .02) {
   pts.layers.set(1); R.group.add(pts);
   R.upd.push((dt, t) => { for (let i = 0; i < n; i++) { a[i * 3 + 1] += dt * .025 * (1 + Math.sin(i)); a[i * 3] += dt * .02 * Math.sin(t * .3 + i); if (a[i * 3 + 1] > y1) a[i * 3 + 1] = y0; } g.attributes.position.needsUpdate = true; });
 }
+// winter: snowflakes drift down inside the room
+function snowIn(n) {
+  const g = new THREE.BufferGeometry(), a = new Float32Array(n * 3), x0 = -W / 2 + .3, x1 = W / 2 - .3, z0 = -D / 2 + .3, z1 = D / 2 - .3;
+  for (let i = 0; i < n; i++) { a[i * 3] = x0 + Math.random() * (x1 - x0); a[i * 3 + 1] = Math.random() * H; a[i * 3 + 2] = z0 + Math.random() * (z1 - z0); }
+  g.setAttribute('position', new THREE.BufferAttribute(a, 3));
+  const pts = new THREE.Points(g, new THREE.PointsMaterial({ size: .035, map: CTX.DOT, color: '#ffffff', transparent: true, opacity: .85, depthWrite: false }));
+  pts.layers.set(1); R.group.add(pts);
+  R.upd.push((dt, t) => { for (let i = 0; i < n; i++) { a[i * 3 + 1] -= dt * (.18 + .1 * Math.sin(i)); a[i * 3] += dt * .08 * Math.sin(t * .7 + i); if (a[i * 3 + 1] < 0) a[i * 3 + 1] = H; } g.attributes.position.needsUpdate = true; });
+}
+// the weather outside changes which puzzles a mission starts with
+const FAV = { night: ['uv', 'morse', 'clock', 'binary', 'symbols'], rain: ['books', 'scraps', 'caesar', 'anagram', 'sequence', 'count'], snow: ['calendar', 'shapemath', 'grid', 'colors', 'roman', 'count'], day: ['colors', 'phone', 'formula', 'key', 'roman', 'symbols'] };
+export const COND_INTRO = { night: "It's night outside, so it's dark in here. Good thing I brought my lantern.", rain: 'Rain is drumming on the roof.', snow: "Brrr, it's winter. Snowflakes are drifting in through the cracks.", day: '' };
 const MORSE_U = .34;
 export function morseTimeline(word) {
   const seg = []; let t = 0;
@@ -552,7 +565,7 @@ const POOL = {
 };
 
 /* ================= the generator ================= */
-export function buildMissionRoom(mid, idx, seed) {
+export function buildMissionRoom(mid, idx, seed, opt = {}) {
   const mis = MISSIONS[mid], diff = mis.diff;
   RND = mkRng((seed * 131 + idx * 7919 + 17) >>> 0);
   R = { group: new THREE.Group(), inter: [], cols: [], f: {}, o: {}, upd: [], anims: [], inv: [], eq: null, held: null, hover: null, steps: [], tops: [], spots: [], conts: [], remote: {}, coins: 0, morse: null, done: false };
@@ -569,6 +582,8 @@ export function buildMissionRoom(mid, idx, seed) {
   // so a mission works through different puzzles before any type comes back
   const mr = mkRng((seed * 97 + 11) >>> 0), order = [...POOL[Math.min(3, diff)]];
   for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(mr() * (i + 1));[order[i], order[j]] = [order[j], order[i]]; }
+  const fav = FAV[opt.cond] || []; order.sort((a, b) => fav.includes(b) - fav.includes(a)); // weather favourites first, shuffled order kept inside each group
+  if (opt.cond === 'night' && !order.includes('uv')) order.unshift('uv'); // even easy rooms get the UV torch at night
   const per = diff === 1 ? 2 : diff >= 4 ? 4 : 3, off = (idx * per) % order.length, pool = [...order.slice(off), ...order.slice(0, off)];
   const contTypes = shuffle(['safe', 'chest', 'cabinet', 'locker', 'desk']);
   const conts = []; for (let i = 0; i < nSteps - 1; i++) { const c2 = makeContainer(contTypes[i % contTypes.length]) || makeContainer('safe') || makeContainer('chest'); conts.push(c2); }
@@ -601,8 +616,24 @@ export function buildMissionRoom(mid, idx, seed) {
   if (RND() < .6) { const hd = hider(pick(['crate', 'boxes', 'barrel'])); hd && hd.build(); }
   // chairs at the table
   dust(110, -W / 2 + .5, W / 2 - .5, .2, H - .2, -D / 2 + .5, D / 2 - .5, th.lamp, .018);
+  // weather mood: night dims the lamps (the player carries a lantern), winter cools the light and lets snow in
+  R.cond = opt.cond || 'day';
+  if (R.cond === 'night') R.group.traverse(o => { if (o.isLight) o.intensity *= o.isHemisphereLight ? .45 : .3; });
+  if (R.cond === 'snow') { R.group.traverse(o => { if (o.isLight && o.color) o.color.lerp(new THREE.Color('#dce8ff'), .45); }); snowIn(CTX.q === 'high' ? 260 : 140); }
+  if (R.cond === 'rain') R.group.traverse(o => { if (o.isLight && o.color) o.color.lerp(new THREE.Color('#c8d4ec'), .25); });
+  // the snowman's quest item, in the first room. It has its own random numbers, so it never changes the rest
+  // of the room (party members without the quest still get exactly the same room)
+  if (opt.quest && QITEM[opt.quest] && idx === 0) {
+    const keep = RND; RND = mkRng((seed * 53 + 977) >>> 0);
+    const t = RND() < .6 ? topSpot(.15) : null, f = t ? null : spotOr(.3);
+    const q = QITEM[opt.quest], g = questModel(opt.quest); g.position.set(t ? t.x : f.x, t ? t.y : 0, t ? t.z : f.z); g.rotation.y = RND() * 6; R.group.add(g);
+    const sp = glowSprite('#bfe4ff', .5, 0, .12, 0, g); sp.material.opacity = .7;
+    R.upd.push((dt, tt) => { sp.material.opacity = .45 + Math.sin(tt * 3) * .25; });
+    inter(g, 'quest_' + opt.quest, q.n + ' (for the snowman)', { on: it => { removeIt(it); sfx.coin(); api.questFound(opt.quest); api.sync('qitem', { id: it.id }); } });
+    RND = keep;
+  }
   R.spawn = { x: 0, z: D / 2 - 1.0, yaw: 0 };
-  R.intro = THEME_INTRO[themeId];
+  R.intro = THEME_INTRO[themeId] + (COND_INTRO[R.cond] ? ' ' + COND_INTRO[R.cond] : '');
   return R;
 }
 function placeNoteFor(where, p, i) {

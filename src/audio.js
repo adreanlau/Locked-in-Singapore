@@ -273,3 +273,13 @@ const S0 = {
 };
 export const sfx = {};
 for (const k in S0) sfx[k] = (...a) => { if (A.ctx && A.ctx.state === 'running') try { S0[k](A.ctx.currentTime + .005, ...a); } catch (e) { } };
+
+// weather on top of any ambience: a soft rain hiss and a winter wind, faded by setWeather(rain 0..1, wind 0..1)
+const WS = { rain: null, wind: null };
+export function setWeather(rain, wind) {
+  if (!A.ctx) return; const t = A.ctx.currentTime;
+  if (!WS.rain && rain > 0) { const r = loopNoise('highpass', 1800, .4, 0), r2 = loopNoise('lowpass', 900, .5, 0); WS.rain = [r, r2]; }
+  if (!WS.wind && wind > 0) { const w = loopNoise('bandpass', 500, 2.5, 0); lfo(w.fl.frequency, .07, 220); WS.wind = [w]; }
+  if (WS.rain) { WS.rain[0].v.gain.setTargetAtTime(rain * .05, t, .8); WS.rain[1].v.gain.setTargetAtTime(rain * .045, t, .8); }
+  if (WS.wind) WS.wind[0].v.gain.setTargetAtTime(wind * .03, t, 1.2);
+}
