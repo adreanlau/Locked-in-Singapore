@@ -121,7 +121,7 @@ export function updateWeather(Z, dt, cam) {
   }
   SNOWU.uSnow.value += (c.ground - SNOWU.uSnow.value) * Math.min(1, dt * 2); SNOWU.uSnowL.value = .35 + .65 * L;
   for (const w of Z.winter || []) w(SNOWU.uSnow.value, dt);
-  updatePrints(Z, dt, L);
+  updatePrints(Z, dt, L, c.snow);
   if (Z.snowman) Z.snowman.show(c.winter && c.ground > .2, dt);
   return { c, exp: K.exp };
 }

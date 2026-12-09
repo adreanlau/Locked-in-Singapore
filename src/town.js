@@ -5,7 +5,7 @@
 import { THREE, CTX, PI, M, mesh, box, cyl, sph, grp, plane, clamp } from './core.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as P from './tex.js';
-import { marketStall, picnicMat, setUpd } from './props.js';
+import { marketStall, picnicMat, setUpd, rbox } from './props.js';
 
 /* ---------- merge static meshes by material ---------- */
 export function batchStatic(root) {
@@ -94,6 +94,7 @@ export function dressTown(H) {
     const p = lot(5.2, [16, 34]) || lot(5.2, [30, 60]);
     if (p) {
       const [x, z] = p, ry = face(x, z), g = grp(x, 0, z, ry);
+      Z.playground = { x, z, ry };
       const mm = K(new THREE.MeshStandardMaterial({ color: '#ffc6dc', roughness: .95, polygonOffset: true, polygonOffsetFactor: -30, polygonOffsetUnits: -60 }));
       (Z.discs = Z.discs || []).push({ x, z, r: 6.2, y: .07 });
       const mat0 = mesh(new THREE.CircleGeometry(6.2, 40), mm, 0, .045, 0, g); mat0.rotation.x = -PI / 2; mat0.castShadow = false; mat0.renderOrder = 40;
@@ -104,25 +105,44 @@ export function dressTown(H) {
       for (let i = 0; i < 5; i++) box(1.0, .06, .06, post, 0, .3 + i * .28, -.66, sl);
       const ch = box(.8, .06, 2.8, yel, 0, 0, 0, sl); ch.position.set(0, .85, 1.85); ch.rotation.x = .55; for (const s of [-1, 1]) { const rl = box(.06, .22, 2.8, yel, 0, 0, 0, sl); rl.position.set(s * .43, .95, 1.85); rl.rotation.x = .55; }
       const [ax, az] = rot(x, z, ry, -3, -1.2); addBox(ax, az, 1.6, 1.6, ry); const [bx, bz] = rot(x, z, ry, -3, .75); addBox(bx, bz, 1, 2.7, ry);
-      // swing set on the right
-      const sw = grp(2.4, 0, -1, 0, g), fr = mat('#c7a6ff');
-      for (const sx2 of [-1.9, 1.9]) for (const s of [-1, 1]) { const l = cyl(.07, .07, 2.9, fr, 0, 0, 0, sw, 8); l.position.set(sx2, 1.38, s * .55); l.rotation.x = s * .38; }
-      const bar = cyl(.08, .08, 4.0, fr, 0, 0, 0, sw, 10); bar.rotation.z = PI / 2; bar.position.set(0, 2.72, 0);
-      for (const sx2 of [-1.9, 1.9]) { const [cx, cz] = rot(x, z, ry, 2.4 + sx2, -1); addCirc(cx, cz, .35); }
+      // swing set on the right: a proper A-frame, chains of little links and curved rubber seats
+      const sw = grp(2.4, 0, -1, 0, g), fr = mat('#b99af0', { roughness: .35, metalness: .25 }), cap = mat('#ffffff', { roughness: .3 });
+      for (const sx2 of [-1.9, 1.9]) {
+        for (const s of [-1, 1]) { const l = mesh(new THREE.CylinderGeometry(.065, .075, 2.95, 12), fr, sx2, 1.375, s * .5, sw); l.rotation.x = -s * .349; sph(.11, cap, sx2, .02, s * 1.0, sw, 10, 6).scale.y = .4; }
+        const br = mesh(new THREE.CylinderGeometry(.04, .04, 1.36, 8), fr, sx2, .9, 0, sw); br.rotation.x = PI / 2;          // brace
+        sph(.1, cap, sx2, 2.76, 0, sw, 12, 8);
+        const [c1x, c1z] = rot(x, z, ry, 2.4 + sx2, -2), [c2x, c2z] = rot(x, z, ry, 2.4 + sx2, 0); addCirc(c1x, c1z, .22); addCirc(c2x, c2z, .22);
+      }
+      const bar = mesh(new THREE.CylinderGeometry(.08, .08, 3.9, 14), fr, 0, 2.75, 0, sw); bar.rotation.z = PI / 2;
+      // one chain geometry (links alternate 90°) shared by all four chains
+      const CH = (() => { const parts = []; for (let k = 0; k < 40; k++) { const t = new THREE.TorusGeometry(.022, .006, 4, 8); t.scale(1, 1.6, 1); if (k % 2) t.rotateY(PI / 2); t.translate(0, -k * .054, 0); parts.push(t.toNonIndexed()); } return mergeGeometries(parts); })();
+      const chainM = mat('#c8ccd6', { metalness: .85, roughness: .3 });
+      const seatG = (() => { const gg = new THREE.BoxGeometry(.6, .045, .26, 12, 1, 2), pp = gg.attributes.position; for (let k = 0; k < pp.count; k++) { const u = pp.getX(k) / .3; pp.setY(k, pp.getY(k) + u * u * .07); } gg.computeVertexNormals(); return gg; })();
       for (const off of [-.85, .85]) {
         const pv = new THREE.Group(); pv.position.set(off, 2.7, 0); pv.userData.live = true; sw.add(pv);
-        for (const s of [-1, 1]) cyl(.015, .015, 2.15, mat('#888fa0'), s * .26, -2.15, 0, pv, 5);
-        box(.62, .06, .34, mat(pick(['#ff8fb8', '#8fd0ff', '#9be3a8'])), 0, -2.2, 0, pv);
+        for (const s of [-1, 1]) { mesh(CH, chainM, s * .26, -.03, 0, pv).castShadow = false; const hk = mesh(new THREE.TorusGeometry(.04, .012, 6, 12), chainM, s * .26, .03, 0, pv); hk.rotation.y = PI / 2; }
+        mesh(seatG, mat(pick(['#ff8fb8', '#7fc4f2', '#7ed39a']), { roughness: .55 }), 0, -2.18, 0, pv);
         const seatObj = new THREE.Object3D(); seatObj.position.set(0, -2.14, .02); pv.add(seatObj);
         const [wx, wz] = rot(x, z, ry, 2.4 + off, -1);
         const seat = { x: wx, z: wz, ry, fx: Math.sin(ry), fz: Math.cos(ry), who: null, obj: seatObj, swing: pv, amp: .04, ph: RND() * 6 };
         seat.tilt = () => pv.rotation.x; Z.seats.push(seat);
         Z.upd.push((dt, t) => { const want = seat.who ? .55 : .05; seat.amp += (want - seat.amp) * Math.min(1, dt * .8); pv.rotation.x = Math.sin(t * 2.3 + seat.ph) * seat.amp; });
       }
-      // see-saw in front, rocking by itself
-      const ss = grp(0, 0, 2.6, PI / 2, g); const pivot = mesh(new THREE.CylinderGeometry(.22, .3, .5, 3), mat('#ffd84a'), 0, .25, 0, ss); pivot.rotation.z = PI / 2;
-      const pl = new THREE.Group(); pl.position.y = .5; pl.userData.live = true; ss.add(pl); box(3.4, .08, .32, mat('#ff8fb8'), 0, 0, 0, pl); for (const s of [-1, 1]) { const h = cyl(.03, .03, .3, mat('#8fd0ff'), s * 1.45, .05, 0, pl, 6); }
-      Z.upd.push((dt, t) => { pl.rotation.z = Math.sin(t * 1.3) * .22; });
+      // see-saw in front: a sturdy stand with an axle, a plank with padded seats and T-handles, rocking gently
+      const ss = grp(0, 0, 2.6, PI / 2, g), stand = mat('#ffc94a', { roughness: .4, metalness: .15 });
+      rbox(.7, .08, .5, .03, stand, 0, 0, 0, ss);
+      for (const s of [-1, 1]) { const pl2 = mesh(new THREE.CylinderGeometry(.3, .3, .06, 3), stand, 0, .27, s * .13, ss); pl2.rotation.x = -PI / 2; }   // triangle side plates
+      const axle = mesh(new THREE.CylinderGeometry(.045, .045, .36, 12), mat('#c8ccd6', { metalness: .8, roughness: .3 }), 0, .55, 0, ss); axle.rotation.x = PI / 2;
+      const pl = new THREE.Group(); pl.position.y = .6; pl.userData.live = true; ss.add(pl);
+      rbox(3.4, .07, .3, .03, mat('#ff8fb8', { roughness: .5 }), 0, 0, 0, pl);
+      for (const s of [-1, 1]) {
+        rbox(.42, .06, .32, .03, mat('#ffffff', { roughness: .8 }), s * 1.35, .07, 0, pl);                                  // padded seat
+        const post = mesh(new THREE.CylinderGeometry(.025, .025, .34, 8), mat('#7fc4f2', { metalness: .3, roughness: .35 }), s * 1.05, .24, 0, pl);
+        const hb = mesh(new THREE.CylinderGeometry(.022, .022, .3, 8), mat('#7fc4f2', { metalness: .3, roughness: .35 }), s * 1.05, .41, 0, pl); hb.rotation.x = PI / 2;
+        for (const e of [-1, 1]) sph(.03, mat('#ffffff'), s * 1.05, .41, e * .15, pl, 8, 6);
+        const bump = sph(.09, mat('#555060', { roughness: .9 }), s * 1.6, -.05, 0, pl, 10, 6); bump.scale.y = .5;            // rubber stopper
+      }
+      Z.upd.push((dt, t) => { pl.rotation.z = Math.sin(t * 1.3) * .2; });
       const [qx, qz] = rot(x, z, ry, 0, 2.6); addBox(qx, qz, .6, 3.6, ry);
       // spring duck
       const dk = new THREE.Group(); dk.userData.live = true; const dp = rot(x, z, ry, 2.0, 2.6); dk.position.set(2.0, 0, 2.6); g.add(dk);

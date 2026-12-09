@@ -85,30 +85,35 @@ export function snowify(root) {
 
 /* ---------------- paw prints ---------------- */
 function pawTex() {
+  // a real cat print pressed into snow: soft grey-blue dips with uneven edges, a little lighter on the
+  // floor of each dip, a shadow on the far wall and a faint bright lip where snow got pushed up
   const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
-  // toes at the bottom of the canvas = the walking direction once laid flat
-  const pads = [[64, 46, 26, 22], [30, 82, 11, 14], [50, 96, 11, 14], [78, 96, 11, 14], [98, 82, 11, 14]];
-  for (const [x, y, rx, ry] of pads) {     // bright rim where the snow got pushed up
-    g.save(); g.translate(x, y - 3); g.scale(1, ry / rx); const gr = g.createRadialGradient(0, 0, rx * .7, 0, 0, rx * 1.45);
-    gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(.5, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, rx * 1.45, 0, 7); g.fill(); g.restore();
-  }
-  for (const [x, y, rx, ry] of pads) {     // the pressed-in dip: blue shade, darkest on the far wall
-    g.save(); g.translate(x, y); g.scale(1, ry / rx); const gr = g.createRadialGradient(0, rx * .25, 0, 0, 0, rx);
-    gr.addColorStop(0, 'rgba(140,160,212,.9)'); gr.addColorStop(.6, 'rgba(104,126,188,.95)'); gr.addColorStop(1, 'rgba(130,150,206,0)'); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, rx, 0, 7); g.fill(); g.restore();
-  }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  const pads = [[64, 44, 24, 20], [33, 84, 10, 12.5], [52, 97, 10, 12.5], [76, 97, 10, 12.5], [95, 84, 10, 12.5]];
+  const blob = (x, y, rx, ry, rough) => { g.beginPath(); for (let k = 0; k <= 28; k++) { const a = k / 28 * PI2, w = 1 + (Math.sin(a * 3 + x) * .5 + Math.sin(a * 5 + y) * .5) * rough; g.lineTo(x + Math.cos(a) * rx * w, y + Math.sin(a) * ry * w); } g.closePath(); };
+  for (const [x, y, rx, ry] of pads) { blob(x, y - 3, rx * 1.35, ry * 1.35, .06); g.fillStyle = 'rgba(255,255,255,.45)'; g.fill(); }        // pushed-up lip
+  for (const [x, y, rx, ry] of pads) { blob(x, y, rx, ry, .08); g.fillStyle = 'rgba(132,146,178,.7)'; g.fill(); }                          // the dip
+  for (const [x, y, rx, ry] of pads) { blob(x, y + ry * .2, rx * .62, ry * .55, .05); g.fillStyle = 'rgba(196,206,228,.55)'; g.fill(); }    // packed floor, catching light
+  for (const [x, y, rx, ry] of pads) { g.save(); blob(x, y, rx, ry, .08); g.clip(); g.fillStyle = 'rgba(92,104,140,.45)'; g.fillRect(x - rx * 1.5, y - ry * 1.6, rx * 3, ry * .8); g.restore(); } // shadowed far wall
+  // soften every edge (scale down and back up: works on every browser, unlike canvas filters)
+  const s2 = document.createElement('canvas'); s2.width = s2.height = 52; const g2 = s2.getContext('2d'); g2.imageSmoothingQuality = 'high'; g2.drawImage(c, 0, 0, 52, 52);
+  g.clearRect(0, 0, 128, 128); g.imageSmoothingQuality = 'high'; g.drawImage(s2, 0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; return t;
 }
-const PV = `attribute float aT; uniform float uT, uSnow; varying vec2 vUv; varying float vA;
-void main(){ vUv = uv; float age = uT - aT; vA = clamp(1. - age / 50., 0., 1.) * smoothstep(-.01, .12, age) * smoothstep(.25, .6, uSnow);
+const PI2 = Math.PI * 2;
+// prints stay crisp for a few seconds, then blur, shrink and fade as snow fills them in (faster while it snows hard)
+const PV = `attribute float aT; uniform float uT, uSnow, uLife; varying vec2 vUv; varying float vA, vB;
+void main(){ float age = max(0., uT - aT), k = clamp(age / uLife, 0., 1.);
+  vA = (1. - smoothstep(.2, 1., k)) * smoothstep(0., .1, uT - aT) * smoothstep(.25, .6, uSnow); vB = k * 2.;
+  vUv = (uv - .5) * (1. + k * .25) + .5;
   gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }`;
-const PF = `uniform sampler2D uMap; uniform float uL; varying vec2 vUv; varying float vA;
-void main(){ vec4 t = texture2D(uMap, vUv); float a = t.a * vA; if (a < .01) discard; gl_FragColor = vec4(t.rgb * uL, a); }`;
+const PF = `uniform sampler2D uMap; uniform float uL; varying vec2 vUv; varying float vA, vB;
+void main(){ vec4 t = texture2D(uMap, vUv, vB); float a = t.a * vA * smoothstep(.5, .36, length(vUv - .5)); if (a < .01) discard; gl_FragColor = vec4(t.rgb * uL, a); }`;
 
 export function makePrints(Z, n = 420) {
   const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
   const aT = new THREE.InstancedBufferAttribute(new Float32Array(n).fill(-999), 1); aT.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('aT', aT);
   const mat = new THREE.ShaderMaterial({ vertexShader: PV, fragmentShader: PF, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
-    uniforms: { uMap: { value: pawTex() }, uT: { value: 0 }, uSnow: SNOWU.uSnow, uL: { value: 1 } } });
+    uniforms: { uMap: { value: pawTex() }, uT: { value: 0 }, uSnow: SNOWU.uSnow, uL: { value: 1 }, uLife: { value: 25 } } });
   const im = new THREE.InstancedMesh(geo, mat, n); im.frustumCulled = false; im.renderOrder = 2; im.userData.noSnow = true;
   const zero = new THREE.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < n; i++) im.setMatrixAt(i, zero);
   Z.group.add(im);
@@ -139,7 +144,7 @@ export function trackFeet(Z, key, x, z, ry, grounded, size = .24) {
   P.i = (P.i + 1) % P.n;
   return true;
 }
-export function updatePrints(Z, dt, light) {
-  const P = Z.prints; if (!P) return; P.t += dt; P.mat.uniforms.uT.value = P.t; P.mat.uniforms.uL.value = .22 + .78 * light;
+export function updatePrints(Z, dt, light, snowing = 0) {
+  const P = Z.prints; if (!P) return; P.t += dt; P.mat.uniforms.uT.value = P.t; P.mat.uniforms.uLife.value = 28 - snowing * 12; P.mat.uniforms.uL.value = .22 + .78 * light;
   P.im.visible = SNOWU.uSnow.value > .25;
 }
