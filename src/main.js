@@ -92,7 +92,7 @@ function initGL() {
 function applyQuality() {
   if (!renderer) return; CTX.q = S.q;
   const hi = S.q === 'high';
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, hi ? 1.75 : 1));
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, hi ? 2 : 1.5)); // sharper on phones: 1 looked pixelated
   if (renderer.shadowMap.enabled !== hi) { renderer.shadowMap.enabled = hi; scene && scene.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.needsUpdate = true); }); }
   if (WORLD.Z && WORLD.Z.sun) WORLD.Z.sun.castShadow = hi;
   resize();

@@ -18,7 +18,7 @@ function addFur({ mesh, len, face = false, cov = [] }, n) {
   const root = base.clone(); root.customProgramCacheKey = () => 'furroot';
   root.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\n reflectedLight.indirectDiffuse *= .74; reflectedLight.directDiffuse *= .8;'); };
   mesh.material = root;
-  const m = base.clone(); m.customProgramCacheKey = () => 'fur';
+  const m = base.clone(); m.customProgramCacheKey = () => 'fur'; m.transparent = true; m.depthWrite = false;
   m.onBeforeCompile = sh => {
     sh.uniforms.uLen = { value: len }; sh.uniforms.uN = { value: n }; sh.uniforms.uCov = { value: u }; sh.uniforms.uFace = { value: face ? 1 : 0 };
     sh.vertexShader = 'uniform float uLen; uniform float uN; uniform vec4 uCov; uniform float uFace; varying vec3 vFp; varying float vK;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -36,15 +36,16 @@ function addFur({ mesh, len, face = false, cov = [] }, n) {
       transformed.y -= uLen * k * k * .45 * msk;`);
     sh.fragmentShader = 'varying vec3 vFp; varying float vK;\nfloat fh3(vec3 p){ p = fract(p * .1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }\n' + sh.fragmentShader
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-        vec3 fp = vFp * 66.; vec3 cl = floor(fp); float n = fh3(cl);
+        // soft wisps: each shell adds a little see-through fuzz, so edges blend instead of breaking into pixels
+        vec3 fp = vFp * 70.; vec3 cl = floor(fp); float n = fh3(cl);
         vec3 ctr = vec3(fh3(cl + 7.1), fh3(cl + 3.7), fh3(cl + 1.3)) * .4 + .3;
-        float clump = fh3(floor(vFp * 14.));
-        float sl = .45 + .3 * n + .25 * clump;
-        if (vK > sl) discard;
-        float t = vK / sl, dd = length(fract(fp) - ctr), rr = .74 * (1. - t * t) + .2, fw = min(.25, fwidth(dd) * 1.3);
-        float furA = (1. - smoothstep(rr - fw, rr + fw, dd)) * (1. - smoothstep(.8, 1., t) * .7);
-        if (furA < .5) discard;`)
-      .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= mix(.84, 1.08, vK);')
+        float clump = fh3(floor(vFp * 12.));
+        float sl = .5 + .25 * n + .25 * clump;
+        float t = vK / sl, dd = length(fract(fp) - ctr), rr = .8 * (1. - t * t) + .25, fw = clamp(fwidth(dd) * 1.5, .08, .45);
+        float furA = (1. - smoothstep(rr - fw, rr + fw, dd)) * (1. - smoothstep(.55, 1., t)) * (1. - smoothstep(.97, 1.03, vK / sl));
+        furA = mix(furA, .55 * (1. - smoothstep(.4, 1., vK)), .35) * .7;
+        if (furA < .01) discard;`)
+      .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= mix(.86, 1.08, vK); diffuseColor.a = furA;')
       // light catching the fuzzy tips at the edges, like a real plush toy
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * pow(1. - abs(dot(normal, normalize(vViewPosition))), 2.5) * .16 * vK;')
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n reflectedLight.indirectDiffuse *= mix(.78, 1., vK);');
