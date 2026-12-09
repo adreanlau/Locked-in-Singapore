@@ -688,13 +688,16 @@ ul.pocket{list-style:none;padding:0;margin:8px 0}ul.pocket li{display:flex;align
 <script>
 {
 const bar=document.getElementById('loadBar'),sub=document.getElementById('loadSub');
+let SRC='game.js?v='+Date.now();
 (async()=>{
   try{
-    const r=await fetch('game.js');const total=+r.headers.get('content-length')||0;
+    // always ask for the newest version stamp, then load that exact game file (an update never hides behind an old cached copy)
+    try{const vr=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(vr.ok){const j=await vr.json();if(j&&/^[0-9a-f]{6,40}$/.test(j.v))SRC='game.js?v='+j.v}}catch(e){}
+    const r=await fetch(SRC);const total=+r.headers.get('content-length')||0;
     if(r.body&&r.body.getReader){const rd=r.body.getReader();let got=0;for(;;){const {done,value}=await rd.read();if(done)break;got+=value.length;bar.style.width=(total?Math.min(90,4+got/total*86):Math.min(90,4+got/1e6*60))+'%';sub.textContent=(got/1048576).toFixed(1)+' MB'+(total?' of '+(total/1048576).toFixed(1)+' MB':'')+' loaded'}}
   }catch(e){}
   bar.style.width='92%';sub.textContent='Setting up the 3D engine…';
-  const s=document.createElement('script');s.type='module';s.src='game.js';
+  const s=document.createElement('script');s.type='module';s.src=SRC;
   s.onerror=()=>{document.getElementById('loadMsg').textContent='The game files could not load. Try reloading the page.'};
   document.body.appendChild(s);
 })();
