@@ -13,9 +13,9 @@ import * as P from './tex.js';
 import { DIFF, MISSIONS, ITEMS, itemModel, buildMissionRoom, hintFor, roomsFor, removeIt, refreshCol, light, anim, morseAt } from './rooms.js';
 import { connectSupabase, cleanWorld } from './net.js';
 import { cleanLook, packLook, OPTS, TOP_COLS } from './avatar.js';
-import { SLOTS, SLOT_KEYS, itemId, itemOf, RIDE_ID } from './wardrobe.js';
+import { SLOTS, SLOT_KEYS, itemId, itemOf, RIDE_IDS } from './wardrobe.js';
 import { Particles, trail, T as PT_ } from './sparkle.js';
-import { makeScooter, DECK } from './scooter.js';
+import { makeScooter, DECK, RIDE_FW, DESIGNS } from './scooter.js';
 import { openVault, closeVault, vaultOpen } from './shop.js';
 import { Show, COOLDOWN, holidayAt } from './fireworks.js';
 import { ICON } from './icons.js';
@@ -66,6 +66,9 @@ const cleanOwn = v => Array.isArray(v) ? [...new Set(v.filter(id => typeof id ==
 S.own = cleanOwn(S.own); S.earned = Math.max(S.earned | 0, S.tokens | 0);
 const lifetime = () => Math.max(S.earned | 0, S.tokens | 0);
 const owns = id => S.own.includes(id);
+const ownsRide = () => RIDE_IDS.some(owns);
+// which scooter you ride: the one you last picked, else the first one you own (0 = none)
+const rideN = () => { const id = owns(S.ride) ? S.ride : RIDE_IDS.find(owns); return id ? +id.slice(2) : 0; };
 // premium pieces only show if this player owns them
 const ownedOnly = l => { for (const k of SLOT_KEYS) if (l[k] && !owns(itemId(k, l[k]))) l[k] = 0; return l; };
 if (!S.lk) { S.lk = Object.assign({}, cleanLook({}), { tc: (S.look | 0) % 10 }); S.kitty = 1; } S.lk = cleanLook(S.lk);
@@ -221,7 +224,7 @@ function updateWorld(dt, t) {
   if (WP.sit && (f || s)) standUp(); // walking gets you up off the bench
   const run = keys.ShiftLeft || keys.ShiftRight || Math.hypot(JOY.x, JOY.y) > .95;
   // on the scooter you speed up and slow down smoothly instead of starting at full speed
-  const want = RIDE.on ? (f || s ? (run ? 17 : 12) * Math.min(1, Math.hypot(f, s)) : 0) : 0; RIDE.v += (want - RIDE.v) * Math.min(1, dt * (want > RIDE.v ? 1.8 : 3));
+  const want = RIDE.on ? (f || s ? (run ? 21 : 15) * Math.min(1, Math.hypot(f, s)) : 0) : 0; RIDE.v += (want - RIDE.v) * Math.min(1, dt * (want > RIDE.v ? 2.4 : 3));
   const sp = RIDE.on ? RIDE.v : run ? 8 : 4.6; const ry0 = WP.ry;
   const fw = new V3(-Math.sin(WP.yaw), 0, -Math.cos(WP.yaw)), rt = new V3(Math.cos(WP.yaw), 0, -Math.sin(WP.yaw));
   const mv = new V3().addScaledVector(fw, f).addScaledVector(rt, s);
@@ -367,20 +370,23 @@ function splatScreen() { const el = $('#splat'); el.classList.remove('on'); void
 /* ================= the e-scooter ================= */
 const RIDE = { on: false, sc: null, fwT: 1.5, lean: 0, said: 0, v: 0 };
 const NAV = { to: null, arrow: null, gate: null, armed: true };
-function setRide(on) {
-  if (on && !owns(RIDE_ID)) { toast(`The <b>Kitty E-Scooter</b> is in the Wonder Vault (2,000 golden fish).`); return; }
+function setRide(on, pick) {
+  if (on && !ownsRide()) { toast(`E-scooters are in the Wonder Vault, in the <b>Rides</b> tab (2,000 golden fish).`); return; }
+  if (pick && owns(pick)) { S.ride = pick; save(); }
+  const n = rideN(), swap = on && RIDE.on && RIDE.sc && RIDE.sc.design !== n;
+  if (swap) { scene.remove(RIDE.sc.g); RIDE.sc.dispose(); RIDE.sc = null; RIDE.on = false; }
   if (on === RIDE.on) return; if (on && WP.sit) standUp();
-  RIDE.on = on; RIDE.v = 0;
-  if (on) { if (!RIDE.sc) RIDE.sc = makeScooter(); scene.add(RIDE.sc.g); sfx.scootOn(); miniBurst(WP.pos.x, WP.y + 1.2, WP.pos.z, 46);
+  RIDE.on = on; if (!swap) RIDE.v = 0;
+  if (on) { if (RIDE.sc && RIDE.sc.design !== n) { RIDE.sc.dispose(); RIDE.sc = null; } if (!RIDE.sc) RIDE.sc = makeScooter(n); scene.add(RIDE.sc.g); sfx.scootOn(); miniBurst(WP.pos.x, WP.y + 1.2, WP.pos.z, 46, RIDE_FW(n));
     if (!RIDE.said) { RIDE.said = 1; chatSys(TOUCH ? 'Wheee! Ride to the glowing gates at the edge of the map to reach the next place, or open the big map to plan a route.' : 'Wheee! Hold Shift for a boost. Ride to the glowing gates at the edge of the map to reach the next place, or open the big map to plan a route.'); } }
   else { if (RIDE.sc) scene.remove(RIDE.sc.g); sfx.scootOff(); }
   rideBtn(); mpPush(true);
 }
-function rideBtn() { const b = $('#rideB'); const show = owns(RIDE_ID) && MODE === 'world' && playing && !overlayOpen(); if (b.hidden === show) b.hidden = !show; if (b.classList.contains('on') !== RIDE.on) { b.setAttribute('aria-pressed', RIDE.on); b.classList.toggle('on', RIDE.on); } }
+function rideBtn() { const b = $('#rideB'); const show = ownsRide() && MODE === 'world' && playing && !overlayOpen(); if (b.hidden === show) b.hidden = !show; if (b.classList.contains('on') !== RIDE.on) { b.setAttribute('aria-pressed', RIDE.on); b.classList.toggle('on', RIDE.on); } }
 $('#rideB').addEventListener('click', () => setRide(!RIDE.on));
 // a little firework: a ring of coloured sparks that bursts and falls
-function miniBurst(x, y, z, n = 28) {
-  if (!PS.add || RM) return; const cols = ['#ff5c96', '#ffd84a', '#5ce08a', '#5cc8ff', '#b07aff', '#ffffff'], base = Math.random() * 6;
+function miniBurst(x, y, z, n = 28, cols = RIDE_FW(1)) {
+  if (!PS.add || RM) return; const base = Math.random() * 6;
   for (let i = 0; i < n; i++) { const a = Math.random() * PI * 2, u = Math.random() * 2 - 1, r = Math.sqrt(1 - u * u), sp = 2.2 + Math.random() * 1.4; const c = new THREE.Color(cols[(i + (base | 0)) % cols.length]);
     PS.add.emit({ x, y, z, vx: Math.cos(a) * r * sp, vy: u * sp + 1, vz: Math.sin(a) * r * sp, g: 3, drag: 1.6, life: .9 + Math.random() * .5, size: .09 + Math.random() * .07, color: c, tile: i % 3 ? PT_.sparkle : PT_.star, spin: 3, flicker: .4 }); }
 }
@@ -393,13 +399,13 @@ function updateRide(dt, t, moved, turn) {
   if (moved > 2.5 && PS.add && !RM) { const n = Math.random() < dt * (8 + moved * 2) ? 2 : 0, bx = WP.pos.x - Math.sin(WP.ry) * .6, bz = WP.pos.z - Math.cos(WP.ry) * .6;
     for (let i = 0; i < n; i++) PS.add.emit({ x: bx + (Math.random() - .5) * .2, y: WP.y + .1, z: bz + (Math.random() - .5) * .2, vx: -Math.sin(WP.ry) * 1.5 + (Math.random() - .5) * 1.5, vy: .8 + Math.random() * 1.2, vz: -Math.cos(WP.ry) * 1.5 + (Math.random() - .5) * 1.5, g: 5, drag: .8, life: .45 + Math.random() * .3, size: .05 + Math.random() * .04, color: col.clone().offsetHSL(Math.random() * .2, 0, 0), tile: PT_.sparkle, spin: 4, flicker: .5 }); }
   RIDE.fwT -= dt * (moved > 6 ? 1 : moved > 1 ? .4 : .15);
-  if (RIDE.fwT <= 0) { RIDE.fwT = 2.2 + Math.random() * 1.6; miniBurst(WP.pos.x - Math.sin(WP.ry) * 1.2, WP.y + 2.4 + Math.random() * .8, WP.pos.z - Math.cos(WP.ry) * 1.2); sfx.miniPop(); }
+  if (RIDE.fwT <= 0) { RIDE.fwT = 2.2 + Math.random() * 1.6; miniBurst(WP.pos.x - Math.sin(WP.ry) * 1.2, WP.y + 2.4 + Math.random() * .8, WP.pos.z - Math.cos(WP.ry) * 1.2, 28, RIDE_FW(RIDE.sc.design)); sfx.miniPop(); }
 }
 // the next gate to drive to, if a route is set
 function navGate() { const Z = WORLD.Z; if (!NAV.to || !Z || !Z.gates) return null; const r = routeTo(S.zone, NAV.to); if (!r || r.length < 2) return null; return Z.gates.find(g => g.to === r[1]) || null; }
 function setNav(to) {
   NAV.to = to && to !== S.zone ? to : null; navHud();
-  if (NAV.to) { const r = routeTo(S.zone, NAV.to); chatSys(`Route to ${ZONES[NAV.to].name}: ${r.map(z => ZONES[z].name).join(' → ')}. Follow the arrow${owns(RIDE_ID) ? ' (the scooter is faster!)' : ''}.`); }
+  if (NAV.to) { const r = routeTo(S.zone, NAV.to); chatSys(`Route to ${ZONES[NAV.to].name}: ${r.map(z => ZONES[z].name).join(' → ')}. Follow the arrow${ownsRide() ? ' (the scooter is faster!)' : ''}.`); }
 }
 function navHud() { const el = $('#navChip'); const g = navGate(); el.hidden = !(NAV.to && g && MODE === 'world' && playing); if (el.hidden) return; const d = Math.round(Math.hypot(g.x - WP.pos.x, g.z - WP.pos.z)), r = routeTo(S.zone, NAV.to);
   const txt = `To <b>${esc(ZONES[NAV.to].name)}</b> · ${r.length > 2 ? `via ${esc(ZONES[r[1]].name)} · ` : ''}${d} m`; if (el.dataset.t !== txt) { el.dataset.t = txt; $('#navTxt').innerHTML = txt; } }
@@ -567,7 +573,7 @@ function openShop() {
     friends: () => SOC.friends.filter(f => f.status === 'accepted').map(f => ({ uid: f.uid, ign: f.ign, on: !!onlineOf(f.uid) })),
     findPlayer: async name => { const r = await findPlayer(name); return r.error ? { error: r.error } : r.data ? { uid: r.data.id, ign: r.data.ign } : { error: `No player called "${name}".` }; },
     sendGift, refreshFriends: () => refreshFriends(true),
-    wear: wearItem, ride: on => setRide(on), riding: () => RIDE.on,
+    wear: wearItem, ride: (on, id) => setRide(on, id), riding: () => RIDE.on && RIDE.sc ? 'rs' + RIDE.sc.design : '',
     onClose() { cvEl.focus({ preventScroll: true }); updLockMsg(); if (MODE === 'world' && playing) { playSong(S.muted ? null : ZONES[S.zone].song); startAmb(ZONES[S.zone].amb); } },
   });
   playSong(S.muted ? null : 'vault'); stopAmb(); updLockMsg();
@@ -1368,7 +1374,7 @@ function sendChat() {
 function mpPush(force) {
   if (!ROOM) return; const now = performance.now(); if (!force && now - lastPush < 120) return;
   const inRoom = MODE === 'room' && MS;
-  const st = { v: 4, u: AUTH.user ? AUTH.user.id : '', n: myName().slice(0, 16), L: packLook(myLook()), z: playing ? S.zone : '', m: inRoom ? MISSIONS[MS.mid].name : null, p: [Math.round(WP.pos.x * 10) / 10, Math.round(WP.pos.z * 10) / 10, Math.round(WP.ry * 100) / 100], mv: WP.speed > .3 ? 1 : 0, si: WP.sit ? (WP.sit.y != null ? 2 : 1) : 0, s: chatMine ? chatMine.text : null, st: chatMine ? chatMine.at : 0, fw: FW.mine && FW.mine.z === S.zone && Date.now() - FW.mine.at < 20000 ? [FW.mine.id, FW.mine.at] : 0, sb: SB.out.length && Date.now() - SB.out[SB.out.length - 1][7] < 2500 ? SB.out : 0, rd: RIDE.on && MODE === 'world' ? 1 : 0 };
+  const st = { v: 4, u: AUTH.user ? AUTH.user.id : '', n: myName().slice(0, 16), L: packLook(myLook()), z: playing ? S.zone : '', m: inRoom ? MISSIONS[MS.mid].name : null, p: [Math.round(WP.pos.x * 10) / 10, Math.round(WP.pos.z * 10) / 10, Math.round(WP.ry * 100) / 100], mv: WP.speed > .3 ? 1 : 0, si: WP.sit ? (WP.sit.y != null ? 2 : 1) : 0, s: chatMine ? chatMine.text : null, st: chatMine ? chatMine.at : 0, fw: FW.mine && FW.mine.z === S.zone && Date.now() - FW.mine.at < 20000 ? [FW.mine.id, FW.mine.at] : 0, sb: SB.out.length && Date.now() - SB.out[SB.out.length - 1][7] < 2500 ? SB.out : 0, rd: RIDE.on && MODE === 'world' && RIDE.sc ? RIDE.sc.design : 0 };
   const sig = JSON.stringify(st); if (sig === lastSig) return; lastSig = sig; lastPush = now;
   ROOM.presence(st).catch(() => { });
 }
@@ -1386,7 +1392,7 @@ function peersChanged(list) {
     if (!o) { o = { name, look, lk, av: null, tgt: new V3(), ry: 0, mv: 0, say: null, sayUntil: 0, st: 0, z: '', m: null, guest: !!p.guest }; PEERS.set(p.peer, o); }
     if (o.av && o.lk !== lk) { scene.remove(o.av.g); dispose(o.av.g); o.av = null; }
     o.name = name; o.look = look; o.lk = lk; o.u = safeStr(pr.u, 64); o.z = safeStr(pr.z, 12); o.m = pr.m ? safeStr(pr.m, 60) : null;
-    const pp = Array.isArray(pr.p) ? pr.p : [0, 0, 0]; o.tgt.set(fin(pp[0], -500, 500), 0, fin(pp[1], -500, 500)); o.ry = fin(pp[2], -100, 100); o.mv = pr.mv ? 1 : 0; o.si = pr.si === 2 ? 2 : pr.si ? 1 : 0; if (o.si) o.tgt.y = o.si === 2 ? .09 : SEAT_Y; o.rd = pr.rd === 1 && !o.si;
+    const pp = Array.isArray(pr.p) ? pr.p : [0, 0, 0]; o.tgt.set(fin(pp[0], -500, 500), 0, fin(pp[1], -500, 500)); o.ry = fin(pp[2], -100, 100); o.mv = pr.mv ? 1 : 0; o.si = pr.si === 2 ? 2 : pr.si ? 1 : 0; if (o.si) o.tgt.y = o.si === 2 ? .09 : SEAT_Y; o.rd = Number.isInteger(pr.rd) && pr.rd >= 1 && pr.rd <= DESIGNS.length && !o.si ? pr.rd : 0;
     if (Array.isArray(pr.fw) && o.z === S.zone && !o.m) { const id = safeStr(pr.fw[0], 24), at = fin(pr.fw[1], 0, 1e15); if (id && !FW.seen.has(id) && Math.abs(Date.now() - at) < 25000 && startShow(id, at)) { const hol = holidayAt(at); chatSys(`${o.name} launched ${hol ? hol.name + " " : ""}fireworks!`); } }
     if (Array.isArray(pr.sb) && o.z === S.zone && !o.m) for (const e of pr.sb.slice(0, 4)) remoteSnowball(o, e);
     const st = fin(pr.st, 0, 1e15); if (pr.s && st !== o.st) { o.st = st; o.say = safeStr(pr.s, 80); o.sayUntil = performance.now() / 1000 + 7; if (o.z === S.zone && o.say) chatLine(o.name, o.say); }
@@ -1405,8 +1411,8 @@ function updatePeers(dt) {
     let dr = ((o.ry - g.rotation.y + PI * 3) % (PI * 2)) - PI; g.rotation.y += dr * Math.min(1, dt * 8);
     o.av.seated = !!o.si; o.av.ground = o.si === 2;
     if (o.rd) { // riding: stand on their scooter, which lights up and sparks like mine
-      if (!o.sc) { o.sc = makeScooter(); scene.add(o.sc.g); } o.sc.g.visible = true; o.sc.g.position.copy(g.position); o.sc.g.rotation.y = g.rotation.y; g.position.y = DECK;
-      const spd = Math.hypot(g.position.x - o.tgt.x, g.position.z - o.tgt.z) * 8; o.av.anim(0, dt, true); o.av.armL.rotation.x = o.av.armR.rotation.x = -1.35; const c = o.sc.update(dt, performance.now() / 1000, Math.min(15, spd));
+      if (o.sc && o.sc.design !== o.rd) { scene.remove(o.sc.g); o.sc.dispose(); o.sc = null; } if (!o.sc) { o.sc = makeScooter(o.rd); scene.add(o.sc.g); } o.sc.g.visible = true; o.sc.g.position.copy(g.position); o.sc.g.rotation.y = g.rotation.y; g.position.y = DECK;
+      const spd = Math.hypot(g.position.x - o.tgt.x, g.position.z - o.tgt.z) * 8; o.av.anim(0, dt, true); o.av.armL.rotation.x = o.av.armR.rotation.x = -1.35; const c = o.sc.update(dt, performance.now() / 1000, Math.min(21, spd));
       if (spd > 2 && PS.add && !RM && Math.random() < dt * 10) PS.add.emit({ x: g.position.x - Math.sin(g.rotation.y) * .6, y: .12, z: g.position.z - Math.cos(g.rotation.y) * .6, vx: (Math.random() - .5) * 1.5, vy: 1 + Math.random(), vz: (Math.random() - .5) * 1.5, g: 5, drag: .8, life: .5, size: .06, color: c.clone(), tile: PT_.sparkle, spin: 4, flicker: .5 });
     } else { if (o.sc) o.sc.g.visible = false; o.av.anim(o.mv || d > .15 ? 4.5 : 0, dt); }
     if (WORLD.Z && trackFeet(WORLD.Z, o, g.position.x, g.position.z, g.rotation.y, !o.si && !o.rd && g.position.y < .05)) snowPuff(g.position.x, g.position.z, 2);
@@ -1695,7 +1701,7 @@ $('#bigmap').addEventListener('click', e => { if (e.target === $('#bigmap')) clo
 function mapTap(e) {
   const r = $('#bigCv').getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, h = BMV.hit.find(q => Math.hypot(q.x - x, q.y - y) < q.r);
   const pop = $('#mapPop'); if (!h) { pop.hidden = true; return; }
-  const id = h.id, here = id === S.zone, route = routeTo(S.zone, id), n = Object.values(MISSIONS).filter(m => m.zone === id).length, scoot = owns(RIDE_ID);
+  const id = h.id, here = id === S.zone, route = routeTo(S.zone, id), n = Object.values(MISSIONS).filter(m => m.zone === id).length, scoot = ownsRide();
   pop.innerHTML = `<h4>${esc(ZONES[id].name)}</h4><p>${here ? 'You are here.' : `${route.length - 1} road${route.length > 2 ? 's' : ''} away${route.length > 2 ? ` (via ${route.slice(1, -1).map(z => esc(ZONES[z].name)).join(', ')})` : ''} · ${n} mission${n > 1 ? 's' : ''}`}</p>${here ? '' : `<div class="acts"><button class="pri sm" id="mpDrive">${scoot ? 'Drive there' : 'Walk there'}</button><button class="ghost sm" id="mpGo">Travel now</button></div>`}`;
   pop.hidden = false; const cr = $('#bigmap .mapcard').getBoundingClientRect(); pop.style.left = clamp(e.clientX - cr.left - 100, 8, cr.width - 230) + 'px'; pop.style.top = clamp(e.clientY - cr.top + 14, 50, cr.height - 140) + 'px';
   const d = $('#mpDrive'); if (d) d.onclick = () => { setNav(id); if (scoot && !RIDE.on) setRide(true); closeMap(); };

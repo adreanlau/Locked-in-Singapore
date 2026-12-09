@@ -5,7 +5,7 @@ import { ICON } from './icons.js';
 import { makeAvatar, cleanLook } from './avatar.js';
 import { SLOTS, SLOT_KEYS, ITEMS, FX_NAMES, PRICE, itemId, itemOf } from './wardrobe.js';
 import { Particles, trail, T } from './sparkle.js';
-import { makeScooter, SCOOTER_SVG, DECK } from './scooter.js';
+import { makeScooter, SCOOTER_SVG, scooterSvg, DECK } from './scooter.js';
 
 // cash top-ups. Prices are suggestions; real payments need the owner's own payment links
 // (window.LOCKEDIN_CONFIG.fishPacks = { f1000: 'https://buy.stripe.com/...', ... }) and a server that credits the fish.
@@ -70,7 +70,7 @@ function buildPreview() {
   V.av = makeAvatar(tryLook(), { shells: 18, lowShells: 16 }); V.av.g.traverse(o => { if (o.isMesh && !o.userData.fur) o.castShadow = true; }); V.scene.add(V.av.g);
   // the Rides tab: the kitty stands on the scooter
   if (V.sc) { V.scene.remove(V.sc.g); V.sc.dispose(); V.sc = null; }
-  if (V.tab === 'rs') { V.sc = makeScooter(); V.scene.add(V.sc.g); V.av.g.position.set(0, DECK, -.08); } else V.av.g.position.set(0, 0, 0);
+  if (V.tab === 'rs') { V.sc = makeScooter(V.sel && V.sel.ride ? V.sel.i : 1); V.scene.add(V.sc.g); V.av.g.position.set(0, DECK, -.08); } else V.av.g.position.set(0, 0, 0);
 }
 function loop(now) {
   if (!V.open) return; V.raf = requestAnimationFrame(loop);
@@ -149,23 +149,25 @@ function select(id) {
   buildPreview(); detail(); V.ctx.sfx('pick');
 }
 function rides() {
-  V.sel = itemOf('rs1'); V.zoom = false; $('#wvGrid').className = 'wvgrid';
-  $('#wvGrid').innerHTML = ITEMS.rs.map((it, i) => { const id = itemId('rs', i + 1), own = V.ctx.owns(id); return `<button class="wvc fx ridec" data-id="${id}" aria-pressed="true"><span class="th">${SCOOTER_SVG}<i class="fxb">🌈 LED lights</i>${own ? '<i class="st own">Owned</i>' : ''}</span><b>${esc(it.name)}</b>${own ? '<small class="ok">In your garage</small>' : `<small class="pr">${fishSvg()}${it.price.toLocaleString()}</small>`}</button>`; }).join('');
-  $('#wvGrid').onclick = () => { };
+  // keep the scooter you were looking at; else the one you ride, else the first
+  const cur = V.sel && V.sel.ride ? V.sel.id : (V.ctx.riding && V.ctx.riding()) || 'rs1';
+  V.sel = itemOf(cur); V.zoom = false; $('#wvGrid').className = 'wvgrid';
+  $('#wvGrid').innerHTML = ITEMS.rs.map((it, i) => { const id = itemId('rs', i + 1), own = V.ctx.owns(id); return `<button class="wvc fx ridec" data-id="${id}" aria-pressed="${id === cur}"><span class="th">${scooterSvg(i + 1)}<i class="fxb">${esc(it.vibe)}</i>${own ? '<i class="st own">Owned</i>' : ''}</span><b>${esc(it.name)}</b>${own ? '<small class="ok">In your garage</small>' : `<small class="pr">${fishSvg()}${it.price.toLocaleString()}</small>`}</button>`; }).join('');
+  $('#wvGrid').onclick = e => { const b = e.target.closest('[data-id]'); if (!b) return; select(b.dataset.id); V.zoom = false; };
   V.tq = []; buildPreview(); detail();
 }
 function rideDetail(it) {
   const el = $('#wvDet'), own = V.ctx.owns(it.id), bal = V.ctx.tokens(), short = it.price - bal, riding = V.ctx.riding && V.ctx.riding();
   let acts;
-  if (own) acts = riding ? `<button class="ghost light" id="wvOff">Hop off</button>` : `<button class="pri" id="wvRide">Ride it now</button>`;
+  if (own) acts = riding === it.id ? `<button class="ghost light" id="wvOff">Hop off</button>` : `<button class="pri" id="wvRide">${riding ? 'Switch to this one' : 'Ride it now'}</button>`;
   else if (short > 0) acts = `<button class="pri" disabled>${fishSvg()}${it.price.toLocaleString()}</button><button class="ghost light" id="wvMore">Need ${short.toLocaleString()} more fish</button>`;
   else acts = `<button class="pri" id="wvBuy">${V.arm ? `Spend ${it.price.toLocaleString()} fish?` : `Buy ${fishSvg()}${it.price.toLocaleString()}`}</button>${V.arm ? '<button class="ghost light" id="wvNo">Not yet</button>' : ''}`;
-  const giftB = V.arm ? '' : own ? '' : short > 0 ? '' : `<button class="ghost light" id="wvGift">${ICON.gift}Buy as a gift</button>`;
-  el.innerHTML = `<div class="dh"><h3>${esc(it.name)}</h3><span class="fxtag">🌈 RGB lights, sparks and fireworks</span></div><p>${esc(it.desc)}</p>
-    <p class="wvnote">${own ? 'Tap the scooter button (or press R) in the world to hop on and off. Ride to the edge of the map and follow the road signs to reach the next part of Singapore, or open the big map and pick where to drive.' : 'Three times faster than walking. Everyone in the world sees you ride by.'}</p>
+  const giftB = ''; // rides can't be gifted yet: the gifts table only takes wardrobe items
+  el.innerHTML = `<div class="dh"><h3>${esc(it.name)}</h3><span class="fxtag">${esc(it.tag)} · RGB lights and fireworks</span></div><p>${esc(it.desc)}</p>
+    <p class="wvnote">${own ? 'Tap the scooter button (or press R) in the world to hop on and off. Ride to the edge of the map and follow the road signs to reach the next part of Singapore, or open the big map and pick where to drive.' : 'More than three times faster than walking. Everyone in the world sees which scooter you ride.'}</p>
     <div class="acts">${acts}${giftB}</div>`;
   const on = (id, f) => { const b = $(id); if (b) b.onclick = f; };
-  on('#wvRide', () => { V.ctx.ride(true); closeVault(); });
+  on('#wvRide', () => { V.ctx.ride(true, it.id); closeVault(); });
   on('#wvOff', () => { V.ctx.ride(false); detail(); });
   on('#wvMore', () => setTab('fish'));
   on('#wvNo', () => { V.arm = 0; detail(); });

@@ -1,80 +1,200 @@
-// The Kitty E-Scooter from the Wonder Vault: a pastel kick scooter with RGB LED strips that chase through
-// the rainbow, an underglow, a headlight with little cat ears, and spinning wheels. main.js adds the spark
-// trail and the mini fireworks with the shared particle systems.
-import { THREE, CTX, PI } from './core.js';
+// The e-scooters from the Wonder Vault (Rides tab). Every design shares one frame: a deck with grip tape,
+// RGB LED strips, an underglow, spinning wheels and a stem with a headlight. Each design then gets its own
+// colours, LED palette, head decoration and extras (armour plates, thrusters, glowing rims, clouds, a tail...).
+// main.js adds the spark trail and the mini fireworks with the shared particle systems.
+import { THREE, PI } from './core.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 const std = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .45 }, o));
-let DOT = null;
+const glowM = c => new THREE.MeshBasicMaterial({ color: c });
+let DOT = null, STARS = null;
 function dotTex() { if (DOT) return DOT; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.35, 'rgba(255,255,255,.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); DOT = new THREE.CanvasTexture(c); return DOT; }
+// deep space paint with nebula clouds and little stars, for the Galaxy Star
+function starTex() {
+  if (STARS) return STARS; const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  const bg = g.createLinearGradient(0, 0, 256, 256); bg.addColorStop(0, '#34248a'); bg.addColorStop(.5, '#5a2fa8'); bg.addColorStop(1, '#2440a0'); g.fillStyle = bg; g.fillRect(0, 0, 256, 256);
+  for (const [x, y, r, col] of [[60, 80, 70, 'rgba(255,92,200,.35)'], [190, 170, 80, 'rgba(80,190,255,.3)'], [150, 50, 50, 'rgba(176,122,255,.35)']]) { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256); }
+  for (let i = 0; i < 260; i++) { const x = Math.random() * 256, y = Math.random() * 256, r = Math.random() < .08 ? 1.6 : .7; g.fillStyle = `rgba(255,255,255,${.4 + Math.random() * .6})`; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+  STARS = new THREE.CanvasTexture(c); STARS.colorSpace = THREE.SRGBColorSpace; STARS.wrapS = STARS.wrapT = THREE.RepeatWrapping; return STARS;
+}
+const starShape = (r1, r2) => { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i / 10 * PI * 2 + PI / 2, r = i % 2 ? r2 : r1; i ? s.lineTo(Math.cos(a) * r, Math.sin(a) * r) : s.moveTo(Math.cos(a) * r, Math.sin(a) * r); } return s; };
+
+// led: 'rainbow' (all colours), 'pastel' (soft rainbow) or a list of hues (0..1) the lights flow between
+export const DESIGNS = [
+  { name: 'Kitty E-Scooter', vibe: 'Cute', desc: 'A zippy pastel e-scooter with rainbow RGB LED lights, an underglow and a trail of sparks and little fireworks.', body: '#ff8fb8', trim: '#ffffff', grip: '#ffd1e6', tape: '#2a2730', led: 'rainbow', head: 'kitty', tag: 'Rainbow RGB lights' },
+  { name: 'Crimson Armor', vibe: 'Superhero', desc: 'Polished red and gold armour plates, a glowing power core on the stem, visor eye lights and twin thrusters that flare when you speed up.', body: '#d0161f', metal: .4, rough: .28, trim: '#f2c040', trimMetal: true, grip: '#2a1a14', tape: '#2a0a0e', led: [.03, .11, .5], head: 'visor', eye: '#bff8ff', core: '#8ff2ff', plates: true, thrust: '#7fe8ff', fw: ['#ffd04a', '#ff3a2a', '#9ff4ff', '#ffffff'], tag: 'Power core and thrusters' },
+  { name: 'Neon Night Racer', vibe: 'Cool', desc: 'Matte black with neon cyan and magenta lights, glowing wheel rims, a racing spoiler and a visor that cuts through the night.', body: '#1d1b26', metal: .3, rough: .55, trim: '#38f0ff', trimGlow: true, grip: '#ff3ad1', tape: '#101016', led: [.5, .85], head: 'visor', eye: '#ff7ae6', rims: true, spoiler: true, fw: ['#38f0ff', '#ff3ad1', '#b07aff', '#ffffff'], tag: 'Glowing neon rims' },
+  { name: 'Cloud Bunny', vibe: 'Dreamy', desc: 'Soft lavender with fluffy clouds along the deck, long bunny ears on the light and gentle pastel rainbow lights.', body: '#c9b2ff', trim: '#ffffff', grip: '#ffffff', tape: '#5a4a7a', led: 'pastel', head: 'bunny', clouds: true, fw: ['#ffd1e6', '#c9b2ff', '#bff0ff', '#fff6c8'], tag: 'Fluffy clouds and bunny ears' },
+  { name: 'Lucky Dragon', vibe: 'Bold', desc: 'Lucky red and gold with dragon horns and whiskers, a jade pearl, golden scales and a curly dragon tail. Red and gold fireworks follow you.', body: '#d81f2b', metal: .2, rough: .35, trim: '#f2c14e', trimMetal: true, grip: '#f2c14e', tape: '#3a0a0a', led: [0, .11, .38], head: 'dragon', tail: true, fw: ['#ff3a2a', '#ffd04a', '#3fd17a', '#ffffff'], tag: 'Dragon horns and tail' },
+  { name: 'Galaxy Star', vibe: 'Magical', desc: 'Painted with a starry galaxy, topped with a glowing star, and little stars orbit the stem as you ride.', body: '#ffffff', map: true, metal: .1, rough: .3, trim: '#d9ccff', grip: '#b07aff', tape: '#140f30', led: [.72, .6, .9], head: 'star', orbit: true, fw: ['#b07aff', '#5cc8ff', '#ff7ae6', '#fff6c8'], tag: 'Orbiting stars' },
+  { name: 'Shark Splash', vibe: 'Fun', desc: 'An ocean-blue shark with a fin on top, a tail at the back, a toothy grin and cool water-blue lights.', body: '#5ab8dc', trim: '#ffffff', grip: '#ffffff', tape: '#1f3a4a', led: [.5, .58], head: 'shark', shark: true, fw: ['#5cc8ff', '#bff0ff', '#ffffff', '#3fb2d8'], tag: 'Fin, tail and teeth' },
+];
+export const RIDE_FW = n => (DESIGNS[n - 1] || DESIGNS[0]).fw || ['#ff5c96', '#ffd84a', '#5ce08a', '#5cc8ff', '#b07aff', '#ffffff'];
 
 // the scooter points along +z (the way a kitty faces at rotation 0); the deck top is at y = DECK
 export const DECK = .2;
-export function makeScooter(col = '#ff8fb8') {
+export function makeScooter(n = 1) {
+  const D = DESIGNS[n - 1] || DESIGNS[0];
   const g = new THREE.Group(); g.userData.noSnow = true;
   const add = (geo, m, x, y, z, p = g) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; };
-  const body = std(col, { roughness: .35, metalness: .15 }), white = std('#ffffff', { roughness: .4 }), black = std('#2a2730', { roughness: .85 }), chrome = std('#e8ecf2', { metalness: .85, roughness: .2 }), tyre = std('#26232a', { roughness: .9 });
-  // deck with grip tape and a white trim
+  const body = std(D.body, { roughness: D.rough ?? .35, metalness: D.metal ?? .15, map: D.map ? starTex() : null });
+  const trim = D.trimGlow ? glowM(D.trim) : std(D.trim, D.trimMetal ? { metalness: .55, roughness: .26, emissive: D.trim, emissiveIntensity: .15 } : { roughness: .4 });
+  const white = std('#ffffff', { roughness: .4 }), tape = std(D.tape, { roughness: .9 }), chrome = std('#e8ecf2', { metalness: .85, roughness: .2 }), tyre = std('#26232a', { roughness: .9 });
+  const live = []; // little animations: (dt, t, speed) => void
+  // deck with grip tape and a trim
   add(new RoundedBoxGeometry(.36, .08, 1.02, 3, .035), body, 0, .15, 0);
-  add(new RoundedBoxGeometry(.3, .012, .86, 2, .006), black, 0, .196, -.02);
-  add(new RoundedBoxGeometry(.37, .02, 1.03, 2, .01), white, 0, .112, 0);
+  add(new RoundedBoxGeometry(.3, .012, .86, 2, .006), tape, 0, .196, -.02);
+  add(new RoundedBoxGeometry(.37, .02, 1.03, 2, .01), trim, 0, .112, 0);
   // RGB LED strips along both sides and around the stem, plus a soft underglow on the ground
   const leds = [];
-  for (const sx of [-1, 1]) { const m = new THREE.MeshBasicMaterial({ color: '#ff00ff' }); const s = add(new THREE.BoxGeometry(.012, .018, .9), m, sx * .184, .14, 0); s.castShadow = false; leds.push({ m, off: sx > 0 ? 0 : .5 }); }
-  const ringM = new THREE.MeshBasicMaterial({ color: '#00ffff' });
+  for (const sx of [-1, 1]) { const m = glowM('#ff00ff'); const s = add(new THREE.BoxGeometry(.012, .018, .9), m, sx * .184, .14, 0); s.castShadow = false; leds.push({ m, off: sx > 0 ? 0 : .5 }); }
+  const ringM = glowM('#00ffff');
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex(), color: '#ff40ff', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .85 })); glow.scale.set(1.3, 1.3, 1); glow.position.y = .03; g.add(glow);
   const pool = new THREE.Mesh(new THREE.CircleGeometry(.75, 24), new THREE.MeshBasicMaterial({ map: dotTex(), color: '#ff40ff', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .7 })); pool.rotation.x = -PI / 2; pool.scale.set(.75, 1.25, 1); pool.position.y = .02; pool.renderOrder = 5; g.add(pool);
-  // wheels
-  const wheels = [];
+  // wheels (neon rims glow in the LED colour)
+  const wheels = [], rimM = D.rims ? glowM('#38f0ff') : null;
   for (const [z, r] of [[.5, .115], [-.48, .115]]) {
     const w = new THREE.Group(); w.position.set(0, r, z); g.add(w);
     const t = add(new THREE.TorusGeometry(r * .72, r * .3, 10, 24), tyre, 0, 0, 0, w); t.rotation.y = PI / 2;
-    const hub = add(new THREE.CylinderGeometry(r * .5, r * .5, .06, 16), white, 0, 0, 0, w); hub.rotation.z = PI / 2;
+    const hub = add(new THREE.CylinderGeometry(r * .5, r * .5, .06, 16), D.trimMetal ? trim : white, 0, 0, 0, w); hub.rotation.z = PI / 2;
     for (let k = 0; k < 5; k++) { const sp = add(new THREE.BoxGeometry(.062, r * .9, .02), body, 0, 0, 0, w); sp.rotation.x = k / 5 * PI; }
+    if (rimM) for (const sx of [-1, 1]) { const rr = add(new THREE.TorusGeometry(r * .56, .009, 6, 24), rimM, sx * .036, 0, 0, w); rr.rotation.y = PI / 2; rr.castShadow = false; }
     wheels.push(w);
   }
   // rear fender with a brake light, front fork
   const fe = add(new THREE.TorusGeometry(.14, .03, 6, 16, PI * .7), body, 0, .115, -.48); fe.rotation.set(0, PI / 2, PI * .15);
-  const bl = add(new THREE.SphereGeometry(.03, 10, 8), new THREE.MeshBasicMaterial({ color: '#ff3a5a' }), 0, .2, -.6); bl.castShadow = false;
+  const bl = add(new THREE.SphereGeometry(.03, 10, 8), glowM('#ff3a5a'), 0, .2, -.6); bl.castShadow = false;
   for (const sx of [-1, 1]) { const f = add(new THREE.CylinderGeometry(.012, .012, .26, 6), chrome, sx * .04, .22, .51); f.rotation.x = -.15; }
-  // stem leaning back a little, LED ring, handlebar with pink grips, bell
+  // stem leaning back a little, LED ring, handlebar with grips, bell
   const stem = new THREE.Group(); stem.position.set(0, .32, .5); stem.rotation.x = -.16; g.add(stem);
   add(new THREE.CylinderGeometry(.028, .034, .82, 12), body, 0, .41, 0, stem);
   const ring = add(new THREE.TorusGeometry(.04, .012, 6, 18), ringM, 0, .12, 0, stem); ring.rotation.x = PI / 2; ring.castShadow = false;
   const bar = add(new THREE.CylinderGeometry(.018, .018, .56, 10), chrome, 0, .82, 0, stem); bar.rotation.z = PI / 2;
-  for (const sx of [-1, 1]) { const gr = add(new THREE.CylinderGeometry(.026, .026, .12, 10), std('#ffd1e6', { roughness: .8 }), sx * .24, .82, 0, stem); gr.rotation.z = PI / 2; }
+  for (const sx of [-1, 1]) { const gr = add(new THREE.CylinderGeometry(.026, .026, .12, 10), std(D.grip, { roughness: .8 }), sx * .24, .82, 0, stem); gr.rotation.z = PI / 2; }
   add(new THREE.SphereGeometry(.028, 10, 8, 0, PI * 2, 0, PI / 2), chrome, .14, .84, 0, stem);
-  // headlight with kitty ears
-  const hl = add(new THREE.CylinderGeometry(.055, .05, .05, 16), white, 0, .68, .04, stem); hl.rotation.x = PI / 2;
-  const lens = add(new THREE.CircleGeometry(.044, 16), new THREE.MeshBasicMaterial({ color: '#fff8d8' }), 0, .68, .066, stem); lens.castShadow = false;
-  for (const sx of [-1, 1]) { const e = add(new THREE.ConeGeometry(.024, .05, 4), body, sx * .034, .735, .04, stem); e.rotation.z = -sx * .35; }
   const beam = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex(), color: '#fff2c0', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .9 })); beam.scale.set(.35, .35, 1); beam.position.set(0, .68, .1); stem.add(beam);
-  // little name plate on the stem
-  const plate = add(new THREE.BoxGeometry(.07, .16, .012), white, 0, .45, .032, stem);
+
+  // ---- the head: each design's own headlight and decoration ----
+  const roundLight = () => { const hl = add(new THREE.CylinderGeometry(.055, .05, .05, 16), D.head === 'kitty' || D.head === 'bunny' ? white : body, 0, .68, .04, stem); hl.rotation.x = PI / 2; const l = add(new THREE.CircleGeometry(.044, 16), glowM('#fff8d8'), 0, .68, .066, stem); l.castShadow = false; };
+  if (D.head === 'kitty') { roundLight(); for (const sx of [-1, 1]) { const e = add(new THREE.ConeGeometry(.024, .05, 4), body, sx * .034, .735, .04, stem); e.rotation.z = -sx * .35; } }
+  if (D.head === 'bunny') { roundLight(); const pink = std('#ffc2dc', { roughness: .7 });
+    for (const sx of [-1, 1]) { const e = add(new THREE.SphereGeometry(.022, 12, 10), white, sx * .028, .79, .04, stem); e.scale.set(.85, 3.4, .6); e.rotation.z = -sx * .22; const i = add(new THREE.SphereGeometry(.014, 10, 8), pink, sx * .029, .79, .052, stem); i.scale.set(.7, 3.6, .3); i.rotation.z = -sx * .22; } }
+  if (D.head === 'visor') { // angular helmet-like light with two slit eyes
+    add(new THREE.BoxGeometry(.15, .085, .08), body, 0, .68, .04, stem);
+    const brow = add(new THREE.BoxGeometry(.16, .022, .09), trim, 0, .728, .045, stem); brow.rotation.x = .12;
+    add(new THREE.BoxGeometry(.11, .02, .085), trim, 0, .635, .045, stem);
+    const eyeM = glowM(D.eye);
+    for (const sx of [-1, 1]) { const e = add(new THREE.BoxGeometry(.045, .012, .005), eyeM, sx * .036, .69, .083, stem); e.rotation.z = sx * .18; e.castShadow = false; }
+    beam.material.color.set(D.eye); }
+  if (D.head === 'dragon') { roundLight();
+    for (const sx of [-1, 1]) { // horns sweeping back, whiskers curling out
+      const h = add(new THREE.ConeGeometry(.016, .11, 8), trim, sx * .04, .75, .015, stem); h.rotation.set(-.7, 0, -sx * .35);
+      const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(sx * .05, .66, .06), new THREE.Vector3(sx * .12, .64, .08), new THREE.Vector3(sx * .18, .67, .04), new THREE.Vector3(sx * .2, .72, .02)]);
+      stem.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 12, .005, 5), trim)); }
+    const pearl = add(new THREE.SphereGeometry(.035, 14, 12), std('#3fd18a', { roughness: .15, metalness: .1, emissive: '#1a8a5a', emissiveIntensity: .5 }), 0, .9, 0, stem);
+    live.push((dt, t) => { pearl.position.y = .9 + Math.sin(t * 3) * .01; pearl.rotation.y += dt * 2; }); }
+  if (D.head === 'star') { roundLight(); const st = new THREE.Mesh(new THREE.ExtrudeGeometry(starShape(.06, .026), { depth: .02, bevelEnabled: true, bevelSize: .006, bevelThickness: .006, bevelSegments: 1 }), std('#fff0a0', { emissive: '#ffd84a', emissiveIntensity: .9, roughness: .3 })); st.position.set(0, .77, .03); stem.add(st);
+    live.push((dt, t) => { st.rotation.y = Math.sin(t * 1.6) * .5; }); }
+  if (D.head === 'shark') { roundLight(); const fin = new THREE.Shape(); fin.moveTo(-.05, 0); fin.quadraticCurveTo(0, .04, .03, .11); fin.quadraticCurveTo(.03, .04, .05, 0); fin.closePath();
+    const f = new THREE.Mesh(new THREE.ExtrudeGeometry(fin, { depth: .012, bevelEnabled: true, bevelSize: .004, bevelThickness: .004, bevelSegments: 1 }), body); f.rotation.y = PI / 2; f.position.set(-.006, .705, .06); stem.add(f);
+    const eyeB = std('#1a1a22', { roughness: .2 });
+    for (const sx of [-1, 1]) { add(new THREE.SphereGeometry(.014, 10, 8), white, sx * .052, .69, .05, stem); add(new THREE.SphereGeometry(.008, 8, 6), eyeB, sx * .058, .69, .058, stem); } }
+
+  // little name plate on the stem, or a glowing power core for the armour
+  if (D.core) {
+    const housing = add(new THREE.CylinderGeometry(.06, .06, .03, 20), trim, 0, .45, .03, stem); housing.rotation.x = PI / 2;
+    const c = add(new THREE.CircleGeometry(.045, 20), glowM(D.core), 0, .45, .047, stem); c.castShadow = false;
+    const cr = add(new THREE.TorusGeometry(.03, .006, 6, 20), glowM('#ffffff'), 0, .45, .05, stem); cr.castShadow = false;
+    const cg = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex(), color: D.core, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .9 })); cg.scale.set(.3, .3, 1); cg.position.set(0, .45, .07); stem.add(cg);
+    live.push((dt, t) => { const p = .75 + Math.sin(t * 5) * .2; cg.material.opacity = p; cg.scale.setScalar(.26 + p * .08); });
+  } else add(new THREE.BoxGeometry(.07, .16, .012), D.head === 'kitty' ? white : trim, 0, .45, .032, stem);
+
+  // ---- extras ----
+  if (D.plates) { // angled armour plates on both sides of the deck and twin thrusters at the back
+    for (const sx of [-1, 1]) for (const [z, l] of [[.28, .3], [-.1, .34]]) { const p = add(new THREE.BoxGeometry(.03, .07, l), trim, sx * .2, .15, z); p.rotation.y = sx * .05; add(new THREE.BoxGeometry(.032, .02, l * .7), body, sx * .205, .19, z); }
+    const flames = [], noz = std('#6a6e78', { metalness: .9, roughness: .3, side: THREE.DoubleSide });
+    for (const sx of [-1, 1]) { const n2 = add(new THREE.CylinderGeometry(.035, .045, .1, 12, 1, true), noz, sx * .1, .15, -.56); n2.rotation.x = PI / 2;
+      const fl = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex(), color: D.thrust, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); fl.position.set(sx * .1, .15, -.64); g.add(fl); flames.push(fl); }
+    live.push((dt, t, sp) => { for (const f of flames) { const k = .15 + Math.min(1, sp / 12) * .35 + Math.random() * .05; f.scale.set(k * .9, k * .9, 1); f.position.z = -.6 - k * .25; f.material.opacity = .5 + Math.min(.5, sp * .05); } });
+  }
+  if (D.plates) { const fp = add(new RoundedBoxGeometry(.05, .2, .02, 2, .008), trim, 0, .22, .03, stem); fp.castShadow = false; const fp2 = add(new RoundedBoxGeometry(.05, .1, .02, 2, .008), trim, 0, .6, .03, stem); fp2.castShadow = false; }
+  if (D.spoiler) { const wing = add(new RoundedBoxGeometry(.4, .02, .1, 2, .008), body, 0, .42, -.6); wing.rotation.x = -.15;
+    for (const sx of [-1, 1]) { add(new THREE.BoxGeometry(.015, .2, .03), body, sx * .12, .32, -.58); const fin = add(new THREE.BoxGeometry(.01, .07, .1), trim, sx * .2, .43, -.6); fin.castShadow = false; }
+    const lip = add(new THREE.BoxGeometry(.4, .006, .006), trim, 0, .43, -.55); lip.castShadow = false; }
+  if (D.clouds) { const cm = std('#ffffff', { roughness: .95 });
+    for (const sx of [-1, 1]) for (const [z, r] of [[.32, .06], [.22, .075], [.1, .06], [-.15, .065], [-.26, .08], [-.37, .06]]) add(new THREE.SphereGeometry(r, 14, 10), cm, sx * (.19 + r * .3), .13 + r * .25, z);
+    const hrt = new THREE.Shape(); hrt.moveTo(0, -.03); hrt.bezierCurveTo(-.05, 0, -.03, .035, 0, .015); hrt.bezierCurveTo(.03, .035, .05, 0, 0, -.03);
+    const h = new THREE.Mesh(new THREE.ExtrudeGeometry(hrt, { depth: .01, bevelEnabled: false }), std('#ff8fb8', { roughness: .5 })); h.position.set(0, .46, .036); stem.add(h); }
+  if (D.tail) { // a curly dragon tail off the back, with a row of golden scales down the deck sides
+    const pts = [[0, .2, -.6], [0, .28, -.72], [0, .42, -.76], [0, .5, -.68], [0, .46, -.6], [0, .4, -.64]].map(p => new THREE.Vector3(...p));
+    const tl = new THREE.Group(); g.add(tl); const tm = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 30, .022, 8), body); tm.castShadow = true; tl.add(tm);
+    const tip = add(new THREE.ConeGeometry(.04, .07, 4), trim, 0, .38, -.64, tl); tip.rotation.x = PI;
+    for (const sx of [-1, 1]) for (let i = 0; i < 6; i++) { const s = add(new THREE.SphereGeometry(.028, 8, 6, 0, PI * 2, 0, PI / 2), trim, sx * .186, .155, .36 - i * .14); s.rotation.z = -sx * PI / 2; s.scale.set(1, .5, 1); }
+    live.push((dt, t) => { tl.rotation.z = Math.sin(t * 2.2) * .1; }); }
+  if (D.orbit) { const stars = [], sm = std('#fff6c8', { emissive: '#ffd84a', emissiveIntensity: 1 }), sg = new THREE.ExtrudeGeometry(starShape(.025, .011), { depth: .008, bevelEnabled: false });
+    for (let i = 0; i < 3; i++) { const s = new THREE.Mesh(sg, sm); stem.add(s); stars.push(s); }
+    live.push((dt, t) => stars.forEach((s, i) => { const a = t * 1.8 + i * PI * 2 / 3; s.position.set(Math.cos(a) * .12, .55 + Math.sin(t * 2 + i) * .04, Math.sin(a) * .12); s.rotation.y = t * 3; })); }
+  if (D.shark) { // a tail fin at the back, a white belly and teeth along the nose of the deck
+    const tf = new THREE.Shape(); tf.moveTo(0, 0); tf.lineTo(-.09, .13); tf.quadraticCurveTo(-.04, .07, 0, .06); tf.quadraticCurveTo(.05, .05, .07, .11); tf.closePath();
+    const f = new THREE.Mesh(new THREE.ExtrudeGeometry(tf, { depth: .014, bevelEnabled: true, bevelSize: .004, bevelThickness: .004, bevelSegments: 1 }), body); f.rotation.y = PI / 2; f.position.set(-.007, .19, -.55); f.castShadow = true; g.add(f);
+    for (let i = 0; i < 7; i++) { const tth = add(new THREE.ConeGeometry(.013, .028, 4), white, -.12 + i * .04, .13, .515); tth.rotation.x = PI; }
+    const belly = add(new RoundedBoxGeometry(.3, .02, .9, 2, .008), white, 0, .102, 0); belly.castShadow = false;
+    live.push((dt, t) => { f.rotation.y = PI / 2 + Math.sin(t * 4) * .15; }); }
+
   g.traverse(o => { if (o.material) o.material.userData.keep = true; });
 
-  const col3 = new THREE.Color(); let spin = 0;
+  const col3 = new THREE.Color(), ca = new THREE.Color(), cb = new THREE.Color(); let spin = 0;
+  const hue = (t, off, lit = .55) => { // the LED colour at time t
+    if (D.led === 'rainbow') return ca.setHSL(((t * .22 + off) % 1 + 1) % 1, 1, lit);
+    if (D.led === 'pastel') return ca.setHSL(((t * .22 + off) % 1 + 1) % 1, .9, .76);
+    const P = D.led, u = ((t * .35 + off * P.length) % P.length + P.length) % P.length, i = Math.floor(u), f = u - i, s = f * f * (3 - 2 * f);
+    return ca.setHSL(P[i], 1, lit).lerp(cb.setHSL(P[(i + 1) % P.length], 1, lit), s);
+  };
   return {
-    g, wheels,
+    g, wheels, design: n,
     // speed in m/s; t in seconds. Returns the current LED colour so effects can match it.
     update(dt, t, speed) {
-      const h = (t * .22) % 1;
-      for (const L of leds) L.m.color.setHSL((h + L.off + Math.sin(t * 6) * .04) % 1, 1, .55);
-      ringM.color.setHSL((h + .33) % 1, 1, .6);
-      col3.setHSL(h, 1, .6); glow.material.color.copy(col3); pool.material.color.copy(col3);
+      for (const L of leds) L.m.color.copy(hue(t + Math.sin(t * 6) * .04, L.off));
+      ringM.color.copy(hue(t, .33, .6)); if (rimM) rimM.color.copy(hue(t, .5, .6));
+      col3.copy(hue(t, 0, .6)); glow.material.color.copy(col3); pool.material.color.copy(col3);
       const pulse = .75 + Math.sin(t * 9) * .12 + Math.min(.3, speed * .03);
       glow.material.opacity = pulse; pool.material.opacity = .55 * pulse;
       spin += speed * dt / .115; for (const w of wheels) w.rotation.x = spin;
+      for (const f of live) f(dt, t, speed);
       return col3;
     },
-    dispose() { g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); }
+    dispose() { g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); } // shared textures stay
   };
 }
 
-// a little scooter icon for the Wonder Vault card
-export const SCOOTER_SVG = `<svg viewBox="0 0 120 90" aria-hidden="true"><defs><linearGradient id="scg" x1="0" x2="1"><stop offset="0" stop-color="#ff5ca8"/><stop offset=".25" stop-color="#ffd84a"/><stop offset=".5" stop-color="#5ce08a"/><stop offset=".75" stop-color="#5cc8ff"/><stop offset="1" stop-color="#b07aff"/></linearGradient></defs>
-<ellipse cx="60" cy="80" rx="46" ry="6" fill="url(#scg)" opacity=".45"/><path d="M28 66h52a6 6 0 0 0 0-12H34z" fill="#ff8fb8"/><rect x="30" y="66" width="50" height="3" rx="1.5" fill="url(#scg)"/>
-<path d="M84 60 96 16" stroke="#ff8fb8" stroke-width="6" stroke-linecap="round"/><path d="M86 15h20" stroke="#e8ecf2" stroke-width="5" stroke-linecap="round"/><circle cx="104" cy="15" r="3.5" fill="#ffd1e6"/>
-<circle cx="94" cy="26" r="5" fill="#fff"/><circle cx="94" cy="26" r="3" fill="#fff6c8"/><path d="M90 22l1-4 3 3M98 22l-1-4-3 3" fill="#ff8fb8"/>
-<circle cx="32" cy="70" r="10" fill="#2a2730"/><circle cx="32" cy="70" r="4.5" fill="#fff"/><circle cx="88" cy="70" r="10" fill="#2a2730"/><circle cx="88" cy="70" r="4.5" fill="#fff"/>
-<path d="M14 40l4-4M10 52h6M16 62l4 2" stroke="#ffd84a" stroke-width="3" stroke-linecap="round"/><path d="M50 30l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#ffd84a"/></svg>`;
+// a little scooter picture for the Wonder Vault cards, in each design's colours
+const SVG_LED = { rainbow: ['#ff5ca8', '#ffd84a', '#5ce08a', '#5cc8ff', '#b07aff'], pastel: ['#ffc2dc', '#fff2a8', '#c2f5d4', '#c2e8ff', '#dccaff'] };
+export function scooterSvg(n = 1) {
+  const D = DESIGNS[n - 1] || DESIGNS[0], id = 'scg' + n;
+  const st = Array.isArray(D.led) ? D.led.map(h => `hsl(${Math.round(h * 360)},100%,58%)`) : SVG_LED[D.led];
+  const stops = st.map((c, i) => `<stop offset="${i / Math.max(1, st.length - 1)}" stop-color="${c}"/>`).join('');
+  const b = D.map ? '#3a2478' : D.body, tr = D.trim, gr = D.grip;
+  const head = {
+    kitty: `<circle cx="94" cy="26" r="5" fill="#fff"/><circle cx="94" cy="26" r="3" fill="#fff6c8"/><path d="M90 22l1-4 3 3M98 22l-1-4-3 3" fill="${b}"/>`,
+    bunny: `<circle cx="94" cy="26" r="5" fill="#fff"/><circle cx="94" cy="26" r="3" fill="#fff6c8"/><ellipse cx="91" cy="14" rx="2.6" ry="8" fill="#fff" stroke="#e6dcff" transform="rotate(-12 91 14)"/><ellipse cx="98" cy="14" rx="2.6" ry="8" fill="#fff" stroke="#e6dcff" transform="rotate(12 98 14)"/><ellipse cx="91" cy="14" rx="1.2" ry="6" fill="#ffc2dc" transform="rotate(-12 91 14)"/><ellipse cx="98" cy="14" rx="1.2" ry="6" fill="#ffc2dc" transform="rotate(12 98 14)"/>`,
+    visor: `<path d="M87 21h14l-2 10h-10z" fill="${b}" stroke="${tr}" stroke-width="1.5"/><path d="M89 25l4 1M99 25l-4 1" stroke="${D.eye}" stroke-width="2" stroke-linecap="round"/>`,
+    dragon: `<circle cx="94" cy="26" r="5" fill="${b}"/><circle cx="94" cy="26" r="3" fill="#fff6c8"/><path d="M90 21q-4-8 2-10M98 21q4-8-2-10" stroke="${tr}" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M89 28q-8 2-10-3M99 28q8 2 10-3" stroke="${tr}" stroke-width="1.2" fill="none"/><circle cx="104" cy="8" r="3" fill="#3fd18a"/>`,
+    star: `<circle cx="94" cy="26" r="5" fill="${b}"/><circle cx="94" cy="26" r="3" fill="#fff6c8"/><path d="M94 9l2 5 5 .5-4 3 1.5 5-4.5-3-4.5 3 1.5-5-4-3 5-.5z" fill="#ffe36a"/>`,
+    shark: `<circle cx="94" cy="26" r="5" fill="${b}"/><circle cx="94" cy="26" r="3" fill="#fff6c8"/><path d="M90 22q3-10 8-12q-2 6 0 12z" fill="${b}"/>`,
+  }[D.head];
+  const extra = (D.plates ? `<path d="M34 58h40l-4 6H38z" fill="${tr}"/><ellipse cx="24" cy="62" rx="6" ry="3" fill="${D.thrust}" opacity=".8"/>` : '')
+    + (D.spoiler ? `<path d="M22 44h18M28 44v12" stroke="${b}" stroke-width="3" stroke-linecap="round"/><path d="M22 43h18" stroke="${tr}" stroke-width="1"/>` : '')
+    + (D.clouds ? `<g fill="#fff" stroke="#e6dcff"><circle cx="38" cy="58" r="5"/><circle cx="46" cy="56" r="6"/><circle cx="56" cy="58" r="5"/><circle cx="68" cy="57" r="5.5"/></g>` : '')
+    + (D.tail ? `<path d="M30 58q-12-6-8-18q8-4 6 6" stroke="${b}" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M26 44l-4-4 6 0z" fill="${tr}"/>` : '')
+    + (D.orbit ? `<path d="M80 34l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z" fill="#ffe36a"/><path d="M106 40l1 2 2 1-2 1-1 2-1-2-2-1 2-1z" fill="#ffe36a"/>` : '')
+    + (D.shark ? `<path d="M30 56l-10-12q8 0 12 8z" fill="${b}"/>` : '')
+    + (D.head === 'kitty' ? `<path d="M50 30l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#ffd84a"/>` : '');
+  const nose = D.shark ? `<path d="M74 66l2 3 2-3 2 3 2-3" stroke="#fff" stroke-width="1.5" fill="none"/>` : '';
+  const core = D.core ? `<circle cx="91" cy="40" r="4" fill="${D.core}" stroke="${tr}" stroke-width="1.5"/>` : '';
+  return `<svg viewBox="0 0 120 90" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" x2="1">${stops}</linearGradient></defs>
+<ellipse cx="60" cy="80" rx="46" ry="6" fill="url(#${id})" opacity=".45"/>${extra}<path d="M28 66h52a6 6 0 0 0 0-12H34z" fill="${b}"/><rect x="30" y="66" width="50" height="3" rx="1.5" fill="url(#${id})"/>${nose}
+<path d="M84 60 96 16" stroke="${b}" stroke-width="6" stroke-linecap="round"/>${core}<path d="M86 15h20" stroke="#e8ecf2" stroke-width="5" stroke-linecap="round"/><circle cx="104" cy="15" r="3.5" fill="${gr}"/>${head}
+<circle cx="32" cy="70" r="10" fill="#2a2730"/><circle cx="32" cy="70" r="4.5" fill="${D.rims ? tr : '#fff'}"/><circle cx="88" cy="70" r="10" fill="#2a2730"/><circle cx="88" cy="70" r="4.5" fill="${D.rims ? tr : '#fff'}"/>
+<path d="M14 40l4-4M10 52h6M16 62l4 2" stroke="url(#${id})" stroke-width="3" stroke-linecap="round"/></svg>`;
+}
+export const SCOOTER_SVG = scooterSvg(1);
