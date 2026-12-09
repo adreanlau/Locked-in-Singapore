@@ -188,7 +188,7 @@ const SIGN_BG = { '#0f3b2e': '#7fd3a0' }; function signBoard(text, x, y, z, ry, 
   const m = plane(w, h, new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: .4, emissive: '#fff', emissiveMap: t, emissiveIntensity: glow * .45, roughness: .5 }), x, y, z, ry, p); m.material.userData.keep = true; return m; }
 
 // a mission entrance: door on a wall + floating golden fish marker + beam
-function missionDoor(id, x, z, ry, doorCol = '#5b3a22') {
+function missionDoor(id, x, z, ry, doorCol = '#5b3a22', signZ = .16) {
   const g = grp(x, 0, z, ry); const m = MISSIONS[id], col = DIFF[m.diff].color;
   const fr = M('#fff7fb', { roughness: .6 }); fr.userData.keep = true; const dc = new THREE.Color(doorCol), hsl = {}; dc.getHSL(hsl); dc.setHSL(hsl.h, Math.min(.7, hsl.s + .25), .72); const dm = M('#' + dc.getHexString(), { roughness: .55 }); dm.userData.keep = true;
   box(1.7, 2.4, .3, fr, 0, 0, 0, g); const arch = mesh(new THREE.CylinderGeometry(.85, .85, .3, 28, 1, false, -PI / 2, PI), fr, 0, 2.4, 0, g); arch.rotation.x = PI / 2;
@@ -196,7 +196,7 @@ function missionDoor(id, x, z, ry, doorCol = '#5b3a22') {
   for (const s of [-1, 1]) { const e = mesh(new THREE.ConeGeometry(.32, .55, 4), fr, s * .55, 3.25, 0, g); e.rotation.set(0, PI / 4, -s * .35); e.scale.z = .5; const pi = mesh(new THREE.ConeGeometry(.18, .34, 4), M('#ffb3cf'), s * .55, 3.22, .1, g); pi.rotation.set(0, PI / 4, -s * .35); pi.scale.z = .3; pi.material.userData.keep = true; }
   const knob = sph(.08, M('#ffd84a', { roughness: .3 }), .42, 1.1, .22, g); knob.material.userData.keep = true;
   const pw = mesh(new THREE.CircleGeometry(.28, 24), new THREE.MeshStandardMaterial({ map: TX(P.paw('#ffffff')), transparent: true, alphaTest: .3 }), 0, 1.55, .19, g); pw.material.userData.keep = true; pw.castShadow = false;
-  signBoard(m.name.toUpperCase(), 0, 3.95, .16, 0, Math.min(5.5, 1.2 + m.name.length * .17), .7, col, '#fff', .9, g);
+  signBoard(m.name.toUpperCase(), 0, 3.95, signZ, 0, Math.min(5.5, 1.2 + m.name.length * .17), .7, col, '#fff', .9, g);
   const tok = new THREE.Group(); tok.position.set(0, 5.0, 1.2); g.add(tok);
   const fish = goldFish(.42, tok); const coin = fish.g;
   const bub = new THREE.MeshStandardMaterial({ color: '#e8f8ff', transparent: true, opacity: .35, roughness: .1, emissive: '#bfe8ff', emissiveIntensity: .4 }); bub.userData.keep = true; for (let k = 0; k < 3; k++) sph(.07 + k * .03, bub, .75 + k * .12, .35 + k * .3, 0, tok, 10, 8);
@@ -257,7 +257,7 @@ const BUILD = {
     const lf = M('#7cc95a', { roughness: .8 }); lf.userData.keep = true; for (let i = 0; i < 7; i++) { const l = sph(1.3, lf, Math.cos(i * .9) * 1.1, 6.6, Math.sin(i * .9) * 1.1, hut, 12, 8); l.scale.set(1, .22, .5); l.rotation.y = -i * .9; } cyl(.15, .2, 1, lf, 0, 6.6, 0, hut, 8);
     for (const a of [.9, 2.4, 4]) { const w = mesh(new THREE.CircleGeometry(.45, 20), M('#bfe6ff', { roughness: .2 }), Math.sin(a) * 3.02, 1.7, Math.cos(a) * 3.02, hut); w.rotation.y = a; }
     addCirc(20, 8, 3.3); strawberry(26, 3, .8); strawberry(14.5, 13.5, .55); mushroom(24, 14, 1.1); mushroom(11, 4, .8);
-    missionDoor('hut', 20 + Math.sin(-.6) * 3.15, 8 + Math.cos(-.6) * 3.15, -.6, '#ff8fb8');
+    missionDoor('hut', 20 + Math.sin(-.6) * 3.15, 8 + Math.cos(-.6) * 3.15, -.6, '#ff8fb8', .62); // the round roof bulges out: the sign floats in front of it
     // Marina Bay skyline
     const mbs = grp(70, 0, -120, -.25); const twr = ['#ffd6e6', '#e2d6ff', '#d6f0ff'];
     for (let i = 0; i < 3; i++) { const t = box(11, 70, 18, M('#fff', { map: TX(P.cuteFacade(twr[i], '#ffffff', '#fff1c0', 6, 24, i + 3), 1, 1), emissive: '#fff', emissiveMap: TX(P.emissiveWindows({ cols: 6, rows: 24, lit: .25, s: i + 3 })), emissiveIntensity: .35, roughness: .7 }), -26 + i * 26, 0, 0, mbs); t.rotation.z = (i - 1) * .02; t.material.userData.keep = true; }
