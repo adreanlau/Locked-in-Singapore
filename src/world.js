@@ -434,7 +434,7 @@ const LOCAL = {
 function freePoint(r = .6) { for (let k = 0; k < 60; k++) { const b = Z.bounds; const x = b[0] + 4 + RND() * (b[1] - b[0] - 8), z = b[2] + 4 + RND() * (b[3] - b[2] - 8); if (!blockedW(x, z, r + .4)) return [x, z]; } return [Z.spawn[0], Z.spawn[1]]; }
 function makeNPCs(id, n = 10) {
   for (let i = 0; i < n; i++) {
-    const look = randomLook(RND); const av = makeAvatar(look, { shells: 12 }); const [x, z] = freePoint(); av.g.position.set(x, 0, z); Z.group.add(av.g);
+    const look = randomLook(RND); const av = makeAvatar(look, { shells: 12, lowShells: 8 }); const [x, z] = freePoint(); av.g.position.set(x, 0, z); Z.group.add(av.g);
     Z.npcs.push({ av, name: NAMES[(i * 7 + id.length) % NAMES.length], lines: [...GEN, ...LOCAL[id], ...LOCAL[id]], tgt: null, wait: RND() * 4, speed: 1.1 + RND() * .5, ry: RND() * 6, talkT: 8 + RND() * 20, bubble: null, bubbleT: 0, look });
   }
 }
@@ -560,7 +560,7 @@ function dressShowroom() {
   const zi = Object.keys(ZONES).indexOf(Z.id);
   v.peds.forEach((p, i) => {
     const look = Object.assign(randomLook(RND), SHOWCASE[(zi * 2 + i) % SHOWCASE.length]); delete look.bag;
-    const av = makeAvatar(look, { shells: 14 }); av.g.position.set(p.x, .51, p.z); av.g.rotation.y = p.ry; Z.group.add(av.g); Z.showroom.push(av);
+    const av = makeAvatar(look, { shells: 14, lowShells: 10 }); av.g.position.set(p.x, .51, p.z); av.g.rotation.y = p.ry; Z.group.add(av.g); Z.showroom.push(av);
     const ph = i * PI; Z.upd.push((dt, t) => { av.g.rotation.y = p.ry + Math.sin(t * .5 + ph) * 1.1; av.anim(0, dt); });
   });
 }

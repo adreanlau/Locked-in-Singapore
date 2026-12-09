@@ -44,7 +44,10 @@ function addFur({ mesh, len, face = false, cov = [], soft = 1, order = -2 }, n) 
         float sl = .5 + .25 * n + .25 * clump;
         float t = vK / sl, dd = length(fract(fp) - ctr), rr = .8 * (1. - t * t) + .25, fw = clamp(fwidth(dd) * 1.5, .08, .45);
         float furA = (1. - smoothstep(rr - fw, rr + fw, dd)) * (1. - smoothstep(.55, 1., t)) * (1. - smoothstep(.97, 1.03, vK / sl));
-        furA = mix(furA, .55 * (1. - smoothstep(.4, 1., vK)), .35) * .7;
+        // strands smaller than a couple of pixels shimmer as the kitty moves: there, fade to smooth even fuzz instead
+        float lod = smoothstep(.25, .7, length(fwidth(fp)));
+        float even = .55 * (1. - smoothstep(.4, 1., vK));
+        furA = mix(mix(furA, even, .35), even, lod) * .7;
         if (furA < .01) discard;`)
       .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= mix(.86, 1.08, vK); diffuseColor.a = furA;')
       // light catching the fuzzy tips at the edges, like a real plush toy
