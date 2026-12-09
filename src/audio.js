@@ -257,6 +257,8 @@ const S0 = {
   whoosh(t) { noiz(t, .6, { g: .12, f: 800, type: 'bandpass', q: .7, a: .2 }); },
   talk(t) { for (let i = 0; i < 4; i++) tone(t + i * .07, 300 + Math.random() * 250, .05, { type: 'triangle', g: .025, pluck: 1, out: A.fx }); },
   // a bubbly pop for notifications: a quick upward blip, a tiny click and a sparkle
+  purr(t) { for (let i = 0; i < 30; i++) noiz(t + i * .045, .04, { g: .08, f: 150, type: 'lowpass', q: 2 }); tone(t + 1.45, 760, .35, { type: 'triangle', g: .05, glide: 520, out: A.fx }); },
+  splash(t) { noiz(t, .35, { g: .12, f: 1600, type: 'bandpass', q: .8 }); tone(t, 1400, .08, { type: 'square', g: .02, pluck: 1, lp: 5000, out: A.fx }); },
   pop(t) { tone(t, 420, .08, { g: .26, pluck: 1, glide: 1500, out: A.fx }); noiz(t, .012, { g: .1, f: 3200, type: 'bandpass', q: 2 }); tone(t + .07, 1975, .14, { type: 'triangle', g: .035, pluck: 1, out: A.fx }); },
   spin(t) { noiz(t, .6, { g: .05, f: 900, type: 'bandpass', q: 4 }); },
   // Wonder Vault purchase: a till bell, coins tumbling, then a happy little run

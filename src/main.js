@@ -6,6 +6,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { THREE, CTX, api, PI, V3, clamp, ease, esc, mkRng, fx, dispose } from './core.js';
 import { A, audioInit, setVol, playSong, startAmb, stopAmb, sfx, setWeather } from './audio.js';
 import { condAt, updateWeather, condLabel } from './weather.js';
+import { treatModel } from './town.js';
 import { POEMS, QITEM, QICON, QUEST_FISH, questModel } from './quest.js';
 import * as P from './tex.js';
 import { DIFF, MISSIONS, ITEMS, itemModel, buildMissionRoom, hintFor, roomsFor, removeIt, refreshCol, light, anim, morseAt } from './rooms.js';
@@ -227,8 +228,10 @@ function updateWorld(dt, t) {
   }
   WP.speed = moved;
   WP.vy -= 16 * dt; WP.y = Math.max(0, WP.y + WP.vy * dt); if (WP.y === 0) WP.vy = 0;
-  if (WP.sit) { WP.pos.set(WP.sit.x, 0, WP.sit.z); WP.ry = WP.sit.ry; }
-  const av = WP.av; av.seated = !!WP.sit; av.g.position.set(WP.pos.x, WP.y + (WP.sit ? SEAT_Y : 0), WP.pos.z); av.g.rotation.y = WP.ry; av.anim(WP.y > 0 ? 0 : moved, dt, WP.y > 0);
+  let seatY = SEAT_Y, tilt = 0;
+  if (WP.sit) { WP.ry = WP.sit.ry; if (WP.sit.obj) { WP.sit.obj.getWorldPosition(SV); WP.pos.set(SV.x, 0, SV.z); seatY = SV.y - .1; tilt = WP.sit.tilt(); } else WP.pos.set(WP.sit.x, 0, WP.sit.z); }
+  if (WP.treat && (WP.treatT -= dt) <= 0) dropTreat();
+  const av = WP.av; av.seated = !!WP.sit; av.g.position.set(WP.pos.x, WP.y + (WP.sit ? seatY : 0), WP.pos.z); av.g.rotation.set(tilt, WP.ry, 0, 'YXZ'); av.anim(WP.y > 0 ? 0 : moved, dt, WP.y > 0);
   if (moved > .5 && WP.y === 0) { WP.stepAcc += moved * dt; if (WP.stepAcc > (run ? 1.3 : .9)) { WP.stepAcc = 0; sfx.step(); } }
   // camera
   const tgt = new V3(WP.pos.x, WP.y + 1.65, WP.pos.z);
@@ -244,7 +247,7 @@ function updateWorld(dt, t) {
   // nearest thing to interact with
   let near = null, nd = 3.4;
   for (const m of Z.missions) { const d = Math.hypot(m.x - WP.pos.x, m.z - WP.pos.z); if (d < nd) { nd = d; near = { kind: 'mission', m }; } }
-  for (const sp of Z.spots) { if (sp.off) continue; const d = Math.hypot(sp.x - WP.pos.x, sp.z - WP.pos.z); if (d < nd) { nd = d; near = { kind: sp.kind, sp }; } }
+  for (const sp of Z.spots) { if (sp.off) continue; const d = Math.hypot(sp.x - WP.pos.x, sp.z - WP.pos.z) - (sp.rad || 0); if (d < nd) { nd = d; near = { kind: sp.kind, sp }; } }
   if (WP.sit) near = { kind: 'stand' };
   else for (const st of Z.seats) { const d = Math.hypot(st.x + st.fx * .5 - WP.pos.x, st.z + st.fz * .5 - WP.pos.z); if (d < Math.min(nd, 1.5)) { nd = d; near = { kind: 'seat', st }; } }
   if (!near) { nd = 2.8; for (const n of Z.npcs) { const p = n.av.g.position, d = Math.hypot(p.x - WP.pos.x, p.z - WP.pos.z); if (d < nd) { nd = d; near = { kind: 'npc', n }; } } }
@@ -252,15 +255,18 @@ function updateWorld(dt, t) {
 }
 let promptKey = '';
 function setPrompt(n) {
-  const k = n ? (n.kind === 'mission' ? 'm' + n.m.id : n.kind === 'vault' ? 'vault' : n.kind === 'fw' ? 'fw' + Math.ceil(fwCool()) : n.kind === 'seat' || n.kind === 'stand' ? n.kind : n.kind === 'snowman' ? 'sm' + smState() + (S.quest ? S.quest.k : '') : 'n' + n.n.name) : '';
+  const k = n ? (n.kind === 'mission' ? 'm' + n.m.id : n.kind === 'vault' ? 'vault' : n.kind === 'fw' ? 'fw' + Math.ceil(fwCool()) : n.kind === 'seat' || n.kind === 'stand' ? n.kind : n.kind === 'snowman' ? 'sm' + smState() + (S.quest ? S.quest.k : '') : n.kind === 'wish' ? 'wish' : n.kind === 'treat' ? 't' + n.sp.item : n.kind === 'cat' ? 'c' + n.sp.name : 'n' + n.n.name) : '';
   if (k === promptKey) return; promptKey = k; const p = $('#prompt');
-  const ab = $('#actB'), word = n ? { mission: 'Enter', vault: 'Shop', fw: 'Launch', npc: 'Talk', seat: 'Sit', stand: 'Stand', snowman: { give: 'Give', take: 'Take out' }[smState()] || 'Talk' }[n.kind] : ''; ab.textContent = word || 'E'; ab.classList.toggle('word', !!word); ab.setAttribute('aria-label', word || 'Interact');
+  const ab = $('#actB'), word = n ? { mission: 'Enter', vault: 'Shop', fw: 'Launch', npc: 'Talk', seat: 'Sit', stand: 'Stand', wish: 'Wish', treat: 'Get', cat: 'Pet', snowman: { give: 'Give', take: 'Take out' }[smState()] || 'Talk' }[n.kind] : ''; ab.textContent = word || 'E'; ab.classList.toggle('word', !!word); ab.setAttribute('aria-label', word || 'Interact');
   if (!n || overlayOpen()) { p.hidden = true; return; }
   p.hidden = false; $('#pKey').textContent = TOUCH ? 'Tap' : 'E';
   if (n.kind === 'mission') { const m = MISSIONS[n.m.id], d = DIFF[m.diff]; $('#pTxt').textContent = 'Enter the room'; $('#pSub').textContent = `${m.name} · ${d.name} · ${roomRange(d)}`; }
   else if (n.kind === 'vault') { $('#pTxt').textContent = 'Enter the Wonder Vault'; $('#pSub').textContent = 'Premium outfits for golden fish'; }
   else if (n.kind === 'fw') { const c = Math.ceil(fwCool()); $('#pTxt').textContent = c ? `Fireworks recharging… ${c}s` : 'Launch the fireworks!'; $('#pSub').textContent = online() ? `Everyone in ${ZONES[S.zone].name} will see it` : 'Sign in so other players can see your show'; }
-  else if (n.kind === 'seat') { $('#pTxt').textContent = 'Sit on the bench'; $('#pSub').textContent = ''; }
+  else if (n.kind === 'seat') { $('#pTxt').textContent = n.st.swing ? 'Sit on the swing' : 'Sit on the bench'; $('#pSub').textContent = ''; }
+  else if (n.kind === 'wish') { $('#pTxt').textContent = 'Make a wish'; $('#pSub').textContent = 'Toss a coin into the fountain'; }
+  else if (n.kind === 'treat') { $('#pTxt').textContent = `Get a ${TREAT[n.sp.item][0]}`; $('#pSub').textContent = 'Free for kitties!'; }
+  else if (n.kind === 'cat') { $('#pTxt').textContent = `Pet ${n.sp.name}`; $('#pSub').textContent = 'A community cat having a nap'; }
   else if (n.kind === 'stand') { $('#pTxt').textContent = 'Stand up'; $('#pSub').textContent = 'or just walk away'; }
   else if (n.kind === 'snowman') { const st = smState(), q = S.quest && QITEM[S.quest.k], pty = partyOn();
     $('#pTxt').textContent = { new: 'Talk to the snowman', ask: 'Hear the riddle again', take: `Take the ${q && q.n.toLowerCase()} out of your pocket`, give: `Give the ${q && q.n.toLowerCase()} to the snowman` }[st];
@@ -276,12 +282,15 @@ function worldAct() {
   else if (n.kind === 'seat') sitOn(n.st);
   else if (n.kind === 'stand') standUp();
   else if (n.kind === 'snowman') snowmanAct();
+  else if (n.kind === 'wish') makeWish(n.sp);
+  else if (n.kind === 'treat') getTreat(n.sp.item);
+  else if (n.kind === 'cat') petCat(n.sp);
   else { const line = npcTalk(n.n, performance.now() / 1000); sfx.talk(); chatLine(n.n.name, line, 'npc'); }
 }
 /* ================= benches ================= */
-const SEAT_Y = .41;
-function sitOn(st) { if (WP.y > .01) return; WP.sit = st; WP.vy = 0; sfx.click(); mpPush(true); }
-function standUp() { const st = WP.sit; if (!st) return; WP.sit = null; const x = st.x + st.fx * .85, z = st.z + st.fz * .85; if (!blockedW(x, z)) WP.pos.set(x, 0, z); mpPush(true); }
+const SEAT_Y = .41, SV = new V3();
+function sitOn(st) { if (WP.y > .01) return; WP.sit = st; st.who = 'me'; WP.vy = 0; sfx.click(); mpPush(true); }
+function standUp() { const st = WP.sit; if (!st) return; WP.sit = null; st.who = null; const x = st.x + st.fx * .85, z = st.z + st.fz * .85; if (!blockedW(x, z)) WP.pos.set(x, 0, z); mpPush(true); }
 
 /* ================= day, night and weather ================= */
 let wxKey = '', wxSnd = '';
@@ -296,6 +305,26 @@ function wxTick(Z, dt) {
 function wxInfo() {
   const c = condAt(), sm = c.winter ? '<p>❄️ <b>It\'s winter!</b> Look for the snowman: he has riddles, and finding what he asks for earns golden fish.</p>' : '<p style="color:var(--mute)">Winter comes back every 90 minutes and lasts about 35. That\'s when the snowman appears.</p>';
   modal(`<h3>${WX_ICON[c.winter ? 'snow' : c.rain > .3 ? 'rain' : c.phase]} ${esc(condLabel(c))}</h3><p>Day and night change every few minutes, and so does the weather. Every player sees the same sky.</p>${sm}<p><b>The weather changes the escape rooms too:</b> at night the rooms are dark and you carry a lantern, rain and snow bring different puzzles first. Come back in different weather for a new challenge.</p><div class="acts"><button class="pri" data-close>Nice!</button></div>`);
+}
+
+/* ================= town life: fountain, treats, cats ================= */
+const WISHES = ['I wish for a hundred golden fish!', 'I wish every room had a comfy cushion.', 'I wish for endless bubble tea.', 'I wish my friends could visit every day.', 'I wish I could fly over the Supertrees.', 'I wish the snowman never melts.', 'I wish for the best satay in Singapore.', 'I wish to escape the Control Tower in record time!', 'I wish for a crown made of fish.', 'I wish for sunny days and cosy rainy nights.', 'I wish every cat in town gets a hug.', 'I wish to find all the lucky fish.'];
+const TREAT = { icecream: ['strawberry ice cream', 'Mmm, strawberry ice cream with vanilla on top!'], boba: ['bubble tea', 'Brown sugar bubble tea! The pearls are so chewy.'] };
+function makeWish(sp) {
+  const now = performance.now() / 1000; if (now < sp.cool) return; sp.cool = now + 2.5;
+  sfx.coin(); setTimeout(() => sfx.splash(), 350); if (PS.add) setTimeout(() => burstAt(sp.cx, 1.6, sp.cz), 300);
+  chatSys(`You toss a coin into the fountain. “${WISHES[Math.floor(Math.random() * WISHES.length)]}”`);
+}
+function getTreat(k) {
+  dropTreat(); if (!WP.av) return; const g = new THREE.Group(); g.position.set(WP.hold ? -.32 : 0, .7, .5); treatModel(k, g, 1.7); WP.av.g.add(g); WP.treat = g; WP.treatT = 45;
+  sfx.pop(); chatSys(TREAT[k][1]);
+}
+function dropTreat() { if (WP.treat) { WP.treat.parent && WP.treat.parent.remove(WP.treat); dispose(WP.treat); } WP.treat = null; }
+function petCat(sp) {
+  const now = performance.now() / 1000; if (sp.cool && now < sp.cool) return; sp.cool = now + 2;
+  sp.cat.pet = 1.6; sfx.purr();
+  if (PS.add) for (let i = 0; i < 7; i++) PS.add.emit({ x: sp.cx + (Math.random() - .5) * .4, y: .7, z: sp.cz + (Math.random() - .5) * .4, vx: (Math.random() - .5) * .6, vy: 1 + Math.random() * .8, vz: (Math.random() - .5) * .6, color: [1, .55, .75], life: 1.4, size: .22, tile: 1, drag: 1 });
+  chatSys(`${sp.name} purrs happily and stretches. ${['Prrrr…', 'Meow!', 'Mrrp?', '*slow blink*'][Math.floor(Math.random() * 4)]}`);
 }
 
 /* ================= the snowman's quest ================= */
@@ -910,7 +939,7 @@ const AUTH = { user: null, profile: null, guest: false, tab: 'in', busy: false }
 const online = () => !!(AUTH.user && AUTH.profile);
 function myName() { return (online() ? AUTH.profile.ign : (S.name || '').trim()) || 'Player'; }
 function myLook() { return ownedOnly(online() ? cleanLook(AUTH.profile.look) : cleanLook(S.lk)); }
-function rebuildMe() { if (WP.av) { scene.remove(WP.av.g); dispose(WP.av.g); } WP.av = makeAvatar(myLook(), { lowShells: 10 }); scene.add(WP.av.g); WP.av.g.visible = MODE === 'world' && playing; WP.holdM = null; attachHeld(); }
+function rebuildMe() { WP.treat = null; if (WP.av) { scene.remove(WP.av.g); dispose(WP.av.g); } WP.av = makeAvatar(myLook(), { lowShells: 10 }); scene.add(WP.av.g); WP.av.g.visible = MODE === 'world' && playing; WP.holdM = null; attachHeld(); }
 
 function hideStartHud() { playing = false; document.body.classList.remove('playing'); freeLock(); $('#start').hidden = false; $('#whud').hidden = true; $('#nbBtn').hidden = true; $('#joy').hidden = $('#actB').hidden = $('#jumpB').hidden = true; if (WP.av) WP.av.g.visible = false; }
 function showStart() {
@@ -1598,4 +1627,4 @@ async function boot() {
 boot();
 
 // test hooks (harmless in play)
-window.__lockedIn = { _build: (mid, idx, seed) => { const r = buildMissionRoom(mid, idx, seed); const out = r.steps.map(s => s.res.mod + ":" + s.res.kind + ":" + s.res.ans); dispose(r.group); CTX.R = R; return out; }, MISSIONS, enterZone, openMission, startMission, act, drop, equip, hint, worldAct, newQuest, openPocket, sitOn, standUp, condAt, get R() { return R; }, get MS() { return MS; }, get Z() { return WORLD.Z; }, get MODE() { return MODE; }, PL, WP, S: () => S, tryInteract: id => { const it = R && R.inter.find(x => x.id === id); if (it) tryInteract(it); return !!it; }, play: () => $('#playB').click(), backToWorld, SOC, PAV, openMap };
+window.__lockedIn = { _build: (mid, idx, seed) => { const r = buildMissionRoom(mid, idx, seed); const out = r.steps.map(s => s.res.mod + ":" + s.res.kind + ":" + s.res.ans); dispose(r.group); CTX.R = R; return out; }, MISSIONS, enterZone, openMission, startMission, act, drop, equip, hint, worldAct, newQuest, openPocket, sitOn, standUp, condAt, get calls() { return renderer.info.render.calls; }, get R() { return R; }, get MS() { return MS; }, get Z() { return WORLD.Z; }, get MODE() { return MODE; }, PL, WP, S: () => S, tryInteract: id => { const it = R && R.inter.find(x => x.id === id); if (it) tryInteract(it); return !!it; }, play: () => $('#playB').click(), backToWorld, SOC, PAV, openMap };

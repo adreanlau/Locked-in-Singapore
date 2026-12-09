@@ -3,6 +3,7 @@ import { THREE, CTX, PI, V3, TX, M, mesh, box, cyl, sph, grp, plane, fx, glowSpr
 import * as P from './tex.js';
 import { MISSIONS, DIFF } from './rooms.js';
 import { initWeather } from './weather.js';
+import { dressTown, batchStatic } from './town.js';
 
 export const ZONES = {
   gardens: { name: 'Gardens by the Bay', sub: 'Marina South · starry evening', song: 'gardens', amb: 'night', map: [72, 64] },
@@ -78,7 +79,7 @@ export function blockedW(x, z, r = .35) {
   return false;
 }
 function ground(canvas, rep, col = '#fff', size = 600) { ovN = 0; const t = PT(canvas, rep, rep); const g = plane(size, size, M(col, { map: t, roughness: .95 }), 0, 0, 0); g.rotation.x = -PI / 2; g.receiveShadow = true; return g; }
-function patch(canvas, x, z, w, d, rep = [1, 1], y = .02, ry = 0, rough = .9) { const t = PT(canvas, rep[0], rep[1]); const p = plane(w, d, M('#fff', { map: t, roughness: rough }), x, .03 + ovN * .012, z); p.rotation.set(-PI / 2, 0, ry); p.receiveShadow = true; return OV(p); }
+function patch(canvas, x, z, w, d, rep = [1, 1], y = .02, ry = 0, rough = .9) { (Z.paths = Z.paths || []).push({ x, z, w, d, ry }); const t = PT(canvas, rep[0], rep[1]); const p = plane(w, d, M('#fff', { map: t, roughness: rough }), x, .03 + ovN * .012, z); p.rotation.set(-PI / 2, 0, ry); p.receiveShadow = true; return OV(p); }
 function disc(canvas, x, z, r, rep = 4, y = .03) { const t = PT(canvas, rep, rep); const p = mesh(new THREE.CircleGeometry(r, 48), M('#fff', { map: t, roughness: .9 }), x, .03 + ovN * .012, z); p.rotation.x = -PI / 2; p.castShadow = false; p.receiveShadow = true; return OV(p); }
 // Water sits just above the ground plane (it used to be under it, so grass covered every sea and river).
 // Waves are moved on the GPU: they only rise from the base level and calm down near the edges, so the
@@ -169,6 +170,7 @@ function palm(x, z, s = 1) {
   addCirc(x, z, .35 * s);
 }
 function lamp(x, z, col = '#ffe2a8', h = 4.2) { // candy-striped lamp with a kitty-ear shade
+  (Z.lamps = Z.lamps || []).push({ x, z, h });
   const st = TX(P.stripes(pick(['#ff9ec4', '#8fd0ff', '#9be3a8', '#c7a6ff']), '#ffffff', 8), 1, h * 1.5); st.rotation = .5; const pm = M('#fff', { map: st, roughness: .5 }); pm.userData.keep = true;
   cyl(.08, .11, h, pm, x, 0, z, null, 12); const b = sph(.3, new THREE.MeshStandardMaterial({ color: '#fff', emissive: col, emissiveIntensity: 1.8 }), x, h + .25, z, null, 16, 12); b.castShadow = false; b.material.userData.keep = true;
   const em = M('#ffffff', { roughness: .6 }); em.userData.keep = true; for (const s of [-1, 1]) { const e = mesh(new THREE.ConeGeometry(.12, .22, 4), em, x + s * .17, h + .55, z); e.rotation.z = -s * .4; e.castShadow = false; }
@@ -178,6 +180,7 @@ function bench(x, z, ry = 0) { const g = grp(x, 0, z, ry); const w = M(pick(CAND
   // two seats a kitty can sit on (facing away from the backrest, +z of the bench)
   const c = Math.cos(ry), sn = Math.sin(ry); for (const sx of [-.4, .4]) Z.seats.push({ x: x + sx * c + .05 * sn, z: z - sx * sn + .05 * c, ry, fx: sn, fz: c, who: null }); }
 const FLW = {}; function flowers(x, z, r, n = 30) { // little daisies and tulips
+  (Z.flw = Z.flw || []).push([x, z]); if (!Z.flowerG) { Z.flowerG = new THREE.Group(); Z.group.add(Z.flowerG); } const prevG = CTX.g; CTX.g = Z.flowerG; // merged into a few meshes later
   const cols = ['#ff8fb8', '#ffe066', '#ffffff', '#c7a6ff', '#ffb38a']; for (const c of cols) if (!FLW[c]) { FLW[c] = M(c, { roughness: .7 }); FLW[c].userData.keep = true; }
   const stem = M('#7cc95a'); stem.userData.keep = true; const mid = M('#ffc94a'); mid.userData.keep = true;
   for (let i = 0; i < n; i++) { const a = RND() * 6.28, d = Math.sqrt(RND()) * r, fx0 = x + Math.cos(a) * d, fz = z + Math.sin(a) * d, h = .25 + RND() * .25, c = pick(cols);
@@ -185,6 +188,7 @@ const FLW = {}; function flowers(x, z, r, n = 30) { // little daisies and tulips
     if (i % 3) { for (let k = 0; k < 5; k++) { const q = k / 5 * 6.28; const pt = sph(.07, FLW[c], fx0 + Math.cos(q) * .08, h, fz + Math.sin(q) * .08, null, 6, 4); pt.scale.y = .4; pt.castShadow = false; } sph(.05, mid, fx0, h + .02, fz, null, 6, 4).castShadow = false; }
     else { const t = sph(.1, FLW[c], fx0, h + .05, fz, null, 8, 6); t.scale.y = 1.4; t.castShadow = false; } }
   for (const c of cols) delete FLW[c];
+  CTX.g = prevG;
 }
 const SIGN_BG = { '#0f3b2e': '#7fd3a0' }; function signBoard(text, x, y, z, ry, w = 6, h = 1.4, bg = '#ff8fb8', fg = '#fff', glow = .6, p) {
   const c = new THREE.Color(bg), hsl = {}; c.getHSL(hsl); c.setHSL(hsl.h, Math.min(.85, hsl.s * .8 + .2), Math.max(.62, Math.min(.74, hsl.l + .3))); const fgc = new THREE.Color(fg); fgc.getHSL(hsl); const txt = hsl.l > .6 ? '#ffffff' : fg;
@@ -610,9 +614,11 @@ export function buildZone(id) {
   const vl = findLot(4.8, [[-10, 15], [-13, 10], [10, 15], [-15, 19], [13, 10], [0, 21], [-7, 24]]); if (vl) wonderVault(vl[0], vl[1]);
   const fl = findLot(3, [[10, 13], [13, 9], [-10, 13], [15, 17], [0, 17], [8, 21], [-13, 5], [16, 2], [4, 26]]); if (fl) fireworksLauncher(fl[0], fl[1]);
   const sl = findLot(1.7, [[7, 9], [-7, 9], [5, 18], [-5, 18], [11, 6], [-11, 6], [0, 12], [9, 25], [-9, 25]]); if (sl) snowman(sl[0], sl[1]);
+  const town = dressTown({ Z, RND, lotClear, addBox, addCirc, flowers, id });
   cutify(Z.group);
+  batchStatic(Z.flowerG); batchStatic(town);
   dressShowroom();
-  makeNPCs(id, 11);
+  makeNPCs(id, CTX.q === 'high' ? 15 : 12);
   makeBirds(Z, id, RND, freePoint);
   initWeather(Z);
   return Z;
