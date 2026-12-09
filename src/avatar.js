@@ -255,12 +255,12 @@ export function makeAvatar(look = {}, opt = {}) {
       else if (o.geometry.type === 'LatheGeometry') { o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox, th = y => Math.acos(Math.max(-1, Math.min(1, (y + o.position.y - .62) / C))); cov.push([th(b.max.y), th(b.min.y)]); }
     }
     cov.push([-.5, .82]); // the neck sits under the head and collar: no fur poking through them
-    parts.push({ mesh: body, len: .13, cov });
-    if (HS >= 8) parts.push({ mesh: skull, len: .085, face: true, cov: [L.pc ? [-.5, 1.15] : null, L.pe ? [1.4, 1.76] : null] });
-    for (const a of [armL, armR]) a.traverse(o => { if (o.isMesh && o.material === pawM) parts.push({ mesh: o, len: .045 }); else if (o.isMesh && o.material === bean) o.position.z += .034; });
-    for (const l of [legL, legR]) if (l.children.length === 1) l.traverse(o => { if (o.isMesh && o.material === pawM) parts.push({ mesh: o, len: .07 }); });
-    tail.traverse(o => { if (o.isMesh && isFur(o.material) || (o.isMesh && o.parent === tail && o.material && o.material.sheen)) parts.push({ mesh: o, len: .085 }); });
-    for (const e of earGs) e.g.traverse(o => { if (o.isMesh && isFur(o.material)) parts.push({ mesh: o, len: .022 }); });
+    parts.push({ mesh: body, len: .13, cov, order: -4 });
+    if (HS >= 8) parts.push({ mesh: skull, len: .085, face: true, order: -2, soft: L.pc ? .72 : 1, cov: [L.pc ? [-.5, 1.1] : null, L.pe ? [1.4, 1.76] : null] });
+    for (const a of [armL, armR]) a.traverse(o => { if (o.isMesh && o.material === pawM) parts.push({ mesh: o, len: .045, order: -3 }); else if (o.isMesh && o.material === bean) o.position.z += .034; });
+    for (const l of [legL, legR]) if (l.children.length === 1) l.traverse(o => { if (o.isMesh && o.material === pawM) parts.push({ mesh: o, len: .07, order: -4 }); });
+    tail.traverse(o => { if (o.isMesh && isFur(o.material) || (o.isMesh && o.parent === tail && o.material && o.material.sheen)) parts.push({ mesh: o, len: .085, order: -4 }); });
+    for (const e of earGs) e.g.traverse(o => { if (o.isMesh && isFur(o.material)) parts.push({ mesh: o, len: .022, order: -1 }); });
     furify(parts, shells);
   }
 

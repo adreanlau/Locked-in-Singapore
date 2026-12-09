@@ -10,7 +10,7 @@ export function furify(parts, n = N) {
   for (const p of parts) addFur(p, n);
 }
 
-function addFur({ mesh, len, face = false, cov = [] }, n) {
+function addFur({ mesh, len, face = false, cov = [], soft = 1, order = -2 }, n) {
   const c = merge(cov), u = new THREE.Vector4(-1, -1, -1, -1);
   if (c[0]) { u.x = c[0][0]; u.y = c[0][1]; } if (c[1]) { u.z = c[1][0]; u.w = c[1][1]; }
   const base = mesh.material;
@@ -20,8 +20,8 @@ function addFur({ mesh, len, face = false, cov = [] }, n) {
   mesh.material = root;
   const m = base.clone(); m.customProgramCacheKey = () => 'fur'; m.transparent = true; m.depthWrite = false;
   m.onBeforeCompile = sh => {
-    sh.uniforms.uLen = { value: len }; sh.uniforms.uN = { value: n }; sh.uniforms.uCov = { value: u }; sh.uniforms.uFace = { value: face ? 1 : 0 };
-    sh.vertexShader = 'uniform float uLen; uniform float uN; uniform vec4 uCov; uniform float uFace; varying vec3 vFp; varying float vK;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    sh.uniforms.uLen = { value: len }; sh.uniforms.uN = { value: n }; sh.uniforms.uCov = { value: u }; sh.uniforms.uFace = { value: face ? 1 : 0 }; sh.uniforms.uSoft = { value: soft };
+    sh.vertexShader = 'uniform float uLen; uniform float uN; uniform vec4 uCov; uniform float uFace; uniform float uSoft; varying vec3 vFp; varying float vK;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       float k = (float(gl_InstanceID) + 1.) / uN; vK = k; vFp = position;
       vec3 on = normalize(objectNormal);
       float th = acos(clamp(normalize(position).y, -1., 1.));
@@ -30,8 +30,9 @@ function addFur({ mesh, len, face = false, cov = [] }, n) {
       float de = min(distance(position, vec3(.145, -.02, .345)), distance(position, vec3(-.145, -.02, .345)));
       float db = min(distance(position, vec3(.234, -.116, .3)), distance(position, vec3(-.234, -.116, .3)));
       msk *= mix(1., smoothstep(.1, .155, de) * (.3 + .7 * smoothstep(.05, .12, db)), uFace);
-      msk *= 1. - smoothstep(uCov.x - .08, uCov.x, th) * (1. - smoothstep(uCov.y, uCov.y + .08, th));
-      msk *= 1. - smoothstep(uCov.z - .08, uCov.z, th) * (1. - smoothstep(uCov.w, uCov.w + .08, th));
+      // under clothes the fur lies flat (uSoft 1) or just gets shorter (under hats, so open crowns don't show a bald spot)
+      msk *= 1. - uSoft * smoothstep(uCov.x - .08, uCov.x, th) * (1. - smoothstep(uCov.y, uCov.y + .08, th));
+      msk *= 1. - uSoft * smoothstep(uCov.z - .08, uCov.z, th) * (1. - smoothstep(uCov.w, uCov.w + .08, th));
       transformed += on * uLen * k * msk;
       transformed.y -= uLen * k * k * .45 * msk;`);
     sh.fragmentShader = 'varying vec3 vFp; varying float vK;\nfloat fh3(vec3 p){ p = fract(p * .1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }\n' + sh.fragmentShader
@@ -51,7 +52,7 @@ function addFur({ mesh, len, face = false, cov = [] }, n) {
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n reflectedLight.indirectDiffuse *= mix(.78, 1., vK);');
   };
   const s = new THREE.InstancedMesh(mesh.geometry, m, n);
-  s.castShadow = false; s.receiveShadow = false; s.frustumCulled = false; s.raycast = () => {}; s.userData.fur = true;
+  s.castShadow = false; s.receiveShadow = false; s.frustumCulled = false; s.raycast = () => {}; s.userData.fur = true; s.renderOrder = order;
   mesh.add(s);
 }
 
