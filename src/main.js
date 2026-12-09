@@ -800,7 +800,7 @@ const AUTH = { user: null, profile: null, guest: false, tab: 'in', busy: false }
 const online = () => !!(AUTH.user && AUTH.profile);
 function myName() { return (online() ? AUTH.profile.ign : (S.name || '').trim()) || 'Player'; }
 function myLook() { return ownedOnly(online() ? cleanLook(AUTH.profile.look) : cleanLook(S.lk)); }
-function rebuildMe() { if (WP.av) { scene.remove(WP.av.g); dispose(WP.av.g); } WP.av = makeAvatar(myLook()); scene.add(WP.av.g); WP.av.g.visible = MODE === 'world' && playing; }
+function rebuildMe() { if (WP.av) { scene.remove(WP.av.g); dispose(WP.av.g); } WP.av = makeAvatar(myLook(), { lowShells: 10 }); scene.add(WP.av.g); WP.av.g.visible = MODE === 'world' && playing; }
 
 function hideStartHud() { playing = false; document.body.classList.remove('playing'); freeLock(); $('#start').hidden = false; $('#whud').hidden = true; $('#nbBtn').hidden = true; $('#joy').hidden = $('#actB').hidden = $('#jumpB').hidden = true; if (WP.av) WP.av.g.visible = false; }
 function showStart() {
@@ -942,7 +942,7 @@ function ccInit() {
   cv.addEventListener('pointermove', e => { if (!CC.drag || e.pointerId !== CC.drag.id) return; CC.yaw += (e.clientX - CC.drag.x) * .01; CC.drag.x = e.clientX; });
   const up = () => { CC.drag = null; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 }
-function ccBuild() { if (!CC.scene) return; if (CC.av) { CC.scene.remove(CC.av.g); dispose(CC.av.g); } CC.av = makeAvatar(CC.look); CC.scene.add(CC.av.g); }
+function ccBuild() { if (!CC.scene) return; if (CC.av) { CC.scene.remove(CC.av.g); dispose(CC.av.g); } CC.av = makeAvatar(CC.look, { shells: 20, lowShells: 16 }); CC.scene.add(CC.av.g); }
 function ccLoop(t) {
   if (!CC.open) return; CC.raf = requestAnimationFrame(ccLoop);
   if (!CC.rend) return; const cv = CC.rend.domElement, w = cv.clientWidth, h = cv.clientHeight, sz = `${w}x${h}x${devicePixelRatio}`;
@@ -1044,7 +1044,7 @@ $('#vMus').oninput = e => { S.vol.music = +e.target.value; setVol(); save(); };
 $('#vFx').oninput = e => { S.vol.sfx = +e.target.value; setVol(); save(); sfx.click(); };
 $('#vSens').oninput = e => { S.sens = +e.target.value; save(); };
 const qBtns = () => $$('#qSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.q === S.q));
-$('#qSeg').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; S.q = b.dataset.q; save(); qBtns(); applyQuality(); }); qBtns();
+$('#qSeg').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; S.q = b.dataset.q; save(); qBtns(); applyQuality(); rebuildMe(); }); qBtns();
 
 /* ================= keyboard ================= */
 document.addEventListener('keydown', e => {
@@ -1123,7 +1123,7 @@ function peersChanged(list) {
 function updatePeers(dt) {
   for (const [k, o] of PEERS) {
     const show = MODE === 'world' && playing && o.z === S.zone && !o.m;
-    if (show && !o.av) { o.av = makeAvatar(o.look); o.av.g.position.copy(o.tgt); scene.add(o.av.g); }
+    if (show && !o.av) { o.av = makeAvatar(o.look, { shells: 16, lowShells: 8 }); o.av.g.position.copy(o.tgt); scene.add(o.av.g); }
     if (!o.av) continue; o.av.g.visible = show; if (!show) continue;
     const g = o.av.g, d = g.position.distanceTo(o.tgt);
     if (d > 25) g.position.copy(o.tgt); else g.position.lerp(o.tgt, Math.min(1, dt * 8));
@@ -1367,7 +1367,7 @@ function partyPos(p) {
   if (typeof p.u !== 'string' || p.u === AUTH.user.id) return;
   let o = PAV.get(p.u); const lk = Array.isArray(p.L) ? p.L.join(',') : '';
   if (o && o.lk !== lk) { scene.remove(o.av.g); dispose(o.av.g); PAV.delete(p.u); o = null; }
-  if (!o) { o = { av: makeAvatar(cleanLook(p.L)), lk, tgt: new V3(), ry: 0, n: '', r: -1, t: 0 }; o.av.g.scale.setScalar(.92); scene.add(o.av.g); PAV.set(p.u, o); }
+  if (!o) { o = { av: makeAvatar(cleanLook(p.L), { shells: 16, lowShells: 8 }), lk, tgt: new V3(), ry: 0, n: '', r: -1, t: 0 }; o.av.g.scale.setScalar(.92); scene.add(o.av.g); PAV.set(p.u, o); }
   o.tgt.set(clamp(+p.x || 0, -12, 12), 0, clamp(+p.z || 0, -12, 12)); o.ry = +p.y || 0; o.n = safeStr(p.n, 16); o.r = p.r; o.t = performance.now();
 }
 function updatePartyRoom(dt) {

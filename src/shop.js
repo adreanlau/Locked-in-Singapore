@@ -66,7 +66,7 @@ function tryLook() {
 function buildPreview() {
   if (!V.scene) return;
   if (V.av) { V.scene.remove(V.av.g); dispose(V.av.g); }
-  V.av = makeAvatar(tryLook()); V.av.g.traverse(o => { if (o.isMesh) o.castShadow = true; }); V.scene.add(V.av.g);
+  V.av = makeAvatar(tryLook(), { shells: 18, lowShells: 16 }); V.av.g.traverse(o => { if (o.isMesh && !o.userData.fur) o.castShadow = true; }); V.scene.add(V.av.g);
 }
 function loop(now) {
   if (!V.open) return; V.raf = requestAnimationFrame(loop);
@@ -105,7 +105,7 @@ function thumbNext() {
   const id = V.tq.shift(); if (!id || V.thumbs.has(id) || !thumbScene()) return;
   const it = itemOf(id); const l = cleanLook(V.ctx.look()); for (const k of SLOT_KEYS) l[k] = 0; l[it.k] = it.i;
   if (it.k !== 'pc' && l.hs < 8) l.hs = 8; // plain head so the item stands out
-  const av = makeAvatar(l); av.anim(0, .016); av.g.rotation.y = it.k === 'pb' ? .35 : it.k === 'pr' ? -.55 : -.3; V.tscene.add(av.g);
+  const av = makeAvatar(l, { shells: 10, lowShells: 10 }); av.anim(0, .016); av.g.rotation.y = it.k === 'pb' ? .35 : it.k === 'pr' ? -.55 : -.3; V.tscene.add(av.g);
   const [y, d] = FRAME[it.k]; V.tcam.position.set(0, y + (it.k === 'ps' ? .55 : .12), d); V.tcam.lookAt(0, y, 0);
   V.trend.render(V.tscene, V.tcam); const url = V.trend.domElement.toDataURL('image/png');
   V.tscene.remove(av.g); dispose(av.g); V.thumbs.set(id, url);

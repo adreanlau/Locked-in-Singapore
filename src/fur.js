@@ -1,0 +1,59 @@
+// Fluffy plush fur: N see-through shells drawn outside each furry part (one instanced draw per part).
+// Each shell keeps only the strands that reach that far, so strands taper, droop a little and get lighter at the tips.
+// Fur is pushed down to nothing where clothes, hats or glasses sit, so nothing pokes through.
+import { THREE } from './core.js';
+
+const N = 22;
+
+// parts: [{ mesh, len, face, cov:[[a,b],...] (polar angles from +y where fur is flattened) }]
+export function furify(parts, n = N) {
+  for (const p of parts) addFur(p, n);
+}
+
+function addFur({ mesh, len, face = false, cov = [] }, n) {
+  const c = merge(cov), u = new THREE.Vector4(-1, -1, -1, -1);
+  if (c[0]) { u.x = c[0][0]; u.y = c[0][1]; } if (c[1]) { u.z = c[1][0]; u.w = c[1][1]; }
+  const base = mesh.material;
+  // roots sit in shadow, which is what makes a coat look deep
+  const root = base.clone(); root.customProgramCacheKey = () => 'furroot';
+  root.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\n reflectedLight.indirectDiffuse *= .6; reflectedLight.directDiffuse *= .66;'); };
+  mesh.material = root;
+  const m = base.clone(); m.customProgramCacheKey = () => 'fur';
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uLen = { value: len }; sh.uniforms.uN = { value: n }; sh.uniforms.uCov = { value: u }; sh.uniforms.uFace = { value: face ? 1 : 0 };
+    sh.vertexShader = 'uniform float uLen; uniform float uN; uniform vec4 uCov; uniform float uFace; varying vec3 vFp; varying float vK;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      float k = (float(gl_InstanceID) + 1.) / uN; vK = k; vFp = position;
+      vec3 on = normalize(objectNormal);
+      float th = acos(clamp(normalize(position).y, -1., 1.));
+      float msk = 1. - uFace * smoothstep(.3, .8, on.z) * .7;
+      // keep the eyes clear and let the blush show through
+      float de = min(distance(position, vec3(.145, -.02, .345)), distance(position, vec3(-.145, -.02, .345)));
+      float db = min(distance(position, vec3(.234, -.116, .3)), distance(position, vec3(-.234, -.116, .3)));
+      msk *= mix(1., smoothstep(.1, .155, de) * (.3 + .7 * smoothstep(.05, .12, db)), uFace);
+      msk *= 1. - smoothstep(uCov.x - .08, uCov.x, th) * (1. - smoothstep(uCov.y, uCov.y + .08, th));
+      msk *= 1. - smoothstep(uCov.z - .08, uCov.z, th) * (1. - smoothstep(uCov.w, uCov.w + .08, th));
+      transformed += on * uLen * k * msk;
+      transformed.y -= uLen * k * k * .5 * msk;`);
+    sh.fragmentShader = 'varying vec3 vFp; varying float vK;\nfloat fh3(vec3 p){ p = fract(p * .1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }\n' + sh.fragmentShader
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+        vec3 fp = vFp * 88.; vec3 cl = floor(fp); float n = fh3(cl);
+        vec3 ctr = vec3(fh3(cl + 7.1), fh3(cl + 3.7), fh3(cl + 1.3)) * .4 + .3;
+        float clump = fh3(floor(vFp * 14.));
+        float sl = .45 + .3 * n + .25 * clump;
+        if (vK > sl) discard;
+        float t = vK / sl;
+        if (length(fract(fp) - ctr) > .7 * (1. - t * t) + .16) discard;`)
+      .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= mix(.72, 1.14, vK);')
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n reflectedLight.indirectDiffuse *= mix(.62, 1., vK);');
+  };
+  const s = new THREE.InstancedMesh(mesh.geometry, m, n);
+  s.castShadow = false; s.receiveShadow = false; s.frustumCulled = false; s.raycast = () => {}; s.userData.fur = true;
+  mesh.add(s);
+}
+
+// join overlapping cover ranges and keep the two widest
+function merge(list) {
+  const a = list.filter(r => r && r[1] > r[0]).map(r => [r[0], r[1]]).sort((x, y) => x[0] - y[0]), out = [];
+  for (const r of a) { const l = out[out.length - 1]; if (l && r[0] <= l[1] + .05) l[1] = Math.max(l[1], r[1]); else out.push(r); }
+  return out.sort((x, y) => (y[1] - y[0]) - (x[1] - x[0])).slice(0, 2);
+}

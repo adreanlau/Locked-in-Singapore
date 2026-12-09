@@ -2,6 +2,7 @@
 // so it can be saved to a profile, sent to other players, and checked cheaply. makeAvatar builds the 3D kitty.
 import { THREE, M, PI, CTX } from './core.js';
 import { SLOT_KEYS, SIZES as WSIZES, ITEMS as WITEMS, dress, fxOf } from './wardrobe.js';
+import { furify } from './fur.js';
 
 export const FURS = ['#f7b25c', '#f6e3c4', '#fbf6ee', '#b9bcc6', '#4a3f44', '#b07a52', '#ee8f4d', '#d9c2a3'];
 export const PATTERNS = ['Tabby stripes', 'Plain', 'White socks', 'Calico patches', 'Spots', 'Tuxedo'];
@@ -113,7 +114,7 @@ function plush(col, map) {
   return new THREE.MeshStandardMaterial(o);
 }
 
-export function makeAvatar(look = {}) {
+export function makeAvatar(look = {}, opt = {}) {
   const L = Object.assign(cleanLook(look), { bag: look.bag });
   const HS = L.pc ? 8 : L.hs, TS = L.pn ? 5 : L.ts; // a Wonder Vault cap replaces the hood, a necklace the collar
   const g = new THREE.Group();
@@ -233,6 +234,26 @@ export function makeAvatar(look = {}) {
   // Wonder Vault items
   const wearUps = dress({ head, body: g, legs: [legL, legR], ears: earGs, add }, L);
   if (L.bag) { const bg = add(new THREE.CapsuleGeometry(.16, .12, 6, 12), M(L.bag, { roughness: .8 }), 0, .7, -.42); bg.scale.z = .6; }
+
+  // fluffy fur on good quality: kept flat under clothes, hats and glasses so nothing pokes through
+  // fast graphics: only kitties that ask for it (yours, friends', previews) get a lighter coat
+  const shells = CTX.q === 'high' ? opt.shells : opt.lowShells;
+  if (CTX.fur !== false && (CTX.q === 'high' || shells)) {
+    const isFur = m => m && (m === headM || m === bodyM || m === pawM || m === plainFur), parts = [], cov = [], C = .43;
+    for (const o of g.children) {
+      if (!o.isMesh || isFur(o.material) || !o.geometry) continue;
+      const gp = o.geometry.parameters || {};
+      if (o.geometry.type === 'SphereGeometry' && gp.radius >= C && Math.abs(o.position.y - .62) < .02) cov.push([gp.thetaStart, gp.thetaStart + gp.thetaLength]);
+      else if (o.geometry.type === 'LatheGeometry') { o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox, th = y => Math.acos(Math.max(-1, Math.min(1, (y + o.position.y - .62) / C))); cov.push([th(b.max.y), th(b.min.y)]); }
+    }
+    parts.push({ mesh: body, len: .1, cov });
+    if (HS >= 8) parts.push({ mesh: skull, len: .065, face: true, cov: [L.pc ? [-.5, 1.15] : null, L.pe ? [1.4, 1.76] : null] });
+    for (const a of [armL, armR]) a.traverse(o => { if (o.isMesh && o.material === pawM) parts.push({ mesh: o, len: .03 }); else if (o.isMesh && o.material === bean) o.position.z += .024; });
+    for (const l of [legL, legR]) if (l.children.length === 1) l.traverse(o => { if (o.isMesh && o.material === pawM) parts.push({ mesh: o, len: .055 }); });
+    tail.traverse(o => { if (o.isMesh && isFur(o.material) || (o.isMesh && o.parent === tail && o.material && o.material.sheen)) parts.push({ mesh: o, len: .065 }); });
+    for (const e of earGs) e.g.traverse(o => { if (o.isMesh && isFur(o.material)) parts.push({ mesh: o, len: .028 }); });
+    furify(parts, shells);
+  }
 
   // a pink tongue for grooming and yawning, hidden most of the time
   const tongue = add(S(.032, 12, 8), pink, 0, -.192, .366, head); tongue.scale.set(1.1, .8, .6); tongue.visible = false;
