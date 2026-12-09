@@ -19,6 +19,19 @@ float snH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); 
 float snN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   return mix(mix(snH(i), snH(i + vec2(1, 0)), f.x), mix(snH(i + vec2(0, 1)), snH(i + vec2(1, 1)), f.x), f.y); }
 `;
+// always on: break up ground textures with big soft colour patches (so tiling never shows) and darken
+// the foot of every wall a little where it meets the ground, like real contact shadow
+const F_REAL = `
+  {
+    float upR = normalize(vSnN).y;
+    if (upR > .75 && vSnW.y < .45) {
+      float mc = snN(vSnW.xz * .035) * .6 + snN(vSnW.xz * .11 + 4.7) * .4;
+      diffuseColor.rgb *= .88 + mc * .22;
+      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.07, 1.03, .88), smoothstep(.55, .85, mc) * .5);
+    } else if (abs(upR) < .5) {
+      diffuseColor.rgb *= mix(.74, 1., smoothstep(0., .9, vSnW.y));
+    }
+  }`;
 const F_COVER = `
   float snK = 0.;
   if (uSnow > .001) {
@@ -65,12 +78,12 @@ function patch(m, cov) {
     sh.uniforms.uSnow = SNOWU.uSnow; sh.uniforms.uSnowL = SNOWU.uSnowL; sh.uniforms.uSnowCov = { value: cov };
     sh.vertexShader = V_HEAD + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>' + V_BODY);
     sh.fragmentShader = F_HEAD + sh.fragmentShader
-      .replace('#include <color_fragment>', '#include <color_fragment>' + F_COVER)
+      .replace('#include <color_fragment>', '#include <color_fragment>' + F_REAL + F_COVER)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>' + F_ROUGH)
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>' + F_METAL)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>' + F_SPARK);
   };
-  m.customProgramCacheKey = () => 'snow1';
+  m.customProgramCacheKey = () => 'snow2';
   m.needsUpdate = true;
 }
 // skip: objects (and everything under them) flagged userData.noSnow — avatars, cats, the snowman…

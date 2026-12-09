@@ -13,14 +13,15 @@ import * as P from './tex.js';
 import { DIFF, MISSIONS, ITEMS, itemModel, buildMissionRoom, hintFor, roomsFor, removeIt, refreshCol, light, anim, morseAt } from './rooms.js';
 import { connectSupabase, cleanWorld } from './net.js';
 import { cleanLook, packLook, OPTS, TOP_COLS } from './avatar.js';
-import { SLOTS, SLOT_KEYS, itemId, itemOf } from './wardrobe.js';
-import { Particles, trail } from './sparkle.js';
+import { SLOTS, SLOT_KEYS, itemId, itemOf, RIDE_ID } from './wardrobe.js';
+import { Particles, trail, T as PT_ } from './sparkle.js';
+import { makeScooter, DECK } from './scooter.js';
 import { openVault, closeVault, vaultOpen } from './shop.js';
 import { Show, COOLDOWN, holidayAt } from './fireworks.js';
 import { ICON } from './icons.js';
 import { joinLobby, joinParty, newPartyId, PARTY_MAX, loadFriends, findPlayer, sendRequest, acceptRequest, removeFriendship, giftsFor, sendGiftRow, openGifts, sentTo, ownedBy, namesOf, isTester } from './social.js';
 import { sb, initSupa, pwChecks, pwOK, emailOK, IGN_RE, signUp, signIn, signOut, sendReset, setPassword, currentSession, getProfile, ignTaken, createProfile, updateProfile } from './supa.js';
-import { ZONES, buildZone, blockedW, makeAvatar, SHIRTS, randomLook, updateNPCs, npcTalk } from './world.js';
+import { ZONES, buildZone, blockedW, makeAvatar, SHIRTS, randomLook, updateNPCs, npcTalk, ROADS, routeTo } from './world.js';
 import * as WORLD from './world.js';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -188,8 +189,9 @@ function enterZone(id, at) {
   scene.fog = new THREE.Fog(Z.fog[0], Z.fog[1], Z.fog[2]); Z.fogObj = scene.fog; WP.sit = null; WP.unsit = null; wxKey = '';
   renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = Z.night ? .95 : .85; bloom.threshold = 1.05; // neutral keeps the pastel colours
   camera.near = .25; camera.far = 1000; camera.fov = 65; camera.updateProjectionMatrix();
+  if (typeof at === 'string') { const g = (Z.gates || []).find(q => 'from:' + q.to === at); at = g ? [g.inX, g.inZ, g.yawIn] : null; NAV.armed = false; }
   const sp = at || Z.spawn; WP.pos.set(sp[0], 0, sp[1]); WP.yaw = sp[2]; WP.ry = sp[2] + PI; WP.vy = 0; WP.y = 0; WP.pitch = .3;
-  MODE = 'world'; clearSnowballs(); if (!WP.av) rebuildMe(); else scene.add(WP.av.g); WP.av.g.visible = playing;
+  MODE = 'world'; clearSnowballs(); if (!WP.av) rebuildMe(); else scene.add(WP.av.g); WP.av.g.visible = playing; if (RIDE.on && RIDE.sc) scene.add(RIDE.sc.g);
   $('#zname').textContent = ZONES[id].name; $('#zsub').textContent = ZONES[id].sub;
   showHud();
   if (playing) { playSong(S.muted ? null : ZONES[id].song); startAmb(ZONES[id].amb); }
@@ -202,7 +204,7 @@ function showHud() {
   $('#nbBtn').hidden = !playing; $('#setp').hidden = true; $('#tip').hidden = true; $('#hold').hidden = true;
   renderTok(); updLockMsg(); pocketBtn();
 }
-function jump() { if (MODE !== 'world') return; if (WP.sit) return standUp(); if (WP.y <= 0.001) WP.vy = 6; }
+function jump() { if (MODE !== 'world') return; if (WP.sit) return standUp(); if (WP.y <= 0.001) { WP.vy = 6; if (RIDE.on) { miniBurst(WP.pos.x, WP.y + 1, WP.pos.z, 34); sfx.miniPop(); } } }
 const camRay = new THREE.Raycaster();
 function updateWorld(dt, t) {
   const Z = WORLD.Z; if (!Z) return;
@@ -218,7 +220,9 @@ function updateWorld(dt, t) {
   let [f, s] = overlayOpen() || document.activeElement === $('#chatIn') ? [0, 0] : moveInput();
   if (WP.sit && (f || s)) standUp(); // walking gets you up off the bench
   const run = keys.ShiftLeft || keys.ShiftRight || Math.hypot(JOY.x, JOY.y) > .95;
-  const sp = run ? 8 : 4.6;
+  // on the scooter you speed up and slow down smoothly instead of starting at full speed
+  const want = RIDE.on ? (f || s ? (run ? 17 : 12) * Math.min(1, Math.hypot(f, s)) : 0) : 0; RIDE.v += (want - RIDE.v) * Math.min(1, dt * (want > RIDE.v ? 1.8 : 3));
+  const sp = RIDE.on ? RIDE.v : run ? 8 : 4.6; const ry0 = WP.ry;
   const fw = new V3(-Math.sin(WP.yaw), 0, -Math.cos(WP.yaw)), rt = new V3(Math.cos(WP.yaw), 0, -Math.sin(WP.yaw));
   const mv = new V3().addScaledVector(fw, f).addScaledVector(rt, s);
   let moved = 0;
@@ -227,7 +231,7 @@ function updateWorld(dt, t) {
     const nx = WP.pos.x + mv.x * sp * dt; if (!blockedW(nx, WP.pos.z)) WP.pos.x = nx;
     const nz = WP.pos.z + mv.z * sp * dt; if (!blockedW(WP.pos.x, nz)) WP.pos.z = nz;
     moved = Math.hypot(WP.pos.x - ox, WP.pos.z - oz) / dt;
-    const ty = Math.atan2(mv.x, mv.z); let dr = ((ty - WP.ry + PI * 3) % (PI * 2)) - PI; WP.ry += dr * Math.min(1, dt * 10);
+    const ty = Math.atan2(mv.x, mv.z); let dr = ((ty - WP.ry + PI * 3) % (PI * 2)) - PI; WP.ry += dr * Math.min(1, dt * (RIDE.on ? 6 : 10));
   }
   WP.speed = moved;
   WP.vy -= 16 * dt; WP.y = Math.max(0, WP.y + WP.vy * dt); if (WP.y === 0) WP.vy = 0;
@@ -243,11 +247,13 @@ function updateWorld(dt, t) {
     WP.pos.set(U.x0 + (U.x1 - U.x0) * k, 0, U.z0 + (U.z1 - U.z0) * k); seatY = U.y0 * (1 - k) + Math.sin(k * PI) * .12; if (U.t >= 1) WP.unsit = null;
   }
   if (WP.treat && (WP.treatT -= dt) <= 0) dropTreat();
-  const av = WP.av; av.seated = !!WP.sit; av.ground = !!(WP.sit && WP.sit.y != null); av.g.position.set(WP.pos.x, WP.y + seatY, WP.pos.z); av.g.rotation.set(tilt, WP.ry, 0, 'YXZ'); av.anim(WP.y > 0 ? 0 : moved, dt, WP.y > 0);
+  const av = WP.av; av.seated = !!WP.sit; av.ground = !!(WP.sit && WP.sit.y != null); av.g.position.set(WP.pos.x, WP.y + seatY + (RIDE.on ? DECK : 0), WP.pos.z); av.g.rotation.set(tilt, WP.ry, RIDE.on ? RIDE.lean : 0, 'YXZ');
+  if (RIDE.on) { av.anim(0, dt, true); av.armL.rotation.x = av.armR.rotation.x = -1.35; av.legL.rotation.x = .12; av.legR.rotation.x = -.2; } else av.anim(WP.y > 0 ? 0 : moved, dt, WP.y > 0);
+  updateRide(dt, t, moved, ((((WP.ry - ry0 + PI * 3) % (PI * 2)) - PI) / Math.max(dt, .001)) * .1); updateNav(dt, t);
   const snowy = SNOWU.uSnow.value > .3;
-  if (moved > .5 && WP.y === 0) { WP.stepAcc += moved * dt; if (WP.stepAcc > (run ? 1.3 : .9)) { WP.stepAcc = 0; snowy ? sfx.crunch() : sfx.step(); } }
-  if (trackFeet(Z, 'me', WP.pos.x, WP.pos.z, WP.ry, WP.y === 0 && !WP.sit) && PS.soft) snowPuff(WP.pos.x, WP.pos.z, run ? 4 : 2);
-  updateSnowballs(Z, dt, t);
+  if (moved > .5 && WP.y === 0 && !RIDE.on) { WP.stepAcc += moved * dt; if (WP.stepAcc > (run ? 1.3 : .9)) { WP.stepAcc = 0; snowy ? sfx.crunch() : sfx.step(); } }
+  if (trackFeet(Z, 'me', WP.pos.x, WP.pos.z, WP.ry, WP.y === 0 && !WP.sit && !RIDE.on) && PS.soft) snowPuff(WP.pos.x, WP.pos.z, run ? 4 : 2);
+  updateSnowballs(Z, dt, t); rideBtn();
   // camera
   const tgt = new V3(WP.pos.x, WP.y + 1.65, WP.pos.z);
   const dir = new V3(Math.sin(WP.yaw) * Math.cos(WP.pitch), Math.sin(WP.pitch), Math.cos(WP.yaw) * Math.cos(WP.pitch));
@@ -313,7 +319,7 @@ const WX_ICON = { day: '☀️', dawn: '🌅', dusk: '🌅', night: '🌙', rain
 /* ================= snow fun: puffs and snowballs ================= */
 function snowPuff(x, z, n = 2) { for (let i = 0; i < n; i++) { const a = Math.random() * PI * 2, v = .4 + Math.random() * .6; PS.soft.emit({ x: x + Math.cos(a) * .1, y: .06, z: z + Math.sin(a) * .1, vx: Math.cos(a) * v, vy: .8 + Math.random() * .7, vz: Math.sin(a) * v, color: [.95, .97, 1], life: .5 + Math.random() * .4, size: .1 + Math.random() * .08, tile: 0, g: -3, drag: 2.5 }); } }
 function snowSplat(x, y, z) { if (!PS.soft) return; for (let i = 0; i < 16; i++) { const a = Math.random() * PI * 2, u = Math.random(), v = 1.5 + Math.random() * 2.5; PS.soft.emit({ x, y, z, vx: Math.cos(a) * v * (1 - u * .5), vy: 1 + u * 3, vz: Math.sin(a) * v * (1 - u * .5), color: [.96, .98, 1], life: .5 + Math.random() * .5, size: .12 + Math.random() * .12, tile: 0, g: -9, drag: 1.5 }); } }
-const SB = { list: [], cool: 0, geo: null, mat: null, said: 0 };
+const SB = { list: [], cool: 0, geo: null, mat: null, said: 0, out: [], n: 0, seen: new Set(), hits: 0, ouch: 0 };
 const SB_SAY = ['Oi! Got me!', 'Brrr, so cold lah!', 'Wah, you ah! Wait ah…', 'Hehe, snowball fight!', 'Nice shot leh!', 'Aiyo, my fur all wet now.'];
 function sbMesh() { if (!SB.geo) { SB.geo = new THREE.SphereGeometry(.13, 14, 10); SB.mat = new THREE.MeshStandardMaterial({ color: '#f8fbff', roughness: .8, emissive: '#c8d8ff', emissiveIntensity: .15 }); } const m = new THREE.Mesh(SB.geo, SB.mat); m.castShadow = true; scene.add(m); return m; }
 function canThrow() { return MODE === 'world' && playing && SNOWU.uSnow.value > .35; }
@@ -321,8 +327,11 @@ function throwSnowball() {
   if (!canThrow() || WP.sit || SB.cool > 0) return; SB.cool = .45;
   const fx_ = -Math.sin(WP.yaw), fz = -Math.cos(WP.yaw); WP.ry = Math.atan2(fx_, fz);
   const up = clamp(4.2 - WP.pitch * 3, 2.5, 8.5);  // look up to lob it further
-  SB.list.push({ m: sbMesh(), p: new V3(WP.pos.x + fx_ * .45, WP.y + 1.15, WP.pos.z + fz * .45), v: new V3(fx_ * 12.5, up, fz * 12.5), life: 3, mine: true });
-  sfx.whoosh();
+  const b = { m: sbMesh(), p: new V3(WP.pos.x + fx_ * .45, WP.y + 1.15, WP.pos.z + fz * .45), v: new V3(fx_ * 12.5, up, fz * 12.5), life: 3, mine: true };
+  SB.list.push(b); sfx.whoosh();
+  // tell everyone in the zone: they see the same ball fly and can be hit by it
+  const r2 = v => Math.round(v * 100) / 100, now = Date.now();
+  SB.out = SB.out.filter(t => now - t[7] < 2500).slice(-3); SB.out.push([TAB + (SB.n++).toString(36), r2(b.p.x), r2(b.p.y), r2(b.p.z), r2(b.v.x), r2(b.v.y), r2(b.v.z), now]); mpPush(true);
 }
 function npcThrow(n) {
   const p = n.av.g.position, dx = WP.pos.x - p.x, dz = WP.pos.z - p.z, d = Math.hypot(dx, dz); if (d > 30 || d < .8) return;
@@ -339,18 +348,88 @@ function updateSnowballs(Z, dt, t) {
       for (const n of Z.npcs) { const q = n.av.g.position; if (s.p.y < 1.9 && Math.hypot(q.x - s.p.x, q.z - s.p.z) < .55) { hit = true; n.bubble = SB_SAY[Math.floor(Math.random() * SB_SAY.length)]; n.bubbleT = t + 4; n.face = t + 2.5; n.wait = Math.max(n.wait, 3); if (Math.random() < .6) setTimeout(() => { if (MODE === 'world') npcThrow(n); }, 700 + Math.random() * 600); break; } }
       for (const sp of Z.spots) if (!hit && sp.kind === 'cat' && s.p.y < .8 && Math.hypot(sp.x - s.p.x, sp.z - s.p.z) < .6) { hit = true; sp.cat.pet = 1.4; chatSys(`${sp.name} jumps up and shakes the snow off. Mrrow!`); }
       const sm = Z.snowman; if (!hit && sm && sm.g.visible && s.p.y < 2.8 && Math.hypot(sm.x - s.p.x, sm.z - s.p.z) < .9) { hit = true; chatSys('The snowman laughs: “Ho ho, that tickles!”'); }
-      for (const o of PEERS.values()) if (!hit && o.av && o.av.g.visible && s.p.y < 1.9 && Math.hypot(o.av.g.position.x - s.p.x, o.av.g.position.z - s.p.z) < .55) hit = true;
-    } else if (!hit && !s.mine && s.p.y < 1.9 && Math.hypot(WP.pos.x - s.p.x, WP.pos.z - s.p.z) < .55) { hit = true; chatSys(`${s.from.name} got you back! Snowball fight!`); }
+      for (const o of PEERS.values()) if (!hit && o.av && o.av.g.visible && s.p.y < 1.9 && Math.hypot(o.av.g.position.x - s.p.x, o.av.g.position.z - s.p.z) < .6) { hit = true; SB.hits++; chatSys(`Direct hit on ${o.name}! (score: you hit ${SB.hits}, got hit ${SB.ouch})`); }
+    } else if (!hit && !s.mine && s.p.y < 1.9 + WP.y && s.p.y > WP.y - .1 && Math.hypot(WP.pos.x - s.p.x, WP.pos.z - s.p.z) < .55) {
+      hit = true; SB.ouch++; splatScreen(); chatSys(s.remote ? `${s.from.name} got you with a snowball! (score: you hit ${SB.hits}, got hit ${SB.ouch})` : `${s.from.name} got you back! Snowball fight!`);
+    }
     if (hit) { snowSplat(s.p.x, Math.max(.1, s.p.y), s.p.z); sfx.pomf(); scene.remove(s.m); SB.list.splice(i, 1); }
   }
 }
-function clearSnowballs() { for (const s of SB.list) scene.remove(s.m); SB.list.length = 0; $('#sbB').hidden = true; }
+// a peer threw a snowball: replay it here, caught up by however long the message took
+function remoteSnowball(o, e) {
+  if (!Array.isArray(e) || e.length < 8 || MODE !== 'world' || !playing) return;
+  const id = safeStr(e[0], 24), at = fin(e[7], 0, 1e15); if (!id || SB.seen.has(id)) return; SB.seen.add(id); if (SB.seen.size > 300) SB.seen.clear();
+  const late = (Date.now() - at) / 1000; if (late < -2 || late > 2.4) return;
+  const b = { m: sbMesh(), p: new V3(fin(e[1], -500, 500), fin(e[2], 0, 50), fin(e[3], -500, 500)), v: new V3(fin(e[4], -20, 20), fin(e[5], -20, 20), fin(e[6], -20, 20)), life: 3, mine: false, remote: true, from: o };
+  const k = clamp(late, 0, .5); b.p.addScaledVector(b.v, k); b.p.y -= 6 * k * k; b.v.y -= 12 * k; b.life -= k; SB.list.push(b);
+}
+function splatScreen() { const el = $('#splat'); el.classList.remove('on'); void el.offsetWidth; el.style.setProperty('--sx', (20 + Math.random() * 60) + '%'); el.style.setProperty('--sy', (25 + Math.random() * 45) + '%'); el.classList.add('on'); if (navigator.vibrate) try { navigator.vibrate(40); } catch (e) { } }
+/* ================= the e-scooter ================= */
+const RIDE = { on: false, sc: null, fwT: 1.5, lean: 0, said: 0, v: 0 };
+const NAV = { to: null, arrow: null, gate: null, armed: true };
+function setRide(on) {
+  if (on && !owns(RIDE_ID)) { toast(`The <b>Kitty E-Scooter</b> is in the Wonder Vault (2,000 golden fish).`); return; }
+  if (on === RIDE.on) return; if (on && WP.sit) standUp();
+  RIDE.on = on; RIDE.v = 0;
+  if (on) { if (!RIDE.sc) RIDE.sc = makeScooter(); scene.add(RIDE.sc.g); sfx.scootOn(); miniBurst(WP.pos.x, WP.y + 1.2, WP.pos.z, 46);
+    if (!RIDE.said) { RIDE.said = 1; chatSys(TOUCH ? 'Wheee! Ride to the glowing gates at the edge of the map to reach the next place, or open the big map to plan a route.' : 'Wheee! Hold Shift for a boost. Ride to the glowing gates at the edge of the map to reach the next place, or open the big map to plan a route.'); } }
+  else { if (RIDE.sc) scene.remove(RIDE.sc.g); sfx.scootOff(); }
+  rideBtn(); mpPush(true);
+}
+function rideBtn() { const b = $('#rideB'); const show = owns(RIDE_ID) && MODE === 'world' && playing && !overlayOpen(); if (b.hidden === show) b.hidden = !show; if (b.classList.contains('on') !== RIDE.on) { b.setAttribute('aria-pressed', RIDE.on); b.classList.toggle('on', RIDE.on); } }
+$('#rideB').addEventListener('click', () => setRide(!RIDE.on));
+// a little firework: a ring of coloured sparks that bursts and falls
+function miniBurst(x, y, z, n = 28) {
+  if (!PS.add || RM) return; const cols = ['#ff5c96', '#ffd84a', '#5ce08a', '#5cc8ff', '#b07aff', '#ffffff'], base = Math.random() * 6;
+  for (let i = 0; i < n; i++) { const a = Math.random() * PI * 2, u = Math.random() * 2 - 1, r = Math.sqrt(1 - u * u), sp = 2.2 + Math.random() * 1.4; const c = new THREE.Color(cols[(i + (base | 0)) % cols.length]);
+    PS.add.emit({ x, y, z, vx: Math.cos(a) * r * sp, vy: u * sp + 1, vz: Math.sin(a) * r * sp, g: 3, drag: 1.6, life: .9 + Math.random() * .5, size: .09 + Math.random() * .07, color: c, tile: i % 3 ? PT_.sparkle : PT_.star, spin: 3, flicker: .4 }); }
+}
+// after moving: put the scooter under the kitty, light it up, trail sparks, pop the odd firework
+function updateRide(dt, t, moved, turn) {
+  if (!RIDE.on || !RIDE.sc) return;
+  const g = RIDE.sc.g; RIDE.lean += (clamp(-turn * .18, -.28, .28) - RIDE.lean) * Math.min(1, dt * 6);
+  g.position.set(WP.pos.x, WP.y, WP.pos.z); g.rotation.set(0, WP.ry, RIDE.lean, 'YXZ');
+  const col = RIDE.sc.update(dt, t, moved);
+  if (moved > 2.5 && PS.add && !RM) { const n = Math.random() < dt * (8 + moved * 2) ? 2 : 0, bx = WP.pos.x - Math.sin(WP.ry) * .6, bz = WP.pos.z - Math.cos(WP.ry) * .6;
+    for (let i = 0; i < n; i++) PS.add.emit({ x: bx + (Math.random() - .5) * .2, y: WP.y + .1, z: bz + (Math.random() - .5) * .2, vx: -Math.sin(WP.ry) * 1.5 + (Math.random() - .5) * 1.5, vy: .8 + Math.random() * 1.2, vz: -Math.cos(WP.ry) * 1.5 + (Math.random() - .5) * 1.5, g: 5, drag: .8, life: .45 + Math.random() * .3, size: .05 + Math.random() * .04, color: col.clone().offsetHSL(Math.random() * .2, 0, 0), tile: PT_.sparkle, spin: 4, flicker: .5 }); }
+  RIDE.fwT -= dt * (moved > 6 ? 1 : moved > 1 ? .4 : .15);
+  if (RIDE.fwT <= 0) { RIDE.fwT = 2.2 + Math.random() * 1.6; miniBurst(WP.pos.x - Math.sin(WP.ry) * 1.2, WP.y + 2.4 + Math.random() * .8, WP.pos.z - Math.cos(WP.ry) * 1.2); sfx.miniPop(); }
+}
+// the next gate to drive to, if a route is set
+function navGate() { const Z = WORLD.Z; if (!NAV.to || !Z || !Z.gates) return null; const r = routeTo(S.zone, NAV.to); if (!r || r.length < 2) return null; return Z.gates.find(g => g.to === r[1]) || null; }
+function setNav(to) {
+  NAV.to = to && to !== S.zone ? to : null; navHud();
+  if (NAV.to) { const r = routeTo(S.zone, NAV.to); chatSys(`Route to ${ZONES[NAV.to].name}: ${r.map(z => ZONES[z].name).join(' → ')}. Follow the arrow${owns(RIDE_ID) ? ' (the scooter is faster!)' : ''}.`); }
+}
+function navHud() { const el = $('#navChip'); const g = navGate(); el.hidden = !(NAV.to && g && MODE === 'world' && playing); if (el.hidden) return; const d = Math.round(Math.hypot(g.x - WP.pos.x, g.z - WP.pos.z)), r = routeTo(S.zone, NAV.to);
+  const txt = `To <b>${esc(ZONES[NAV.to].name)}</b> · ${r.length > 2 ? `via ${esc(ZONES[r[1]].name)} · ` : ''}${d} m`; if (el.dataset.t !== txt) { el.dataset.t = txt; $('#navTxt').innerHTML = txt; } }
+$('#navX').addEventListener('click', () => { NAV.to = null; navHud(); });
+function updateNav(dt, t) {
+  const Z = WORLD.Z; if (!Z || !Z.gates) return;
+  // gates: arriving through one, you have to step away from it before it works again
+  let near = 1e9; for (const g of Z.gates) { const d = Math.hypot(g.x - WP.pos.x, g.z - WP.pos.z); near = Math.min(near, d); if (NAV.armed && d < 2.3 && !WP.sit && !overlayOpen()) { useGate(g); return; } }
+  if (near > 5) NAV.armed = true;
+  // a bouncy arrow over the kitty pointing to the next gate
+  const g = navGate();
+  if (!NAV.arrow) { const a = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: '#ffd84a' }), m2 = new THREE.MeshBasicMaterial({ color: '#ff8fb8' }); const c = new THREE.Mesh(new THREE.ConeGeometry(.22, .45, 4), m); c.rotation.x = PI / 2; c.position.z = .3; a.add(c); const b = new THREE.Mesh(new THREE.BoxGeometry(.12, .06, .42), m2); a.add(b); fx(a); NAV.arrow = a; scene.add(a); }
+  NAV.arrow.visible = !!g && MODE === 'world' && playing;
+  if (g) { NAV.arrow.position.set(WP.pos.x, WP.y + 2.6 + Math.sin(t * 4) * .08 + (RIDE.on ? DECK : 0), WP.pos.z); NAV.arrow.rotation.y = Math.atan2(g.x - WP.pos.x, g.z - WP.pos.z); }
+  navHud();
+}
+function useGate(g) {
+  const from = S.zone, to = g.to; NAV.armed = false; sfx.whoosh();
+  transition(ZONES[to].name, `${RIDE.on ? 'Scooting' : 'Walking'} over from ${ZONES[from].name}`, () => { enterZone(to, 'from:' + from); NAV.armed = false;
+    if (NAV.to === to) { chatSys(`You made it to ${ZONES[to].name}!`); NAV.to = null; } navHud(); });
+}
+function clearSnowballs() { for (const s of SB.list) scene.remove(s.m); SB.list.length = 0; $('#sbB').hidden = true; $('#rideB').hidden = true; if (NAV.arrow) NAV.arrow.visible = false; $('#navChip').hidden = true; if (RIDE.sc && MODE !== 'world') scene.remove(RIDE.sc.g); }
 
+let wxBow = 0;
 function wxTick(Z, dt) {
   const r = updateWeather(Z, dt, camera); if (!r) return; const c = r.c;
   renderer.toneMappingExposure = r.exp; scene.environmentIntensity = .1 + .3 * c.light;
   const k = condLabel(c); if (k !== wxKey) { const was = wxKey; wxKey = k; $('#wxIc').textContent = WX_ICON[c.winter ? 'snow' : c.rain > .3 ? 'rain' : c.phase]; $('#wxB').setAttribute('aria-label', 'Weather: ' + k); $('#wxB').title = k; $('#wxTxt').textContent = k;
     if (was && playing && MODE === 'world') { if (c.winter && !was.startsWith('Winter')) chatSys('It started snowing! A snowman has appeared somewhere nearby.'); else if (c.rain > .3 && !was.startsWith('Rain')) chatSys('It started to rain.'); } }
+  if (c.bow > .35 && !wxBow && playing && MODE === 'world') chatSys('The rain has stopped and the sun is out. Look up: a rainbow!'); if (c.bow > .35) wxBow = 1; else if (c.bow < .05) wxBow = 0;
   if (MODE === 'world') { const sk = (c.rain * 20 | 0) + ',' + (c.snow * 20 | 0); if (sk !== wxSnd) { wxSnd = sk; setWeather(c.rain, c.snow * .8); } }
 }
 function wxInfo() {
@@ -488,7 +567,7 @@ function openShop() {
     friends: () => SOC.friends.filter(f => f.status === 'accepted').map(f => ({ uid: f.uid, ign: f.ign, on: !!onlineOf(f.uid) })),
     findPlayer: async name => { const r = await findPlayer(name); return r.error ? { error: r.error } : r.data ? { uid: r.data.id, ign: r.data.ign } : { error: `No player called "${name}".` }; },
     sendGift, refreshFriends: () => refreshFriends(true),
-    wear: wearItem,
+    wear: wearItem, ride: on => setRide(on), riding: () => RIDE.on,
     onClose() { cvEl.focus({ preventScroll: true }); updLockMsg(); if (MODE === 'world' && playing) { playSong(S.muted ? null : ZONES[S.zone].song); startAmb(ZONES[S.zone].amb); } },
   });
   playSong(S.muted ? null : 'vault'); stopAmb(); updLockMsg();
@@ -596,6 +675,7 @@ function drawMini() {
   mg.restore();
   for (const m of Z.missions) { let [x, y] = tr(m.x, m.z); const dx = x - c, dy = y - c, l = Math.hypot(dx, dy); if (l > c - 12) { x = c + dx / l * (c - 12); y = c + dy / l * (c - 12); } mg.fillStyle = DIFF[MISSIONS[m.id].diff].color; mg.beginPath(); mg.arc(x, y, 9, 0, 7); mg.fill(); mg.strokeStyle = '#fff'; mg.lineWidth = 3; mg.stroke(); }
   for (const sp of Z.spots) { let [x, y] = tr(sp.cx, sp.cz); const dx = x - c, dy = y - c, l = Math.hypot(dx, dy); if (l > c - 12) { x = c + dx / l * (c - 12); y = c + dy / l * (c - 12); } mg.strokeStyle = '#fff'; mg.lineWidth = 2.5; mg.beginPath(); if (sp.kind === 'vault') { mg.fillStyle = '#ffc23a'; mg.arc(x, y, 8, 0, 7); } else { mg.fillStyle = '#8a6ad8'; for (let k = 0; k < 10; k++) { const a = k / 10 * PI * 2 - PI / 2, r = k % 2 ? 3.5 : 8.5; mg.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } mg.closePath(); } mg.stroke(); mg.fill(); if (sp.kind === 'vault') { mg.fillStyle = '#fff'; mg.font = '800 10px Nunito'; mg.textAlign = 'center'; mg.textBaseline = 'middle'; mg.fillText('V', x, y + .5); } }
+  const ng = navGate(); for (const q of Z.gates || []) { let [x, y] = tr(q.x, q.z); const dx = x - c, dy = y - c, l = Math.hypot(dx, dy); if (l > c - 12) { x = c + dx / l * (c - 12); y = c + dy / l * (c - 12); } mg.fillStyle = q === ng ? '#ffb03a' : '#5ac8e8'; mg.strokeStyle = '#fff'; mg.lineWidth = 2.5; mg.beginPath(); mg.roundRect(x - 8, y - 8, 16, 16, 5); mg.fill(); mg.stroke(); mg.fillStyle = '#fff'; mg.font = '800 11px Nunito'; mg.textAlign = 'center'; mg.textBaseline = 'middle'; mg.fillText('➜', x, y + .5); }
   mg.fillStyle = '#ff5c96'; mg.strokeStyle = '#fff'; mg.lineWidth = 3; mg.beginPath(); mg.moveTo(c, c - 12); mg.lineTo(c + 8, c + 9); mg.lineTo(c, c + 4); mg.lineTo(c - 8, c + 9); mg.closePath(); mg.stroke(); mg.fill();
 }
 
@@ -980,7 +1060,8 @@ const MAP = { gardens: [66, 54], punggol: [84, 20], amk: [57, 29], ecp: [88, 46]
 function openTravel() {
   const pins = Object.entries(ZONES).map(([id, z]) => { const [x, y] = MAP[id], n = Object.values(MISSIONS).filter(m => m.zone === id), done = Object.entries(MISSIONS).filter(([mid, m]) => m.zone === id && S.ms[mid]).length; return `<button class="pin${id === S.zone ? ' here' : ''}" data-go="${id}" style="left:${x / 120 * 100}%;top:${y / 75 * 100}%" aria-label="Travel to ${z.name}"><i></i><b>${z.name}</b><small>${done}/${n.length} golden fish</small></button>`; }).join('');
   modal(`<h3>Travel</h3><div class="map"><svg viewBox="0 0 120 75" aria-hidden="true"><rect width="120" height="75" fill="#bfe0ef"/><path d="M6 38 12 29 24 23 38 18 54 15 70 13 84 16 98 18 110 24 117 33 113 40 101 45 91 51 79 56 67 54 56 58 44 56 31 52 19 50 9 46Z" fill="#cfe5c4" stroke="#8fb58a" stroke-width=".8"/><path d="M95 50 100 47 106 50 102 54Z" fill="#cfe5c4"/><path d="M40 60 46 62 44 65Z" fill="#cfe5c4"/><text x="60" y="71" font-size="4" text-anchor="middle" fill="#5a7a8a" font-family="Nunito">SINGAPORE</text></svg>${pins}</div>
-  <div class="plist">${Object.entries(ZONES).map(([id, z]) => `<button data-go="${id}" ${id === S.zone ? 'aria-current="true"' : ''}><span><b>${z.name}</b><br><small>${z.sub} · ${Object.values(MISSIONS).filter(m => m.zone === id).map(m => DIFF[m.diff].name).join(' + ')}</small></span><span>${id === S.zone ? 'You are here' : 'Go ›'}</span></button>`).join('')}</div>`);
+  <div class="plist">${Object.entries(ZONES).map(([id, z]) => `<button data-go="${id}" ${id === S.zone ? 'aria-current="true"' : ''}><span><b>${z.name}</b><br><small>${z.sub} · ${Object.values(MISSIONS).filter(m => m.zone === id).map(m => DIFF[m.diff].name).join(' + ')}</small></span><span>${id === S.zone ? 'You are here' : 'Go ›'}</span></button>`).join('')}</div><div class="acts"><button class="ghost" id="tvRoutes">See the roads and plan a drive</button></div>`);
+  $('#tvRoutes').onclick = () => { closeModal(); openMap('sg'); };
   $$('#mdBody [data-go]').forEach(b => b.onclick = () => { const id = b.dataset.go; closeModal(); if (id === S.zone) return; sfx.whoosh(); transition(ZONES[id].name, ZONES[id].sub, () => enterZone(id)); });
 }
 $('#travelB').onclick = openTravel; $('#profB').onclick = openProfile; $('#howB').onclick = openHow;
@@ -1264,6 +1345,7 @@ document.addEventListener('keydown', e => {
     if (e.code === 'Space') { jump(); e.preventDefault(); return; }
     if (e.code === 'KeyE') { worldAct(); return; }
     if (e.code === 'KeyQ') { throwSnowball(); return; }
+    if (e.code === 'KeyR') { setRide(!RIDE.on); return; }
   } else if (MODE === 'room') {
     if (e.code === 'KeyH') { hint(); return; }
     if (/^Digit[1-4]$/.test(e.code)) { const k = R && R.inv[+e.code.slice(5) - 1]; if (k) equip(k); return; }
@@ -1286,7 +1368,7 @@ function sendChat() {
 function mpPush(force) {
   if (!ROOM) return; const now = performance.now(); if (!force && now - lastPush < 120) return;
   const inRoom = MODE === 'room' && MS;
-  const st = { v: 4, u: AUTH.user ? AUTH.user.id : '', n: myName().slice(0, 16), L: packLook(myLook()), z: playing ? S.zone : '', m: inRoom ? MISSIONS[MS.mid].name : null, p: [Math.round(WP.pos.x * 10) / 10, Math.round(WP.pos.z * 10) / 10, Math.round(WP.ry * 100) / 100], mv: WP.speed > .3 ? 1 : 0, si: WP.sit ? (WP.sit.y != null ? 2 : 1) : 0, s: chatMine ? chatMine.text : null, st: chatMine ? chatMine.at : 0, fw: FW.mine && FW.mine.z === S.zone && Date.now() - FW.mine.at < 20000 ? [FW.mine.id, FW.mine.at] : 0 };
+  const st = { v: 4, u: AUTH.user ? AUTH.user.id : '', n: myName().slice(0, 16), L: packLook(myLook()), z: playing ? S.zone : '', m: inRoom ? MISSIONS[MS.mid].name : null, p: [Math.round(WP.pos.x * 10) / 10, Math.round(WP.pos.z * 10) / 10, Math.round(WP.ry * 100) / 100], mv: WP.speed > .3 ? 1 : 0, si: WP.sit ? (WP.sit.y != null ? 2 : 1) : 0, s: chatMine ? chatMine.text : null, st: chatMine ? chatMine.at : 0, fw: FW.mine && FW.mine.z === S.zone && Date.now() - FW.mine.at < 20000 ? [FW.mine.id, FW.mine.at] : 0, sb: SB.out.length && Date.now() - SB.out[SB.out.length - 1][7] < 2500 ? SB.out : 0, rd: RIDE.on && MODE === 'world' ? 1 : 0 };
   const sig = JSON.stringify(st); if (sig === lastSig) return; lastSig = sig; lastPush = now;
   ROOM.presence(st).catch(() => { });
 }
@@ -1304,11 +1386,12 @@ function peersChanged(list) {
     if (!o) { o = { name, look, lk, av: null, tgt: new V3(), ry: 0, mv: 0, say: null, sayUntil: 0, st: 0, z: '', m: null, guest: !!p.guest }; PEERS.set(p.peer, o); }
     if (o.av && o.lk !== lk) { scene.remove(o.av.g); dispose(o.av.g); o.av = null; }
     o.name = name; o.look = look; o.lk = lk; o.u = safeStr(pr.u, 64); o.z = safeStr(pr.z, 12); o.m = pr.m ? safeStr(pr.m, 60) : null;
-    const pp = Array.isArray(pr.p) ? pr.p : [0, 0, 0]; o.tgt.set(fin(pp[0], -500, 500), 0, fin(pp[1], -500, 500)); o.ry = fin(pp[2], -100, 100); o.mv = pr.mv ? 1 : 0; o.si = pr.si === 2 ? 2 : pr.si ? 1 : 0; if (o.si) o.tgt.y = o.si === 2 ? .09 : SEAT_Y;
+    const pp = Array.isArray(pr.p) ? pr.p : [0, 0, 0]; o.tgt.set(fin(pp[0], -500, 500), 0, fin(pp[1], -500, 500)); o.ry = fin(pp[2], -100, 100); o.mv = pr.mv ? 1 : 0; o.si = pr.si === 2 ? 2 : pr.si ? 1 : 0; if (o.si) o.tgt.y = o.si === 2 ? .09 : SEAT_Y; o.rd = pr.rd === 1 && !o.si;
     if (Array.isArray(pr.fw) && o.z === S.zone && !o.m) { const id = safeStr(pr.fw[0], 24), at = fin(pr.fw[1], 0, 1e15); if (id && !FW.seen.has(id) && Math.abs(Date.now() - at) < 25000 && startShow(id, at)) { const hol = holidayAt(at); chatSys(`${o.name} launched ${hol ? hol.name + " " : ""}fireworks!`); } }
+    if (Array.isArray(pr.sb) && o.z === S.zone && !o.m) for (const e of pr.sb.slice(0, 4)) remoteSnowball(o, e);
     const st = fin(pr.st, 0, 1e15); if (pr.s && st !== o.st) { o.st = st; o.say = safeStr(pr.s, 80); o.sayUntil = performance.now() / 1000 + 7; if (o.z === S.zone && o.say) chatLine(o.name, o.say); }
   }
-  for (const [k, o] of PEERS) if (!seen.has(k)) { if (o.av) { scene.remove(o.av.g); dispose(o.av.g); } PEERS.delete(k); }
+  for (const [k, o] of PEERS) if (!seen.has(k)) { if (o.av) { scene.remove(o.av.g); dispose(o.av.g); } if (o.sc) { scene.remove(o.sc.g); o.sc.dispose(); } PEERS.delete(k); }
   $('#onlTxt').textContent = ROOM && ROOM.connected() ? `${Math.max(1, online)} online` : 'Offline';
   $('#onl').classList.toggle('off', !(ROOM && ROOM.connected()));
 }
@@ -1316,16 +1399,21 @@ function updatePeers(dt) {
   for (const [k, o] of PEERS) {
     const show = MODE === 'world' && playing && o.z === S.zone && !o.m;
     if (show && !o.av) { o.av = makeAvatar(o.look, { shells: 16, lowShells: 8 }); o.av.g.position.copy(o.tgt); scene.add(o.av.g); }
-    if (!o.av) continue; o.av.g.visible = show; if (!show) continue;
+    if (!o.av) continue; o.av.g.visible = show; if (o.sc && !show) o.sc.g.visible = false; if (!show) continue;
     const g = o.av.g, d = g.position.distanceTo(o.tgt);
     if (d > 25) g.position.copy(o.tgt); else g.position.lerp(o.tgt, Math.min(1, dt * 8));
     let dr = ((o.ry - g.rotation.y + PI * 3) % (PI * 2)) - PI; g.rotation.y += dr * Math.min(1, dt * 8);
-    o.av.seated = !!o.si; o.av.ground = o.si === 2; o.av.anim(o.mv || d > .15 ? 4.5 : 0, dt);
-    if (WORLD.Z && trackFeet(WORLD.Z, o, g.position.x, g.position.z, g.rotation.y, !o.si && g.position.y < .05)) snowPuff(g.position.x, g.position.z, 2);
+    o.av.seated = !!o.si; o.av.ground = o.si === 2;
+    if (o.rd) { // riding: stand on their scooter, which lights up and sparks like mine
+      if (!o.sc) { o.sc = makeScooter(); scene.add(o.sc.g); } o.sc.g.visible = true; o.sc.g.position.copy(g.position); o.sc.g.rotation.y = g.rotation.y; g.position.y = DECK;
+      const spd = Math.hypot(g.position.x - o.tgt.x, g.position.z - o.tgt.z) * 8; o.av.anim(0, dt, true); o.av.armL.rotation.x = o.av.armR.rotation.x = -1.35; const c = o.sc.update(dt, performance.now() / 1000, Math.min(15, spd));
+      if (spd > 2 && PS.add && !RM && Math.random() < dt * 10) PS.add.emit({ x: g.position.x - Math.sin(g.rotation.y) * .6, y: .12, z: g.position.z - Math.cos(g.rotation.y) * .6, vx: (Math.random() - .5) * 1.5, vy: 1 + Math.random(), vz: (Math.random() - .5) * 1.5, g: 5, drag: .8, life: .5, size: .06, color: c.clone(), tile: PT_.sparkle, spin: 4, flicker: .5 });
+    } else { if (o.sc) o.sc.g.visible = false; o.av.anim(o.mv || d > .15 ? 4.5 : 0, dt); }
+    if (WORLD.Z && trackFeet(WORLD.Z, o, g.position.x, g.position.z, g.rotation.y, !o.si && !o.rd && g.position.y < .05)) snowPuff(g.position.x, g.position.z, 2);
   }
 }
 function hidePeers() { for (const o of PEERS.values()) if (o.av) o.av.g.visible = false; }
-function clearPeers() { for (const o of PEERS.values()) if (o.av) { scene.remove(o.av.g); dispose(o.av.g); o.av = null; } }
+function clearPeers() { for (const o of PEERS.values()) { if (o.av) { scene.remove(o.av.g); dispose(o.av.g); o.av = null; } if (o.sc) { scene.remove(o.sc.g); o.sc.dispose(); o.sc = null; } } }
 $('#onl').onclick = () => {
   const btns = o => { if (!online() || !o.u || o.u === AUTH.user.id) return ''; const f = SOC.friends.find(x => x.uid === o.u); return `<span class="acts2">${!f ? `<button class="ghost sm" data-af="${esc(o.u)}" data-n="${esc(o.name)}">Add friend</button>` : f.status === 'pending' ? `<small style="color:var(--mute)">${f.incoming ? 'Wants to be friends' : 'Request sent'}</small>` : ''}${inMyParty(o.u) ? '<small class="crown">In your party</small>' : `<button class="pri sm" data-ip="${esc(o.u)}">Invite to party</button>`}</span>`; };
   const rows = [...PEERS.values()].map(o => `<div style="flex-wrap:wrap"><i style="background:${TOP_COLS[o.look.tc]}"></i><span>${esc(o.name)}${o.guest ? ' (guest)' : ''}</span><span style="margin-left:auto;color:var(--mute)">${o.m ? 'in ' + esc(o.m) : o.z && ZONES[o.z] ? esc(ZONES[o.z].name) : 'on the start screen'}</span>${btns(o)}</div>`).join('');
@@ -1581,28 +1669,81 @@ function removePartyAvatar(u) { const o = PAV.get(u); if (o) { scene.remove(o.av
 function clearPartyAvatars() { for (const u of [...PAV.keys()]) removePartyAvatar(u); }
 
 /* ================= big map ================= */
-function openMap() {
-  if (!WORLD.Z) return; freeLock(); $('#bigmap').hidden = false; drawBig();
+// view: 'zone' (this area, in detail) or 'sg' (all of Singapore with the roads between places).
+// Pinch, scroll or the +/- buttons zoom; zooming far out of the area switches to the Singapore view.
+const BMV = { view: 'zone', zoom: 1, px: 0, py: 0, ptrs: new Map(), pinch: 0, moved: 0, tick: 0, hit: [] };
+const ISLAND = new Path2D('M6 38 12 29 24 23 38 18 54 15 70 13 84 16 98 18 110 24 117 33 113 40 101 45 91 51 79 56 67 54 56 58 44 56 31 52 19 50 9 46Z'), ISL2 = new Path2D('M95 50 100 47 106 50 102 54Z'), ISL3 = new Path2D('M40 60 46 62 44 65Z');
+function openMap(view) {
+  if (!WORLD.Z) return; freeLock(); $('#bigmap').hidden = false; $('#mapPop').hidden = true; mapView(view || 'zone'); clearInterval(BMV.tick); BMV.tick = setInterval(() => { if ($('#bigmap').hidden) clearInterval(BMV.tick); else drawBig(); }, 400);
 }
-function closeMap() { $('#bigmap').hidden = true; cvEl.focus({ preventScroll: true }); updLockMsg(); }
-$('#mini').onclick = openMap; $('#mini').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openMap(); } }; $('#mapX').onclick = closeMap;
+function closeMap() { $('#bigmap').hidden = true; clearInterval(BMV.tick); cvEl.focus({ preventScroll: true }); updLockMsg(); }
+function mapView(v) { BMV.view = v; BMV.zoom = 1; BMV.px = BMV.py = 0; $('#mvZone').setAttribute('aria-pressed', v === 'zone'); $('#mvSg').setAttribute('aria-pressed', v === 'sg'); $('#mapPop').hidden = true; drawBig(); }
+$('#mini').onclick = () => openMap(); $('#mini').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openMap(); } }; $('#mapX').onclick = closeMap;
+$('#mvZone').onclick = () => mapView('zone'); $('#mvSg').onclick = () => mapView('sg');
+function mapZoom(k) { const z = clamp(BMV.zoom * k, .5, 4); if (BMV.view === 'zone' && z < .62 && k < 1) { mapView('sg'); return; } BMV.zoom = z; if (BMV.zoom <= 1) BMV.px = BMV.py = 0; $('#mapPop').hidden = true; drawBig(); }
+$('#mzIn').onclick = () => mapZoom(1.35); $('#mzOut').onclick = () => mapZoom(1 / 1.35);
 $('#bigmap').addEventListener('click', e => { if (e.target === $('#bigmap')) closeMap(); });
+{ const cv = $('#bigCv');
+  cv.addEventListener('wheel', e => { e.preventDefault(); mapZoom(Math.exp(-e.deltaY * .0018)); }, { passive: false });
+  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); BMV.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); BMV.moved = 0; if (BMV.ptrs.size === 2) { const [a, b] = [...BMV.ptrs.values()]; BMV.pinch = Math.hypot(a.x - b.x, a.y - b.y); } });
+  cv.addEventListener('pointermove', e => { const p = BMV.ptrs.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+    if (BMV.ptrs.size === 2) { const [a, b] = [...BMV.ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (BMV.pinch) mapZoom(d / BMV.pinch); BMV.pinch = d; BMV.moved = 99; return; }
+    BMV.moved += Math.abs(dx) + Math.abs(dy); if (BMV.zoom > 1.01) { BMV.px += dx; BMV.py += dy; drawBig(); } });
+  const up = e => { const was = BMV.ptrs.size; BMV.ptrs.delete(e.pointerId); if (BMV.ptrs.size < 2) BMV.pinch = 0; if (was === 1 && BMV.moved < 8 && e.type === 'pointerup') mapTap(e); };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); }
+// tap a place (Singapore view) or a road gate (this area) to plan a drive there
+function mapTap(e) {
+  const r = $('#bigCv').getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, h = BMV.hit.find(q => Math.hypot(q.x - x, q.y - y) < q.r);
+  const pop = $('#mapPop'); if (!h) { pop.hidden = true; return; }
+  const id = h.id, here = id === S.zone, route = routeTo(S.zone, id), n = Object.values(MISSIONS).filter(m => m.zone === id).length, scoot = owns(RIDE_ID);
+  pop.innerHTML = `<h4>${esc(ZONES[id].name)}</h4><p>${here ? 'You are here.' : `${route.length - 1} road${route.length > 2 ? 's' : ''} away${route.length > 2 ? ` (via ${route.slice(1, -1).map(z => esc(ZONES[z].name)).join(', ')})` : ''} · ${n} mission${n > 1 ? 's' : ''}`}</p>${here ? '' : `<div class="acts"><button class="pri sm" id="mpDrive">${scoot ? 'Drive there' : 'Walk there'}</button><button class="ghost sm" id="mpGo">Travel now</button></div>`}`;
+  pop.hidden = false; const cr = $('#bigmap .mapcard').getBoundingClientRect(); pop.style.left = clamp(e.clientX - cr.left - 100, 8, cr.width - 230) + 'px'; pop.style.top = clamp(e.clientY - cr.top + 14, 50, cr.height - 140) + 'px';
+  const d = $('#mpDrive'); if (d) d.onclick = () => { setNav(id); if (scoot && !RIDE.on) setRide(true); closeMap(); };
+  const g = $('#mpGo'); if (g) g.onclick = () => { closeMap(); NAV.to = null; sfx.whoosh(); transition(ZONES[id].name, ZONES[id].sub, () => enterZone(id)); };
+}
 addEventListener('resize', () => { if (!$('#bigmap').hidden) drawBig(); });
 function drawBig() {
   const Z = WORLD.Z, cv = $('#bigCv'), r = cv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio);
   cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const W2 = r.width, H2 = r.height, b = Z.bounds, sc = Math.min(W2 / (b[1] - b[0]), H2 / (b[3] - b[2])) * .94;
-  const ox = W2 / 2 - (b[0] + b[1]) / 2 * sc, oz = H2 / 2 - (b[2] + b[3]) / 2 * sc, tr = (x, z) => [ox + x * sc, oz + z * sc];
+  const W2 = r.width, H2 = r.height; BMV.hit = [];
+  if (BMV.view === 'sg') return drawSg(g, W2, H2);
+  const b = Z.bounds, sc = Math.min(W2 / (b[1] - b[0]), H2 / (b[3] - b[2])) * .94 * BMV.zoom;
+  const ox = W2 / 2 - (b[0] + b[1]) / 2 * sc + BMV.px, oz = H2 / 2 - (b[2] + b[3]) / 2 * sc + BMV.py, tr = (x, z) => [ox + x * sc, oz + z * sc];
   g.fillStyle = '#fdeef5'; g.fillRect(0, 0, W2, H2);
   g.fillStyle = '#c9f0d8'; const [bx, by] = tr(b[0], b[2]); g.fillRect(bx, by, (b[1] - b[0]) * sc, (b[3] - b[2]) * sc);
+  g.fillStyle = '#9fd4f0'; for (const w of Z.wet || []) { const [x0, y0] = tr(Math.max(w[0], b[0]), Math.max(w[2], b[2])), [x1, y1] = tr(Math.min(w[1], b[1]), Math.min(w[3], b[3])); if (x1 > x0 && y1 > y0) g.fillRect(x0, y0, x1 - x0, y1 - y0); }
   g.fillStyle = '#ffb8d2'; for (const q of Z.boxes) { const [x0, y0] = tr(q.x0, q.z0); g.fillRect(x0, y0, (q.x1 - q.x0) * sc, (q.z1 - q.z0) * sc); }
   for (const c of Z.circs) { if (c.r < 1.5) continue; const [x, y] = tr(c.x, c.z); g.beginPath(); g.arc(x, y, c.r * sc, 0, 7); g.fill(); }
   g.fillStyle = '#b89cf0'; for (const n of Z.npcs) { const [x, y] = tr(n.av.g.position.x, n.av.g.position.z); g.beginPath(); g.arc(x, y, 2.5, 0, 7); g.fill(); }
   g.font = '800 12px Nunito,sans-serif'; g.textAlign = 'center';
+  // road gates, and the route line to the next one
+  const ng = navGate(); if (ng) { const [a, c] = tr(WP.pos.x, WP.pos.z), [d, e] = tr(ng.x, ng.z); g.setLineDash([8, 6]); g.lineWidth = 4; g.strokeStyle = '#ffb03a'; g.beginPath(); g.moveTo(a, c); g.lineTo(d, e); g.stroke(); g.setLineDash([]); }
+  for (const q of Z.gates || []) { const [x, y] = tr(q.x, q.z); g.fillStyle = q === ng ? '#ffb03a' : '#5ac8e8'; g.beginPath(); g.roundRect(x - 11, y - 11, 22, 22, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.stroke(); g.fillStyle = '#fff'; g.font = '800 14px Nunito'; g.fillText('➜', x, y + 5); const lb = 'To ' + ZONES[q.to].name; g.font = '800 12px Nunito,sans-serif'; g.lineWidth = 3; g.strokeStyle = '#fff'; const hw = g.measureText(lb).width / 2 + 6, lx2 = Math.max(hw, Math.min(W2 - hw, x)); g.strokeText(lb, lx2, y - 16); g.fillStyle = '#2a6a8a'; g.fillText(lb, lx2, y - 16); BMV.hit.push({ x, y, r: 22, id: q.to }); }
   for (const p of PEERS.values()) if (p.av && p.av.g.visible) { const [x, y] = tr(p.av.g.position.x, p.av.g.position.z); const pt = inMyParty(p.u); g.fillStyle = pt ? '#ffb03a' : '#3fd17a'; g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill(); g.lineWidth = 3; g.strokeStyle = '#fff'; g.strokeText(p.name, x, y - 9); g.fillStyle = '#5b3550'; g.fillText(p.name, x, y - 9); }
   for (const m of Z.missions) { const [x, y] = tr(m.x, m.z), mm = MISSIONS[m.id], d = DIFF[mm.diff]; g.fillStyle = d.color; g.beginPath(); g.arc(x, y, 8, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(); const lb = `${mm.name} (${d.name})${S.ms[m.id] ? ' ✓' : ''}`; g.lineWidth = 3; g.strokeStyle = '#fff'; g.strokeText(lb, x, y + 22); g.fillStyle = '#5b3550'; g.fillText(lb, x, y + 22); }
   const [px, py] = tr(WP.pos.x, WP.pos.z); g.save(); g.translate(px, py); g.rotate(-WP.yaw); g.fillStyle = '#ff5c96'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, -11); g.lineTo(8, 9); g.lineTo(0, 4); g.lineTo(-8, 9); g.closePath(); g.stroke(); g.fill(); g.restore();
   $('#mapT').textContent = ZONES[S.zone].name;
+}
+// all of Singapore: the island, the five places and the roads between them; your route glows gold
+function drawSg(g, W2, H2) {
+  const sc = Math.min(W2 / 120, H2 / 75) * BMV.zoom, ox = W2 / 2 - 60 * sc + BMV.px, oy = H2 / 2 - 37.5 * sc + BMV.py, tr = ([x, y]) => [ox + x * sc, oy + y * sc];
+  g.fillStyle = '#bfe0ef'; g.fillRect(0, 0, W2, H2);
+  for (let i = 0; i < 40; i++) { const x = (i * 97) % W2, y = (i * 61) % H2; g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 6, y - 3, x + 12, y); g.stroke(); }
+  g.save(); g.translate(ox, oy); g.scale(sc, sc); g.fillStyle = '#d6edc8'; g.strokeStyle = '#8fb58a'; g.lineWidth = .8 / Math.max(.6, BMV.zoom * .7); g.fill(ISLAND); g.stroke(ISLAND); g.fill(ISL2); g.fill(ISL3); g.restore();
+  g.font = `800 ${Math.round(11 + BMV.zoom * 2)}px Nunito,sans-serif`; g.textAlign = 'center'; g.fillStyle = 'rgba(90,122,138,.8)'; const [lx, ly] = tr([24, 35]); g.fillText('SINGAPORE', lx, ly);
+  const route = NAV.to ? routeTo(S.zone, NAV.to) : null, onRoute = (a, b) => route && route.some((z, i) => i && ((route[i - 1] === a && z === b) || (route[i - 1] === b && z === a)));
+  for (const [a, b] of ROADS) { const [x0, y0] = tr(MAP[a]), [x1, y1] = tr(MAP[b]), mx = (x0 + x1) / 2 + (y1 - y0) * .12, my = (y0 + y1) / 2 - (x1 - x0) * .12, hot = onRoute(a, b);
+    g.lineCap = 'round'; g.strokeStyle = '#fff'; g.lineWidth = 12; g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(mx, my, x1, y1); g.stroke();
+    g.strokeStyle = hot ? '#ffb03a' : '#9a95b8'; g.lineWidth = 8; g.stroke(); g.setLineDash([6, 7]); g.strokeStyle = hot ? '#fff3c4' : '#e8e2c8'; g.lineWidth = 1.8; g.stroke(); g.setLineDash([]); }
+  const t = performance.now() / 1000;
+  for (const [id, z] of Object.entries(ZONES)) { const [x, y] = tr(MAP[id]), here = id === S.zone, dest = id === NAV.to, n = [...PEERS.values()].filter(p => p.z === id && !p.m).length;
+    if (here) { g.fillStyle = `rgba(255,92,150,${.25 + .15 * Math.sin(t * 4)})`; g.beginPath(); g.arc(x, y, 24 + Math.sin(t * 4) * 3, 0, 7); g.fill(); }
+    g.fillStyle = dest ? '#ffb03a' : here ? '#ff5c96' : '#ffffff'; g.strokeStyle = here || dest ? '#fff' : '#ff8fb8'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 14, 0, 7); g.fill(); g.stroke();
+    g.fillStyle = here || dest ? '#fff' : '#ff5c96'; g.font = '800 13px Nunito'; g.fillText(here ? '★' : dest ? '⚑' : '●', x, y + 5);
+    g.font = '800 13px Nunito,sans-serif'; const hw = g.measureText(z.name).width / 2 + 6, lx2 = Math.max(hw, Math.min(W2 - hw, x)); g.lineWidth = 4; g.strokeStyle = '#fff'; g.strokeText(z.name, lx2, y + 31); g.fillStyle = '#5b3550'; g.fillText(z.name, lx2, y + 31);
+    if (n) { g.font = '700 11px Nunito,sans-serif'; g.fillStyle = '#2a8a5a'; g.fillText(`${n} player${n > 1 ? 's' : ''}`, lx2, y + 45); }
+    BMV.hit.push({ x, y, r: 26, id }); }
+  $('#mapT').textContent = NAV.to ? `Route to ${ZONES[NAV.to].name}` : 'Singapore · tap a place';
 }
 
 /* ================= notebook ================= */
@@ -1680,4 +1821,4 @@ async function boot() {
 boot();
 
 // test hooks (harmless in play)
-window.__lockedIn = { _build: (mid, idx, seed) => { const r = buildMissionRoom(mid, idx, seed); const out = r.steps.map(s => s.res.mod + ":" + s.res.kind + ":" + s.res.ans); dispose(r.group); CTX.R = R; return out; }, MISSIONS, enterZone, openMission, startMission, act, drop, equip, hint, worldAct, newQuest, openPocket, sitOn, standUp, condAt, get calls() { return renderer.info.render.calls; }, get R() { return R; }, get MS() { return MS; }, get Z() { return WORLD.Z; }, get MODE() { return MODE; }, PL, WP, S: () => S, tryInteract: id => { const it = R && R.inter.find(x => x.id === id); if (it) tryInteract(it); return !!it; }, play: () => $('#playB').click(), backToWorld, SOC, PAV, openMap };
+window.__lockedIn = { _build: (mid, idx, seed) => { const r = buildMissionRoom(mid, idx, seed); const out = r.steps.map(s => s.res.mod + ":" + s.res.kind + ":" + s.res.ans); dispose(r.group); CTX.R = R; return out; }, MISSIONS, enterZone, openMission, startMission, act, drop, equip, hint, worldAct, newQuest, openPocket, sitOn, standUp, condAt, get calls() { return renderer.info.render.calls; }, get R() { return R; }, get MS() { return MS; }, get Z() { return WORLD.Z; }, get MODE() { return MODE; }, PL, WP, S: () => S, SB, throwSnowball, PEERS, RIDE, setRide, NAV, setNav, owns, tryInteract: id => { const it = R && R.inter.find(x => x.id === id); if (it) tryInteract(it); return !!it; }, play: () => $('#playB').click(), backToWorld, SOC, PAV, openMap };

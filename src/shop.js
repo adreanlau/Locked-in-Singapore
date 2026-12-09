@@ -5,6 +5,7 @@ import { ICON } from './icons.js';
 import { makeAvatar, cleanLook } from './avatar.js';
 import { SLOTS, SLOT_KEYS, ITEMS, FX_NAMES, PRICE, itemId, itemOf } from './wardrobe.js';
 import { Particles, trail, T } from './sparkle.js';
+import { makeScooter, SCOOTER_SVG, DECK } from './scooter.js';
 
 // cash top-ups. Prices are suggestions; real payments need the owner's own payment links
 // (window.LOCKEDIN_CONFIG.fishPacks = { f1000: 'https://buy.stripe.com/...', ... }) and a server that credits the fish.
@@ -17,7 +18,7 @@ export const PACKS = [
 const $ = s => document.querySelector(s);
 const SLOT_ICON = ICON;
 // camera framing for thumbnails and the preview zoom: [look-at y, distance]
-const FRAME = { pc: [1.42, 2.3], pe: [1.32, 1.7], pm: [1.2, 1.7], pr: [1.2, 2.1], pn: [1.0, 2.3], pt: [.82, 3.1], pp: [.55, 3.1], pb: [.8, 3.2], ps: [.22, 2.1] };
+const FRAME = { pc: [1.42, 2.3], pe: [1.32, 1.7], pm: [1.2, 1.7], pr: [1.2, 2.1], pn: [1.0, 2.3], pt: [.82, 3.1], pp: [.55, 3.1], pb: [.8, 3.2], ps: [.22, 2.1], rs: [.6, 3.6] };
 const FX_EMOJI = { hearts: '💗', sparkle: '✨', stars: '⭐', petals: '🌸', bubbles: '🫧', rainbow: '🌈', fish: '🐟', puffs: '☁️' };
 
 const V = { open: false, ctx: null, tab: 'pc', sel: null, arm: 0, gift: null, rend: null, scene: null, cam: null, av: null, ps: null, pa: null, yaw: .4, drag: null, raf: 0, last: 0, thumbs: new Map(), tq: [], trend: null, tscene: null, tcam: null, zoom: false, burstT: 0 };
@@ -31,7 +32,7 @@ export function openVault(ctx) {
 }
 export function closeVault() {
   if (!V.open) return; V.open = false; $('#wv').hidden = true; cancelAnimationFrame(V.raf); V.tq = [];
-  if (V.av) { V.scene.remove(V.av.g); dispose(V.av.g); V.av = null; }
+  if (V.av) { V.scene.remove(V.av.g); dispose(V.av.g); V.av = null; } if (V.sc) { V.scene.remove(V.sc.g); V.sc.dispose(); V.sc = null; }
   if (V.rend) { V.ps.dispose(); V.pa.dispose(); V.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); V.rend.dispose(); V.rend.forceContextLoss(); V.rend = V.scene = null; }
   if (V.trend) { V.trend.dispose(); V.trend.forceContextLoss(); V.trend = null; V.tscene = null; }
   V.ctx && V.ctx.onClose && V.ctx.onClose();
@@ -67,6 +68,9 @@ function buildPreview() {
   if (!V.scene) return;
   if (V.av) { V.scene.remove(V.av.g); dispose(V.av.g); }
   V.av = makeAvatar(tryLook(), { shells: 18, lowShells: 16 }); V.av.g.traverse(o => { if (o.isMesh && !o.userData.fur) o.castShadow = true; }); V.scene.add(V.av.g);
+  // the Rides tab: the kitty stands on the scooter
+  if (V.sc) { V.scene.remove(V.sc.g); V.sc.dispose(); V.sc = null; }
+  if (V.tab === 'rs') { V.sc = makeScooter(); V.scene.add(V.sc.g); V.av.g.position.set(0, DECK, -.08); } else V.av.g.position.set(0, 0, 0);
 }
 function loop(now) {
   if (!V.open) return; V.raf = requestAnimationFrame(loop);
@@ -79,7 +83,8 @@ function loop(now) {
   const ty = k ? F[0] * .85 + .15 : F[0], dist = (k ? F[1] * 1.55 : F[1]) * (V.cam.aspect < .8 ? 1.25 : 1);
   V.camY = V.camY === undefined ? ty : V.camY + (ty - V.camY) * Math.min(1, dt * 5); V.camD = V.camD === undefined ? dist : V.camD + (dist - V.camD) * Math.min(1, dt * 5);
   V.cam.position.set(Math.sin(V.yaw) * V.camD, V.camY + .25, Math.cos(V.yaw) * V.camD); V.cam.lookAt(0, V.camY, 0);
-  if (V.av) { V.av.anim(0, dt, true); trail(V.av, V.ps, V.pa, dt); } // busy: no idle licking/yawning, so the face stays put for trying things on
+  if (V.av) { V.av.anim(0, dt, true); trail(V.av, V.ps, V.pa, dt); if (V.sc) { V.av.armL.rotation.x = V.av.armR.rotation.x = -1.35; } }
+  if (V.sc) { const c = V.sc.update(dt, now / 1000, 0); if (Math.random() < dt * 14) V.pa.emit({ x: (Math.random() - .5) * .5, y: .1, z: (Math.random() - .5) * 1.1, vx: (Math.random() - .5) * .4, vy: .5 + Math.random() * .6, vz: (Math.random() - .5) * .4, g: .4, life: .9, size: .05 + Math.random() * .04, color: c.clone(), tile: T.sparkle, spin: 3, flicker: .4 }); } // busy: no idle licking/yawning, so the face stays put for trying things on
   if (V.burstT > 0) V.burstT -= dt;
   V.ps.setScale(V.cam, cv.height); V.pa.setScale(V.cam, cv.height); V.ps.update(dt); V.pa.update(dt);
   V.rend.render(V.scene, V.cam);
@@ -116,13 +121,14 @@ function thumbNext() {
 const fishSvg = () => V.ctx.coin('#ffd76a', 'fish');
 function balance() { const t = V.ctx.tokens(); $('#wvBal').innerHTML = `${fishSvg()}<b>${t === Infinity ? '∞' : t.toLocaleString()}</b>${V.ctx.tester && V.ctx.tester() ? '<i class="wvtest">Tester</i>' : ''}`; }
 function tabs() {
-  $('#wvTabs').innerHTML = SLOTS.map(s => `<button role="tab" data-tab="${s.k}" aria-selected="${V.tab === s.k}"><span aria-hidden="true">${SLOT_ICON[s.k]}</span>${esc(s.name)}</button>`).join('') + `<button role="tab" class="getf" data-tab="fish" aria-selected="${V.tab === 'fish'}"><span aria-hidden="true">${fishSvg()}</span>Get Fish</button>`;
+  $('#wvTabs').innerHTML = SLOTS.map(s => `<button role="tab" data-tab="${s.k}" aria-selected="${V.tab === s.k}"><span aria-hidden="true">${SLOT_ICON[s.k]}</span>${esc(s.name)}</button>`).join('') + `<button role="tab" class="ride" data-tab="rs" aria-selected="${V.tab === 'rs'}"><span aria-hidden="true">${SCOOTER_SVG}</span>Rides</button><button role="tab" class="getf" data-tab="fish" aria-selected="${V.tab === 'fish'}"><span aria-hidden="true">${fishSvg()}</span>Get Fish</button>`;
   $('#wvTabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); };
 }
 function setTab(t) {
   V.tab = t; V.arm = 0; V.gift = null;
   document.querySelectorAll('#wvTabs [data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
   if (t === 'fish') { V.sel = null; packs(); buildPreview(); detail(); return; }
+  if (t === 'rs') { rides(); return; }
   const look = V.ctx.look();
   // jump to what you are wearing in this slot, else the first item
   const cur = look[t] | 0; V.sel = itemOf(itemId(t, cur || 1));
@@ -142,8 +148,38 @@ function select(id) {
   document.querySelectorAll('#wvGrid [data-id]').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === id));
   buildPreview(); detail(); V.ctx.sfx('pick');
 }
+function rides() {
+  V.sel = itemOf('rs1'); V.zoom = false; $('#wvGrid').className = 'wvgrid';
+  $('#wvGrid').innerHTML = ITEMS.rs.map((it, i) => { const id = itemId('rs', i + 1), own = V.ctx.owns(id); return `<button class="wvc fx ridec" data-id="${id}" aria-pressed="true"><span class="th">${SCOOTER_SVG}<i class="fxb">🌈 LED lights</i>${own ? '<i class="st own">Owned</i>' : ''}</span><b>${esc(it.name)}</b>${own ? '<small class="ok">In your garage</small>' : `<small class="pr">${fishSvg()}${it.price.toLocaleString()}</small>`}</button>`; }).join('');
+  $('#wvGrid').onclick = () => { };
+  V.tq = []; buildPreview(); detail();
+}
+function rideDetail(it) {
+  const el = $('#wvDet'), own = V.ctx.owns(it.id), bal = V.ctx.tokens(), short = it.price - bal, riding = V.ctx.riding && V.ctx.riding();
+  let acts;
+  if (own) acts = riding ? `<button class="ghost light" id="wvOff">Hop off</button>` : `<button class="pri" id="wvRide">Ride it now</button>`;
+  else if (short > 0) acts = `<button class="pri" disabled>${fishSvg()}${it.price.toLocaleString()}</button><button class="ghost light" id="wvMore">Need ${short.toLocaleString()} more fish</button>`;
+  else acts = `<button class="pri" id="wvBuy">${V.arm ? `Spend ${it.price.toLocaleString()} fish?` : `Buy ${fishSvg()}${it.price.toLocaleString()}`}</button>${V.arm ? '<button class="ghost light" id="wvNo">Not yet</button>' : ''}`;
+  const giftB = V.arm ? '' : own ? '' : short > 0 ? '' : `<button class="ghost light" id="wvGift">${ICON.gift}Buy as a gift</button>`;
+  el.innerHTML = `<div class="dh"><h3>${esc(it.name)}</h3><span class="fxtag">🌈 RGB lights, sparks and fireworks</span></div><p>${esc(it.desc)}</p>
+    <p class="wvnote">${own ? 'Tap the scooter button (or press R) in the world to hop on and off. Ride to the edge of the map and follow the road signs to reach the next part of Singapore, or open the big map and pick where to drive.' : 'Three times faster than walking. Everyone in the world sees you ride by.'}</p>
+    <div class="acts">${acts}${giftB}</div>`;
+  const on = (id, f) => { const b = $(id); if (b) b.onclick = f; };
+  on('#wvRide', () => { V.ctx.ride(true); closeVault(); });
+  on('#wvOff', () => { V.ctx.ride(false); detail(); });
+  on('#wvMore', () => setTab('fish'));
+  on('#wvNo', () => { V.arm = 0; detail(); });
+  on('#wvGift', () => { if (!V.ctx.signedIn()) { V.ctx.toast('Sign in to send gifts to other players.'); return; } const G = V.gift = { buy: true, to: null, busy: false, msg: '' }; detail(); if (V.ctx.refreshFriends) Promise.resolve(V.ctx.refreshFriends()).then(() => { if (V.gift === G && !G.to && !G.busy) detail(); }); });
+  on('#wvBuy', () => {
+    if (!V.arm) { V.arm = 1; detail(); $('#wvBuy') && $('#wvBuy').focus(); return; }
+    V.arm = 0; const r = V.ctx.buy(it); if (!r.ok) { V.ctx.toast(esc(r.msg || 'Could not buy that.')); detail(); return; }
+    V.ctx.sfx('buy'); celebrate(); balance(); rides();
+    V.ctx.toast(`<b>${esc(it.name)}</b> is yours! Tap <b>Ride it now</b>, or the scooter button any time.`);
+  });
+}
 function detail() {
   const el = $('#wvDet');
+  if (V.sel && V.sel.ride && !V.gift) return rideDetail(V.sel);
   if (!V.sel) { el.innerHTML = V.tab === 'fish' ? `<h3>Top up golden fish</h3><p>Fish from escape rooms and fish you buy here spend the same way. Your rank only counts fish you earned in missions.</p>` : ''; return; }
   const it = V.sel, own = V.ctx.owns(it.id), wear = (V.ctx.look()[it.k] | 0) === it.i, bal = V.ctx.tokens(), short = it.price - bal;
   if (V.gift) return giftPanel(it);
@@ -205,7 +241,7 @@ function giftPanel(it) {
     V.ctx.toast(`${ICON.gift} <b>${esc(it.name)}</b> is on its way to <b>${esc(G.to.ign)}</b>!`);
   });
 }
-function refresh() { balance(); const keep = V.sel; setTab(V.tab); if (keep) { V.sel = keep; document.querySelectorAll('#wvGrid [data-id]').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === keep.id)); buildPreview(); detail(); } }
+function refresh() { balance(); if (V.tab === 'rs') { rides(); return; } const keep = V.sel; setTab(V.tab); if (keep) { V.sel = keep; document.querySelectorAll('#wvGrid [data-id]').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === keep.id)); buildPreview(); detail(); } }
 function packs() {
   const cfg = (window.LOCKEDIN_CONFIG && window.LOCKEDIN_CONFIG.fishPacks) || null, signed = V.ctx.signedIn();
   $('#wvGrid').className = 'wvgrid packs';

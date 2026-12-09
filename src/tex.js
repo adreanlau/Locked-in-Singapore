@@ -304,9 +304,41 @@ export function emissiveWindows(o = {}) { const { cols = 6, rows = 8, lit = .4, 
 export function skyGrad(stops, stars = 0) { const [c, g] = cv(16, 512); const gr = g.createLinearGradient(0, 0, 0, 512); stops.forEach(([p, col]) => gr.addColorStop(p, col)); g.fillStyle = gr; g.fillRect(0, 0, 16, 512); return c; }
 export function starfield() { srand(91); const [c, g] = cv(1024, 512); g.clearRect(0, 0, 1024, 512); for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(255,255,255,${.2 + rnd() * .8})`; const s = rnd() < .1 ? 2 : 1; g.fillRect(rnd() * 1024, rnd() * 300, s, s); } return c; }
 export function grass(base = '#4f7d3a') { srand(61); const [c, g] = cv(512, 512); g.fillStyle = base; g.fillRect(0, 0, 512, 512); for (let i = 0; i < 9000; i++) { g.fillStyle = shade(base, (rnd() - .5) * .5); g.fillRect(rnd() * 512, rnd() * 512, 2, 3 + rnd() * 4); } return c; }
-export function paving(a = '#b9b0a2', b = '#a39a8c', n = 8) { srand(62); const [c, g] = cv(512, 512); const s = 512 / n; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { g.fillStyle = shade((x + y) % 2 ? a : b, (rnd() - .5) * .12); g.fillRect(x * s, y * s, s, s); } g.fillStyle = 'rgba(0,0,0,.25)'; for (let i = 0; i <= n; i++) { g.fillRect(i * s - 1, 0, 2, 512); g.fillRect(0, i * s - 1, 512, 2); } grain(g, 512, 512, 14); return c; }
-export function sand() { srand(63); const [c, g] = cv(512, 512); g.fillStyle = '#e2cf9f'; g.fillRect(0, 0, 512, 512); for (let i = 0; i < 12000; i++) { g.fillStyle = shade('#e2cf9f', (rnd() - .5) * .35); g.fillRect(rnd() * 512, rnd() * 512, 2, 2); } return c; }
-export function asphalt(lines = true) { srand(64); const [c, g] = cv(256, 512); g.fillStyle = '#8d88ab'; g.fillRect(0, 0, 256, 512); for (let i = 0; i < 5000; i++) { g.fillStyle = shade('#8d88ab', (rnd() - .5) * .5); g.fillRect(rnd() * 256, rnd() * 512, 2, 2); } if (lines) { g.fillStyle = '#e8e2c8'; for (let y = 0; y < 512; y += 128) g.fillRect(124, y, 8, 70); g.fillStyle = '#d8c25a'; g.fillRect(10, 0, 6, 512); g.fillRect(240, 0, 6, 512); } return c; }
+export function paving(a = '#b9b0a2', b = '#a39a8c', n = 8) {
+  srand(62); const [c, g] = cv(512, 512); const s = 512 / n; g.fillStyle = '#6f685e'; g.fillRect(0, 0, 512, 512);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const x0 = x * s + 2, y0 = y * s + 2, w = s - 4, base = shade((x + y) % 2 ? a : b, (rnd() - .5) * .14);
+    g.fillStyle = base; g.fillRect(x0, y0, w, w);
+    // speckled stone, worn centre, bevelled edges (lit top-left, shaded bottom-right)
+    for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(${rnd() < .5 ? '0,0,0' : '255,255,255'},${.04 + rnd() * .07})`; g.fillRect(x0 + rnd() * w, y0 + rnd() * w, 1 + rnd() * 2, 1 + rnd() * 2); }
+    const gr = g.createRadialGradient(x0 + w / 2, y0 + w / 2, 2, x0 + w / 2, y0 + w / 2, w * .7); gr.addColorStop(0, 'rgba(255,255,255,.06)'); gr.addColorStop(1, 'rgba(0,0,0,.08)'); g.fillStyle = gr; g.fillRect(x0, y0, w, w);
+    g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(x0, y0, w, 2); g.fillRect(x0, y0, 2, w); g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(x0, y0 + w - 2, w, 2); g.fillRect(x0 + w - 2, y0, 2, w);
+    if (rnd() < .12) { g.fillStyle = 'rgba(60,50,40,.12)'; g.beginPath(); g.ellipse(x0 + rnd() * w, y0 + rnd() * w, 6 + rnd() * 14, 4 + rnd() * 9, rnd() * 3, 0, 7); g.fill(); } }
+  // a little moss in the joints
+  for (let i = 0; i < 140; i++) { const k = rnd() < .5, t = Math.floor(rnd() * n) * s; g.fillStyle = `rgba(90,120,60,${.25 + rnd() * .25})`; if (k) g.fillRect(t - 1.5, rnd() * 512, 3, 3 + rnd() * 8); else g.fillRect(rnd() * 512, t - 1.5, 3 + rnd() * 8, 3); }
+  grain(g, 512, 512, 12); return c;
+}
+export function sand() {
+  srand(63); const [c, g] = cv(512, 512); g.fillStyle = '#e4d1a2'; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 30; i++) { g.fillStyle = `rgba(${rnd() < .5 ? '190,165,115' : '245,232,200'},.18)`; g.beginPath(); g.ellipse(rnd() * 512, rnd() * 512, 40 + rnd() * 80, 20 + rnd() * 50, rnd() * 3, 0, 7); g.fill(); }
+  // wind ripples
+  for (let y = 0; y < 512; y += 9 + rnd() * 6) { g.strokeStyle = 'rgba(160,130,80,.16)'; g.lineWidth = 2; g.beginPath(); for (let x = 0; x <= 512; x += 16) g.lineTo(x, y + Math.sin(x * .03 + y) * 3 + Math.sin(x * .011) * 4); g.stroke();
+    g.strokeStyle = 'rgba(255,248,225,.18)'; g.lineWidth = 1.4; g.beginPath(); for (let x = 0; x <= 512; x += 16) g.lineTo(x, y - 2 + Math.sin(x * .03 + y) * 3 + Math.sin(x * .011) * 4); g.stroke(); }
+  for (let i = 0; i < 14000; i++) { g.fillStyle = shade('#e2cf9f', (rnd() - .5) * .45); g.fillRect(rnd() * 512, rnd() * 512, 1 + rnd() * 1.5, 1 + rnd() * 1.5); }
+  // shells and pebbles
+  for (let i = 0; i < 26; i++) { const x = rnd() * 512, y = rnd() * 512; g.fillStyle = ['#fff6ec', '#f4d6c8', '#d9c2a8', '#b8a48c'][i % 4]; g.beginPath(); g.ellipse(x, y, 2 + rnd() * 3, 1.5 + rnd() * 2, rnd() * 3, 0, 7); g.fill(); g.fillStyle = 'rgba(0,0,0,.15)'; g.fillRect(x - 1, y + 2, 4, 1); }
+  return c;
+}
+export function asphalt(lines = true) {
+  srand(64); const [c, g] = cv(256, 512); g.fillStyle = '#8d88ab'; g.fillRect(0, 0, 256, 512);
+  for (let i = 0; i < 9000; i++) { g.fillStyle = shade('#8d88ab', (rnd() - .5) * .55); g.fillRect(rnd() * 256, rnd() * 512, 1 + rnd() * 2, 1 + rnd() * 2); }
+  // tyre wear down each lane, patched seams and a few hairline cracks
+  for (const x of [64, 192]) { const gr = g.createLinearGradient(x - 40, 0, x + 40, 0); gr.addColorStop(0, 'rgba(40,36,60,0)'); gr.addColorStop(.5, 'rgba(40,36,60,.12)'); gr.addColorStop(1, 'rgba(40,36,60,0)'); g.fillStyle = gr; g.fillRect(x - 40, 0, 80, 512); }
+  for (let i = 0; i < 3; i++) { g.fillStyle = 'rgba(60,56,84,.22)'; g.fillRect(rnd() * 180, rnd() * 480, 40 + rnd() * 50, 20 + rnd() * 30); }
+  for (let i = 0; i < 6; i++) { let x = rnd() * 256, y = rnd() * 512; g.strokeStyle = 'rgba(40,36,56,.35)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 6; k++) { x += (rnd() - .5) * 18; y += rnd() * 14; g.lineTo(x, y); } g.stroke(); }
+  if (lines) { g.fillStyle = '#ece6cc'; for (let y = 0; y < 512; y += 128) g.fillRect(124, y, 8, 70); g.fillStyle = '#d8c25a'; g.fillRect(10, 0, 6, 512); g.fillRect(240, 0, 6, 512);
+    for (let i = 0; i < 400; i++) { g.fillStyle = 'rgba(120,116,140,.5)'; const k = rnd(); g.fillRect(k < .33 ? 10 + rnd() * 6 : k < .66 ? 240 + rnd() * 6 : 124 + rnd() * 8, rnd() * 512, 1, 1); } }
+  return c;
+}
 export function lattice(col = '#8c4b8f') { const [c, g] = cv(256, 256); g.fillStyle = shade(col, -.35); g.fillRect(0, 0, 256, 256); g.strokeStyle = col; g.lineWidth = 7; for (let i = -256; i < 512; i += 40) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 256, 256); g.stroke(); g.beginPath(); g.moveTo(i + 256, 0); g.lineTo(i, 256); g.stroke(); } return c; }
 export function concrete(base = '#9a978f') { srand(65); const [c, g] = cv(512, 512); g.fillStyle = base; g.fillRect(0, 0, 512, 512); for (let i = 0; i < 50; i++) { g.fillStyle = `rgba(0,0,0,${rnd() * .05})`; g.beginPath(); g.ellipse(rnd() * 512, rnd() * 512, 30 + rnd() * 90, 20 + rnd() * 50, rnd() * 3, 0, 7); g.fill(); } g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(0, 0, 512, 3); g.fillRect(0, 0, 3, 512); grain(g, 512, 512, 20); return c; }
 export function carpet(base = '#4a1420') { srand(66); const [c, g] = cv(256, 256); g.fillStyle = base; g.fillRect(0, 0, 256, 256); g.strokeStyle = shade(base, .25); g.lineWidth = 3; for (let x = 0; x < 256; x += 32) for (let y = 0; y < 256; y += 32) { g.beginPath(); g.arc(x + 16, y + 16, 9, 0, 7); g.stroke(); } grain(g, 256, 256, 18); return c; }
@@ -322,19 +354,33 @@ export function hdbFace(col, s = 1, lit = .3, night = false) {
 /* ---------- cute world ---------- */
 // soft pastel lawn with tiny flowers
 export function cuteGrass(base = '#8fd69a') {
-  srand(81); const [c, g] = cv(512, 512); g.fillStyle = base; g.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 40; i++) { g.fillStyle = shade(base, (rnd() - .4) * .16); g.beginPath(); g.ellipse(rnd() * 512, rnd() * 512, 30 + rnd() * 60, 20 + rnd() * 40, rnd() * 3, 0, 7); g.fill(); }
-  for (let i = 0; i < 5000; i++) { g.fillStyle = shade(base, (rnd() - .5) * .22); g.fillRect(rnd() * 512, rnd() * 512, 2, 3 + rnd() * 3); }
+  srand(81); const [c, g] = cv(512, 512); g.fillStyle = shade(base, -.06); g.fillRect(0, 0, 512, 512);
+  // soft light and dark patches so the lawn doesn't look like one flat colour
+  for (let i = 0; i < 46; i++) { g.fillStyle = shade(base, (rnd() - .45) * .24); g.globalAlpha = .55; g.beginPath(); g.ellipse(rnd() * 512, rnd() * 512, 30 + rnd() * 70, 20 + rnd() * 45, rnd() * 3, 0, 7); g.fill(); } g.globalAlpha = 1;
+  // thousands of single blades, each a little tapered stroke leaning its own way, darker at the root
+  for (let i = 0; i < 16000; i++) { const x = rnd() * 512, y = rnd() * 512, h = 4 + rnd() * 7, lean = (rnd() - .5) * 4, k = (rnd() - .55) * .4;
+    g.strokeStyle = shade(base, k - .12); g.lineWidth = 1.3; g.beginPath(); g.moveTo(x, y); g.lineTo(x + lean * .4, y - h * .5); g.stroke();
+    g.strokeStyle = shade(base, k + .1); g.lineWidth = .9; g.beginPath(); g.moveTo(x + lean * .4, y - h * .5); g.lineTo(x + lean, y - h); g.stroke(); }
+  // clover clumps
+  for (let i = 0; i < 40; i++) { const x = rnd() * 512, y = rnd() * 512; for (let k = 0; k < 3; k++) { const a = k / 3 * 6.283 + rnd(); g.fillStyle = shade(base, -.18 + rnd() * .1); g.beginPath(); g.arc(x + Math.cos(a) * 2.6, y + Math.sin(a) * 2.6, 2.4, 0, 7); g.fill(); } }
   const cols = ['#ffffff', '#ffd1e6', '#fff1a8', '#e2d4ff'];
-  for (let i = 0; i < 70; i++) { const x = rnd() * 512, y = rnd() * 512, r = 2.2 + rnd() * 2, col = cols[i % 4]; g.fillStyle = col; for (let k = 0; k < 5; k++) { const a = k / 5 * 6.283; g.beginPath(); g.arc(x + Math.cos(a) * r, y + Math.sin(a) * r, r * .8, 0, 7); g.fill(); } g.fillStyle = '#ffc94a'; g.beginPath(); g.arc(x, y, r * .6, 0, 7); g.fill(); }
+  for (let i = 0; i < 34; i++) { const x = rnd() * 512, y = rnd() * 512, r = 1.6 + rnd() * 1.4, col = cols[i % 4]; g.fillStyle = col; for (let k = 0; k < 5; k++) { const a = k / 5 * 6.283; g.beginPath(); g.arc(x + Math.cos(a) * r, y + Math.sin(a) * r, r * .8, 0, 7); g.fill(); } g.fillStyle = '#ffc94a'; g.beginPath(); g.arc(x, y, r * .6, 0, 7); g.fill(); }
   return c;
 }
 // rounded candy tiles
 export function candyTiles(a = '#ffd9e6', b = '#fff4f8', grout = '#ffffff', n = 8) {
-  srand(82); const [c, g] = cv(512, 512); g.fillStyle = grout; g.fillRect(0, 0, 512, 512); const s = 512 / n;
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { g.fillStyle = shade((x + y) % 2 ? a : b, (rnd() - .5) * .06); const p = 3, r = s * .22; const x0 = x * s + p, y0 = y * s + p, w = s - p * 2; g.beginPath(); g.moveTo(x0 + r, y0); g.arcTo(x0 + w, y0, x0 + w, y0 + w, r); g.arcTo(x0 + w, y0 + w, x0, y0 + w, r); g.arcTo(x0, y0 + w, x0, y0, r); g.arcTo(x0, y0, x0 + w, y0, r); g.fill(); }
+  srand(82); const [c, g] = cv(512, 512); g.fillStyle = shade(grout, -.1); g.fillRect(0, 0, 512, 512); const s = 512 / n;
+  for (let i = 0; i < 900; i++) { g.fillStyle = 'rgba(90,80,80,.08)'; g.fillRect(rnd() * 512, rnd() * 512, 2, 2); }
+  const rr = (x0, y0, w, r) => { g.beginPath(); g.moveTo(x0 + r, y0); g.arcTo(x0 + w, y0, x0 + w, y0 + w, r); g.arcTo(x0 + w, y0 + w, x0, y0 + w, r); g.arcTo(x0, y0 + w, x0, y0, r); g.arcTo(x0, y0, x0 + w, y0, r); };
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const col = shade((x + y) % 2 ? a : b, (rnd() - .5) * .07), p = 3, r = s * .22; const x0 = x * s + p, y0 = y * s + p, w = s - p * 2;
+    g.fillStyle = 'rgba(0,0,0,.12)'; rr(x0 + 1, y0 + 2, w, r); g.fill();                     // tile edge shadow
+    g.fillStyle = col; rr(x0, y0, w, r); g.fill();
+    for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(${rnd() < .5 ? '0,0,0' : '255,255,255'},${.03 + rnd() * .05})`; g.fillRect(x0 + 4 + rnd() * (w - 8), y0 + 4 + rnd() * (w - 8), 1.5, 1.5); }
+    const gl = g.createLinearGradient(x0, y0, x0 + w, y0 + w); gl.addColorStop(0, 'rgba(255,255,255,.28)'); gl.addColorStop(.35, 'rgba(255,255,255,0)'); gl.addColorStop(1, 'rgba(0,0,0,.06)'); g.fillStyle = gl; rr(x0, y0, w, r); g.fill(); // glaze
+  }
   return c;
 }
+
 // red berry skin with golden seeds (strawberry props and the strawberry house roof)
 export function berry(n = 14) {
   srand(83); const [c, g] = cv(512, 256); g.fillStyle = '#ef4656'; g.fillRect(0, 0, 512, 256);
@@ -358,11 +404,22 @@ export function paw(col = '#ff8fb8') { const [c, g] = cv(128, 128); g.fillStyle 
 // pastel apartment face: rounded windows with flower boxes
 export function cuteFacade(base = '#ffe0ec', trim = '#ffffff', win = '#bfe6ff', cols = 4, rows = 12, s = 1) {
   srand(s); const [c, g] = cv(256, 512); g.fillStyle = base; g.fillRect(0, 0, 256, 512); const cw = 256 / cols, rh = 512 / rows;
-  for (let r = 0; r < rows; r++) { g.fillStyle = trim; g.fillRect(0, r * rh, 256, rh * .1); for (let k = 0; k < cols; k++) {
-    const x = k * cw + cw * .2, y = r * rh + rh * .26, w = cw * .6, h = rh * .5; g.fillStyle = trim; g.beginPath(); g.roundRect(x - 3, y - 3, w + 6, h + 6, 12); g.fill();
-    g.fillStyle = rnd() < .2 ? '#fff3b0' : win; g.beginPath(); g.roundRect(x, y, w, h, 10); g.fill(); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(x + w * .15, y + h * .15, w * .15, h * .5);
-    if (rnd() < .35) { g.fillStyle = '#ffb3cf'; g.fillRect(x, y, w * .3, h); g.fillRect(x + w * .7, y, w * .3, h); }
+  // painted render: faint trowel marks and weathering
+  for (let i = 0; i < 700; i++) { g.fillStyle = `rgba(${rnd() < .5 ? '0,0,0' : '255,255,255'},${.02 + rnd() * .03})`; g.fillRect(rnd() * 256, rnd() * 512, 3 + rnd() * 10, 1 + rnd() * 3); }
+  for (let r = 0; r < rows; r++) { g.fillStyle = trim; g.fillRect(0, r * rh, 256, rh * .1); g.fillStyle = 'rgba(0,0,0,.08)'; g.fillRect(0, r * rh + rh * .1, 256, 2); for (let k = 0; k < cols; k++) {
+    const x = k * cw + cw * .2, y = r * rh + rh * .26, w = cw * .6, h = rh * .5;
+    g.fillStyle = 'rgba(0,0,0,.1)'; g.beginPath(); g.roundRect(x - 1, y + 1, w + 6, h + 6, 12); g.fill();          // reveal shadow
+    g.fillStyle = trim; g.beginPath(); g.roundRect(x - 3, y - 3, w + 6, h + 6, 12); g.fill();
+    // glass with a sky reflection, or a lit room
+    const lit = rnd() < .2, gr = g.createLinearGradient(x, y, x + w * .4, y + h); if (lit) { gr.addColorStop(0, '#fff6c8'); gr.addColorStop(1, '#ffe28a'); } else { gr.addColorStop(0, '#eef8ff'); gr.addColorStop(.45, win); gr.addColorStop(1, shade(win, -.25)); }
+    g.fillStyle = gr; g.beginPath(); g.roundRect(x, y, w, h, 10); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.45)'; g.beginPath(); g.moveTo(x + w * .12, y + h * .9); g.lineTo(x + w * .42, y + h * .1); g.lineTo(x + w * .55, y + h * .1); g.lineTo(x + w * .25, y + h * .9); g.fill();
+    g.fillStyle = trim; g.fillRect(x + w / 2 - 1.5, y, 3, h);                                                 // mullion
+    if (rnd() < .35) { g.fillStyle = '#ffb3cf'; g.fillRect(x, y, w * .3, h); g.fillRect(x + w * .7, y, w * .3, h); g.fillStyle = 'rgba(0,0,0,.08)'; for (let f = 1; f < 4; f++) { g.fillRect(x + w * .075 * f, y, 1, h); g.fillRect(x + w * .7 + w * .075 * f, y, 1, h); } }
+    g.fillStyle = shade(trim, -.12); g.fillRect(x - 5, y + h + 2, w + 10, 4);                                   // sill
+    g.fillStyle = 'rgba(80,70,70,.05)'; g.fillRect(x + w * .2, y + h + 6, w * .6, rh * .22);                     // rain streak below the sill
     if (rnd() < .4) { g.fillStyle = '#9ed28a'; g.fillRect(x - 2, y + h - 2, w + 4, 7); for (let f = 0; f < 4; f++) { g.fillStyle = ['#ff7fa8', '#ffd84a', '#ffffff', '#c7a6ff'][f]; g.beginPath(); g.arc(x + 4 + f * w / 4, y + h - 3, 3.2, 0, 7); g.fill(); } }
+    else if (rnd() < .25) { const ax = x + w + 1, ay = y + h * .55; g.fillStyle = '#eceff2'; g.fillRect(ax - 14, ay, 14, 10); g.fillStyle = 'rgba(0,0,0,.25)'; for (let f = 0; f < 4; f++) g.fillRect(ax - 12, ay + 2 + f * 2, 10, 1); g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(ax - 14, ay + 10, 14, 2); } // aircon unit
   } }
   return c;
 }

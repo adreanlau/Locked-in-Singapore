@@ -238,10 +238,13 @@ export const ITEMS = {
     it('Fishy Earrings', 'A tiny golden fish on each ear.', null, P => { for (const { a, s } of earAnchors(P)) { const f = goldFish(.016, a); f.g.position.set(0, -.05, 0); f.g.rotation.z = -PI / 2; } }),
     it('Crystal Drops', 'Clear crystal drops. Sparkles follow you.', 'sparkle', P => { for (const { a } of earAnchors(P)) { P.add(S(.01), silver(), 0, 0, 0, a); const c = P.add(new THREE.OctahedronGeometry(.035), new THREE.MeshStandardMaterial({ color: '#cfefff', transparent: true, opacity: .8, roughness: .02, metalness: .3, emissive: '#8fd8ff', emissiveIntensity: .4 }), 0, -.06, 0, a); c.scale.y = 1.6; } }),
   ],
+  // rides are not worn: they live in the Rides tab of the Wonder Vault and you hop on them in the world
+  rs: [{ name: 'Kitty E-Scooter', desc: 'A zippy pastel e-scooter with rainbow RGB LED lights, an underglow and a trail of sparks and little fireworks. Ride it anywhere, and down the roads between all of Singapore.', fx: null, ride: true, price: 2000, build: null }],
 };
+export const RIDE_ID = 'rs1';
 export const SIZES = Object.fromEntries(SLOT_KEYS.map(k => [k, ITEMS[k].length + 1]));
 export const itemId = (k, i) => k + i; // i is 1-based
-export const itemOf = id => { const k = String(id).slice(0, 2), i = parseInt(String(id).slice(2), 10); const L = ITEMS[k]; return L && i >= 1 && i <= L.length ? Object.assign({ id: k + i, k, i }, L[i - 1], { price: L[i - 1].fx ? PRICE.fx : PRICE.plain }) : null; };
+export const itemOf = id => { const k = String(id).slice(0, 2), i = parseInt(String(id).slice(2), 10); const L = ITEMS[k]; return L && i >= 1 && i <= L.length ? Object.assign({ id: k + i, k, i }, L[i - 1], { price: L[i - 1].price || (L[i - 1].fx ? PRICE.fx : PRICE.plain) }) : null; };
 export const fxOf = L => { const out = []; for (const k of SLOT_KEYS) { const i = L[k] | 0; if (i && ITEMS[k][i - 1] && ITEMS[k][i - 1].fx && !out.includes(ITEMS[k][i - 1].fx)) out.push(ITEMS[k][i - 1].fx); } return out.slice(0, 2); };
 
 // dress a kitty with every premium item in its look; returns animation updaters

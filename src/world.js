@@ -4,6 +4,8 @@ import * as P from './tex.js';
 import { MISSIONS, DIFF } from './rooms.js';
 import { initWeather } from './weather.js';
 import { dressTown, batchStatic } from './town.js';
+import { leafyTree, palmTree } from './trees.js';
+import { dressSea } from './seaside.js';
 
 export const ZONES = {
   gardens: { name: 'Gardens by the Bay', sub: 'Marina South · starry evening', song: 'gardens', amb: 'night', map: [72, 64] },
@@ -13,6 +15,11 @@ export const ZONES = {
   changi: { name: 'Changi Airport', sub: 'Terminal · peachy dusk', song: 'changi', amb: 'airport', map: [104, 40] }
 };
 export let Z = null;
+// roads between the five places: ride (or walk) through a gate at the edge of one to arrive at the next
+export const ROADS = [['gardens', 'ecp'], ['gardens', 'amk'], ['amk', 'punggol'], ['punggol', 'changi'], ['ecp', 'changi']];
+export const neighbours = id => ROADS.filter(r => r.includes(id)).map(r => r[0] === id ? r[1] : r[0]);
+// shortest list of places to pass through to get from a to b (both ends included)
+export function routeTo(a, b) { const prev = { [a]: null }, q = [a]; while (q.length) { const c = q.shift(); if (c === b) break; for (const n of neighbours(c)) if (!(n in prev)) { prev[n] = c; q.push(n); } } if (!(b in prev)) return null; const r = []; for (let c = b; c; c = prev[c]) r.unshift(c); return r; }
 let RND = Math.random; const ri = n => Math.floor(RND() * n), pick = a => a[ri(a.length)];
 
 /* ================= avatars (see avatar.js) ================= */
@@ -164,21 +171,14 @@ function hdb(x, z, ry, col, floors = 14, night = false, s = 1) {
   addBox(x, z, w, d, ry);
   return g;
 }
-function rainTree(x, z, s = 1) { // puffy candy-floss tree
-  const tr = M('#c99a74', { roughness: 1 }); tr.userData.keep = true; cyl(.28 * s, .45 * s, 3.4 * s, tr, x, 0, z, null, 12);
-  const col = pick(['#9fe0a8', '#8fd6a0', '#ffc1d9', '#b8e6a0', '#ffd1b0', '#d9c8ff', '#a8e8c8']), m = M(col, { roughness: .85 }); m.userData.keep = true;
-  const k = 3 + ri(2); for (let i = 0; i < k; i++) { const a = i / k * PI * 2; sph((1.8 + RND() * .6) * s, m, x + Math.cos(a) * 1.3 * s, (4.3 + RND() * .8) * s, z + Math.sin(a) * 1.3 * s, null, 18, 14); }
-  sph(2.1 * s, m, x, 5.6 * s, z, null, 18, 14);
-  if (RND() < .5) { const f = M(pick(['#ff6f8a', '#ffffff', '#ffd84a']), { roughness: .5 }); f.userData.keep = true; for (let i = 0; i < 7; i++) { const a = RND() * 6.28, e = RND() * 1.2; sph(.22 * s, f, x + Math.cos(a) * Math.cos(e) * 2.7 * s, (4.8 + Math.sin(e) * 2.2) * s, z + Math.sin(a) * Math.cos(e) * 2.7 * s, null, 8, 6); } }
+// trees go into one group that is merged by material at the end of the build (see trees.js)
+const treeG = () => { if (!Z.treeG) { Z.treeG = new THREE.Group(); Z.group.add(Z.treeG); } return Z.treeG; };
+function rainTree(x, z, s = 1) {
+  const u = RND(), leaf = u < .14 ? 'pink' : u < .22 ? 'gold' : u < .55 ? 'lime' : 'green';
+  leafyTree(x, z, s, RND, { kind: RND() < .6 ? 'rain' : 'round', leaf }, treeG());
   addCirc(x, z, .5 * s); (Z.canopy = Z.canopy || []).push([x, z, 3.4 * s]);
 }
-function palm(x, z, s = 1) {
-  const lean = (RND() - .5) * .3; const g = grp(x, 0, z, RND() * 6); const tr = cyl(.14 * s, .22 * s, 7 * s, M('#8a6a48', { roughness: 1 }), 0, 0, 0, g, 8); tr.rotation.z = lean;
-  for (let i = 1; i < 7; i++) { const rg = mesh(new THREE.TorusGeometry(.2 * s, .05 * s, 6, 12), M('#e8c9a0'), -Math.sin(lean) * (i - 3.5) * s, i * s, 0, g); rg.rotation.x = PI / 2; }
-  const top = new V3(-Math.sin(lean) * 3.5 * s, 7 * s, 0); const lm = M('#7fd08a', { roughness: .8, side: THREE.DoubleSide }); lm.userData.keep = true; sph(.35 * s, M('#a8743a'), top.x, top.y - .2, top.z, g, 10, 8);
-  for (let i = 0; i < 8; i++) { const l = mesh(new THREE.PlaneGeometry(.7 * s, 3.4 * s), lm, top.x, top.y, top.z, g); l.rotation.set(-1.1, i / 8 * PI * 2, 0, 'YXZ'); l.geometry.translate(0, 1.6 * s, 0); }
-  addCirc(x, z, .35 * s);
-}
+function palm(x, z, s = 1) { palmTree(x, z, s, RND, treeG()); addCirc(x, z, .3 * s); }
 function lamp(x, z, col = '#ffe2a8', h = 4.2) { // candy-striped lamp with a kitty-ear shade
   (Z.lamps = Z.lamps || []).push({ x, z, h });
   const st = TX(P.stripes(pick(['#ff9ec4', '#8fd0ff', '#9be3a8', '#c7a6ff']), '#ffffff', 8), 1, h * 1.5); st.rotation = .5; const pm = M('#fff', { map: st, roughness: .5 }); pm.userData.keep = true;
@@ -385,7 +385,7 @@ const BUILD = {
     patch(P.asphalt(), 0, 4, 5, 300, [1, 30], .03, PI / 2); patch(P.paving('#c9b48a', '#b8a378', 4), 0, -4, 300, 3, [60, 1], .031);
     for (let i = 0; i < 30; i++) palm(-85 + i * 6 + RND() * 3, 16 + RND() * 8, .9 + RND() * .4);
     for (let i = 0; i < 14; i++) rainTree(-85 + i * 13 + RND() * 4, -30 - RND() * 14, 1 + RND() * .3);
-    for (let i = 0; i < 4; i++) { const sx = -150 + i * 100; const s = grp(sx, 0, 230); box(40, 6, 8, M('#3a3a42'), 0, 0, 0, s); box(16, 6, 7, M('#e8e8e8'), 8, 6, 0, s); }
+    dressSea(Z, RND, { addBox, addCirc, lotClear });
     for (let i = 0; i < 5; i++) { const x = -70 + i * 35; const um = grp(x, 0, 36); cyl(.05, .05, 2.4, M('#eee'), 0, 0, 0, um, 6); mesh(new THREE.ConeGeometry(1.6, .7, 10), M(pick(['#e64a3b', '#2f7ae5', '#f2b632', '#2fb36a'])), 0, 2.5, 0, um); }
     // lifeguard tower
     const lt = grp(18, 0, 34); for (const x of [-1.6, 1.6]) for (const z of [-1.6, 1.6]) box(.25, 3, .25, M('#b08a5a'), x, 0, z, lt);
@@ -489,6 +489,36 @@ function lotClear(x, z, r) {
   return Math.hypot(Z.spawn[0] - x, Z.spawn[1] - z) > r + 3;
 }
 // try spots around the spawn (side, forward in metres, as the player first looks), further out each round
+// a gate at the edge of the zone for each road, on the side the neighbour lies (by the Singapore map)
+function roadGates(id) {
+  Z.gates = []; const [sx, sz] = Z.spawn, b = Z.bounds, me = ZONES[id].map;
+  for (const nb of neighbours(id)) {
+    const o = ZONES[nb].map; let dx = o[0] - me[0], dz = o[1] - me[1]; const l = Math.hypot(dx, dz); dx /= l; dz /= l;
+    const tx = dx > 0 ? (b[1] - sx) / dx : dx < 0 ? (b[0] - sx) / dx : 1e9, tz = dz > 0 ? (b[3] - sz) / dz : dz < 0 ? (b[2] - sz) / dz : 1e9, t = Math.min(tx, tz) - 7;
+    const ex = sx + dx * t, ez = sz + dz * t, px = -dz, pz = dx; let at = null;
+    // slide along the edge (and then inward) until there is room for the gate and its road
+    for (let k = 0; k < 40 && !at; k++) { const side = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 3.5, inn = Math.floor(k / 14) * 6; const x = ex + px * side - dx * inn, z = ez + pz * side - dz * inn;
+      if (lotClear(x, z, 3.2) && lotClear(x - dx * 6, z - dz * 6, 2.5) && !Z.gates.some(g => Math.hypot(g.x - x, g.z - z) < 12)) at = [x, z]; }
+    if (!at) at = [ex, ez];
+    const [x, z] = at, ry = Math.atan2(-dx, -dz), g = grp(x, 0, z, ry);
+    // two kitty-eared pillars, a rainbow arch, the destination sign and a shimmering portal
+    const pm = M('#ffffff', { roughness: .5 }); pm.userData.keep = true; const cm = M(pick(['#ff8fb8', '#8fd0ff', '#9be3a8', '#c7a6ff']), { roughness: .5 }); cm.userData.keep = true;
+    for (const s of [-2.6, 2.6]) { cyl(.32, .38, 4.2, pm, s, 0, 0, g, 16); cyl(.42, .42, .3, cm, s, 4.2, 0, g, 16); for (const e of [-1, 1]) { const ear = mesh(new THREE.ConeGeometry(.14, .3, 4), cm, s + e * .2, 4.65, 0, g); ear.rotation.z = -e * .35; } }
+    const arch = mesh(new THREE.TorusGeometry(2.6, .16, 10, 36, PI), cm, 0, 3.4, 0, g); arch.castShadow = false;
+    signBoard('→ ' + ZONES[nb].name.toUpperCase(), 0, 4.5, .45, 0, Math.min(6, 1.6 + ZONES[nb].name.length * .2), .8, '#5ac8e8', '#fff', .9, g);
+    const pc = document.createElement('canvas'); pc.width = pc.height = 128; const pg = pc.getContext('2d'); const gr = pg.createRadialGradient(64, 64, 4, 64, 64, 64);
+    gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(.35, 'rgba(255,200,240,.55)'); gr.addColorStop(.7, 'rgba(170,210,255,.35)'); gr.addColorStop(1, 'rgba(170,210,255,0)'); pg.fillStyle = gr; pg.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 6; i++) { pg.strokeStyle = 'rgba(255,255,255,.5)'; pg.lineWidth = 3; pg.beginPath(); pg.arc(64, 64, 14 + i * 8, i, i + 2.2); pg.stroke(); }
+    const pt = new THREE.CanvasTexture(pc); pt.colorSpace = THREE.SRGBColorSpace;
+    const pmat = new THREE.MeshBasicMaterial({ map: pt, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, opacity: .8 }); pmat.userData.keep = true;
+    const portal = mesh(new THREE.CircleGeometry(2.3, 40), pmat, 0, 2.3, 0, g); portal.castShadow = portal.receiveShadow = false; fx(portal);
+    Z.upd.push((dt, tt) => { portal.rotation.z = tt * .8; pmat.opacity = .6 + Math.sin(tt * 2.4) * .15; });
+    for (const s of [-2.6, 2.6]) addCirc(x + Math.cos(ry) * s, z - Math.sin(ry) * s, .45);
+    // a road leading in to the gate
+    patch(P.asphalt(), x - dx * 8, z - dz * 8, 5, 18, [1, 4], .03, Math.atan2(-dx, -dz));
+    Z.gates.push({ to: nb, x, z, dx, dz, inX: x - dx * 4.5, inZ: z - dz * 4.5, yawIn: Math.atan2(dx, dz) });
+  }
+}
 function findLot(r, prefs) {
   const [sx, sz, yaw] = Z.spawn, fx_ = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
   for (let k = 0; k < 9; k++) for (const [sd, fw] of prefs) { const s = 1 + k * .2, x = sx + rx * sd * s + fx_ * fw * s, z = sz + rz * sd * s + fz * fw * s; if (lotClear(x, z, r)) return [x, z]; }
@@ -624,9 +654,10 @@ export function buildZone(id) {
   const vl = findLot(4.8, [[-10, 15], [-13, 10], [10, 15], [-15, 19], [13, 10], [0, 21], [-7, 24]]); if (vl) wonderVault(vl[0], vl[1]);
   const fl = findLot(3, [[10, 13], [13, 9], [-10, 13], [15, 17], [0, 17], [8, 21], [-13, 5], [16, 2], [4, 26]]); if (fl) fireworksLauncher(fl[0], fl[1]);
   const sl = findLot(1.7, [[7, 9], [-7, 9], [5, 18], [-5, 18], [11, 6], [-11, 6], [0, 12], [9, 25], [-9, 25]]); if (sl) snowman(sl[0], sl[1]);
+  roadGates(id);
   const town = dressTown({ Z, RND, lotClear, addBox, addCirc, flowers, id });
   cutify(Z.group);
-  batchStatic(Z.flowerG); batchStatic(town);
+  batchStatic(Z.flowerG); batchStatic(Z.treeG); batchStatic(town);
   dressShowroom();
   makeNPCs(id, CTX.q === 'high' ? 15 : 12);
   makeBirds(Z, id, RND, freePoint);

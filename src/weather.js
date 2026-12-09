@@ -11,7 +11,7 @@ const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t
 
 // testing / showing off: ?wx=snow|rain|clear and ?tod=day|dusk|night
 export const WX = { force: {} };
-try { const q = new URLSearchParams(location.search); const w = q.get('wx'), t = q.get('tod'); if (['snow', 'rain', 'clear'].includes(w)) WX.force.wx = w; if (['day', 'dusk', 'night'].includes(t)) WX.force.tod = t; } catch (e) { }
+try { const q = new URLSearchParams(location.search); const w = q.get('wx'), t = q.get('tod'); if (['snow', 'rain', 'clear', 'rainbow'].includes(w)) WX.force.wx = w; if (['day', 'dusk', 'night'].includes(t)) WX.force.tod = t; } catch (e) { }
 
 // light: 0 = night, .5 = sunset/sunrise, 1 = day
 function lightAt(tod) {
@@ -29,12 +29,17 @@ export function condAt(now = Date.now()) {
   // snow falls the whole winter (heavier in waves), the ground whitens over 3 minutes and melts over 2 after
   if (winter) snow = sm(0, 40000, c) * sm(WINTER, WINTER - 40000, c) * (.65 + .35 * Math.sin(c / 50000));
   ground = winter ? sm(0, 3 * MIN, c) : sm(WINTER + 2 * MIN, WINTER, c);
-  if (!winter) { const k = c - WINTER, si = Math.floor(k / SLOT), u = k - si * SLOT; if (hash(cyc * 31 + si) < .45) rain = sm(0, 30000, u) * sm(SLOT, SLOT - 30000, u); }
-  if (WX.force.wx) { winter = WX.force.wx === 'snow'; snow = winter ? .9 : 0; ground = winter ? 1 : 0; rain = WX.force.wx === 'rain' ? 1 : 0; }
+  // a rainbow shows up as a shower clears (if the sun is out), and fades away over the next few minutes
+  let bow = 0;
+  if (!winter) { const k = c - WINTER, si = Math.floor(k / SLOT), u = k - si * SLOT, wet = j => j >= 0 && WINTER + (j + 1) * SLOT <= CYCLE && hash(cyc * 31 + j) < .45;
+    if (wet(si)) { rain = sm(0, 30000, u) * sm(SLOT, SLOT - 30000, u); if (!wet(si + 1)) bow = sm(SLOT - 50000, SLOT - 5000, u); }
+    else if (wet(si - 1)) bow = sm(5 * MIN, 2.5 * MIN, u); }
+  if (WX.force.wx) { winter = WX.force.wx === 'snow'; snow = winter ? .9 : 0; ground = winter ? 1 : 0; rain = WX.force.wx === 'rain' ? 1 : 0; bow = WX.force.wx === 'rainbow' ? 1 : 0; }
+  bow *= sm(.55, .95, light);
   const night = light < .35;
   const cond = winter ? 'snow' : rain > .3 ? 'rain' : night ? 'night' : 'day';
   const phase = light >= 1 ? 'day' : light <= 0 ? 'night' : (tod < .5 ? 'dawn' : 'dusk');
-  return { tod, light, winter, snow, rain, ground, night, cond, phase };
+  return { tod, light, winter, snow, rain, ground, night, cond, phase, bow };
 }
 export const COND_NAME = { day: 'Sunny day', night: 'Night', rain: 'Rainy', snow: 'Winter' };
 export function condLabel(c) { return (c.winter ? 'Winter' : c.rain > .3 ? 'Rain' : '') + (c.winter || c.rain > .3 ? ' · ' : '') + ({ day: 'Day', night: 'Night', dawn: 'Sunrise', dusk: 'Sunset' }[c.phase]); }
@@ -69,6 +74,31 @@ void main(){ vec2 q = gl_PointCoord - .5; float a;
   else a = smoothstep(.09, .0, abs(q.x)) * smoothstep(.5, .05, abs(q.y));
   a *= uA * vA; if (a < .01) discard; gl_FragColor = vec4(uCol, a); }`;
 
+// Rainbow: drawn on a big sphere around the camera. Each pixel works out its angle from the point
+// opposite the sun; the primary bow sits at 40.5-42.5 degrees (violet inside, red outside), a fainter
+// secondary at 50-53 degrees with the colours reversed, the sky inside the bow a little brighter, and
+// it all thins out toward the horizon. The sun used is a low virtual one so the arc stands up nicely.
+const BOW_V = `varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
+const BOW_F = `uniform vec3 uA; uniform float uK; varying vec3 vW;
+vec3 spec(float t) { // 0 = violet .. 1 = red, slightly softened like real bands that overlap
+  float h = .78 * (1. - t); vec3 c = clamp(abs(mod(h * 6. + vec3(0., 4., 2.), 6.) - 3.) - 1., 0., 1.);
+  return mix(c, vec3(1.), .1);
+}
+void main(){
+  vec3 d = normalize(vW - cameraPosition); float th = degrees(acos(clamp(dot(d, uA), -1., 1.)));
+  float p = (th - 40.4) / 2.2, s = (th - 50.2) / 3.2;
+  float a1 = smoothstep(-.12, .14, p) * smoothstep(1.14, .86, p) * .8, a2 = smoothstep(-.1, .16, s) * smoothstep(1.12, .84, s) * .3;
+  float g = smoothstep(24., 40.4, th) * step(th, 40.6) * .08;                       // brighter sky inside the bow
+  float a = a1 + a2 + g; if (a < .002) discard;
+  vec3 col = (spec(clamp(p, 0., 1.)) * a1 + spec(clamp(1. - s, 0., 1.)) * a2 + vec3(1.) * g) / a;
+  float h = smoothstep(-.01, .16, d.y) * (.55 + .45 * smoothstep(.0, .35, d.y));
+  gl_FragColor = vec4(col, min(1., a) * uK * h);
+}`;
+function rainbow() {
+  const m = new THREE.ShaderMaterial({ vertexShader: BOW_V, fragmentShader: BOW_F, side: THREE.BackSide, transparent: true, depthWrite: false, fog: false,
+    uniforms: { uA: { value: new THREE.Vector3(0, -.14, 1).normalize() }, uK: { value: 0 } } });
+  const b = new THREE.Mesh(new THREE.SphereGeometry(455, 48, 24, 0, Math.PI * 2, 0, Math.PI * .56), m); b.renderOrder = -6; b.visible = false; b.frustumCulled = false; return b;
+}
 function precip(n, snow) {
   const g = new THREE.BufferGeometry(), pos = new Float32Array(n * 3), r = new Float32Array(n);
   for (let i = 0; i < n; i++) { pos[i * 3] = Math.random() - .5; pos[i * 3 + 1] = Math.random(); pos[i * 3 + 2] = Math.random() - .5; r[i] = Math.random(); }
@@ -82,12 +112,14 @@ export function initWeather(Z) {
   const hi = CTX.q === 'high';
   const ov = new THREE.Mesh(new THREE.SphereGeometry(476, 32, 16), new THREE.ShaderMaterial({ vertexShader: SKY_V, fragmentShader: SKY_F, side: THREE.BackSide, transparent: true, depthWrite: false, fog: false, uniforms: { uTop: { value: C('#fff') }, uMid: { value: C('#fff') }, uHor: { value: C('#fff') }, uA: { value: .9 } } }));
   ov.renderOrder = -9; Z.group.add(ov);
+  const bow = rainbow(); Z.group.add(bow);
+  { const sd = Z.sunDir || new THREE.Vector3(0, .8, .6), az = Math.atan2(-sd.x, -sd.z), e = -.14; bow.material.uniforms.uA.value.set(Math.sin(az) * Math.cos(e), Math.sin(e), Math.cos(az) * Math.cos(e)); }
   const rain = precip(hi ? 2600 : 1300, false), snow = precip(hi ? 2400 : 1200, true); Z.group.add(rain, snow);
   // snow settles on the town's own surfaces (avatars, cats and the snowman are left alone)
   for (const n of Z.npcs) n.av.g.userData.noSnow = true; for (const a of Z.showroom || []) a.g.userData.noSnow = true; if (Z.snowman) Z.snowman.g.userData.noSnow = true;
   snowify(Z.group); Z.prints = makePrints(Z, hi ? 520 : 360);
   const base = { hemi: Z.hemi ? Z.hemi.intensity : .8, sun: Z.sun ? Z.sun.intensity : 1.6 };
-  Z.wx = { ov, rain, snow, base, t: 0, c: null, k: null, fogFar: Z.fog[2] };
+  Z.wx = { ov, bow, rain, snow, base, bowK: 0, t: 0, c: null, k: null, fogFar: Z.fog[2] };
   return Z.wx;
 }
 
@@ -114,6 +146,8 @@ export function updateWeather(Z, dt, cam) {
   if (Z.sunSpr) { Z.sunSpr.material.color.copy(K.sc); Z.sunSpr.material.opacity = Math.max(.25, 1 - c.rain - c.snow * .6); }
   if (Z.stars) { Z.stars.material.opacity = K.st; Z.stars.visible = K.st > .02; Z.stars.position.set(cam.position.x, 0, cam.position.z); }
   if (Z.fogObj) { Z.fogObj.color.copy(K.fog); Z.fogObj.far = K.far; Z.fogObj.near = Math.min(Z.fog[1], K.far * .3); }
+  W.bowK += (c.bow - W.bowK) * Math.min(1, dt * .5);
+  W.bow.visible = W.bowK > .01; if (W.bow.visible) { W.bow.position.set(cam.position.x, 0, cam.position.z); W.bow.material.uniforms.uK.value = W.bowK; }
   // rain and snow fall around the camera
   for (const [p, a] of [[W.rain, c.rain], [W.snow, c.snow]]) {
     p.visible = a > .01; if (!p.visible) continue;

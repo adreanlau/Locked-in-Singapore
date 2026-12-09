@@ -2,6 +2,7 @@
 // you can sit on, treat carts, community cats you can pet, bushes, planters, bunting, butterflies,
 // picnic mats, vending machines and postboxes, plus a few extras per area (kites, kayaks, bikes, trolleys).
 // Static pieces are merged by material afterwards (batchStatic) so phones draw them in a handful of calls.
+import { leafyTree } from './trees.js';
 import { THREE, CTX, PI, M, mesh, box, cyl, sph, grp, plane, clamp } from './core.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as P from './tex.js';
@@ -304,10 +305,8 @@ export function dressTown(H) {
   const inView = (x, z) => { const dx = x - sx, dz = z - sz, d = Math.hypot(dx, dz), f = (dx * fx + dz * fz) / (d || 1); return d < 18 || (d < 34 && f > .72); };
   if (id !== 'changi') for (let i = 0, n = 0; i < 60 && n < 22; i++) { const p = lot(2.4, n < 8 ? [14, 45] : null); if (p && !inView(p[0], p[1])) { townTree(p[0], p[1], .8 + RND() * .45); n++; } }
   function townTree(x, z, s) {
-    const g = grp(x, 0, z, RND() * 6); cyl(.2 * s, .32 * s, 2.6 * s, mat('#c99a74', { roughness: 1 }), 0, 0, 0, g, 8);
-    const c = mat(pick(['#9fe0a8', '#8fd6a0', '#b8e6a0', '#a8e8c8', '#ffc1d9', '#ffd1b0']), { roughness: .85 });
-    for (let i = 0; i < 4; i++) { const a = i / 4 * PI * 2; sph((1.2 + RND() * .4) * s, c, Math.cos(a) * .9 * s, (3.1 + RND() * .5) * s, Math.sin(a) * .9 * s, g, 12, 9); }
-    sph(1.45 * s, c, 0, 4.1 * s, 0, g, 12, 9); addCirc(x, z, .4 * s); (Z.canopy = Z.canopy || []).push([x, z, 2.4 * s]);
+    const u = RND(); leafyTree(x, z, s, RND, { kind: u < .45 ? 'round' : u < .7 ? 'tall' : 'rain', leaf: pick(['green', 'green', 'lime', 'lime', 'pink', 'gold']) });
+    addCirc(x, z, .4 * s); (Z.canopy = Z.canopy || []).push([x, z, 2.4 * s]);
   }
 
   /* ---------- extras per area ---------- */
