@@ -585,16 +585,22 @@ async function sendGift(it, to, buy) {
   if (!online()) return { ok: false, msg: 'Sign in to send gifts.' };
   if (!to || to.uid === AUTH.user.id) return { ok: false, msg: "You can't send a gift to yourself." };
   if (buy && !TESTER.on && S.tokens < it.price) return { ok: false, msg: 'Not enough golden fish yet.' };
-  if (!buy && !owns(it.id)) return { ok: false, msg: "That isn't in your wardrobe." };
+  if (!buy && !owns(it.id)) return { ok: false, msg: it.ride ? "That scooter isn't in your garage." : "That isn't in your wardrobe." };
   if ((await ownedBy(to.uid)).includes(it.id)) return { ok: false, msg: `${to.ign} already has ${it.name}.` };
   const pend = await sentTo(AUTH.user.id, to.uid);
   if (pend.missing) return { ok: false, msg: 'Gifts need a one-time setup: run supabase/gifts.sql in Supabase.' };
   if ((pend.data || []).some(g => g.item === it.id)) return { ok: false, msg: `A ${it.name} is already on its way to ${to.ign}.` };
   const r = await sendGiftRow(AUTH.user.id, to.uid, it.id);
   if (r.missing) return { ok: false, msg: 'Gifts need a one-time setup: run supabase/gifts.sql in Supabase.' };
+  if (r.oldCheck && it.ride) return { ok: false, msg: 'Scooter gifts need a one-time setup: run supabase/gifts-rides.sql in Supabase.' };
   if (r.error) return { ok: false, msg: r.error };
   if (buy) { if (!TESTER.on) { S.earned = lifetime(); S.tokens -= it.price; } }
-  else { if ((myLook()[it.k] | 0) === it.i) wearItem(it.k, 0); S.own = S.own.filter(x => x !== it.id); }
+  else {
+    if (it.ride) { if (RIDE.on && RIDE.sc && RIDE.sc.design === it.i) setRide(false); }
+    else if ((myLook()[it.k] | 0) === it.i) wearItem(it.k, 0);
+    S.own = S.own.filter(x => x !== it.id); if (S.ride === it.id) S.ride = '';
+    if (RIDE.on && !ownsRide()) setRide(false);
+  }
   save(); pushProgress(); renderTok();
   if (SOC.lobby) SOC.lobby.dm(to.uid, { k: 'gift', n: AUTH.profile.ign }); // if they are online, they open it right away
   return { ok: true };
@@ -612,7 +618,7 @@ async function openMyGifts() {
     const names = await namesOf([...new Set(rows.map(g => g.sender))]);
     for (const g of rows) {
       const it = itemOf(g.item), who = esc(names[g.sender] || 'A friend'), got = fresh.includes(g);
-      toast(got ? `${ICON.gift} <b>${who}</b> sent you <b>${esc(it.name)}</b>!` : `${ICON.gift} <b>${who}</b> sent you <b>${esc(it.name)}</b>, but you already had it.`, got ? [['Wear it', () => wearItem(it.k, it.i), 'pri'], ['Later', () => { }]] : [], 20000, 'friend');
+      toast(got ? `${ICON.gift} <b>${who}</b> sent you <b>${esc(it.name)}</b>!` : `${ICON.gift} <b>${who}</b> sent you <b>${esc(it.name)}</b>, but you already had it.`, got ? [it.ride ? ['Ride it', () => { if (MODE === 'world' && playing) setRide(true, it.id); else toast('Hop on from the scooter button when you are back in the world.'); }, 'pri'] : ['Wear it', () => wearItem(it.k, it.i), 'pri'], ['Later', () => { }]] : [], 20000, 'friend');
     }
     if (fresh.length) sfx.buy();
   } finally { giftBusy = false; }
@@ -631,25 +637,45 @@ $('#wvClose').onclick = () => closeVault();
 const roomRange = d => d.rooms[0] === d.rooms[1] ? `${d.rooms[0]} rooms` : `${d.rooms[0]}–${d.rooms[1]} room${d.rooms[1] > 1 ? 's' : ''}`;
 
 /* ================= labels (name tags, bubbles, golden fish chips) ================= */
-const LBL = new Map(); let lblFrame = 0, LBOX = null; // LBOX: the phone HUD's area that labels must keep clear of
+const LBL = new Map(); let lblFrame = 0, AVOID = []; // screen boxes of the HUD buttons that labels keep clear of
 function lab(key, cls, make) { let o = LBL.get(key); if (!o) { const el = document.createElement(cls === 'tokchip' ? 'button' : 'div'); el.className = cls; $('#labels').appendChild(el); o = { el, f: 0, txt: null }; make && make(el, o); LBL.set(key, o); } o.f = lblFrame; return o; }
 function clearLabels() { for (const o of LBL.values()) o.el.remove(); LBL.clear(); }
 const pv = new V3();
 function place(o, x, y, z, maxD = 60) {
   pv.set(x, y, z); const d = pv.distanceTo(camera.position); pv.project(camera);
   if (pv.z > 1 || d > maxD || Math.abs(pv.x) > 1.2 || Math.abs(pv.y) > 1.2) { o.el.style.display = 'none'; return false; }
-  o.el.style.display = ''; const sx = (pv.x * .5 + .5) * innerWidth; let sy = (-pv.y * .5 + .5) * innerHeight, op = 1;
-  // on phones the HUD buttons sit top-left: a speech bubble that would slide under them moves down to stay whole,
-  // and name tags and mission signs fade out instead of covering the buttons
-  if (LBOX) {
-    if (o.mt !== o.txt || !o.mw) { o.mw = o.el.offsetWidth; o.mh = o.el.offsetHeight; o.mt = o.txt; }
-    if (sx + o.mw / 2 > LBOX.l && sx - o.mw / 2 < LBOX.r && sy - o.mh < LBOX.b) { if (o.el.classList.contains('bub')) sy = LBOX.b + o.mh; else op = clamp((sy - LBOX.b) / Math.max(1, o.mh), 0, 1); }
+  o.el.style.display = ''; const W = innerWidth, H = innerHeight; let sx = (pv.x * .5 + .5) * W, sy = (-pv.y * .5 + .5) * H, op = 1;
+  if (o.mt !== o.txt || !o.mw) { o.mw = o.el.offsetWidth; o.mh = o.el.offsetHeight; o.mt = o.txt; }
+  const w = o.mw, h = o.mh, bub = o.el.classList.contains('bub');
+  // whatever the screen (phone, tablet, portrait or landscape): labels never hide under the HUD buttons.
+  // A speech bubble stays whole: it is kept on screen and slides below any button it would cover;
+  // name tags and mission signs fade out as they slide under a button.
+  if (bub) sx = clamp(sx, w / 2 + 4, Math.max(w / 2 + 4, W - w / 2 - 4));
+  for (let pass = 0; pass < 3; pass++) {
+    let moved = false;
+    for (const r of AVOID) {
+      const l = sx - w / 2, t = sy - h, ox = Math.min(sx + w / 2, r.r) - Math.max(l, r.l), oy = Math.min(sy, r.b) - Math.max(t, r.t);
+      if (ox <= 0 || oy <= 0) continue;
+      if (bub && r.t < H * .5 && r.b + 4 + h < H * .8) { sy = r.b + 4 + h; moved = true; }
+      else if (bub && (r.l + r.r) / 2 > sx && r.l - w / 2 - 4 >= w / 2 + 4) { sx = r.l - w / 2 - 4; moved = true; } // no room below: slide left of it
+      else if (bub && (r.l + r.r) / 2 <= sx && r.r + w / 2 + 4 <= W - w / 2 - 4) { sx = r.r + w / 2 + 4; moved = true; } // or right of it
+      else op = Math.min(op, clamp(1 - (ox * oy) / (w * h) * 1.6, 0, 1));
+    }
+    if (!moved) break;
   }
+  if (bub) sy = Math.max(sy, h + 4);
   if (o.op !== op) { o.op = op; o.el.style.opacity = op < 1 ? op.toFixed(2) : ''; o.el.style.visibility = op < .05 ? 'hidden' : ''; }
   o.el.style.transform = `translate(${sx}px,${sy}px) translate(-50%,-100%)`; return true;
 }
+// the on-screen boxes of the world HUD (top buttons, mini map, pocket, party bar, route chip), measured live
+// so the label dodging works on any phone, tablet, notch or orientation
+const AVOID_SEL = ['#whud .hud-l', '#whud .hud-r', '#mini', '#miniTip', '#pockB', '#partyBar', '#navChip', '#prompt'];
+function measureAvoid() {
+  AVOID.length = 0; if (MODE !== 'world' || $('#whud').hidden) return;
+  for (const q of AVOID_SEL) { const e = $(q); if (!e || e.hidden || !e.offsetParent && getComputedStyle(e).position !== 'fixed') continue; const r = e.getBoundingClientRect(); if (r.width > 2 && r.height > 2) AVOID.push({ l: r.left - 4, t: r.top - 4, r: r.right + 4, b: r.bottom + 4 }); }
+}
 function updateLabels(t) {
-  lblFrame++;
+  lblFrame++; if (lblFrame % 10 === 1 || AVOID.dirty) { AVOID.dirty = false; measureAvoid(); }
   const Z = WORLD.Z;
   if (MODE === 'world' && Z && playing) {
     for (const m of Z.missions) {
@@ -1610,14 +1636,18 @@ function onMembers(list) {
 }
 // place the party bar and the mini map under the HUD buttons, however many rows they wrap into
 function layoutHud() {
-  if (MODE !== 'world' || $('#whud').hidden) { $('#partyBar').style.top = ''; LBOX = null; return; }
+  if (MODE !== 'world' || $('#whud').hidden) { $('#partyBar').style.top = ''; AVOID.dirty = true; return; }
   const small = innerWidth <= 720 || innerHeight <= 500, hr = $('#whud .hud-r').getBoundingClientRect(), hl = $('#whud .hud-l').getBoundingClientRect();
   const pb = $('#partyBar'), mini = $('#mini'), tip = $('#miniTip');
-  if (small) { const top = Math.round(hr.bottom + 8); mini.style.top = top + 'px'; tip.style.top = (top + mini.offsetHeight + 4) + 'px'; pb.style.top = top + 'px'; $('#prompt').style.top = top + 'px'; $('#prompt').style.bottom = 'auto'; LBOX = { l: Math.min(hl.left, hr.left) - 6, r: Math.max(hl.right, hr.right) + 6, b: top - 4 }; }
-  else { mini.style.top = tip.style.top = ''; pb.style.top = Math.round(hl.bottom + 8) + 'px'; $('#prompt').style.top = $('#prompt').style.bottom = ''; LBOX = null; }
+  if (small) { const top = Math.round(hr.bottom + 8); mini.style.top = top + 'px'; tip.style.top = (top + mini.offsetHeight + 4) + 'px'; pb.style.top = top + 'px'; $('#prompt').style.top = top + 'px'; $('#prompt').style.bottom = 'auto'; }
+  else { mini.style.top = tip.style.top = ''; pb.style.top = Math.round(hl.bottom + 8) + 'px'; $('#prompt').style.top = $('#prompt').style.bottom = ''; }
   const pk = $('#pockB'); if (pk && !pk.hidden) pk.style.top = Math.round(tip.getBoundingClientRect().bottom + 8) + 'px';
+  AVOID.dirty = true;
 }
 addEventListener('resize', layoutHud);
+// some phones report the new size a moment after turning: lay out again once it settles
+addEventListener('orientationchange', () => setTimeout(() => { resize(); layoutHud(); AVOID.dirty = true; }, 350));
+if (window.visualViewport) visualViewport.addEventListener('resize', () => { AVOID.dirty = true; });
 function partyBar() {
   const el = $('#partyBar'); layoutHud(); if (!SOC.party || SOC.members.length < 2) { el.hidden = true; return; }
   el.hidden = false; el.innerHTML = `<b>Party</b>${SOC.members.map((m, i) => `<span class="pm${m.u === AUTH.user.id ? ' me' : ''}">${i === 0 ? '<i aria-label="leader">★</i>' : ''}${esc(safeStr(m.n, 16))}</span>`).join('')}`;
@@ -1835,4 +1865,4 @@ async function boot() {
 boot();
 
 // test hooks (harmless in play)
-window.__lockedIn = { _build: (mid, idx, seed) => { const r = buildMissionRoom(mid, idx, seed); const out = r.steps.map(s => s.res.mod + ":" + s.res.kind + ":" + s.res.ans); dispose(r.group); CTX.R = R; return out; }, MISSIONS, enterZone, openMission, startMission, act, drop, equip, hint, worldAct, newQuest, openPocket, sitOn, standUp, condAt, get calls() { return renderer.info.render.calls; }, get R() { return R; }, get MS() { return MS; }, get Z() { return WORLD.Z; }, get MODE() { return MODE; }, PL, WP, S: () => S, SB, throwSnowball, PEERS, RIDE, setRide, NAV, setNav, owns, tryInteract: id => { const it = R && R.inter.find(x => x.id === id); if (it) tryInteract(it); return !!it; }, play: () => $('#playB').click(), backToWorld, SOC, PAV, openMap };
+window.__lockedIn = { _build: (mid, idx, seed) => { const r = buildMissionRoom(mid, idx, seed); const out = r.steps.map(s => s.res.mod + ":" + s.res.kind + ":" + s.res.ans); dispose(r.group); CTX.R = R; return out; }, MISSIONS, enterZone, openMission, startMission, act, drop, equip, hint, worldAct, newQuest, openPocket, sitOn, standUp, condAt, get calls() { return renderer.info.render.calls; }, get R() { return R; }, get MS() { return MS; }, get Z() { return WORLD.Z; }, get MODE() { return MODE; }, PL, WP, S: () => S, SB, throwSnowball, PEERS, RIDE, setRide, NAV, setNav, owns, openMyGifts, tryInteract: id => { const it = R && R.inter.find(x => x.id === id); if (it) tryInteract(it); return !!it; }, play: () => $('#playB').click(), backToWorld, SOC, PAV, openMap };

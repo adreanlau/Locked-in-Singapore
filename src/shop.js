@@ -162,7 +162,7 @@ function rideDetail(it) {
   if (own) acts = riding === it.id ? `<button class="ghost light" id="wvOff">Hop off</button>` : `<button class="pri" id="wvRide">${riding ? 'Switch to this one' : 'Ride it now'}</button>`;
   else if (short > 0) acts = `<button class="pri" disabled>${fishSvg()}${it.price.toLocaleString()}</button><button class="ghost light" id="wvMore">Need ${short.toLocaleString()} more fish</button>`;
   else acts = `<button class="pri" id="wvBuy">${V.arm ? `Spend ${it.price.toLocaleString()} fish?` : `Buy ${fishSvg()}${it.price.toLocaleString()}`}</button>${V.arm ? '<button class="ghost light" id="wvNo">Not yet</button>' : ''}`;
-  const giftB = ''; // rides can't be gifted yet: the gifts table only takes wardrobe items
+  const giftB = V.arm ? '' : own ? `<button class="ghost light" id="wvGift">${ICON.gift}Give it away</button>` : short > 0 ? '' : `<button class="ghost light" id="wvGift">${ICON.gift}Buy as a gift</button>`;
   el.innerHTML = `<div class="dh"><h3>${esc(it.name)}</h3><span class="fxtag">${esc(it.tag)} · RGB lights and fireworks</span></div><p>${esc(it.desc)}</p>
     <p class="wvnote">${own ? 'Tap the scooter button (or press R) in the world to hop on and off. Ride to the edge of the map and follow the road signs to reach the next part of Singapore, or open the big map and pick where to drive.' : 'More than three times faster than walking. Everyone in the world sees which scooter you ride.'}</p>
     <div class="acts">${acts}${giftB}</div>`;
@@ -171,7 +171,7 @@ function rideDetail(it) {
   on('#wvOff', () => { V.ctx.ride(false); detail(); });
   on('#wvMore', () => setTab('fish'));
   on('#wvNo', () => { V.arm = 0; detail(); });
-  on('#wvGift', () => { if (!V.ctx.signedIn()) { V.ctx.toast('Sign in to send gifts to other players.'); return; } const G = V.gift = { buy: true, to: null, busy: false, msg: '' }; detail(); if (V.ctx.refreshFriends) Promise.resolve(V.ctx.refreshFriends()).then(() => { if (V.gift === G && !G.to && !G.busy) detail(); }); });
+  on('#wvGift', () => { if (!V.ctx.signedIn()) { V.ctx.toast('Sign in to send gifts to other players.'); return; } const G = V.gift = { buy: !own, to: null, busy: false, msg: '' }; detail(); if (V.ctx.refreshFriends) Promise.resolve(V.ctx.refreshFriends()).then(() => { if (V.gift === G && !G.to && !G.busy) detail(); }); });
   on('#wvBuy', () => {
     if (!V.arm) { V.arm = 1; detail(); $('#wvBuy') && $('#wvBuy').focus(); return; }
     V.arm = 0; const r = V.ctx.buy(it); if (!r.ok) { V.ctx.toast(esc(r.msg || 'Could not buy that.')); detail(); return; }
@@ -213,7 +213,7 @@ function giftPanel(it) {
   const what = G.buy ? `Buy <b>${esc(it.name)}</b> for ${fishSvg()}${it.price} and send it` : `Give your <b>${esc(it.name)}</b> away`;
   if (G.to) {
     el.innerHTML = `<div class="dh"><h3>${ICON.gift}Send a gift</h3></div><p>${what} to <b>${esc(G.to.ign)}</b>?</p>
-      <p class="wvnote">${G.buy ? 'You pay, they get it. It shows up in their wardrobe next time they play.' : 'It leaves your wardrobe and goes into theirs. You can buy it again later.'}</p>
+      <p class="wvnote">${it.ride ? (G.buy ? 'You pay, they get it. It shows up in their garage next time they play.' : 'It leaves your garage and goes into theirs. You can buy it again later.') : (G.buy ? 'You pay, they get it. It shows up in their wardrobe next time they play.' : 'It leaves your wardrobe and goes into theirs. You can buy it again later.')}</p>
       ${G.msg ? `<p class="wvmsg">${esc(G.msg)}</p>` : ''}
       <div class="acts"><button class="pri" id="wvSend" ${G.busy ? 'disabled' : ''}>${G.busy ? 'Sending…' : `Send to ${esc(G.to.ign)}`}</button><button class="ghost light" id="wvBack">Back</button></div>`;
   } else {

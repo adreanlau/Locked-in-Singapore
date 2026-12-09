@@ -78,7 +78,7 @@ export const removeFriendship = id => r(sb.from('friendships').delete().eq('id',
 // ---------- Wonder Vault gifts (database, see supabase/gifts.sql) ----------
 // a missing table means gifts.sql has not been run yet
 const missing = e => /gifts|testers/i.test(e || '') && /exist|could not find|schema cache|not found/i.test(e || '');
-const rr = async p => { const x = await r(p); if (x.error && missing(x.error)) x.missing = true; return x; };
+const rr = async p => { const x = await r(p); if (x.error && missing(x.error)) x.missing = true; if (x.error && /gifts_item_check|check constraint/i.test(x.error)) x.oldCheck = true; return x; };
 export const giftsFor = myId => rr(sb.from('gifts').select('id,sender,item').eq('recipient', myId).order('id').limit(50));
 export const sendGiftRow = (myId, toId, item) => rr(sb.from('gifts').insert({ sender: myId, recipient: toId, item }));
 export const openGifts = ids => rr(sb.from('gifts').delete().in('id', ids));

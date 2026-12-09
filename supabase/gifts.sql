@@ -9,7 +9,7 @@ create table if not exists public.gifts (
   id bigint generated always as identity primary key,
   sender uuid not null references auth.users(id) on delete cascade,
   recipient uuid not null references auth.users(id) on delete cascade,
-  item text not null check (item ~ '^p[a-z][0-9]{1,2}$'),
+  item text not null check (item ~ '^(p[a-z]|rs)[0-9]{1,2}$'), -- clothes (pc1...) and rides (rs1...)
   created_at timestamptz not null default now(),
   check (sender <> recipient)
 );
