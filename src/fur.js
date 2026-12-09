@@ -3,7 +3,7 @@
 // Fur is pushed down to nothing where clothes, hats or glasses sit, so nothing pokes through.
 import { THREE } from './core.js';
 
-const N = 22;
+const N = 26;
 
 // parts: [{ mesh, len, face, cov:[[a,b],...] (polar angles from +y where fur is flattened) }]
 export function furify(parts, n = N) {
@@ -16,7 +16,7 @@ function addFur({ mesh, len, face = false, cov = [] }, n) {
   const base = mesh.material;
   // roots sit in shadow, which is what makes a coat look deep
   const root = base.clone(); root.customProgramCacheKey = () => 'furroot';
-  root.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\n reflectedLight.indirectDiffuse *= .6; reflectedLight.directDiffuse *= .66;'); };
+  root.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\n reflectedLight.indirectDiffuse *= .74; reflectedLight.directDiffuse *= .8;'); };
   mesh.material = root;
   const m = base.clone(); m.customProgramCacheKey = () => 'fur';
   m.onBeforeCompile = sh => {
@@ -25,7 +25,7 @@ function addFur({ mesh, len, face = false, cov = [] }, n) {
       float k = (float(gl_InstanceID) + 1.) / uN; vK = k; vFp = position;
       vec3 on = normalize(objectNormal);
       float th = acos(clamp(normalize(position).y, -1., 1.));
-      float msk = 1. - uFace * smoothstep(.3, .8, on.z) * .7;
+      float msk = 1. - uFace * smoothstep(.6, .92, on.z) * .72; // short fur on the muzzle, full fluff on the cheeks
       // keep the eyes clear and let the blush show through
       float de = min(distance(position, vec3(.145, -.02, .345)), distance(position, vec3(-.145, -.02, .345)));
       float db = min(distance(position, vec3(.234, -.116, .3)), distance(position, vec3(-.234, -.116, .3)));
@@ -33,18 +33,21 @@ function addFur({ mesh, len, face = false, cov = [] }, n) {
       msk *= 1. - smoothstep(uCov.x - .08, uCov.x, th) * (1. - smoothstep(uCov.y, uCov.y + .08, th));
       msk *= 1. - smoothstep(uCov.z - .08, uCov.z, th) * (1. - smoothstep(uCov.w, uCov.w + .08, th));
       transformed += on * uLen * k * msk;
-      transformed.y -= uLen * k * k * .5 * msk;`);
+      transformed.y -= uLen * k * k * .45 * msk;`);
     sh.fragmentShader = 'varying vec3 vFp; varying float vK;\nfloat fh3(vec3 p){ p = fract(p * .1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }\n' + sh.fragmentShader
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-        vec3 fp = vFp * 88.; vec3 cl = floor(fp); float n = fh3(cl);
+        vec3 fp = vFp * 66.; vec3 cl = floor(fp); float n = fh3(cl);
         vec3 ctr = vec3(fh3(cl + 7.1), fh3(cl + 3.7), fh3(cl + 1.3)) * .4 + .3;
         float clump = fh3(floor(vFp * 14.));
         float sl = .45 + .3 * n + .25 * clump;
         if (vK > sl) discard;
-        float t = vK / sl;
-        if (length(fract(fp) - ctr) > .7 * (1. - t * t) + .16) discard;`)
-      .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= mix(.72, 1.14, vK);')
-      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n reflectedLight.indirectDiffuse *= mix(.62, 1., vK);');
+        float t = vK / sl, dd = length(fract(fp) - ctr), rr = .74 * (1. - t * t) + .2, fw = min(.25, fwidth(dd) * 1.3);
+        float furA = (1. - smoothstep(rr - fw, rr + fw, dd)) * (1. - smoothstep(.8, 1., t) * .7);
+        if (furA < .5) discard;`)
+      .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= mix(.84, 1.08, vK);')
+      // light catching the fuzzy tips at the edges, like a real plush toy
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * pow(1. - abs(dot(normal, normalize(vViewPosition))), 2.5) * .16 * vK;')
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n reflectedLight.indirectDiffuse *= mix(.78, 1., vK);');
   };
   const s = new THREE.InstancedMesh(mesh.geometry, m, n);
   s.castShadow = false; s.receiveShadow = false; s.frustumCulled = false; s.raycast = () => {}; s.userData.fur = true;

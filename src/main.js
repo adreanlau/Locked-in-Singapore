@@ -86,7 +86,7 @@ function initGL() {
   PS.soft = new Particles(9000, false); PS.add = new Particles(6000, true); scene.add(PS.soft.points, PS.add.points);
   FW.light = new THREE.PointLight('#ffffff', 0, 220, 1.3); scene.add(FW.light);
   bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), .45, .4, .92);
-  composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera)); composer.addPass(bloom); composer.addPass(new OutputPass());
+  composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 })); // MSAA keeps fur and edges smooth composer.addPass(new RenderPass(scene, camera)); composer.addPass(bloom); composer.addPass(new OutputPass());
   applyQuality();
 }
 function applyQuality() {

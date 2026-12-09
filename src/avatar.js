@@ -62,6 +62,14 @@ function tex(key, paint) {
 let sd = 1; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
 function fluff(g, w, h, base, n = 2600) { for (let i = 0; i < n; i++) { g.strokeStyle = mix(base, (rnd() - .5) * .16); g.lineWidth = 1; const x = rnd() * w, y = rnd() * h; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rnd() - .5) * 3, y + 2 + rnd() * 4); g.stroke(); } }
 function blob(g, x, y, rx, ry, col, soft = .55) { const gr = g.createRadialGradient(x, y, 0, x, y, Math.max(rx, ry)); gr.addColorStop(0, col); gr.addColorStop(soft, col); gr.addColorStop(1, col.replace('rgb(', 'rgba(').replace(')', ',0)')); g.save(); g.translate(x, y); g.scale(rx / Math.max(rx, ry), ry / Math.max(rx, ry)); g.translate(-x, -y); g.fillStyle = gr; g.beginPath(); g.arc(x, y, Math.max(rx, ry), 0, 7); g.fill(); g.restore(); }
+// glossy eyes: deep at the top, glowing lighter at the bottom like a glass marble
+function irisTex(col) {
+  return tex('iris' + col, () => {
+    const [c, g] = canvas(8, 128), gr = g.createLinearGradient(0, 0, 0, 128);
+    gr.addColorStop(0, mix(col, -.62)); gr.addColorStop(.38, mix(col, -.25)); gr.addColorStop(.62, col); gr.addColorStop(.86, mix(col, .45)); gr.addColorStop(1, mix(col, .2));
+    g.fillStyle = gr; g.fillRect(0, 0, 8, 128); return c;
+  });
+}
 // sphere UV: u=0.25 faces forward (+z), 0.75 backward; canvas top is the top of the head
 function furTex(base, pat, part) {
   return tex(`fur${base}${pat}${part}`, () => {
@@ -118,6 +126,8 @@ export function makeAvatar(look = {}, opt = {}) {
   const L = Object.assign(cleanLook(look), { bag: look.bag });
   const HS = L.pc ? 8 : L.hs, TS = L.pn ? 5 : L.ts; // a Wonder Vault cap replaces the hood, a necklace the collar
   const g = new THREE.Group();
+  // fast graphics: only kitties that ask for it (yours, friends', previews) get a lighter coat
+  const shells = CTX.q === 'high' ? opt.shells : opt.lowShells;
   const fur = FURS[L.sk], pat = L.hc, tux = pat === 5, furC = tux ? '#3e3640' : fur;
   const headM = plush(furC, furTex(fur, pat, 'head')), bodyM = plush(furC, furTex(fur, pat, 'body'));
   const pawC = pat === 2 || tux ? '#fbf7f2' : mix(fur, .25), pawM = plush(pawC.startsWith('#') ? pawC : '#fbf7f2'); if (!pawC.startsWith('#')) pawM.color.set(pawC);
@@ -159,7 +169,7 @@ export function makeAvatar(look = {}, opt = {}) {
   const skull = add(S(.4, 32, 24), headM, 0, 0, 0, head, true); skull.scale.set(1.12, .95, 1);
 
   // eyes: big glossy eyes with sparkles
-  const eyeM = M(EYE_COLS[L.ec], { roughness: .15, emissive: EYE_COLS[L.ec], emissiveIntensity: .12 }), eyes = [];
+  const eyeM = M('#ffffff', { map: irisTex(EYE_COLS[L.ec]), roughness: .08, emissive: EYE_COLS[L.ec], emissiveIntensity: .1 }), eyes = [];
   for (const s of [-1, 1]) {
     const e = new THREE.Group(); e.position.set(s * .162, -.02, .345); e.rotation.y = s * .38; head.add(e); if (L.ey === 2) e.scale.setScalar(1.2); e.userData.sy = e.scale.y; eyes.push(e);
     if (L.ey === 1) { add(new THREE.TorusGeometry(.06, .016, 8, 18, PI), dark, 0, -.015, .02, e); continue; }
@@ -223,7 +233,7 @@ export function makeAvatar(look = {}, opt = {}) {
     if (TS === 1) { const leafM = plush('#8cc95a'); for (let i = 0; i < 12; i++) { const a = i / 12 * PI * 2; const l = add(S(.11, 12, 8), leafM, Math.sin(a) * .36, .985, Math.cos(a) * .34 + .02); l.rotation.set(0, a, 0); l.scale.set(.62, .14, 1); l.rotateX(.35); } }
     bell();
   } else if (TS === 2) { for (const k of [-1, 1]) { const b = add(new THREE.ConeGeometry(.07, .12, 10), cm, k * .065, .96, .39); b.rotation.z = k * PI / 2; } add(S(.03, 10, 8), cm, 0, .96, .4); }
-  else if (TS === 3) { const sc = add(new THREE.TorusGeometry(.32, .07, 10, 28), cm, 0, 1.0, .02); sc.rotation.x = PI / 2; const t = add(new THREE.BoxGeometry(.12, .3, .05), cm, .14, .82, .38); t.rotation.z = .2; }
+  else if (TS === 3) { const sc = add(new THREE.TorusGeometry(.32, .07, 10, 28), cm, 0, 1.0, .02); sc.rotation.x = PI / 2; const t = add(new THREE.BoxGeometry(.12, .3, .05), cm, .14, .82, .38 + (shells || CTX.q === 'high' && CTX.fur !== false ? .1 : 0)); t.rotation.z = .2; t.rotation.x = shells || CTX.q === 'high' && CTX.fur !== false ? -.18 : 0; }
   else if (TS === 4) {
     const bm = new THREE.MeshStandardMaterial({ map: bandanaTex(COLLAR_COLS[L.tc]), transparent: true, alphaTest: .5, side: THREE.DoubleSide, roughness: .8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
     const cloth = add(new THREE.SphereGeometry(.438, 28, 16, PI / 2 - .95, 1.9, .42, 1.05), bm, 0, .62, 0, g, true); cloth.scale.set(1, 1.02, .93);
@@ -236,8 +246,6 @@ export function makeAvatar(look = {}, opt = {}) {
   if (L.bag) { const bg = add(new THREE.CapsuleGeometry(.16, .12, 6, 12), M(L.bag, { roughness: .8 }), 0, .7, -.42); bg.scale.z = .6; }
 
   // fluffy fur on good quality: kept flat under clothes, hats and glasses so nothing pokes through
-  // fast graphics: only kitties that ask for it (yours, friends', previews) get a lighter coat
-  const shells = CTX.q === 'high' ? opt.shells : opt.lowShells;
   if (CTX.fur !== false && (CTX.q === 'high' || shells)) {
     const isFur = m => m && (m === headM || m === bodyM || m === pawM || m === plainFur), parts = [], cov = [], C = .43;
     for (const o of g.children) {
@@ -246,12 +254,13 @@ export function makeAvatar(look = {}, opt = {}) {
       if (o.geometry.type === 'SphereGeometry' && gp.radius >= C && Math.abs(o.position.y - .62) < .02) cov.push([gp.thetaStart, gp.thetaStart + gp.thetaLength]);
       else if (o.geometry.type === 'LatheGeometry') { o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox, th = y => Math.acos(Math.max(-1, Math.min(1, (y + o.position.y - .62) / C))); cov.push([th(b.max.y), th(b.min.y)]); }
     }
-    parts.push({ mesh: body, len: .1, cov });
-    if (HS >= 8) parts.push({ mesh: skull, len: .065, face: true, cov: [L.pc ? [-.5, 1.15] : null, L.pe ? [1.4, 1.76] : null] });
-    for (const a of [armL, armR]) a.traverse(o => { if (o.isMesh && o.material === pawM) parts.push({ mesh: o, len: .03 }); else if (o.isMesh && o.material === bean) o.position.z += .024; });
-    for (const l of [legL, legR]) if (l.children.length === 1) l.traverse(o => { if (o.isMesh && o.material === pawM) parts.push({ mesh: o, len: .055 }); });
-    tail.traverse(o => { if (o.isMesh && isFur(o.material) || (o.isMesh && o.parent === tail && o.material && o.material.sheen)) parts.push({ mesh: o, len: .065 }); });
-    for (const e of earGs) e.g.traverse(o => { if (o.isMesh && isFur(o.material)) parts.push({ mesh: o, len: .028 }); });
+    cov.push([-.5, .82]); // the neck sits under the head and collar: no fur poking through them
+    parts.push({ mesh: body, len: .13, cov });
+    if (HS >= 8) parts.push({ mesh: skull, len: .085, face: true, cov: [L.pc ? [-.5, 1.15] : null, L.pe ? [1.4, 1.76] : null] });
+    for (const a of [armL, armR]) a.traverse(o => { if (o.isMesh && o.material === pawM) parts.push({ mesh: o, len: .045 }); else if (o.isMesh && o.material === bean) o.position.z += .034; });
+    for (const l of [legL, legR]) if (l.children.length === 1) l.traverse(o => { if (o.isMesh && o.material === pawM) parts.push({ mesh: o, len: .07 }); });
+    tail.traverse(o => { if (o.isMesh && isFur(o.material) || (o.isMesh && o.parent === tail && o.material && o.material.sheen)) parts.push({ mesh: o, len: .085 }); });
+    for (const e of earGs) e.g.traverse(o => { if (o.isMesh && isFur(o.material)) parts.push({ mesh: o, len: .022 }); });
     furify(parts, shells);
   }
 
