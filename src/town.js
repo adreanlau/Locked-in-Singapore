@@ -5,6 +5,7 @@
 import { THREE, CTX, PI, M, mesh, box, cyl, sph, grp, plane, clamp } from './core.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as P from './tex.js';
+import { marketStall, picnicMat, setUpd } from './props.js';
 
 /* ---------- merge static meshes by material ---------- */
 export function batchStatic(root) {
@@ -53,7 +54,7 @@ export function dressTown(H) {
     return null;
   };
   const face = (x, z) => Math.atan2(sx - x, sz - z); // turn a thing to face the spawn point
-  const spots = Z.spots;
+  const spots = Z.spots; setUpd(Z.upd);
 
   /* ---------- fountain plaza ---------- */
   {
@@ -102,7 +103,7 @@ export function dressTown(H) {
       box(1.4, .12, 1.4, plat, 0, 1.5, 0, sl); const rf = mesh(new THREE.ConeGeometry(1.15, .8, 4), red, 0, 3.0, 0, sl); rf.rotation.y = PI / 4;
       for (let i = 0; i < 5; i++) box(1.0, .06, .06, post, 0, .3 + i * .28, -.66, sl);
       const ch = box(.8, .06, 2.8, yel, 0, 0, 0, sl); ch.position.set(0, .85, 1.85); ch.rotation.x = .55; for (const s of [-1, 1]) { const rl = box(.06, .22, 2.8, yel, 0, 0, 0, sl); rl.position.set(s * .43, .95, 1.85); rl.rotation.x = .55; }
-      const [ax, az] = rot(x, z, ry, -3, -1.2); addBox(ax, az, 1.6, 1.6, ry); const [bx, bz] = rot(x, z, ry, -3, 1.6); addBox(bx, bz, 1, 2.2, ry);
+      const [ax, az] = rot(x, z, ry, -3, -1.2); addBox(ax, az, 1.6, 1.6, ry); const [bx, bz] = rot(x, z, ry, -3, .75); addBox(bx, bz, 1, 2.7, ry);
       // swing set on the right
       const sw = grp(2.4, 0, -1, 0, g), fr = mat('#c7a6ff');
       for (const sx2 of [-1.9, 1.9]) for (const s of [-1, 1]) { const l = cyl(.07, .07, 2.9, fr, 0, 0, 0, sw, 8); l.position.set(sx2, 1.38, s * .55); l.rotation.x = s * .38; }
@@ -122,9 +123,9 @@ export function dressTown(H) {
       const ss = grp(0, 0, 2.6, PI / 2, g); const pivot = mesh(new THREE.CylinderGeometry(.22, .3, .5, 3), mat('#ffd84a'), 0, .25, 0, ss); pivot.rotation.z = PI / 2;
       const pl = new THREE.Group(); pl.position.y = .5; pl.userData.live = true; ss.add(pl); box(3.4, .08, .32, mat('#ff8fb8'), 0, 0, 0, pl); for (const s of [-1, 1]) { const h = cyl(.03, .03, .3, mat('#8fd0ff'), s * 1.45, .05, 0, pl, 6); }
       Z.upd.push((dt, t) => { pl.rotation.z = Math.sin(t * 1.3) * .22; });
-      const [qx, qz] = rot(x, z, ry, 0, 2.6); addBox(qx, qz, .5, 3.4, ry + PI / 2);
+      const [qx, qz] = rot(x, z, ry, 0, 2.6); addBox(qx, qz, .6, 3.6, ry);
       // spring duck
-      const dk = new THREE.Group(); dk.userData.live = true; const dp = rot(x, z, ry, 3.6, 2.6); dk.position.set(2.0, 0, 2.6); g.add(dk);
+      const dk = new THREE.Group(); dk.userData.live = true; const dp = rot(x, z, ry, 2.0, 2.6); dk.position.set(2.0, 0, 2.6); g.add(dk);
       for (let i = 0; i < 4; i++) mesh(new THREE.TorusGeometry(.12, .025, 6, 14), mat('#9aa0b0', { metalness: .5, roughness: .4 }), 0, .1 + i * .09, 0, dk).rotation.x = PI / 2;
       const dd = new THREE.Group(); dd.position.y = .45; dk.add(dd); const by = sph(.38, yel, 0, .2, 0, dd, 16, 12); by.scale.set(1.25, .85, .9); sph(.24, yel, .32, .55, 0, dd, 14, 10);
       const bk = mesh(new THREE.ConeGeometry(.08, .22, 10), mat('#ff9a3a'), .58, .52, 0, dd); bk.rotation.z = -PI / 2; for (const s of [-1, 1]) sph(.035, mat('#2a2230'), .45, .62, s * .14, dd, 8, 6);
@@ -200,13 +201,11 @@ export function dressTown(H) {
 
   /* ---------- picnic mats, vending machines, postbox, bins ---------- */
   for (let i = 0; i < 3; i++) {
-    const p = lot(1.4, [10, 45]); if (!p) continue; const [x, z] = p, g = grp(x, 0, z, RND() * PI);
-    const gc = document.createElement('canvas'); gc.width = gc.height = 128; const gx = gc.getContext('2d'); const cc = pick(['#ff8fb8', '#8fd0ff', '#9be3a8']); gx.fillStyle = '#ffffff'; gx.fillRect(0, 0, 128, 128); gx.globalAlpha = .55; gx.fillStyle = cc; for (let j = 0; j < 8; j += 2) { gx.fillRect(j * 16, 0, 16, 128); gx.fillRect(0, j * 16, 128, 16); }
-    const gt = new THREE.CanvasTexture(gc); gt.colorSpace = THREE.SRGBColorSpace; gt.wrapS = gt.wrapT = THREE.RepeatWrapping; gt.repeat.set(2, 2);
-    const mt = plane(2.2, 1.7, K(new THREE.MeshStandardMaterial({ map: gt, roughness: .95, polygonOffset: true, polygonOffsetFactor: -34, polygonOffsetUnits: -68 })), 0, .055, 0, 0, g); mt.rotation.x = -PI / 2; mt.renderOrder = 42; mt.userData.live = true;
-    box(.5, .28, .34, mat('#c99a5a', { roughness: .9 }), .5, .05, -.3, g); const hd = mesh(new THREE.TorusGeometry(.2, .025, 6, 14, PI), mat('#a8743a'), .5, .33, -.3, g);
-    for (const [px, pz] of [[-.4, .3], [.1, .4]]) { const pl = cyl(.17, .14, .03, mat('#ffffff'), px, .05, pz, g, 16); sph(.07, mat(pick(['#ff5a5a', '#ffd84a', '#9be36a'])), px, .14, pz, g, 10, 8); }
-    addCirc(x, z, .4);
+    const p = lot(1.6, [10, 45]); if (!p) continue; const [x, z] = p, ry = RND() * PI * 2;
+    picnicMat(x, z, ry, RND, stat);
+    (Z.discs = Z.discs || []).push({ x, z, r: 1.1, y: .11 });
+    const [bx, bz] = rot(x, z, ry, .72, -.5); addCirc(bx, bz, .32);                   // the basket
+    for (const sx of [-.55, .55]) { const [wx, wz] = rot(x, z, ry, sx, .45); Z.seats.push({ x: wx, z: wz, ry, fx: Math.sin(ry), fz: Math.cos(ry), who: null, y: .09, label: 'Sit on the picnic mat' }); }
   }
   for (let i = 0; i < 2; i++) {
     const p = lot(1, [8, 30]); if (!p) continue; const [x, z] = p, ry = face(x, z), g = grp(x, 0, z, ry);
@@ -265,24 +264,13 @@ export function dressTown(H) {
     const NS = 5, W = NS * 3.1, p = lot(W / 2 + .5, [16, 40]) || lot(W / 2 + .5, [30, 70]) || lot(5, [14, 60]);
     if (p) {
       const n = p === null ? 0 : (lotClear(p[0], p[1], W / 2 + .5) ? NS : 3), w = n * 3.1, [x, z] = p, ry = face(x, z), g = grp(x, 0, z, ry);
-      const names = ['KUEH', 'SATAY', 'TOYS', 'FLOWERS', 'BOOKS', 'FRUITS', 'SNACKS', 'KOPI'].sort(() => RND() - .5);
-      const lights = [];
-      for (let i = 0; i < n; i++) {
-        const lx = -w / 2 + 1.55 + i * 3.1, col = PASTEL[(i * 3 + 1) % PASTEL.length], st = grp(lx, 0, 0, 0, g);
-        box(2.5, .95, 1.1, mat(col, { roughness: .6 }), 0, 0, 0, st); box(2.6, .07, 1.2, mat('#ffffff'), 0, .95, 0, st);
-        for (const sx2 of [-1.2, 1.2]) for (const sz2 of [-.5]) cyl(.05, .05, 2.5, mat('#ffffff'), sx2, 0, sz2, st, 6);
-        box(2.5, 1.5, .06, mat(col, { roughness: .7 }), 0, 1.0, -.55, st);
-        const at = new THREE.CanvasTexture(P.stripes(['#ff8fb8', '#8fd0ff', '#ffd84a', '#9be3a8', '#c7a6ff'][i % 5], '#ffffff', 10)); at.colorSpace = THREE.SRGBColorSpace;
-        const aw = box(2.8, .06, 1.5, K(new THREE.MeshStandardMaterial({ map: at, roughness: .6 })), 0, 0, 0, st); aw.position.set(0, 2.5, .05); aw.rotation.x = .22;
-        const sgt = new THREE.CanvasTexture(P.cuteSign(names[i % names.length], ['#ff6f9f', '#4aa8e8', '#e8a020', '#3fb56b', '#9a6ae0'][i % 5], '#ffffff', 512, 128, 70)); sgt.colorSpace = THREE.SRGBColorSpace;
-        plane(1.6, .4, K(new THREE.MeshStandardMaterial({ map: sgt, roughness: .6 })), 0, 1.95, -.5, 0, st);
-        for (let k = 0; k < 7; k++) { const gx = -1 + k * .33, c2 = pick(['#ff5a7a', '#ffb340', '#4ab0ff', '#5ad08a', '#b07aff', '#fff1a8', '#ffffff']); (k % 3 === 0 ? sph(.1, mat(c2), gx, 1.1, .15 + (k % 2) * .2, st, 10, 8) : box(.18, .16 + (k % 2) * .1, .16, mat(c2), gx, 1.02, .1 + (k % 2) * .25, st)); }
-        lights.push(lx);
-      }
-      addBox(x, z, w + .3, 1.5, ry);
+      const names = ['KOPI', 'KUEH', ...['SATAY', 'TOYS', 'FLOWERS', 'BOOKS', 'FRUITS', 'SNACKS'].sort(() => RND() - .5).slice(0, 3)].sort(() => RND() - .5);
+      const lights = []; Z.market = { x, z, ry, w };
+      for (let i = 0; i < n; i++) { const lx = -w / 2 + 1.55 + i * 3.1; marketStall(names[i % names.length], i, RND, g, lx, names[i % names.length]); lights.push(lx); }
+      { const [cx, cz] = rot(x, z, ry, 0, -.07); addBox(cx, cz, w + .3, 2.4, ry); }
       // fairy lights strung along the front
       const lp = [], N = Math.round(w / .4);
-      for (let k = 0; k <= N; k++) { const u = k / N, lx = -w / 2 + u * w, ly = 2.75 - Math.sin(u * PI * n) * .18 * 0 - Math.abs(Math.sin(u * PI * n)) * .25, [wx, wz] = rot(x, z, ry, lx, .85); lp.push(wx, ly, wz); }
+      for (let k = 0; k <= N; k++) { const u = k / N, lx = -w / 2 + u * w, ly = 2.75 - Math.sin(u * PI * n) * .18 * 0 - Math.abs(Math.sin(u * PI * n)) * .25, [wx, wz] = rot(x, z, ry, lx, 1.12); lp.push(wx, ly - .6, wz); }
       const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3));
       const lm = new THREE.PointsMaterial({ size: .32, map: CTX.DOT, color: '#ffe6a8', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }); const fl = new THREE.Points(lg, lm); fl.frustumCulled = false; Z.group.add(fl);
       Z.upd.push((dt, t) => { lm.size = .28 + Math.sin(t * 3) * .05; });

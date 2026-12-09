@@ -282,9 +282,17 @@ export function makeAvatar(look = {}, opt = {}) {
       body.scale.y = 1.02 + Math.sin(t * 2.2) * .012 * (1 - k); // breathing
       rig.rotation.set(0, 0, 0); rig.position.y = 0; tongue.visible = false; for (const e of eyes) e.scale.y = e.userData.sy;
       // sitting on a bench: feet out in front, swinging, paws in the lap, looking around
-      if (av.seated) {
-        rig.position.y = -.1; rig.rotation.x = -.08; legL.rotation.x = -1.45 + Math.sin(t * 2.2) * .14; legR.rotation.x = -1.45 - Math.sin(t * 2.2) * .14;
-        armL.rotation.x = armR.rotation.x = -.55; head.rotation.y = Math.sin(t * .45) * .4; av.idle.still = 0; av.idle.act = null; return;
+      // (blends in and out over a moment so sitting down and getting up look smooth)
+      av.seatK = (av.seatK || 0) + ((av.seated ? 1 : 0) - (av.seatK || 0)) * Math.min(1, dt * 6);
+      const sk = sm(av.seatK);
+      if (sk > .002) {
+        const L2 = (a, b) => a + (b - a) * sk, gnd = av.ground, sw = gnd ? Math.sin(t * 1.1) * .04 : Math.sin(t * 2.2) * .14;
+        rig.position.y = L2(0, gnd ? -.12 : -.1); rig.rotation.x = L2(0, gnd ? -.16 : -.08);
+        legL.rotation.x = L2(legL.rotation.x, -1.45 + sw); legR.rotation.x = L2(legR.rotation.x, -1.45 - sw);
+        if (gnd) { legL.rotation.z = L2(0, .12); legR.rotation.z = L2(0, -.12); armL.rotation.x = L2(armL.rotation.x, .35); armR.rotation.x = L2(armR.rotation.x, .35); armL.rotation.z = L2(-.18, -.45); armR.rotation.z = L2(.18, .45); }
+        else { armL.rotation.x = L2(armL.rotation.x, -.55); armR.rotation.x = L2(armR.rotation.x, -.55); }
+        head.rotation.y = Math.sin(t * .45) * .4 * sk;
+        if (av.seated) { av.idle.still = 0; av.idle.act = null; return; }
       }
       // idle: stand still for a moment and the kitty starts doing cat things
       const I = av.idle;

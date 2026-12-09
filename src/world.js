@@ -70,11 +70,21 @@ function pawPath(x0, z0, x1, z1, n = 12, col = '#ffb3cf') {
 }
 
 /* ================= world helpers ================= */
-function addBox(x, z, w, d, ry = 0) { if (Math.abs(Math.sin(ry)) > .7) [w, d] = [d, w]; Z.boxes.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2 }); }
+// boxes keep their real rotation: o = { cos, sin, half width, half depth } tested in the box's own frame
+function addBox(x, z, w, d, ry = 0) {
+  const c = Math.cos(ry), s = Math.sin(ry), q = Math.abs(s) < 1e-3 || Math.abs(c) < 1e-3;
+  if (q) { if (Math.abs(s) > .7) [w, d] = [d, w]; Z.boxes.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2 }); return; }
+  const ex = Math.abs(c) * w / 2 + Math.abs(s) * d / 2, ez = Math.abs(s) * w / 2 + Math.abs(c) * d / 2;
+  Z.boxes.push({ x0: x - ex, x1: x + ex, z0: z - ez, z1: z + ez, o: { x, z, c, s, hw: w / 2, hd: d / 2 } });
+}
 function addCirc(x, z, r) { Z.circs.push({ x, z, r }); }
 export function blockedW(x, z, r = .35) {
   const b = Z.bounds; if (x < b[0] + r || x > b[1] - r || z < b[2] + r || z > b[3] - r) return true;
-  for (const c of Z.boxes) { const cx = clamp(x, c.x0, c.x1), cz = clamp(z, c.z0, c.z1); if ((x - cx) ** 2 + (z - cz) ** 2 < r * r) return true; }
+  for (const c of Z.boxes) {
+    if (x < c.x0 - r || x > c.x1 + r || z < c.z0 - r || z > c.z1 + r) continue;
+    if (c.o) { const o = c.o, dx = x - o.x, dz = z - o.z, lx = dx * o.c - dz * o.s, lz = dx * o.s + dz * o.c, qx = clamp(lx, -o.hw, o.hw), qz = clamp(lz, -o.hd, o.hd); if ((lx - qx) ** 2 + (lz - qz) ** 2 < r * r) return true; continue; }
+    const cx = clamp(x, c.x0, c.x1), cz = clamp(z, c.z0, c.z1); if ((x - cx) ** 2 + (z - cz) ** 2 < r * r) return true;
+  }
   for (const c of Z.circs) if ((x - c.x) ** 2 + (z - c.z) ** 2 < (c.r + r) ** 2) return true;
   return false;
 }
