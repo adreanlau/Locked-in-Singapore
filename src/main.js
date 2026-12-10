@@ -461,7 +461,7 @@ function splatScreen(water) { const el = $('#splat'); el.classList.remove('on');
 const RIDE = { on: false, sc: null, fwT: 4, lean: 0, said: 0, v: 0 };
 const NAV = { to: null, arrow: null, gate: null, armed: true };
 function setRide(on, pick) {
-  if (on && !ownsRide()) { toast(`E-scooters are in the Wonder Vault, in the <b>Rides</b> tab (2,000 golden fish).`); return; }
+  if (on && !ownsRide()) { toast(`E-scooters are in the Wonder Vault, in the <b>Rides</b> tab (5,000 golden fish).`); return; }
   if (pick && owns(pick)) { S.ride = pick; save(); }
   const n = rideN(), swap = on && RIDE.on && RIDE.sc && RIDE.sc.design !== n;
   if (swap) { scene.remove(RIDE.sc.g); RIDE.sc.dispose(); RIDE.sc = null; RIDE.on = false; }
@@ -650,7 +650,7 @@ function pickTemp(k) { const ids = WITEMS[k].map((_, i) => itemId(k, i + 1)); le
 function claimDaily() {
   if (!canClaim()) return null; const day = dailyNext(), D = DAILY[day - 1]; let got;
   if (D.fish) { addFish(D.fish); got = { fish: D.fish }; }
-  else { const id = pickTemp(D.slot); if (id) { S.temp[id] = Math.max(S.temp[id] || 0, Date.now()) + TEMP_DAYS * DAY_MS; got = { id }; } else { const f = D.slot === 'rs' ? 600 : 250; addFish(f); got = { fish: f, all: D.slot }; } }
+  else { const id = pickTemp(D.slot); if (id) { S.temp[id] = Math.max(S.temp[id] || 0, Date.now()) + TEMP_DAYS * DAY_MS; got = { id }; } else { const f = D.slot === 'rs' ? 1000 : 500; addFish(f); got = { fish: f, all: D.slot }; } }
   S.daily = { n: day, last: todayKey() }; save(); pushProgress(); dayBtn(); pocketBtn(); if (got.id && got.id.startsWith('rs')) rideBtn();
   return Object.assign({ day }, got);
 }
@@ -743,7 +743,7 @@ function openShop() {
   for (const k in keys) keys[k] = false; JOY.x = JOY.y = 0; freeLock(); $('#prompt').hidden = true; promptKey = '-';
   openVault({
     look: () => myLook(), tokens: () => TESTER.on ? Infinity : S.tokens, tester: () => TESTER.on, owns, temp: id => Math.ceil(tempLeft(id) / DAY_MS), coin: coinSvg, sfx: k => sfx[k] && sfx[k](), toast: h => toast(h, [], 6000),
-    signedIn: online, uid: () => AUTH.user ? AUTH.user.id : '',
+    signedIn: online, uid: () => AUTH.user ? AUTH.user.id : '', packsBought: () => packsBought(),
     buy(it) {
       if (forever(it.id)) return { ok: true };
       if (!TESTER.on && S.tokens < it.price) return { ok: false, msg: 'Not enough golden fish yet.' };
@@ -1382,7 +1382,10 @@ function pushProgress() {
   if (!online()) return; clearTimeout(progT);
   progT = setTimeout(async () => { const r = await updateProfile(AUTH.user.id, progressRow()); if (r.data) AUTH.profile = r.data; }, 800);
 }
-const progressRow = () => ({ tokens: S.tokens, progress: { ms: S.ms, rank: S.rank || 0, own: S.own, earned: lifetime(), sq: S.quest, pk: S.pocket, dl: S.daily, tmp: S.temp } });
+// fish packs this account has bought before (no first-buy bonus on those again). The payment server writes this list;
+// the game only reads it and keeps it when it saves.
+const packsBought = () => { const f = AUTH.profile && AUTH.profile.progress && AUTH.profile.progress.fp; return Array.isArray(f) ? f.filter(x => typeof x === 'string').slice(0, 20) : []; };
+const progressRow = () => ({ tokens: S.tokens, progress: { ms: S.ms, rank: S.rank || 0, own: S.own, earned: lifetime(), sq: S.quest, pk: S.pocket, dl: S.daily, tmp: S.temp, fp: packsBought() } });
 
 // --- creator ---
 const CC = { open: false, first: false, look: null, rend: null, scene: null, cam: null, av: null, yaw: .5, zoom: 0, drag: null, raf: 0 };

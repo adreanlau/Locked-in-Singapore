@@ -1,6 +1,6 @@
 // Wonder Vault premium wardrobe: 10 items in each of 9 slots. Each item is a small 3D build that dresses a kitty
-// from makeAvatar. Items with an effect (fx) cost 750 golden fish and leave a trail (hearts, stars...) as you walk;
-// the rest cost 500. A look stores the equipped item per slot as 1..10 (0 = nothing), under the slot keys below.
+// from makeAvatar. Items with an effect (fx) cost 1,900 golden fish and leave a trail (hearts, stars...) as you walk;
+// the rest cost 1,250; scooters 5,000. A look stores the equipped item per slot as 1..10 (0 = nothing), under the slot keys below.
 import { DESIGNS } from './scooter.js';
 import { THREE, M, PI, CTX, goldFish } from './core.js';
 
@@ -11,7 +11,7 @@ export const SLOTS = [
 ];
 export const SLOT_KEYS = SLOTS.map(s => s.k);
 export const FX_NAMES = { hearts: 'Floating hearts', sparkle: 'Sparkles', stars: 'Twinkling stars', petals: 'Flower petals', bubbles: 'Bubbles', rainbow: 'Rainbow trail', fish: 'Golden fish', puffs: 'Cloud puffs' };
-export const PRICE = { plain: 500, fx: 750 };
+export const PRICE = { plain: 1250, fx: 1900 };
 
 /* ---------- small helpers ---------- */
 const S = (r, w = 16, h = 12) => new THREE.SphereGeometry(r, w, h);
@@ -240,7 +240,7 @@ export const ITEMS = {
     it('Crystal Drops', 'Clear crystal drops. Sparkles follow you.', 'sparkle', P => { for (const { a } of earAnchors(P)) { P.add(S(.01), silver(), 0, 0, 0, a); const c = P.add(new THREE.OctahedronGeometry(.035), new THREE.MeshStandardMaterial({ color: '#cfefff', transparent: true, opacity: .8, roughness: .02, metalness: .3, emissive: '#8fd8ff', emissiveIntensity: .4 }), 0, -.06, 0, a); c.scale.y = 1.6; } }),
   ],
   // rides are not worn: they live in the Rides tab of the Wonder Vault and you hop on them in the world
-  rs: DESIGNS.map(d => ({ name: d.name, desc: d.desc + ' Ride it anywhere, and down the roads between all of Singapore.', vibe: d.vibe, tag: d.tag, fx: null, ride: true, price: 2000, build: null })),
+  rs: DESIGNS.map(d => ({ name: d.name, desc: d.desc + ' Ride it anywhere, and down the roads between all of Singapore.', vibe: d.vibe, tag: d.tag, fx: null, ride: true, price: 5000, build: null })),
 };
 export const RIDE_ID = 'rs1';
 export const RIDE_IDS = ITEMS.rs.map((_, i) => 'rs' + (i + 1));

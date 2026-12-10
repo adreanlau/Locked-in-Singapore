@@ -10,12 +10,15 @@ import { makeScooter, SCOOTER_SVG, scooterSvg, DECK } from './scooter.js';
 // cash top-ups. Prices are suggestions; real payments need the owner's own payment links
 // (window.LOCKEDIN_CONFIG.fishPacks = { f500: 'https://buy.stripe.com/...', ... }) and a server that credits the fish.
 // 500 fish for S$1.98 is the base rate; bigger packs get a small bonus on top.
+// first: extra % the very first time an account buys that pack (the payment server must credit fish + firstFish(p)
+// and add the pack id to profiles.progress.fp). Later buys of the same pack give the normal amount.
 export const PACKS = [
-  { id: 'f500', fish: 500, price: 'S$1.98', art: 1 },
-  { id: 'f1350', fish: 1350, price: 'S$4.98', art: 2, tag: '+7% bonus' },
-  { id: 'f2800', fish: 2800, price: 'S$9.98', art: 3, tag: 'Popular' },
-  { id: 'f5800', fish: 5800, price: 'S$19.98', art: 4, tag: 'Best value' },
+  { id: 'f500', fish: 500, price: 'S$1.98', art: 1, first: 10 },
+  { id: 'f1350', fish: 1350, price: 'S$4.98', art: 2, tag: '+7% bonus', first: 20 },
+  { id: 'f2800', fish: 2800, price: 'S$9.98', art: 3, tag: 'Popular', first: 30 },
+  { id: 'f5800', fish: 5800, price: 'S$19.98', art: 4, tag: 'Best value', first: 50 },
 ];
+export const firstFish = p => Math.round(p.fish * p.first / 100);
 const $ = s => document.querySelector(s);
 const SLOT_ICON = ICON;
 // camera framing for thumbnails and the preview zoom: [look-at y, distance]
@@ -141,7 +144,7 @@ function setTab(t) {
     const id = itemId(t, i + 1), own = V.ctx.owns(id), wear = cur === i + 1, price = it.fx ? PRICE.fx : PRICE.plain, th = V.thumbs.get(id);
     return `<button class="wvc${it.fx ? ' fx' : ''}" data-id="${id}" aria-pressed="${V.sel && V.sel.id === id}">
       <span class="th"><img alt="" ${th ? `src="${th}" class="in"` : ''}>${it.fx ? `<i class="fxb" title="${esc(FX_NAMES[it.fx])}">${FX_EMOJI[it.fx]} Effect</i>` : ''}${wear ? '<i class="st wear">Wearing</i>' : own ? `<i class="st own">${tmpDays(id) ? 'Borrowed' : 'Owned'}</i>` : ''}</span>
-      <b>${esc(it.name)}</b>${own ? (tmpDays(id) ? `<small class="ok tmp">${tmpTxt(tmpDays(id))}</small>` : '<small class="ok">In your wardrobe</small>') : `<small class="pr">${fishSvg()}${price}</small>`}</button>`;
+      <b>${esc(it.name)}</b>${own ? (tmpDays(id) ? `<small class="ok tmp">${tmpTxt(tmpDays(id))}</small>` : '<small class="ok">In your wardrobe</small>') : `<small class="pr">${fishSvg()}${price.toLocaleString()}</small>`}</button>`;
   }).join('');
   $('#wvGrid').onclick = e => { const b = e.target.closest('[data-id]'); if (!b) return; select(b.dataset.id); };
   V.tq = ITEMS[t].map((_, i) => itemId(t, i + 1)).filter(id => !V.thumbs.has(id));
@@ -196,8 +199,8 @@ function detail() {
   let acts;
   if (wear) acts = `<button class="ghost light" id="wvOff">Take it off</button>` + (td ? keepB(it, short) : '');
   else if (own) acts = `<button class="pri" id="wvWear">Wear it</button>` + (td ? keepB(it, short) : '');
-  else if (short > 0) acts = `<button class="pri" disabled>${fishSvg()}${it.price}</button><button class="ghost light" id="wvMore">Need ${short.toLocaleString()} more fish</button>`;
-  else acts = `<button class="pri" id="wvBuy">${V.arm ? `Spend ${it.price} fish?` : `Buy ${fishSvg()}${it.price}`}</button>${V.arm ? '<button class="ghost light" id="wvNo">Not yet</button>' : ''}`;
+  else if (short > 0) acts = `<button class="pri" disabled>${fishSvg()}${it.price.toLocaleString()}</button><button class="ghost light" id="wvMore">Need ${short.toLocaleString()} more fish</button>`;
+  else acts = `<button class="pri" id="wvBuy">${V.arm ? `Spend ${it.price.toLocaleString()} fish?` : `Buy ${fishSvg()}${it.price.toLocaleString()}`}</button>${V.arm ? '<button class="ghost light" id="wvNo">Not yet</button>' : ''}`;
   el.innerHTML = `<div class="dh"><h3>${esc(it.name)}</h3>${it.fx ? `<span class="fxtag">${FX_EMOJI[it.fx]} ${esc(FX_NAMES[it.fx])} follow you</span>` : `<span class="fxtag plain">${esc(SLOTS.find(s => s.k === it.k).name)}</span>`}</div>
     <p>${esc(it.desc)}</p><p class="wvnote">${td ? `${tmpNote(td)} ` : ''}${own ? (wear ? 'You are wearing this. Everyone in the world can see it.' : (td ? 'Put it on any time until then.' : 'You own this. Put it on any time.')) : `Try it on: the kitty here is wearing it. ${it.fx ? 'Effect items are ' + PRICE.fx : 'Clothes are ' + PRICE.plain} golden fish.`}</p>
     <div class="acts">${acts}${V.arm ? '' : giftB}</div>`;
@@ -217,7 +220,7 @@ function detail() {
 /* gift flow: pick a friend (or type a name), confirm, send */
 function giftPanel(it) {
   const el = $('#wvDet'), G = V.gift, fr = (V.ctx.friends ? V.ctx.friends() : []).sort((a, b) => (b.on - a.on) || a.ign.localeCompare(b.ign));
-  const what = G.buy ? `Buy <b>${esc(it.name)}</b> for ${fishSvg()}${it.price} and send it` : `Give your <b>${esc(it.name)}</b> away`;
+  const what = G.buy ? `Buy <b>${esc(it.name)}</b> for ${fishSvg()}${it.price.toLocaleString()} and send it` : `Give your <b>${esc(it.name)}</b> away`;
   if (G.to) {
     el.innerHTML = `<div class="dh"><h3>${ICON.gift}Send a gift</h3></div><p>${what} to <b>${esc(G.to.ign)}</b>?</p>
       <p class="wvnote">${it.ride ? (G.buy ? 'You pay, they get it. It shows up in their garage next time they play.' : 'It leaves your garage and goes into theirs. You can buy it again later.') : (G.buy ? 'You pay, they get it. It shows up in their wardrobe next time they play.' : 'It leaves your wardrobe and goes into theirs. You can buy it again later.')}</p>
@@ -254,8 +257,9 @@ function refresh() { balance(); if (V.tab === 'rs') { rides(); return; } const k
 function packs() {
   const cfg = (window.LOCKEDIN_CONFIG && window.LOCKEDIN_CONFIG.fishPacks) || null, signed = V.ctx.signedIn();
   $('#wvGrid').className = 'wvgrid packs';
-  $('#wvGrid').innerHTML = PACKS.map(p => `<div class="pack">${p.tag ? `<i class="ptag">${esc(p.tag)}</i>` : ''}<div class="pile">${Array.from({ length: 1 + p.art * 2 }, (_, i) => `<span style="--i:${i}">${fishSvg()}</span>`).join('')}</div>
-    <b>${p.fish.toLocaleString()} fish</b><small>${(n => `enough for ${n} outfit piece${n === 1 ? '' : 's'}`)(Math.floor(p.fish / PRICE.plain))}</small><button class="pri" data-pack="${p.id}">${esc(p.price)}</button></div>`).join('') +
+  const had = (V.ctx.packsBought && V.ctx.packsBought()) || [];
+  $('#wvGrid').innerHTML = PACKS.map(p => { const fb = !had.includes(p.id) ? firstFish(p) : 0; return `<div class="pack${fb ? ' fb' : ''}">${p.tag ? `<i class="ptag">${esc(p.tag)}</i>` : ''}${fb ? `<i class="pfirst">First buy +${p.first}%</i>` : ''}<div class="pile">${Array.from({ length: 1 + p.art * 2 }, (_, i) => `<span style="--i:${i}">${fishSvg()}</span>`).join('')}</div>
+    <b>${(p.fish + fb).toLocaleString()} fish</b>${fb ? `<em class="pbonus"><s>${p.fish.toLocaleString()}</s> + ${fb.toLocaleString()} bonus</em>` : ''}<small>${(n => `enough for ${n} outfit piece${n === 1 ? '' : 's'}`)(Math.floor((p.fish + fb) / PRICE.plain))}</small><button class="pri" data-pack="${p.id}">${esc(p.price)}</button></div>`; }).join('') +
     `<p class="wvnote full">${!cfg ? 'Cash top-ups are coming soon. Until then, escape rooms are the way to earn golden fish!' : signed ? 'Payments open in a secure checkout page. Fish arrive in your account once the payment goes through.' : 'Sign in to buy fish with cash, so they are saved to your account.'}</p>`;
   $('#wvGrid').onclick = e => {
     const b = e.target.closest('[data-pack]'); if (!b) return;
