@@ -44,6 +44,14 @@ export const ICON = {
   close: svg(`<path d="M7 7 L17 17 M17 7 L7 17" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>`),
   gift: svg(`<rect x="4" y="10.5" width="16" height="10" rx="1.6" fill="#ffc4dc" ${O}/><rect x="3" y="7.4" width="18" height="4" rx="1.3" fill="#ff9cc4" ${O}/>
     <rect x="10.7" y="7.4" width="2.6" height="13.1" fill="#ffe08a" ${O}/><path d="M12 7.4 C9 3 5.6 4.6 7.6 7.4 Z M12 7.4 C15 3 18.4 4.6 16.4 7.4 Z" fill="#ffe08a" ${O}/>`),
+  // a pink backpack with a paw on the flap: quest finds and daily-reward items live in here
+  bag: svg(`<path d="M8.6 6.4 V5.2 Q8.6 2.6 12 2.6 Q15.4 2.6 15.4 5.2 V6.4" fill="none" ${O}/><rect x="4.4" y="6" width="15.2" height="15" rx="4.2" fill="#ffc4dc" ${O}/>
+    <path d="M4.4 11.4 Q4.4 6 9 6 H15 Q19.6 6 19.6 11.4 Q12 14.4 4.4 11.4 Z" fill="#ff9cc4" ${O}/><rect x="8" y="15" width="8" height="4.2" rx="1.6" fill="#ffe08a" ${O}/>
+    <ellipse cx="12" cy="10.6" rx="1.3" ry="1.1" fill="#fff"/><circle cx="10.3" cy="8.9" r=".55" fill="#fff"/><circle cx="12" cy="8.4" r=".55" fill="#fff"/><circle cx="13.7" cy="8.9" r=".55" fill="#fff"/>`),
+  // daily reward: a little calendar page with a gift bow on top
+  daily: svg(`<rect x="3.4" y="5.4" width="17.2" height="15.4" rx="2.6" fill="#fff6e0" ${O}/><path d="M3.4 8 Q3.4 5.4 6 5.4 H18 Q20.6 5.4 20.6 8 V10 H3.4 Z" fill="#ff9cc4" ${O}/>
+    <path d="M12 5.4 C9.4 1.6 6.4 3 8.2 5.4 Z M12 5.4 C14.6 1.6 17.6 3 15.8 5.4 Z" fill="#ffe08a" ${O}/>
+    <path d="M12 13 L12.9 14.9 L15 15.2 L13.5 16.6 L13.9 18.7 L12 17.7 L10.1 18.7 L10.5 16.6 L9 15.2 L11.1 14.9 Z" fill="#ffd35a" stroke="${INK}" stroke-width="1" stroke-linejoin="round"/>`),
   // Wonder Vault tabs
   pc: svg(`<path d="M4 15.4 C4 9.4 7.4 6 12 6 C16.6 6 20 9.4 20 15.4 Z" fill="#ff9cc4" ${O}/><path d="M12 6 C11 9 11 12.6 12 15.4" fill="none" ${O}/><path d="M10.5 15.4 H21 C22.6 15.4 22.6 18 21 18 H10.5 C9.3 18 9.3 15.4 10.5 15.4 Z" fill="#ff5c96" ${O}/><circle cx="12" cy="5.4" r="1.4" fill="#ffe08a" ${O}/>`),
   pe: svg(`<path d="M3.4 11.6 L1.8 9.4 M20.6 11.6 L22.2 9.4 M10.8 12 Q12 10.6 13.2 12" fill="none" ${O}/><circle cx="7.2" cy="13" r="3.8" fill="#bfe4ff" ${O}/><circle cx="16.8" cy="13" r="3.8" fill="#bfe4ff" ${O}/><path d="M5.4 12 Q6 10.6 7.4 10.4 M15 12 Q15.6 10.6 17 10.4" fill="none" stroke="#fff" stroke-width="1.3" stroke-linecap="round"/>`),

@@ -13,7 +13,7 @@ import * as P from './tex.js';
 import { DIFF, MISSIONS, ITEMS, itemModel, buildMissionRoom, hintFor, roomsFor, removeIt, refreshCol, light, anim, morseAt } from './rooms.js';
 import { connectSupabase, cleanWorld } from './net.js';
 import { cleanLook, packLook, OPTS, TOP_COLS } from './avatar.js';
-import { SLOTS, SLOT_KEYS, itemId, itemOf, RIDE_IDS } from './wardrobe.js';
+import { SLOTS, SLOT_KEYS, itemId, itemOf, RIDE_IDS, ITEMS as WITEMS } from './wardrobe.js';
 import { Particles, trail, T as PT_ } from './sparkle.js';
 import { makeScooter, DECK, RIDE_FW, DESIGNS, scooterSvg } from './scooter.js';
 import { openVault, closeVault, vaultOpen } from './shop.js';
@@ -65,7 +65,16 @@ S.world = cleanWorld(S.world);
 const cleanOwn = v => Array.isArray(v) ? [...new Set(v.filter(id => typeof id === 'string' && itemOf(id)).map(id => itemOf(id).id))] : [];
 S.own = cleanOwn(S.own); S.earned = Math.max(S.earned | 0, S.tokens | 0);
 const lifetime = () => Math.max(S.earned | 0, S.tokens | 0);
-const owns = id => S.own.includes(id);
+// daily-reward items you can use for 30 days: S.temp = { itemId: expiry time in ms }
+const DAY_MS = 864e5, TEMP_DAYS = 30;
+const cleanTemp = o => { const r = {}, now = Date.now(); if (o && typeof o === 'object') for (const [id, t] of Object.entries(o)) { const it = itemOf(id); if (it && Number.isFinite(+t) && +t > now - 60 * DAY_MS) r[it.id] = Math.min(+t, now + (TEMP_DAYS + 1) * DAY_MS); } return r; };
+S.temp = cleanTemp(S.temp);
+const forever = id => S.own.includes(id);
+const tempLeft = id => forever(id) ? 0 : Math.max(0, (S.temp[id] || 0) - Date.now()); // ms left on a 30-day item
+const owns = id => forever(id) || tempLeft(id) > 0;
+// daily login reward: S.daily = { n: days claimed this week (0..7), last: 'YYYY-MM-DD' of the last claim }
+const cleanDaily = d => ({ n: Math.min(7, Math.max(0, (d && d.n) | 0)), last: d && /^\d{4}-\d{2}-\d{2}$/.test(d.last) ? d.last : '' });
+S.daily = cleanDaily(S.daily);
 const ownsRide = () => RIDE_IDS.some(owns);
 // which scooter you ride: the one you last picked, else the first one you own (0 = none)
 const rideN = () => { const id = owns(S.ride) ? S.ride : RIDE_IDS.find(owns); return id ? +id.slice(2) : 0; };
@@ -303,7 +312,7 @@ function setPrompt(n) {
   else if (n.kind === 'cat') { $('#pTxt').textContent = `Pet ${n.sp.name}`; $('#pSub').textContent = 'A community cat having a nap'; }
   else if (n.kind === 'stand') { $('#pTxt').textContent = 'Stand up'; $('#pSub').textContent = 'or just walk away'; }
   else if (n.kind === 'snowman') { const st = smState(), q = S.quest && QITEM[S.quest.k], pty = partyOn();
-    $('#pTxt').textContent = { new: 'Talk to the snowman', ask: 'Hear the riddle again', take: `Take the ${q && q.n.toLowerCase()} out of your pocket`, give: `Give the ${q && q.n.toLowerCase()} to the snowman` }[st];
+    $('#pTxt').textContent = { new: 'Talk to the snowman', ask: 'Hear the riddle again', take: `Take the ${q && q.n.toLowerCase()} out of your bag`, give: `Give the ${q && q.n.toLowerCase()} to the snowman` }[st];
     $('#pSub').textContent = st === 'new' ? `He has a riddle${pty ? ' for your party' : ''}` : st === 'ask' ? `Find the ${q.n.toLowerCase()} in ${MISSIONS[q.m].name}` : st === 'take' ? 'Then give it to him' : `+${QUEST_FISH} golden fish${S.quest.party && pty ? ' for everyone in your party' : ''}`; }
   else { $('#pTxt').textContent = `Talk to ${n.n.name}`; $('#pSub').textContent = ''; }
 }
@@ -444,7 +453,7 @@ function garage(show = $('#garP').hidden) {
   if (!show || MODE !== 'world') { P.hidden = true; B.setAttribute('aria-expanded', 'false'); return; }
   const mine = RIDE_IDS.filter(owns), cur = RIDE.on && RIDE.sc ? 'rs' + RIDE.sc.design : '';
   P.innerHTML = `<div class="garh"><h3>My rides</h3><button class="x" id="garX" aria-label="Close">×</button></div>`
-    + (mine.length ? `<div class="garg">${mine.map(id => { const it = itemOf(id), on = id === cur; return `<button class="garc" data-r="${id}" aria-pressed="${on}">${scooterSvg(it.i)}<b>${esc(it.name)}</b><i>${on ? 'Riding · tap to hop off' : 'Tap to ride'}</i></button>`; }).join('')}</div>` : '<p>You have no rides yet.</p>')
+    + (mine.length ? `<div class="garg">${mine.map(id => { const it = itemOf(id), on = id === cur; return `<button class="garc" data-r="${id}" aria-pressed="${on}">${scooterSvg(it.i)}<b>${esc(it.name)}</b><i>${on ? 'Riding · tap to hop off' : 'Tap to ride'}</i>${tempLeft(id) ? `<small class="tmp">${daysTxt(id)}</small>` : ''}</button>`; }).join('')}</div>` : '<p>You have no rides yet.</p>')
     + (cur ? `<button class="ghost light garoff" id="garOff">Hop off</button>` : '')
     + `<p class="garn">${mine.length < RIDE_IDS.length ? `There are ${RIDE_IDS.length} scooters in the Wonder Vault (the pink dome), in the Rides tab.` : 'You own every scooter in the Wonder Vault!'}</p>`;
   P.hidden = false; B.setAttribute('aria-expanded', 'true');
@@ -539,7 +548,7 @@ function smState() { const q = S.quest; if (!q) return 'new'; if (WP.hold === q.
 function snowmanAct() {
   const st = smState(), q = S.quest;
   if (st === 'give') return questDone();
-  if (st === 'take') { holdItem(q.k); sfx.click(); return say2(`You take the ${QITEM[q.k].n.toLowerCase()} out of your pocket. Give it to the snowman!`); }
+  if (st === 'take') { holdItem(q.k); sfx.click(); return say2(`You take the ${QITEM[q.k].n.toLowerCase()} out of your bag. Give it to the snowman!`); }
   if (st === 'ask') return showPoem(false);
   newQuest();
 }
@@ -553,7 +562,7 @@ function newQuest(fixed) {
 function showPoem(fresh) {
   const q = S.quest; if (!q) return; const p = QITEM[q.k], m = MISSIONS[p.m], pty = q.party && partyOn();
   modal(`<div class="poem"><div class="sm">☃️</div><h3>The snowman's riddle</h3><blockquote>${p.t.map(esc).join('<br>')}</blockquote>
-  <p class="clue">${QICON[p.k]} Find the <b>${esc(p.n.toLowerCase())}</b> in the first room of <b>${esc(m.name)}</b> (${esc(ZONES[m.zone].name)}). Press <kbd>E</kbd> or tap it to put it in your pocket, then bring it back to a snowman.</p>
+  <p class="clue">${QICON[p.k]} Find the <b>${esc(p.n.toLowerCase())}</b> in the first room of <b>${esc(m.name)}</b> (${esc(ZONES[m.zone].name)}). Press <kbd>E</kbd> or tap it to put it in your bag, then bring it back to a snowman.</p>
   <p class="rew1">Reward: <b>+${QUEST_FISH} golden fish</b>${pty ? ' for <b>everyone in your party</b>' : ''}.${pty ? ' It\'s a party quest: anyone in the party can find it.' : ''}</p>
   <div class="acts">${fresh ? '' : '<button class="ghost" id="qNew">Ask for a different riddle</button>'}<button class="pri" data-close>${fresh ? "I'll find it!" : 'Okay'}</button></div></div>`);
   const b = $('#qNew'); if (b) b.onclick = () => { closeModal(); if (WP.hold === q.k) putAway(); S.pocket = S.pocket.filter(k => k !== q.k); S.lastQuest = q.k; newQuest(); };
@@ -570,18 +579,85 @@ function burstAt(x, y, z) { const cols = [[1, .85, .3], [1, .6, .8], [.7, .9, 1]
 function holdItem(k) { putAway(); WP.hold = k; attachHeld(); pocketBtn(); }
 function attachHeld() { if (!WP.hold || !WP.av) return; const m = questModel(WP.hold); m.scale.setScalar(2.2); m.position.set(0, .62, .5); WP.av.g.add(m); WP.holdM = m; }
 function putAway() { if (WP.holdM) { WP.holdM.parent && WP.holdM.parent.remove(WP.holdM); dispose(WP.holdM); } WP.holdM = null; WP.hold = null; pocketBtn(); promptKey = ''; }
-function pocketBtn() { const b = $('#pockB'); if (!b) return; const n = S.pocket.length; b.hidden = !(n || S.quest) || MODE !== 'world' || !playing; $('#pockN').hidden = !n; $('#pockN').textContent = n; b.classList.toggle('held', !!WP.hold); requestAnimationFrame(layoutHud); }
+function pocketBtn() { const b = $('#pockB'); if (!b) return; const n = S.pocket.length + bagItems().length; b.hidden = MODE !== 'world' || !playing; $('#pockN').hidden = !n; $('#pockN').textContent = n; b.classList.toggle('held', !!WP.hold); requestAnimationFrame(layoutHud); }
+/* ================= the bag: snowman finds + daily-reward items ================= */
+const bagItems = () => Object.keys(S.temp).filter(id => tempLeft(id) > 0).map(itemOf).sort((a, b) => S.temp[a.id] - S.temp[b.id]);
+const daysTxt = id => { const ms = tempLeft(id), d = Math.ceil(ms / DAY_MS), h = Math.max(1, Math.ceil(ms / 36e5)); return ms >= DAY_MS ? `${d} day${d > 1 ? 's' : ''} left` : `${h} hour${h > 1 ? 's' : ''} left`; };
+const slotName = it => it.ride ? 'Scooter' : (SLOTS.find(x => x.k === it.k) || {}).name || '';
+const slotIcon = it => it.ride ? scooterSvg(it.i) : ICON[it.k] || ICON.gift;
 function openPocket() {
-  freeLock(); const q = S.quest, qi = q && QITEM[q.k];
-  const rows = S.pocket.map(k => `<li><span class="pi">${QICON[k]}</span><span class="pn"><b>${esc(QITEM[k].n)}</b>${q && q.k === k ? '<small>for the snowman</small>' : ''}</span><button class="${WP.hold === k ? 'ghost' : 'pri'}" data-pk="${k}">${WP.hold === k ? 'Put away' : 'Take out'}</button></li>`).join('');
-  modal(`<h3>Pocket</h3>${rows ? `<ul class="pocket">${rows}</ul>` : '<p style="color:var(--mute)">Nothing in your pocket yet. Things you find for the snowman go here.</p>'}
-  ${q ? `<p class="clue">☃️ Snowman's riddle: find the <b>${esc(qi.n.toLowerCase())}</b> in <b>${esc(MISSIONS[qi.m].name)}</b>.${S.pocket.includes(q.k) ? ' You have it! Take it out and give it to a snowman (they appear in winter).' : ''}</p><div class="acts"><button class="ghost" id="pkPoem">Read the riddle</button><button class="pri" data-close>Close</button></div>` : '<div class="acts"><button class="pri" data-close>Close</button></div>'}`);
-  $('#mdBody').onclick = e => { const b = e.target.closest('[data-pk]'); if (b) { const k = b.dataset.pk; if (WP.hold === k) putAway(); else holdItem(k); sfx.click(); closeModal(); } };
+  freeLock(); const q = S.quest, qi = q && QITEM[q.k], look = myLook(), rid = RIDE.on && RIDE.sc ? 'rs' + RIDE.sc.design : '';
+  const qrows = S.pocket.map(k => `<li><span class="pi">${QICON[k]}</span><span class="pn"><b>${esc(QITEM[k].n)}</b>${q && q.k === k ? '<small>for the snowman</small>' : ''}</span><button class="${WP.hold === k ? 'ghost' : 'pri'}" data-pk="${k}">${WP.hold === k ? 'Put away' : 'Take out'}</button></li>`).join('');
+  const trows = bagItems().map(it => { const on = it.ride ? rid === it.id : (look[it.k] | 0) === it.i;
+    return `<li><span class="pi svg">${slotIcon(it)}</span><span class="pn"><b>${esc(it.name)}</b><small>${esc(slotName(it))} · <span class="left">${daysTxt(it.id)}</span></small></span><button class="${on ? 'ghost' : 'pri'}" data-tm="${it.id}">${it.ride ? (on ? 'Hop off' : 'Ride') : (on ? 'Take off' : 'Wear')}</button></li>`; }).join('');
+  modal(`<div class="bag"><h3 class="bagh">${ICON.bag}<span>My bag</span></h3>
+  <h4>Quest items</h4>${qrows ? `<ul class="pocket">${qrows}</ul>` : '<p class="bage">Nothing here yet. Things you find for the snowman go in your bag, and leave it when you give them to him.</p>'}
+  ${q ? `<p class="clue">☃️ Snowman's riddle: find the <b>${esc(qi.n.toLowerCase())}</b> in <b>${esc(MISSIONS[qi.m].name)}</b>.${S.pocket.includes(q.k) ? ' You have it! Take it out and give it to a snowman (they appear in winter).' : ''}</p>` : ''}
+  <h4>Daily rewards <small>(borrowed for 30 days)</small></h4>${trows ? `<ul class="pocket">${trows}</ul>` : '<p class="bage">Hats, bolsters and scooters from the daily reward stay here for 30 days, then they go back.</p>'}
+  <div class="acts">${q ? '<button class="ghost" id="pkPoem">Read the riddle</button>' : ''}<button class="ghost" id="pkDay">${ICON.daily}Daily reward</button><button class="pri" data-close>Close</button></div></div>`);
+  $('#mdBody').onclick = e => {
+    const b = e.target.closest('[data-pk]'); if (b) { const k = b.dataset.pk; if (WP.hold === k) putAway(); else holdItem(k); sfx.click(); closeModal(); return; }
+    const t = e.target.closest('[data-tm]'); if (!t) return; const it = itemOf(t.dataset.tm); if (!it || !owns(it.id)) return;
+    if (it.ride) { const on = RIDE.on && RIDE.sc && 'rs' + RIDE.sc.design === it.id; closeModal(); setRide(!on, it.id); return; }
+    const on = (myLook()[it.k] | 0) === it.i; wearItem(it.k, on ? 0 : it.i); sfx[on ? 'drop' : 'pop'] && sfx[on ? 'drop' : 'pop'](); openPocket();
+  };
   const rp = $('#pkPoem'); if (rp) rp.onclick = () => showPoem(false);
+  $('#pkDay').onclick = () => openDaily();
 }
+/* ================= daily login reward: 7 days, then it starts again ================= */
+// a missed day doesn't reset anything: the next login just gets the next day's reward
+const DAILY = [{ fish: 5 }, { fish: 20 }, { fish: 30 }, { fish: 80 }, { slot: 'pc', name: 'Mystery hat' }, { slot: 'pb', name: 'Mystery bolster' }, { slot: 'rs', name: 'Mystery scooter' }];
+const todayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const canClaim = () => S.daily.last < todayKey();
+const dailyNext = () => S.daily.n >= 7 ? 1 : S.daily.n + 1;
+function untilMidnight() { const n = new Date(), m = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1), mins = Math.max(1, Math.ceil((m - n) / 6e4)); return mins >= 60 ? `${Math.floor(mins / 60)} h ${mins % 60} min` : `${mins} min`; }
+// a random hat / bolster / scooter you don't have yet (else one you're borrowing gets 30 more days)
+function pickTemp(k) { const ids = WITEMS[k].map((_, i) => itemId(k, i + 1)); let pool = ids.filter(id => !owns(id)); if (!pool.length) pool = ids.filter(id => !forever(id)); return pool.length ? pool[Math.floor(Math.random() * pool.length)] : null; }
+function claimDaily() {
+  if (!canClaim()) return null; const day = dailyNext(), D = DAILY[day - 1]; let got;
+  if (D.fish) { addFish(D.fish); got = { fish: D.fish }; }
+  else { const id = pickTemp(D.slot); if (id) { S.temp[id] = Math.max(S.temp[id] || 0, Date.now()) + TEMP_DAYS * DAY_MS; got = { id }; } else { const f = D.slot === 'rs' ? 600 : 250; addFish(f); got = { fish: f, all: D.slot }; } }
+  S.daily = { n: day, last: todayKey() }; save(); pushProgress(); dayBtn(); pocketBtn(); if (got.id && got.id.startsWith('rs')) rideBtn();
+  return Object.assign({ day }, got);
+}
+function dailyBoard() {
+  const done = canClaim() ? (dailyNext() === 1 ? 0 : S.daily.n) : S.daily.n, next = canClaim() ? dailyNext() : 0;
+  return `<ol class="dgrid">${DAILY.map((D, i) => { const d = i + 1, st = d <= done ? 'got' : d === next ? 'now' : 'soon';
+    return `<li class="dd ${st}${D.fish ? '' : ' item'}"><span class="dn">Day ${d}</span><span class="di">${D.fish ? coinSvg() : D.slot === 'rs' ? scooterSvg(1) : ICON[D.slot]}${D.fish ? '' : '<i class="q">?</i>'}</span><b>${D.fish ? `${D.fish} fish` : D.name}</b>${D.fish ? '' : '<small>30 days</small>'}${st === 'got' ? '<i class="tick" aria-label="Claimed">✓</i>' : ''}</li>`; }).join('')}</ol>`;
+}
+function openDaily(auto) {
+  freeLock(); const can = canClaim();
+  modal(`<div class="daily"><h3 class="bagh">${ICON.daily}<span>Daily reward</span></h3>
+  <p class="dsub">${can ? `Day ${dailyNext()} is ready! Log in every day for fish, then a hat, a bolster and a scooter to borrow for 30 days.` : `You've got today's reward. Come back tomorrow for Day ${dailyNext()}! <span class="dwait">(in ${untilMidnight()})</span>`}</p>
+  ${dailyBoard()}<div class="acts">${can ? `<button class="pri big" id="dClaim">Claim Day ${dailyNext()}</button>` : ''}<button class="${can ? 'ghost' : 'pri'}" data-close>${can && auto ? 'Later' : 'Close'}</button></div></div>`);
+  const b = $('#dClaim'); if (b) b.onclick = () => { const r = claimDaily(); if (r) showClaim(r); };
+}
+function showClaim(r) {
+  sfx.win(); if (PS.add && MODE === 'world') burstAt(WP.pos.x, WP.y + 2, WP.pos.z);
+  const it = r.id && itemOf(r.id);
+  if (!it) { modal(`<div class="daily win"><h3>Day ${r.day} reward!</h3><div class="dprize">${coinSvg()}</div><p><b>+${r.fish} golden fish</b>${r.all ? ` (you already own every ${r.all === 'rs' ? 'scooter' : r.all === 'pc' ? 'hat' : 'bolster'}, so here are fish instead)` : ''}. You now have <strong>${TESTER.on ? '∞' : S.tokens}</strong>.</p>${dailyBoard()}<div class="acts"><button class="pri" data-close>Yay!</button></div></div>`); return; }
+  modal(`<div class="daily win"><h3>Day ${r.day} reward!</h3><div class="dprize">${slotIcon(it)}</div><p>You got the <b>${esc(it.name)}</b>!</p><p class="dsub">${esc(it.desc)}<br>It's in your bag for <b>30 days</b>. Buy it in the Wonder Vault to keep it forever.</p>
+  <div class="acts"><button class="pri" id="dUse">${it.ride ? 'Ride it now' : 'Wear it now'}</button><button class="ghost" data-close>Later</button></div></div>`);
+  $('#dUse').onclick = () => { closeModal(); if (it.ride) { if (MODE === 'world' && playing) setRide(true, it.id); } else wearItem(it.k, it.i); };
+}
+function dayBtn() { const b = $('#dayB'); if (!b) return; const c = canClaim(); $('#dayN').hidden = !c; b.classList.toggle('ready', c); }
+// 30-day items that ran out go back (and come off you), with a friendly note
+function expireTemps() {
+  const gone = []; for (const [id, t] of Object.entries(S.temp)) if (forever(id) || t <= Date.now()) { delete S.temp[id]; if (!forever(id)) gone.push(itemOf(id)); }
+  if (!gone.length) return; save(); pushProgress();
+  const raw = online() ? cleanLook(AUTH.profile.look) : cleanLook(S.lk);
+  for (const it of gone) {
+    if (it.ride) { if (RIDE.on && RIDE.sc && 'rs' + RIDE.sc.design === it.id) setRide(false); if (S.ride === it.id) S.ride = ''; }
+    else if ((raw[it.k] | 0) === it.i) wearItem(it.k, 0);
+  }
+  const names = gone.map(it => `<b>${esc(it.name)}</b>`), list = names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0];
+  toast(`${ICON.bag} Your ${list} from the daily reward went back after 30 days. Get ${gone.length > 1 ? 'them' : 'it'} in the Wonder Vault to keep ${gone.length > 1 ? 'them' : 'it'} forever!`, [], 9000);
+  rebuildMe(); pocketBtn(); rideBtn(); garage(false);
+}
+setInterval(() => { expireTemps(); dayBtn(); }, 30000);
 api.questFound = k => {
   if (!S.pocket.includes(k)) S.pocket.push(k); save(); pushProgress(); pocketBtn();
-  say(`I found the ${QITEM[k].n.toLowerCase()} for the snowman! It's in my pocket.`);
+  say(`I found the ${QITEM[k].n.toLowerCase()} for the snowman! It's in my bag.`);
   if (S.quest && S.quest.party && SOC.party) SOC.party.send({ k: 'sqf', q: k, by: AUTH.profile.ign, from: AUTH.user.id });
 };
 function questFor(mid) { const q = S.quest; return q && QITEM[q.k].m === mid && !S.pocket.includes(q.k) ? q.k : null; }
@@ -632,13 +708,13 @@ function updateFireworks(dt) {
 function openShop() {
   for (const k in keys) keys[k] = false; JOY.x = JOY.y = 0; freeLock(); $('#prompt').hidden = true; promptKey = '-';
   openVault({
-    look: () => myLook(), tokens: () => TESTER.on ? Infinity : S.tokens, tester: () => TESTER.on, owns, coin: coinSvg, sfx: k => sfx[k] && sfx[k](), toast: h => toast(h, [], 6000),
+    look: () => myLook(), tokens: () => TESTER.on ? Infinity : S.tokens, tester: () => TESTER.on, owns, temp: id => Math.ceil(tempLeft(id) / DAY_MS), coin: coinSvg, sfx: k => sfx[k] && sfx[k](), toast: h => toast(h, [], 6000),
     signedIn: online, uid: () => AUTH.user ? AUTH.user.id : '',
     buy(it) {
-      if (owns(it.id)) return { ok: true };
+      if (forever(it.id)) return { ok: true };
       if (!TESTER.on && S.tokens < it.price) return { ok: false, msg: 'Not enough golden fish yet.' };
       if (!TESTER.on) { S.earned = lifetime(); S.tokens -= it.price; }
-      S.own.push(it.id); save(); pushProgress(); renderTok(); return { ok: true };
+      S.own.push(it.id); delete S.temp[it.id]; save(); pushProgress(); renderTok(); pocketBtn(); return { ok: true };
     },
     friends: () => SOC.friends.filter(f => f.status === 'accepted').map(f => ({ uid: f.uid, ign: f.ign, on: !!onlineOf(f.uid) })),
     findPlayer: async name => { const r = await findPlayer(name); return r.error ? { error: r.error } : r.data ? { uid: r.data.id, ign: r.data.ign } : { error: `No player called "${name}".` }; },
@@ -655,7 +731,7 @@ async function sendGift(it, to, buy) {
   if (!online()) return { ok: false, msg: 'Sign in to send gifts.' };
   if (!to || to.uid === AUTH.user.id) return { ok: false, msg: "You can't send a gift to yourself." };
   if (buy && !TESTER.on && S.tokens < it.price) return { ok: false, msg: 'Not enough golden fish yet.' };
-  if (!buy && !owns(it.id)) return { ok: false, msg: it.ride ? "That scooter isn't in your garage." : "That isn't in your wardrobe." };
+  if (!buy && !forever(it.id)) return { ok: false, msg: tempLeft(it.id) ? 'Daily-reward items are only borrowed for 30 days, so they can\'t be given away.' : it.ride ? "That scooter isn't in your garage." : "That isn't in your wardrobe." };
   if ((await ownedBy(to.uid)).includes(it.id)) return { ok: false, msg: `${to.ign} already has ${it.name}.` };
   const pend = await sentTo(AUTH.user.id, to.uid);
   if (pend.missing) return { ok: false, msg: 'Gifts need a one-time setup: run supabase/gifts.sql in Supabase.' };
@@ -681,8 +757,8 @@ async function openMyGifts() {
   if (!online() || giftBusy) return; giftBusy = true;
   try {
     const r = await giftsFor(AUTH.user.id); const rows = (r.data || []).filter(g => itemOf(g.item)); if (!rows.length) return;
-    const fresh = rows.filter(g => !owns(itemOf(g.item).id));
-    for (const g of fresh) if (!owns(itemOf(g.item).id)) S.own.push(itemOf(g.item).id);
+    const fresh = rows.filter(g => !forever(itemOf(g.item).id));
+    for (const g of fresh) { const id = itemOf(g.item).id; if (!forever(id)) S.own.push(id); delete S.temp[id]; }
     if (fresh.length) { save(); const u = await updateProfile(AUTH.user.id, progressRow()); if (u.error) return; if (u.data) AUTH.profile = u.data; } // only open them once they are safely saved
     await openGifts(rows.map(g => g.id));
     const names = await namesOf([...new Set(rows.map(g => g.sender))]);
@@ -739,7 +815,7 @@ function place(o, x, y, z, maxD = 60) {
 }
 // the on-screen boxes of the world HUD (top buttons, mini map, pocket, party bar, route chip), measured live
 // so the label dodging works on any phone, tablet, notch or orientation
-const AVOID_SEL = ['#whud .hud-l', '#whud .hud-r', '#mini', '#miniTip', '#pockB', '#partyBar', '#navChip', '#prompt'];
+const AVOID_SEL = ['#whud .hud-l', '#whud .hud-r', '#mini', '#miniTip', '#partyBar', '#navChip', '#prompt'];
 function measureAvoid() {
   AVOID.length = 0; if (MODE !== 'world' || $('#whud').hidden) return;
   for (const q of AVOID_SEL) { const e = $(q); if (!e || e.hidden || !e.offsetParent && getComputedStyle(e).position !== 'fixed') continue; const r = e.getBoundingClientRect(); if (r.width > 2 && r.height > 2) AVOID.push({ l: r.left - 4, t: r.top - 4, r: r.right + 4, b: r.bottom + 4 }); }
@@ -1249,9 +1325,9 @@ async function afterSignIn(user) {
 function useProfile(p) {
   AUTH.profile = p;
   // keep guest progress aside, then load the account's
-  if (!S.guestSave) S.guestSave = { tokens: S.tokens, ms: S.ms, rank: S.rank || 0, own: S.own, earned: S.earned, quest: S.quest, pocket: S.pocket };
+  if (!S.guestSave) S.guestSave = { tokens: S.tokens, ms: S.ms, rank: S.rank || 0, own: S.own, earned: S.earned, quest: S.quest, pocket: S.pocket, daily: S.daily, temp: S.temp };
   const pr = (p.progress && typeof p.progress === 'object') ? p.progress : {};
-  S.tokens = Math.max(0, p.tokens | 0); S.ms = (pr.ms && typeof pr.ms === 'object') ? pr.ms : {}; S.own = cleanOwn(pr.own); S.earned = Math.max(pr.earned | 0, S.tokens); S.rank = Math.max(pr.rank | 0, rankOf(S.earned)); S.quest = cleanQuest(pr.sq); S.pocket = cleanPocket(pr.pk); putAway(); save();
+  S.tokens = Math.max(0, p.tokens | 0); S.ms = (pr.ms && typeof pr.ms === 'object') ? pr.ms : {}; S.own = cleanOwn(pr.own); S.earned = Math.max(pr.earned | 0, S.tokens); S.rank = Math.max(pr.rank | 0, rankOf(S.earned)); S.quest = cleanQuest(pr.sq); S.pocket = cleanPocket(pr.pk); S.daily = cleanDaily(pr.dl); S.temp = cleanTemp(pr.tmp); putAway(); save(); dayBtn(); pocketBtn();
   rebuildMe(); mpConnect(); socialStart();
   TESTER.on = OWNER_IGNS.includes(String(p.ign || '').toLowerCase()); renderTok(); if (!TESTER.on) isTester(p.id).then(v => { if (AUTH.profile === p || (AUTH.profile && AUTH.profile.id === p.id)) { TESTER.on = TESTER.on || v; renderTok(); } }); setTimeout(openMyGifts, 1500);
   if ($('#start').hidden) { mpPush(true); } else showStart();
@@ -1261,7 +1337,7 @@ function onSignedOut() {
   socialStop(); TESTER.on = false;
   AUTH.user = AUTH.profile = null; AUTH.guest = false;
   if (ROOM && ROOM.close) ROOM.close(); ROOM = null; clearPeers(); PEERS.clear(); $('#onlTxt').textContent = 'Offline'; $('#onl').classList.add('off');
-  if (S.guestSave) { S.tokens = S.guestSave.tokens; S.ms = S.guestSave.ms; S.rank = S.guestSave.rank; S.own = cleanOwn(S.guestSave.own); S.earned = Math.max(S.guestSave.earned | 0, S.tokens); S.quest = cleanQuest(S.guestSave.quest); S.pocket = cleanPocket(S.guestSave.pocket); putAway(); delete S.guestSave; save(); }
+  if (S.guestSave) { S.tokens = S.guestSave.tokens; S.ms = S.guestSave.ms; S.rank = S.guestSave.rank; S.own = cleanOwn(S.guestSave.own); S.earned = Math.max(S.guestSave.earned | 0, S.tokens); S.quest = cleanQuest(S.guestSave.quest); S.pocket = cleanPocket(S.guestSave.pocket); S.daily = cleanDaily(S.guestSave.daily); S.temp = cleanTemp(S.guestSave.temp); putAway(); delete S.guestSave; save(); dayBtn(); pocketBtn(); }
   rebuildMe(); showStart();
 }
 let progT;
@@ -1269,7 +1345,7 @@ function pushProgress() {
   if (!online()) return; clearTimeout(progT);
   progT = setTimeout(async () => { const r = await updateProfile(AUTH.user.id, progressRow()); if (r.data) AUTH.profile = r.data; }, 800);
 }
-const progressRow = () => ({ tokens: S.tokens, progress: { ms: S.ms, rank: S.rank || 0, own: S.own, earned: lifetime(), sq: S.quest, pk: S.pocket } });
+const progressRow = () => ({ tokens: S.tokens, progress: { ms: S.ms, rank: S.rank || 0, own: S.own, earned: lifetime(), sq: S.quest, pk: S.pocket, dl: S.daily, tmp: S.temp } });
 
 // --- creator ---
 const CC = { open: false, first: false, look: null, rend: null, scene: null, cam: null, av: null, yaw: .5, zoom: 0, drag: null, raf: 0 };
@@ -1366,6 +1442,7 @@ $('#playB').onclick = () => {
   if (MODE !== 'world') enterZone(S.zone); else { const Z = WORLD.Z; WP.pos.set(Z.spawn[0], 0, Z.spawn[1]); WP.yaw = Z.spawn[2]; WP.ry = WP.yaw + PI; showHud(); WP.av.g.visible = true; }
   playSong(S.muted ? null : ZONES[S.zone].song); startAmb(ZONES[S.zone].amb);
   if (!S.help.world) showHelp('world'); else wantLock();
+  expireTemps(); dayBtn(); pocketBtn(); if (canClaim()) setTimeout(() => { if (MODE === 'world' && playing && canClaim() && !overlayOpen()) openDaily(true); }, 1500);
   mpPush(true); chatSys(ROOM ? (NETCFG ? `You're in world "${S.world}". Friends with the same world code show up here.` : 'You are online. Other players in this place will show up here.') : NETCFG ? 'Playing as a guest (solo). Sign in to play online.' : 'Playing solo right now.');
 };
 function passwordRecovery() {
@@ -1389,8 +1466,8 @@ async function authInit() {
 const toggleMute = () => { audioInit(); S.muted = A.muted = !S.muted; setVol(); save(); if (!S.muted) playSong(vaultOpen() ? 'vault' : MODE === 'world' ? ZONES[S.zone].song : MS ? DIFF[MISSIONS[MS.mid].diff].song : null); updMute(); };
 // world HUD buttons: a drawn icon plus a label (the label hides on phones)
 function hudBtn(id, ic, label) { const b = $(id), badge = b.querySelector('.badge'); b.innerHTML = `${ic}<span class="lb">${label}</span>`; if (badge) b.append(badge); b.setAttribute('aria-label', label); b.title = label; }
-$('#wxB').onclick = () => { sfx.click(); wxInfo(); }; $('#pockB').onclick = () => { sfx.click(); openPocket(); };
-hudBtn('#friB', ICON.friends, 'Friends'); hudBtn('#travelB', ICON.travel, 'Travel'); hudBtn('#garB', ICON.ride, 'My rides'); hudBtn('#profB', ICON.profile, 'Profile'); hudBtn('#wset', ICON.settings, 'Settings'); hudBtn('#wvClose', ICON.close, 'Close');
+$('#wxB').onclick = () => { sfx.click(); wxInfo(); }; $('#pockB').onclick = () => { sfx.click(); openPocket(); }; $('#dayB').onclick = () => { sfx.click(); openDaily(); };
+hudBtn('#friB', ICON.friends, 'Friends'); hudBtn('#travelB', ICON.travel, 'Travel'); hudBtn('#garB', ICON.ride, 'My rides'); hudBtn('#pockB', ICON.bag, 'Bag'); hudBtn('#dayB', ICON.daily, 'Daily reward'); hudBtn('#profB', ICON.profile, 'Profile'); hudBtn('#wset', ICON.settings, 'Settings'); hudBtn('#wvClose', ICON.close, 'Close');
 /* ---------- full screen: the Fullscreen API where there is one; iPhone Safari has none, so explain Add to Home Screen ---------- */
 const FS = {
   el: () => document.fullscreenElement || document.webkitFullscreenElement,
@@ -1714,7 +1791,6 @@ function layoutHud() {
   const pb = $('#partyBar'), mini = $('#mini'), tip = $('#miniTip');
   if (small) { const top = Math.round(hr.bottom + 8); mini.style.top = top + 'px'; tip.style.top = (top + mini.offsetHeight + 4) + 'px'; pb.style.top = top + 'px'; $('#prompt').style.top = top + 'px'; $('#prompt').style.bottom = 'auto'; }
   else { mini.style.top = tip.style.top = ''; pb.style.top = Math.round(hl.bottom + 8) + 'px'; $('#prompt').style.top = $('#prompt').style.bottom = ''; }
-  const pk = $('#pockB'); if (pk && !pk.hidden) pk.style.top = Math.round(tip.getBoundingClientRect().bottom + 8) + 'px';
   AVOID.dirty = true;
 }
 addEventListener('resize', layoutHud);
@@ -1938,4 +2014,4 @@ async function boot() {
 boot();
 
 // test hooks (harmless in play)
-window.__lockedIn = { _build: (mid, idx, seed) => { const r = buildMissionRoom(mid, idx, seed); const out = r.steps.map(s => s.res.mod + ":" + s.res.kind + ":" + s.res.ans); dispose(r.group); CTX.R = R; return out; }, MISSIONS, enterZone, openMission, startMission, act, drop, equip, hint, worldAct, newQuest, openPocket, sitOn, standUp, condAt, get calls() { return renderer.info.render.calls; }, get R() { return R; }, get MS() { return MS; }, get Z() { return WORLD.Z; }, get MODE() { return MODE; }, PL, WP, S: () => S, SB, throwSnowball, PEERS, RIDE, setRide, NAV, setNav, owns, openMyGifts, tryInteract: id => { const it = R && R.inter.find(x => x.id === id); if (it) tryInteract(it); return !!it; }, play: () => $('#playB').click(), backToWorld, SOC, PAV, openMap };
+window.__lockedIn = { openDaily, claimDaily, expireTemps, openBag: () => openPocket(), _build: (mid, idx, seed) => { const r = buildMissionRoom(mid, idx, seed); const out = r.steps.map(s => s.res.mod + ":" + s.res.kind + ":" + s.res.ans); dispose(r.group); CTX.R = R; return out; }, MISSIONS, enterZone, openMission, startMission, act, drop, equip, hint, worldAct, newQuest, openPocket, sitOn, standUp, condAt, get calls() { return renderer.info.render.calls; }, get R() { return R; }, get MS() { return MS; }, get Z() { return WORLD.Z; }, get MODE() { return MODE; }, PL, WP, S: () => S, SB, throwSnowball, PEERS, RIDE, setRide, NAV, setNav, owns, openMyGifts, tryInteract: id => { const it = R && R.inter.find(x => x.id === id); if (it) tryInteract(it); return !!it; }, play: () => $('#playB').click(), backToWorld, SOC, PAV, openMap };
