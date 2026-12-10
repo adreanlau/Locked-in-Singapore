@@ -8,12 +8,13 @@ import { Particles, trail, T } from './sparkle.js';
 import { makeScooter, SCOOTER_SVG, scooterSvg, DECK } from './scooter.js';
 
 // cash top-ups. Prices are suggestions; real payments need the owner's own payment links
-// (window.LOCKEDIN_CONFIG.fishPacks = { f1000: 'https://buy.stripe.com/...', ... }) and a server that credits the fish.
+// (window.LOCKEDIN_CONFIG.fishPacks = { f500: 'https://buy.stripe.com/...', ... }) and a server that credits the fish.
+// 500 fish for S$1.98 is the base rate; bigger packs get a small bonus on top.
 export const PACKS = [
-  { id: 'f1000', fish: 1000, price: 'S$1.98', art: 1 },
-  { id: 'f2800', fish: 2800, price: 'S$4.98', art: 2, tag: '+13% bonus' },
-  { id: 'f6000', fish: 6000, price: 'S$9.98', art: 3, tag: 'Popular' },
-  { id: 'f13000', fish: 13000, price: 'S$19.98', art: 4, tag: 'Best value' },
+  { id: 'f500', fish: 500, price: 'S$1.98', art: 1 },
+  { id: 'f1350', fish: 1350, price: 'S$4.98', art: 2, tag: '+7% bonus' },
+  { id: 'f2800', fish: 2800, price: 'S$9.98', art: 3, tag: 'Popular' },
+  { id: 'f5800', fish: 5800, price: 'S$19.98', art: 4, tag: 'Best value' },
 ];
 const $ = s => document.querySelector(s);
 const SLOT_ICON = ICON;
@@ -254,7 +255,7 @@ function packs() {
   const cfg = (window.LOCKEDIN_CONFIG && window.LOCKEDIN_CONFIG.fishPacks) || null, signed = V.ctx.signedIn();
   $('#wvGrid').className = 'wvgrid packs';
   $('#wvGrid').innerHTML = PACKS.map(p => `<div class="pack">${p.tag ? `<i class="ptag">${esc(p.tag)}</i>` : ''}<div class="pile">${Array.from({ length: 1 + p.art * 2 }, (_, i) => `<span style="--i:${i}">${fishSvg()}</span>`).join('')}</div>
-    <b>${p.fish.toLocaleString()} fish</b><small>enough for ${Math.floor(p.fish / PRICE.plain)} outfit pieces</small><button class="pri" data-pack="${p.id}">${esc(p.price)}</button></div>`).join('') +
+    <b>${p.fish.toLocaleString()} fish</b><small>${(n => `enough for ${n} outfit piece${n === 1 ? '' : 's'}`)(Math.floor(p.fish / PRICE.plain))}</small><button class="pri" data-pack="${p.id}">${esc(p.price)}</button></div>`).join('') +
     `<p class="wvnote full">${!cfg ? 'Cash top-ups are coming soon. Until then, escape rooms are the way to earn golden fish!' : signed ? 'Payments open in a secure checkout page. Fish arrive in your account once the payment goes through.' : 'Sign in to buy fish with cash, so they are saved to your account.'}</p>`;
   $('#wvGrid').onclick = e => {
     const b = e.target.closest('[data-pack]'); if (!b) return;

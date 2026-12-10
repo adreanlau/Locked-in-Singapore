@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="author" content="ZYNTEX"><meta name="copyright" content="© 2026 ZYNTEX. All rights reserved.">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Locked In">
 <meta name="theme-color" content="#ffd6e6"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png">
@@ -69,6 +69,7 @@ kbd{font:700 13px Nunito,sans-serif;background:var(--panel);border:1px solid var
 .bd.lock .badge{filter:grayscale(1) opacity(.35)}
 .bd.lock b{color:var(--mute)}
 /* game */
+html,body,button,a,input,label,select,textarea,[role=button],.glass{touch-action:manipulation}
 #game{position:fixed;inset:0;background:#000;z-index:5;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
 #cv{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none}
 .glass{background:#0b1714c4;color:#f1ede2;border:1px solid #ffffff22;border-radius:12px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
@@ -559,6 +560,7 @@ svg.fish{width:28px;height:28px;flex:none;vertical-align:middle}
 /* weather chip, pocket, snowman riddle */
 #splat{position:fixed;inset:0;pointer-events:none;z-index:14;opacity:0;background:radial-gradient(circle at var(--sx,50%) var(--sy,45%),#fff 0,#fffffff2 9%,#f4f8ffd0 15%,#eef4ff80 21%,transparent 30%),radial-gradient(circle at calc(var(--sx,50%) + 12%) calc(var(--sy,45%) - 9%),#fffffff0 0,transparent 5%),radial-gradient(circle at calc(var(--sx,50%) - 13%) calc(var(--sy,45%) + 7%),#fffffff0 0,transparent 4%),radial-gradient(circle at calc(var(--sx,50%) + 6%) calc(var(--sy,45%) + 14%),#ffffffe8 0,transparent 3.5%)}
 #splat.on{animation:splat 1.8s ease-out}
+#splat.water{background:radial-gradient(circle at var(--sx,50%) var(--sy,45%),#e6f7ffd8 0,#c8ecffc0 10%,#a8dcff80 17%,#9fd6ff40 24%,transparent 32%),radial-gradient(circle at calc(var(--sx,50%) + 14%) calc(var(--sy,45%) - 10%),#d8f2ffe0 0,transparent 4.5%),radial-gradient(circle at calc(var(--sx,50%) - 15%) calc(var(--sy,45%) + 8%),#d8f2ffe0 0,transparent 3.5%),radial-gradient(circle at calc(var(--sx,50%) + 5%) calc(var(--sy,45%) + 17%),#d8f2ffd0 0,transparent 3%),radial-gradient(circle at calc(var(--sx,50%) - 6%) calc(var(--sy,45%) - 16%),#d8f2ffd0 0,transparent 2.5%)}
 @keyframes splat{0%{opacity:0;transform:scale(.7)}8%{opacity:1;transform:scale(1)}60%{opacity:.85}100%{opacity:0;transform:scale(1.04) translateY(3%)}}
 #rideB{position:fixed;right:calc(max(14px,env(safe-area-inset-right)) + 8px);bottom:calc(max(14px,env(safe-area-inset-bottom)) + 186px);z-index:15;width:58px;height:58px;border-radius:50%;border:3px solid #fff;background:linear-gradient(#ffd6ea,#ff9cc4);box-shadow:0 3px 0 #e0709c;display:grid;place-items:center;padding:0;cursor:pointer;touch-action:manipulation}
 #rideB[hidden]{display:none}#rideB svg{width:44px;height:34px}#rideB span{position:absolute;right:-4px;top:-4px;background:#e0457f;color:#fff;font:800 11px Nunito,sans-serif;border-radius:8px;padding:1px 5px}
@@ -588,7 +590,7 @@ svg.fish{width:28px;height:28px;flex:none;vertical-align:middle}
 .mapz{position:absolute;right:22px;bottom:70px;display:grid;gap:6px}.mapz button{width:40px;height:40px;border-radius:50%;border:2px solid #fff;background:#ff8fb8;color:#fff;font:800 22px Nunito;box-shadow:0 2px 0 #e0709c;cursor:pointer;padding:0}
 .mapcard{position:relative}#mapPop{position:absolute;z-index:3;background:#fff;border:2px solid #ffd36a;border-radius:16px;padding:10px 12px;box-shadow:0 6px 0 #f2c04a,0 10px 30px rgba(90,40,70,.25);min-width:200px}#mapPop[hidden]{display:none}#mapPop h4{margin:0 0 4px;font:600 18px Fredoka,sans-serif;color:#5b3550}#mapPop p{margin:0 0 8px;font-size:13px;color:var(--mute)}#mapPop .acts{display:flex;gap:6px;flex-wrap:wrap}
 #sbB{position:fixed;right:calc(max(14px,env(safe-area-inset-right)) + 8px);bottom:calc(max(14px,env(safe-area-inset-bottom)) + 118px);z-index:15;width:58px;height:58px;border-radius:50%;border:3px solid #fff;background:linear-gradient(#d6e4ff,#a9c2f4);box-shadow:0 3px 0 #8aa6e0;display:grid;place-items:center;padding:0;cursor:pointer;touch-action:manipulation}
-#sbB[hidden]{display:none}#sbB svg{width:38px;height:38px}#sbB span{position:absolute;right:-4px;top:-4px;background:#7f9ce0;color:#fff;font:800 11px Nunito,sans-serif;border-radius:8px;padding:1px 5px}
+#sbB[hidden]{display:none}#sbB svg{width:38px;height:38px}#sbB .wsv,#sbB.water svg:first-child{display:none}#sbB.water .wsv{display:block}#sbB.water{background:linear-gradient(#bfeaff,#5fbdf0);box-shadow:0 3px 0 #3d97cf}#sbB.water span{background:#3d97cf}#sbB span{position:absolute;right:-4px;top:-4px;background:#7f9ce0;color:#fff;font:800 11px Nunito,sans-serif;border-radius:8px;padding:1px 5px}
 @media(pointer:coarse){#sbB span{display:none}}#sbB:active{transform:scale(.92)}
 @media(max-width:720px){#sbB{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 92px);width:54px;height:54px}}
 .wxb{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;font-weight:800;font-size:14px;cursor:pointer;pointer-events:auto}.wxb #wxIc{font-size:18px;line-height:1}
@@ -691,7 +693,7 @@ ul.pocket{list-style:none;padding:0;margin:8px 0}ul.pocket li{display:flex;align
   <div id="splat" aria-hidden="true"></div>
   <button id="rideB" hidden aria-label="Ride your e-scooter" aria-pressed="false" title="Ride / hop off"><i class="go" aria-hidden="true"></i><svg class="hop" viewBox="0 0 40 40" aria-hidden="true"><g fill="#fff" stroke="#b0457a" stroke-width="1.8"><ellipse cx="20" cy="26.5" rx="8.4" ry="6.8"/><ellipse cx="10.6" cy="17.6" rx="3.3" ry="3.9"/><ellipse cx="16.4" cy="11.6" rx="3.3" ry="3.9"/><ellipse cx="23.6" cy="11.6" rx="3.3" ry="3.9"/><ellipse cx="29.4" cy="17.6" rx="3.3" ry="3.9"/></g></svg><span>R</span></button>
   <div id="navChip" hidden role="status"><span class="ar" aria-hidden="true">🧭</span><span id="navTxt"></span><button id="navX" aria-label="Stop the route">×</button></div>
-  <button id="sbB" hidden aria-label="Throw a snowball"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="21" r="14" fill="#dfe8ff"/><circle cx="18" cy="19" r="12" fill="#fff"/><path d="M10 16c2-4 6-6 10-6" stroke="#dfe8ff" stroke-width="2.5" fill="none" stroke-linecap="round"/><circle cx="24" cy="25" r="2.2" fill="#c4d4f6"/><circle cx="14" cy="26" r="1.6" fill="#c4d4f6"/><circle cx="27" cy="16" r="1.4" fill="#c4d4f6"/></svg><span>Q</span></button>
+  <button id="sbB" hidden aria-label="Throw a snowball"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="21" r="14" fill="#dfe8ff"/><circle cx="18" cy="19" r="12" fill="#fff"/><path d="M10 16c2-4 6-6 10-6" stroke="#dfe8ff" stroke-width="2.5" fill="none" stroke-linecap="round"/><circle cx="24" cy="25" r="2.2" fill="#c4d4f6"/><circle cx="14" cy="26" r="1.6" fill="#c4d4f6"/><circle cx="27" cy="16" r="1.4" fill="#c4d4f6"/></svg><svg class="wsv" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 5c5 7 10 12.5 10 18.5a10 10 0 0 1-20 0C10 17.5 15 12 20 5z" fill="#eaf8ff" stroke="#fff" stroke-width="2"/><path d="M15 24.5a5.5 5.5 0 0 0 5 5" stroke="#8fd3f7" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="8" cy="12" r="2.2" fill="#eaf8ff"/><circle cx="32.5" cy="10" r="1.8" fill="#eaf8ff"/><circle cx="34" cy="17" r="1.3" fill="#eaf8ff"/><path d="M3 35c3-2 5-2 8 0s5 2 8 0 5-2 8 0 5 2 8 0" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg><span>Q</span></button>
   <div class="glass" id="garP" hidden role="dialog" aria-label="My rides"></div>
   <div class="glass" id="setp" hidden>
     <label>Music volume<input type="range" id="vMus" min="0" max="1" step="0.05"></label>

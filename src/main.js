@@ -179,7 +179,13 @@ function tapBtn(el, fn) {
   let last = 0;
   el.addEventListener('pointerdown', e => { if (e.button > 0) return; e.preventDefault(); last = performance.now(); fn(); });
   el.addEventListener('click', () => { if (performance.now() - last > 600) fn(); }); // keyboard / mouse fallback
+  el.addEventListener('touchstart', e => e.preventDefault(), { passive: false }); // fast taps (snowball spam) must never zoom on iPhone
 }
+// iPhone: no pinch zoom and no double-tap zoom anywhere in the game (text boxes still work)
+for (const ev of ['gesturestart', 'gesturechange']) document.addEventListener(ev, e => e.preventDefault(), { passive: false });
+{ let lastEnd = 0; document.addEventListener('touchend', e => { const now = performance.now(), quick = now - lastEnd < 320; lastEnd = now;
+  if (!quick || e.touches.length || e.target.closest('input,textarea,select,[contenteditable]')) return;
+  e.preventDefault(); const b = e.target.closest('button,[data-close],a,label,[role=button]'); if (b && !b.disabled) b.click(); }, { passive: false }); }
 tapBtn($('#actB'), () => { audioInit(); primary(0, 0); });
 tapBtn($('#jumpB'), () => jump());
 tapBtn($('#sbB'), () => throwSnowball());
@@ -379,19 +385,34 @@ function wadeFx(Z, dt, wet, moved, run) {
   else if ((WADE.still += dt) > 1.4) { WADE.still = 0; ripple(WP.pos.x, WP.pos.z); } // standing in the sea: gentle rings as the waves lap
 }
 function snowSplat(x, y, z) { if (!PS.soft) return; for (let i = 0; i < 16; i++) { const a = Math.random() * PI * 2, u = Math.random(), v = 1.5 + Math.random() * 2.5; PS.soft.emit({ x, y, z, vx: Math.cos(a) * v * (1 - u * .5), vy: 1 + u * 3, vz: Math.sin(a) * v * (1 - u * .5), color: [.96, .98, 1], life: .5 + Math.random() * .5, size: .12 + Math.random() * .12, tile: 0, g: -9, drag: 1.5 }); } }
-const SB = { list: [], cool: 0, geo: null, mat: null, said: 0, out: [], n: 0, seen: new Set(), hits: 0, ouch: 0 };
+const SB = { list: [], cool: 0, geo: null, mat: null, wmat: null, said: 0, wsaid: 0, out: [], n: 0, seen: new Set(), hits: 0, ouch: 0, kind: '' };
+const WB_SAY = ['Wah, so wet!', 'Oi! My fur!', 'Splash you back ah!', 'Hehe, so shiok!', 'Aiyo, salty water!', 'Cool cool, nice one!'];
 const SB_SAY = ['Oi! Got me!', 'Brrr, so cold lah!', 'Wah, you ah! Wait ah…', 'Hehe, snowball fight!', 'Nice shot leh!', 'Aiyo, my fur all wet now.'];
-function sbMesh() { if (!SB.geo) { SB.geo = new THREE.SphereGeometry(.13, 14, 10); SB.mat = new THREE.MeshStandardMaterial({ color: '#f8fbff', roughness: .8, emissive: '#c8d8ff', emissiveIntensity: .15 }); } const m = new THREE.Mesh(SB.geo, SB.mat); m.castShadow = true; scene.add(m); return m; }
-function canThrow() { return MODE === 'world' && playing && SNOWU.uSnow.value > .35; }
+function sbMesh(water) {
+  if (!SB.geo) { SB.geo = new THREE.SphereGeometry(.13, 14, 10); SB.mat = new THREE.MeshStandardMaterial({ color: '#f8fbff', roughness: .8, emissive: '#c8d8ff', emissiveIntensity: .15 }); }
+  if (water && !SB.wmat) SB.wmat = new THREE.MeshStandardMaterial({ color: '#a8e2ff', roughness: .08, metalness: .1, emissive: '#5fb8ee', emissiveIntensity: .25, transparent: true, opacity: .72 });
+  const m = new THREE.Mesh(SB.geo, water ? SB.wmat : SB.mat); m.castShadow = !water; if (water) m.scale.set(1.35, 1.05, 1.35); scene.add(m); return m;
+}
+// standing (or riding) in the sea at the beach: scoop up water and splash your friends
+function inSea() { const Z = WORLD.Z; return !!(Z && Z.wet && !WP.sit && WP.y < .4 && onWater(Z, WP.pos.x, WP.pos.z)); }
+function canThrow() { return MODE === 'world' && playing && (inSea() || SNOWU.uSnow.value > .35); }
+// a burst of sea spray in the air where a water splash lands
+function waterBurst(x, y, z, n = 22) {
+  if (!PS.soft || RM) return;
+  for (let i = 0; i < n; i++) { const a = Math.random() * PI * 2, u = Math.random(), v = 1.2 + Math.random() * 2.6; PS.soft.emit({ x, y, z, vx: Math.cos(a) * v * (1 - u * .5), vy: .6 + u * 3.2, vz: Math.sin(a) * v * (1 - u * .5), color: Math.random() < .5 ? [1, 1, 1] : [.74, .9, 1], life: .45 + Math.random() * .45, size: .06 + Math.random() * .08, tile: 0, g: 9, drag: .6 }); }
+}
 function throwSnowball() {
-  if (!canThrow() || WP.sit || SB.cool > 0) return; SB.cool = .45;
+  if (!canThrow() || WP.sit || SB.cool > 0) return;
+  const water = inSea(); SB.cool = water ? .35 : .45;
   const fx_ = -Math.sin(WP.yaw), fz = -Math.cos(WP.yaw); WP.ry = Math.atan2(fx_, fz);
-  const up = clamp(4.2 - WP.pitch * 3, 2.5, 8.5);  // look up to lob it further
-  const b = { m: sbMesh(), p: new V3(WP.pos.x + fx_ * .45, WP.y + 1.15, WP.pos.z + fz * .45), v: new V3(fx_ * 12.5, up, fz * 12.5), life: 3, mine: true };
-  SB.list.push(b); sfx.whoosh();
+  const up = clamp(4.2 - WP.pitch * 3, 2.5, 8.5) * (water ? .9 : 1);  // look up to lob it further
+  const sp = water ? 10.5 : 12.5, y0 = water ? WP.y + .75 : WP.y + 1.15;
+  const b = { m: sbMesh(water), p: new V3(WP.pos.x + fx_ * .45, y0, WP.pos.z + fz * .45), v: new V3(fx_ * sp, up, fz * sp), life: 3, mine: true, water };
+  SB.list.push(b);
+  if (water) { splash(WP.pos.x + fx_ * .5, WP.pos.z + fz * .5, 16, 1.5, fx_ * 3, fz * 3); ripple(WP.pos.x + fx_ * .5, WP.pos.z + fz * .5); sfx.wade(true); } else sfx.whoosh();
   // tell everyone in the zone: they see the same ball fly and can be hit by it
   const r2 = v => Math.round(v * 100) / 100, now = Date.now();
-  SB.out = SB.out.filter(t => now - t[7] < 2500).slice(-3); SB.out.push([TAB + (SB.n++).toString(36), r2(b.p.x), r2(b.p.y), r2(b.p.z), r2(b.v.x), r2(b.v.y), r2(b.v.z), now]); mpPush(true);
+  SB.out = SB.out.filter(t => now - t[7] < 2500).slice(-3); SB.out.push([TAB + (SB.n++).toString(36), r2(b.p.x), r2(b.p.y), r2(b.p.z), r2(b.v.x), r2(b.v.y), r2(b.v.z), now, water ? 1 : 0]); mpPush(true);
 }
 function npcThrow(n) {
   const p = n.av.g.position, dx = WP.pos.x - p.x, dz = WP.pos.z - p.z, d = Math.hypot(dx, dz); if (d > 30 || d < .8) return;
@@ -400,19 +421,29 @@ function npcThrow(n) {
 }
 function updateSnowballs(Z, dt, t) {
   SB.cool = Math.max(0, SB.cool - dt);
-  const b = $('#sbB'), show = canThrow() && !overlayOpen(); if (b.hidden === show) { b.hidden = !show; if (show && !SB.said) { SB.said = 1; chatSys(TOUCH ? 'The snow is deep enough for snowballs! Tap the snowball button to throw one.' : 'The snow is deep enough for snowballs! Press Q to throw one (look up to throw further).'); } }
+  const b = $('#sbB'), show = canThrow() && !overlayOpen(), kind = show ? (inSea() ? 'w' : 's') : '';
+  if (kind !== SB.kind) { SB.kind = kind; b.classList.toggle('water', kind === 'w'); b.setAttribute('aria-label', kind === 'w' ? 'Splash water' : 'Throw a snowball'); }
+  if (b.hidden === show) { b.hidden = !show; if (show && kind === 's' && !SB.said) { SB.said = 1; chatSys(TOUCH ? 'The snow is deep enough for snowballs! Tap the snowball button to throw one.' : 'The snow is deep enough for snowballs! Press Q to throw one (look up to throw further).'); } }
+  if (show && kind === 'w' && !SB.wsaid) { SB.wsaid = 1; chatSys(TOUCH ? 'You\'re in the sea! Tap the splash button to splash water at your friends.' : 'You\'re in the sea! Press Q to splash water at your friends (look up to splash further).'); }
   for (let i = SB.list.length - 1; i >= 0; i--) {
     const s = SB.list[i]; s.v.y -= 12 * dt; s.p.addScaledVector(s.v, dt); s.life -= dt; s.m.position.copy(s.p);
+    if (s.water && PS.soft && !RM && Math.random() < dt * 70) PS.soft.emit({ x: s.p.x, y: s.p.y, z: s.p.z, vx: (Math.random() - .5) * .8, vy: Math.random() * .6, vz: (Math.random() - .5) * .8, color: [.82, .94, 1], life: .35, size: .05 + Math.random() * .04, tile: 0, g: 9, drag: .5 });
     let hit = s.life <= 0 || s.p.y <= .08 || (s.p.y < 2.5 && blockedW(s.p.x, s.p.z, .05));
     if (!hit && s.mine) {
-      for (const n of Z.npcs) { const q = n.av.g.position; if (s.p.y < 1.9 && Math.hypot(q.x - s.p.x, q.z - s.p.z) < .55) { hit = true; n.bubble = SB_SAY[Math.floor(Math.random() * SB_SAY.length)]; n.bubbleT = t + 4; n.face = t + 2.5; n.wait = Math.max(n.wait, 3); if (Math.random() < .6) setTimeout(() => { if (MODE === 'world') npcThrow(n); }, 700 + Math.random() * 600); break; } }
-      for (const sp of Z.spots) if (!hit && sp.kind === 'cat' && s.p.y < .8 && Math.hypot(sp.x - s.p.x, sp.z - s.p.z) < .6) { hit = true; sp.cat.pet = 1.4; chatSys(`${sp.name} jumps up and shakes the snow off. Mrrow!`); }
+      const say = s.water ? WB_SAY : SB_SAY;
+      for (const n of Z.npcs) { const q = n.av.g.position; if (s.p.y < 1.9 && Math.hypot(q.x - s.p.x, q.z - s.p.z) < .55) { hit = true; n.bubble = say[Math.floor(Math.random() * say.length)]; n.bubbleT = t + 4; n.face = t + 2.5; n.wait = Math.max(n.wait, 3); if (!s.water && Math.random() < .6) setTimeout(() => { if (MODE === 'world') npcThrow(n); }, 700 + Math.random() * 600); break; } }
+      for (const sp of Z.spots) if (!hit && sp.kind === 'cat' && s.p.y < .8 && Math.hypot(sp.x - s.p.x, sp.z - s.p.z) < .6) { hit = true; sp.cat.pet = 1.4; chatSys(s.water ? `${sp.name} shakes off the water. Pfft! Mrrow!` : `${sp.name} jumps up and shakes the snow off. Mrrow!`); }
       const sm = Z.snowman; if (!hit && sm && sm.g.visible && s.p.y < 2.8 && Math.hypot(sm.x - s.p.x, sm.z - s.p.z) < .9) { hit = true; chatSys('The snowman laughs: “Ho ho, that tickles!”'); }
-      for (const o of PEERS.values()) if (!hit && o.av && o.av.g.visible && s.p.y < 1.9 && Math.hypot(o.av.g.position.x - s.p.x, o.av.g.position.z - s.p.z) < .6) { hit = true; SB.hits++; chatSys(`Direct hit on ${o.name}! (score: you hit ${SB.hits}, got hit ${SB.ouch})`); }
+      for (const o of PEERS.values()) if (!hit && o.av && o.av.g.visible && s.p.y < 1.9 + o.av.g.position.y && Math.hypot(o.av.g.position.x - s.p.x, o.av.g.position.z - s.p.z) < .6) { hit = true; SB.hits++; chatSys(s.water ? `Splash! You got ${o.name} all wet! (score: you hit ${SB.hits}, got hit ${SB.ouch})` : `Direct hit on ${o.name}! (score: you hit ${SB.hits}, got hit ${SB.ouch})`); }
     } else if (!hit && !s.mine && s.p.y < 1.9 + WP.y && s.p.y > WP.y - .1 && Math.hypot(WP.pos.x - s.p.x, WP.pos.z - s.p.z) < .55) {
-      hit = true; SB.ouch++; splatScreen(); chatSys(s.remote ? `${s.from.name} got you with a snowball! (score: you hit ${SB.hits}, got hit ${SB.ouch})` : `${s.from.name} got you back! Snowball fight!`);
+      hit = true; SB.ouch++; splatScreen(s.water);
+      chatSys(s.water ? `${s.from.name} splashed you! So wet! (score: you hit ${SB.hits}, got hit ${SB.ouch})` : s.remote ? `${s.from.name} got you with a snowball! (score: you hit ${SB.hits}, got hit ${SB.ouch})` : `${s.from.name} got you back! Snowball fight!`);
     }
-    if (hit) { snowSplat(s.p.x, Math.max(.1, s.p.y), s.p.z); sfx.pomf(); scene.remove(s.m); SB.list.splice(i, 1); }
+    if (hit) {
+      if (s.water) { const sy = seaY(Z, s.p.x, s.p.z); if (sy && s.p.y < .5) { splash(s.p.x, s.p.z, 10, 1.4); ripple(s.p.x, s.p.z, 1); } else waterBurst(s.p.x, Math.max(.1, s.p.y), s.p.z); sfx.wade(true); }
+      else { snowSplat(s.p.x, Math.max(.1, s.p.y), s.p.z); sfx.pomf(); }
+      scene.remove(s.m); SB.list.splice(i, 1);
+    }
   }
 }
 // a peer threw a snowball: replay it here, caught up by however long the message took
@@ -420,12 +451,14 @@ function remoteSnowball(o, e) {
   if (!Array.isArray(e) || e.length < 8 || MODE !== 'world' || !playing) return;
   const id = safeStr(e[0], 24), at = fin(e[7], 0, 1e15); if (!id || SB.seen.has(id)) return; SB.seen.add(id); if (SB.seen.size > 300) SB.seen.clear();
   const late = (Date.now() - at) / 1000; if (late < -2 || late > 2.4) return;
-  const b = { m: sbMesh(), p: new V3(fin(e[1], -500, 500), fin(e[2], 0, 50), fin(e[3], -500, 500)), v: new V3(fin(e[4], -20, 20), fin(e[5], -20, 20), fin(e[6], -20, 20)), life: 3, mine: false, remote: true, from: o };
+  const water = e[8] === 1;
+  const b = { m: sbMesh(water), p: new V3(fin(e[1], -500, 500), fin(e[2], 0, 50), fin(e[3], -500, 500)), v: new V3(fin(e[4], -20, 20), fin(e[5], -20, 20), fin(e[6], -20, 20)), life: 3, mine: false, remote: true, from: o, water };
+  if (water) { const sx = b.p.x - b.v.x * .04, sz = b.p.z - b.v.z * .04; splash(sx, sz, 8, 1.2, b.v.x * .2, b.v.z * .2); }
   const k = clamp(late, 0, .5); b.p.addScaledVector(b.v, k); b.p.y -= 6 * k * k; b.v.y -= 12 * k; b.life -= k; SB.list.push(b);
 }
-function splatScreen() { const el = $('#splat'); el.classList.remove('on'); void el.offsetWidth; el.style.setProperty('--sx', (20 + Math.random() * 60) + '%'); el.style.setProperty('--sy', (25 + Math.random() * 45) + '%'); el.classList.add('on'); if (navigator.vibrate) try { navigator.vibrate(40); } catch (e) { } }
+function splatScreen(water) { const el = $('#splat'); el.classList.remove('on'); el.classList.toggle('water', !!water); void el.offsetWidth; el.style.setProperty('--sx', (20 + Math.random() * 60) + '%'); el.style.setProperty('--sy', (25 + Math.random() * 45) + '%'); el.classList.add('on'); if (navigator.vibrate) try { navigator.vibrate(40); } catch (e) { } }
 /* ================= the e-scooter ================= */
-const RIDE = { on: false, sc: null, fwT: 1.5, lean: 0, said: 0, v: 0 };
+const RIDE = { on: false, sc: null, fwT: 4, lean: 0, said: 0, v: 0 };
 const NAV = { to: null, arrow: null, gate: null, armed: true };
 function setRide(on, pick) {
   if (on && !ownsRide()) { toast(`E-scooters are in the Wonder Vault, in the <b>Rides</b> tab (2,000 golden fish).`); return; }
@@ -477,8 +510,9 @@ function updateRide(dt, t, moved, turn) {
   const col = RIDE.sc.update(dt, t, moved);
   if (moved > 2.5 && PS.add && !RM) { const n = Math.random() < dt * (8 + moved * 2) ? 2 : 0, bx = WP.pos.x - Math.sin(WP.ry) * .6, bz = WP.pos.z - Math.cos(WP.ry) * .6;
     for (let i = 0; i < n; i++) PS.add.emit({ x: bx + (Math.random() - .5) * .2, y: WP.y + .1, z: bz + (Math.random() - .5) * .2, vx: -Math.sin(WP.ry) * 1.5 + (Math.random() - .5) * 1.5, vy: .8 + Math.random() * 1.2, vz: -Math.cos(WP.ry) * 1.5 + (Math.random() - .5) * 1.5, g: 5, drag: .8, life: .45 + Math.random() * .3, size: .05 + Math.random() * .04, color: col.clone().offsetHSL(Math.random() * .2, 0, 0), tile: PT_.sparkle, spin: 4, flicker: .5 }); }
-  RIDE.fwT -= dt * (moved > 6 ? 1 : moved > 1 ? .4 : .15);
-  if (RIDE.fwT <= 0) { RIDE.fwT = 2.2 + Math.random() * 1.6; miniBurst(WP.pos.x - Math.sin(WP.ry) * 1.2, WP.y + 2.4 + Math.random() * .8, WP.pos.z - Math.cos(WP.ry) * 1.2, 28, RIDE_FW(RIDE.sc.design)); sfx.miniPop(); }
+  // the odd little firework, only while zooming along (never when parked), and a soft pop
+  if (moved > 4) RIDE.fwT -= dt;
+  if (RIDE.fwT <= 0) { RIDE.fwT = 9 + Math.random() * 6; miniBurst(WP.pos.x - Math.sin(WP.ry) * 1.2, WP.y + 2.4 + Math.random() * .8, WP.pos.z - Math.cos(WP.ry) * 1.2, 22, RIDE_FW(RIDE.sc.design)); sfx.miniPop(.4); }
 }
 // the next gate to drive to, if a route is set
 function navGate() { const Z = WORLD.Z; if (!NAV.to || !Z || !Z.gates) return null; const r = routeTo(S.zone, NAV.to); if (!r || r.length < 2) return null; return Z.gates.find(g => g.to === r[1]) || null; }

@@ -327,7 +327,7 @@ const S0 = {
   // e-scooter: hop on (a bright rising chime) and the little fireworks it pops while riding
   scootOn(t) { tone(t, 520, .14, { type: 'triangle', g: .06, glide: 1040, out: A.fx }); [76, 80, 83, 88].forEach((n, i) => pl(t + .08 + i * .06, n, .3, .05, 'triangle', A.fx)); },
   scootOff(t) { tone(t, 900, .16, { type: 'triangle', g: .05, glide: 420, out: A.fx }); },
-  miniPop(t) { noiz(t, .1, { g: .1, f: 1800, type: 'bandpass', q: 2 }); for (let i = 0; i < 7; i++) noiz(t + .06 + Math.random() * .35, .02, { g: .03 + Math.random() * .05, f: 3000 + Math.random() * 3000, type: 'bandpass', q: 2 }); },
+  miniPop(t, k = 1) { noiz(t, .1, { g: .1 * k, f: 1800, type: 'bandpass', q: 2 }); for (let i = 0; i < 7; i++) noiz(t + .06 + Math.random() * .35, .02, { g: (.03 + Math.random() * .05) * k, f: 3000 + Math.random() * 3000, type: 'bandpass', q: 2 }); },
   // fireworks; v = loudness by distance, d = sound delay (light arrives first)
   fwLaunch(t, v = 1) { noiz(t, 1, { g: .09 * v, f: 1700, type: 'bandpass', q: 3, a: .05 }); tone(t, 700, 1.2, { type: 'sine', g: .025 * v, glide: 2600, out: A.fx }); },
   fwBoom(t, v = 1, d = 0) { t += d; noiz(t, 2.4, { g: .55 * v, f: 150, type: 'lowpass' }); noiz(t, .3, { g: .35 * v, f: 1000, type: 'lowpass' }); tone(t, 75, .9, { g: .3 * v, pluck: 1, glide: 32, out: A.fx }); },

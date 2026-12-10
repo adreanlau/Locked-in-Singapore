@@ -381,9 +381,9 @@ const MOD = {
     const s = slot('hi'); if (!s) return null;
     const year = 1100 + ri(930); const r = ROMAN(year), ans = String(year);
     const pq = grp(0, 2.3, .02, 0, s.g); box(.64, .17, .03, BRASS(), 0, -.085, 0, pq); plane(.62, .155, M('#fff', { map: TX(P.plaqueText('EST. ' + r, pick(['BUILT TO LAST', 'IN MEMORY OF THE KEEPER', 'FOR THE PEOPLE', 'MAJULAH']))), metalness: .6, roughness: .35 }), 0, 0, .017, 0, pq);
-    inter(pq, 'plaque', 'Brass plaque', { on: () => api.say(`A brass plaque: 'EST. ${r}'. Roman numerals.`) });
+    inter(pq, 'plaque', 'Brass plaque', { on: () => api.say(`A brass plaque: 'EST. ${r}'. Roman numerals: add them up, but a small one right before a bigger one is taken away (CM = 900).`) });
     const T = tName(c.target);
-    return { kind: 'd', ans, ptr: { short: `The ${T} opens with the year on the brass plaque.`, html: `<p>The ${T} opens with the year on the brass plaque.</p><p style="opacity:.7">M = 1000 · D = 500 · C = 100 · L = 50 · X = 10 · V = 5 · I = 1</p>`, jot: `${T}: year on the brass plaque (Roman numerals).` },
+    return { kind: 'd', ans, ptr: { short: `The ${T} opens with the year on the brass plaque.\n(small before big = take away)`, html: `<p>The ${T} opens with the year on the brass plaque.</p><p style="opacity:.75">M = 1000 · D = 500 · C = 100 · L = 50 · X = 10 · V = 5 · I = 1</p><p>Add the letters up, left to right. <b>But a smaller letter just before a bigger one is taken away:</b> IV = 4 · IX = 9 · XL = 40 · XC = 90 · CD = 400 · CM = 900</p><p style="opacity:.75">Example: MCMXCIV = 1000 + 900 + 90 + 4 = 1994</p>`, jot: `${T}: year on the brass plaque (Roman numerals). Small before big = subtract (CM = 900, XC = 90, IV = 4).` },
       hints: [`There's a year written the old Roman way up on ${wallName(s)}.`, `The plaque says ${r}. M=1000, D=500, C=100, L=50, X=10, V=5, I=1. A smaller one before a bigger one is subtracted.`, `${r} = ${year}. Code ${ans}.`] };
   },
   morse(c) {
