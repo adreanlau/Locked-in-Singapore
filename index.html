@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
+<meta name="author" content="ZYNTEX"><meta name="copyright" content="© 2026 ZYNTEX. All rights reserved.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Locked In">
@@ -619,7 +620,51 @@ ul.pocket .pi.svg{width:40px;height:40px;display:grid;place-items:center;flex:no
 @media(max-height:500px) and (min-width:500px){.dgrid{gap:6px;margin:4px 0 8px}.dd{padding:5px 3px 6px}.dd .di,.dd .di svg{width:34px;height:34px}.daily .dprize{width:80px;height:80px}.daily .dprize svg{width:54px;height:54px}}
 ul.pocket{list-style:none;padding:0;margin:8px 0}ul.pocket li{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:#fff4f8;margin-bottom:8px}ul.pocket .pi{font-size:28px}ul.pocket .pn{display:flex;flex-direction:column;margin-right:auto;line-height:1.25}ul.pocket small{color:var(--mute);font-size:13px}ul.pocket button{white-space:nowrap}
 @media(max-width:720px){.poem blockquote{font-size:15.5px;padding:12px 12px}.clue{font-size:14px}}
+/* ZYNTEX studio intro: plays first on every launch, portrait or landscape */
+#intro{position:fixed;inset:0;z-index:100000;background:#13131a;display:grid;place-items:center;overflow:hidden;transition:opacity .5s ease;touch-action:manipulation;-webkit-user-select:none;user-select:none;cursor:pointer}
+#intro.out{opacity:0;pointer-events:none}
+#intro video,#intro .poster{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(124vw,177.78vh);width:min(124vw,177.78dvh);max-width:none;aspect-ratio:16/9;height:auto;display:block;object-fit:cover;background:#13131a}
+#intro .poster{opacity:0;transition:opacity .35s}#intro.tap .poster{opacity:1}#intro.tap video{opacity:0}
+#intro .tapm{position:absolute;left:0;right:0;bottom:max(18%,calc(env(safe-area-inset-bottom) + 40px));text-align:center;color:#f3f3f7;font:800 18px/1.3 Nunito,system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;opacity:0;transition:opacity .35s}
+#intro.tap .tapm{opacity:1;animation:tapPulse 1.6s ease-in-out infinite}
+#intro .tapm small{display:block;margin-top:6px;font-size:12px;letter-spacing:.06em;text-transform:none;font-weight:700;color:#9a9aa8}
+@keyframes tapPulse{0%,100%{opacity:.55}50%{opacity:1}}
+#intro .copy{position:absolute;left:0;right:0;bottom:max(14px,env(safe-area-inset-bottom));text-align:center;color:#8c8c9a;font:700 12px/1.3 Nunito,system-ui,sans-serif;letter-spacing:.04em}
+#intro .skip{position:absolute;right:max(14px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));padding:8px 16px;border-radius:20px;border:1px solid #ffffff33;background:#ffffff14;color:#e6e6ee;font:800 13px/1 Nunito,system-ui,sans-serif;letter-spacing:.06em;cursor:pointer;opacity:0;transition:opacity .4s}
+#intro.playing .skip{opacity:1}
+@media(prefers-reduced-motion:reduce){#intro.tap .tapm{animation:none}}
+.sc .copy{margin:18px 0 0;text-align:center;font-size:13px;color:var(--mute);font-weight:700}
 </style></head><body>
+<div id="intro" role="dialog" aria-label="ZYNTEX">
+  <img class="poster" src="zyntex-logo.jpg" alt="ZYNTEX" draggable="false">
+  <video id="introV" src="zyntex-intro.mp4" playsinline webkit-playsinline preload="auto" disablepictureinpicture aria-hidden="true"></video>
+  <p class="tapm">Tap to start<small><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" style="vertical-align:-2px;margin-right:5px"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="#c9c9d6"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="#c9c9d6" stroke-width="1.8" stroke-linecap="round"/></svg>Sound on</small></p>
+  <button class="skip" type="button" id="introSkip">Skip</button>
+  <p class="copy">© 2026 ZYNTEX. All rights reserved.</p>
+</div>
+<script>
+// Studio intro. Phones only allow sound after a tap, so: try to play with sound straight away;
+// if the browser says no, show the logo with "Tap to start" and play it (with sound) on the first tap.
+(function () {
+  var box = document.getElementById('intro'), v = document.getElementById('introV'), done = false, started = false, safety;
+  if (navigator.webdriver && !/[?&]intro=1/.test(location.search)) { box.remove(); return; } // automated tests skip it
+  function finish() { if (done) return; done = true; clearTimeout(safety); try { v.pause(); } catch (e) {} box.classList.add('out'); setTimeout(function () { box.remove(); }, 550); }
+  function arm(ms) { clearTimeout(safety); safety = setTimeout(finish, ms); }
+  function go() {
+    started = true; box.classList.remove('tap'); box.classList.add('playing'); v.muted = false; v.currentTime = 0;
+    var p = v.play(); arm(8000);
+    if (p && p.catch) p.catch(function () { v.muted = true; v.play().catch(finish); }); // sound still blocked: play it silently
+  }
+  function askTap() { if (done || started) return; box.classList.add('tap'); arm(60000); }
+  v.addEventListener('ended', finish); v.addEventListener('error', function () { if (!started) askTap(); else finish(); });
+  document.getElementById('introSkip').addEventListener('click', function (e) { e.stopPropagation(); finish(); });
+  box.addEventListener('click', function () { if (!started) go(); });
+  // first try: straight in with sound (works on desktop and some phones)
+  v.muted = false; var p = v.play();
+  if (p && p.then) p.then(function () { started = true; box.classList.add('playing'); arm(8000); }, askTap); else askTap();
+  arm(10000);
+})();
+</script>
 <div id="load"><div><h1>Locked In: Singapore</h1><p id="loadMsg">Building the city…</p><div class="bar"><i id="loadBar" style="width:4%"></i></div><p id="loadSub"></p></div></div>
 
 <section id="game">
@@ -695,6 +740,7 @@ ul.pocket{list-style:none;padding:0;margin:8px 0}ul.pocket li{display:flex;align
     </div>
   </div>
   <div class="rankp" id="rankp"></div>
+  <p class="copy">© 2026 ZYNTEX. All rights reserved.</p>
 </div></section>
 
 <section id="wv" hidden role="dialog" aria-modal="true" aria-labelledby="wvT"><div class="wvw">

@@ -81,3 +81,7 @@ npm start          # serves on http://localhost:8000
 Source: `src/main.js` (game, UI, controls), `src/world.js` (the five places, NPCs),
 `src/rooms.js` (procedural escape rooms and puzzles), `src/net.js` (Supabase multiplayer), `src/supa.js` (accounts and profiles), `src/avatar.js` (character looks),
 `src/audio.js` (music and sound effects), `src/tex.js` (procedural textures).
+
+## Copyright
+
+© 2026 ZYNTEX. All rights reserved. The game opens with the ZYNTEX studio intro (`zyntex-intro.mp4`).
