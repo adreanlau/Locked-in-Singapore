@@ -25,6 +25,12 @@ const note = (fill, bar = fill) => `<path d="M9.6 17 V5.6 L19.6 3 V15" fill="non
   <ellipse cx="17" cy="15.4" rx="3.1" ry="2.4" transform="rotate(-20 17 15.4)" fill="${fill}" ${O}/>`;
 
 export const ICON = {
+  // a little pastel kick scooter: My rides
+  ride: svg(`<rect x="14.6" y="3.6" width="2.2" height="13" rx="1.1" transform="rotate(14 15.7 10)" fill="#ff8fb8" ${O}/>
+    <rect x="13.4" y="2.4" width="7.4" height="2.4" rx="1.2" fill="#ffe08a" ${O}/>
+    <path d="M3.4 14.6 H15.4 A1.7 1.7 0 0 1 15.4 18 H4.6 Z" fill="#ffc4dc" ${O}/>
+    <circle cx="5.6" cy="19.2" r="2.4" fill="#fff4e6" ${O}/><circle cx="16.6" cy="19.2" r="2.4" fill="#fff4e6" ${O}/>
+    <path d="M6.4 5.2 L7 7 L8.8 7.6 L7 8.2 L6.4 10 L5.8 8.2 L4 7.6 L5.8 7 Z" fill="#ffe08a" ${O}/>`),
   friends: svg(`<g transform="translate(10 2.6) scale(1.05)">${kitty('#ffe08a', '#ffb86b')}</g><g transform="translate(1.2 8) scale(1.15)">${kitty('#ffc4dc')}</g>`),
   profile: svg(`<g transform="translate(2.4 3.6) scale(1.6)">${kitty('#fff4e6')}</g><path d="M15.6 4.4 L19.6 2.4 L19.4 6.6 Z M15.6 4.4 L12.2 2.2 L12.4 6.4 Z" fill="#ff8fb8" ${O}/><circle cx="15.6" cy="4.4" r="1.3" fill="#ff5c96" ${O}/>`),
   travel: svg(`<path d="M12 2.4 C6.6 2.4 4 6.4 4 10 C4 13.6 7.6 15.6 9.8 17.6 H14.2 C16.4 15.6 20 13.6 20 10 C20 6.4 17.4 2.4 12 2.4 Z" fill="#ffc4dc" ${O}/>

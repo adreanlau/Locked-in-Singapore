@@ -15,7 +15,7 @@ import { connectSupabase, cleanWorld } from './net.js';
 import { cleanLook, packLook, OPTS, TOP_COLS } from './avatar.js';
 import { SLOTS, SLOT_KEYS, itemId, itemOf, RIDE_IDS } from './wardrobe.js';
 import { Particles, trail, T as PT_ } from './sparkle.js';
-import { makeScooter, DECK, RIDE_FW, DESIGNS } from './scooter.js';
+import { makeScooter, DECK, RIDE_FW, DESIGNS, scooterSvg } from './scooter.js';
 import { openVault, closeVault, vaultOpen } from './shop.js';
 import { Show, COOLDOWN, holidayAt } from './fireworks.js';
 import { ICON } from './icons.js';
@@ -164,9 +164,16 @@ cvEl.addEventListener('pointerup', endPtr); cvEl.addEventListener('pointercancel
 cvEl.addEventListener('contextmenu', e => e.preventDefault());
 const ndc = (cx, cy) => { const r = cvEl.getBoundingClientRect(); return [(cx - r.left) / r.width * 2 - 1, -((cy - r.top) / r.height) * 2 + 1]; };
 function primary(nx, ny) { if (MODE === 'world') worldAct(); else if (MODE === 'room') act(nx, ny); }
-$('#actB').addEventListener('click', () => { audioInit(); primary(0, 0); });
-$('#jumpB').addEventListener('click', () => jump());
-$('#sbB').addEventListener('click', () => throwSnowball());
+// on-screen action buttons react on touch-down: phones drop a 'click' when another finger is already on the
+// screen (a thumb on the joystick), so a button that waits for 'click' can seem dead while you are moving
+function tapBtn(el, fn) {
+  let last = 0;
+  el.addEventListener('pointerdown', e => { if (e.button > 0) return; e.preventDefault(); last = performance.now(); fn(); });
+  el.addEventListener('click', () => { if (performance.now() - last > 600) fn(); }); // keyboard / mouse fallback
+}
+tapBtn($('#actB'), () => { audioInit(); primary(0, 0); });
+tapBtn($('#jumpB'), () => jump());
+tapBtn($('#sbB'), () => throwSnowball());
 $('#prompt').addEventListener('click', () => worldAct());
 // joystick
 const JOY = { x: 0, y: 0 };
@@ -382,8 +389,30 @@ function setRide(on, pick) {
   else { if (RIDE.sc) scene.remove(RIDE.sc.g); sfx.scootOff(); }
   rideBtn(); mpPush(true);
 }
-function rideBtn() { const b = $('#rideB'); const show = ownsRide() && MODE === 'world' && playing && !overlayOpen(); if (b.hidden === show) b.hidden = !show; if (b.classList.contains('on') !== RIDE.on) { b.setAttribute('aria-pressed', RIDE.on); b.classList.toggle('on', RIDE.on); } }
-$('#rideB').addEventListener('click', () => setRide(!RIDE.on));
+function rideBtn() {
+  const b = $('#rideB'), has = ownsRide(), show = has && MODE === 'world' && playing && !overlayOpen(); if (b.hidden === show) b.hidden = !show;
+  const gb = $('#garB'); if (gb.hidden === has) { gb.hidden = !has; layoutHud(); } if (!$('#garP').hidden && (MODE !== 'world' || !playing || overlayOpen() || !has)) garage(false);
+  // the button shows the scooter you'll ride; while riding it turns into a rainbow 'hop off' paw
+  const n = rideN(), key = (RIDE.on ? 'on' : 'off') + n;
+  if (b.dataset.k !== key) { b.dataset.k = key; b.classList.toggle('on', RIDE.on); b.setAttribute('aria-pressed', RIDE.on); b.setAttribute('aria-label', RIDE.on ? 'Hop off the e-scooter' : `Ride your ${n ? itemOf('rs' + n).name : 'e-scooter'}`); if (n) b.querySelector('.go').innerHTML = scooterSvg(n); if (!$('#garP').hidden) garage(true); }
+}
+tapBtn($('#rideB'), () => setRide(!RIDE.on));
+/* ---------- My rides: the garage pop-up from the HUD (every scooter you own, tap one to ride it) ---------- */
+function garage(show = $('#garP').hidden) {
+  const P = $('#garP'), B = $('#garB');
+  if (!show || MODE !== 'world') { P.hidden = true; B.setAttribute('aria-expanded', 'false'); return; }
+  const mine = RIDE_IDS.filter(owns), cur = RIDE.on && RIDE.sc ? 'rs' + RIDE.sc.design : '';
+  P.innerHTML = `<div class="garh"><h3>My rides</h3><button class="x" id="garX" aria-label="Close">×</button></div>`
+    + (mine.length ? `<div class="garg">${mine.map(id => { const it = itemOf(id), on = id === cur; return `<button class="garc" data-r="${id}" aria-pressed="${on}">${scooterSvg(it.i)}<b>${esc(it.name)}</b><i>${on ? 'Riding · tap to hop off' : 'Tap to ride'}</i></button>`; }).join('')}</div>` : '<p>You have no rides yet.</p>')
+    + (cur ? `<button class="ghost light garoff" id="garOff">Hop off</button>` : '')
+    + `<p class="garn">${mine.length < RIDE_IDS.length ? `There are ${RIDE_IDS.length} scooters in the Wonder Vault (the pink dome), in the Rides tab.` : 'You own every scooter in the Wonder Vault!'}</p>`;
+  P.hidden = false; B.setAttribute('aria-expanded', 'true');
+  const r = B.getBoundingClientRect(); P.style.top = Math.round(r.bottom + 8) + 'px'; P.style.left = Math.round(clamp(r.left - 20, 10, innerWidth - P.offsetWidth - 10)) + 'px';
+  P.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { const id = b.dataset.r; if (id === cur) setRide(false); else setRide(true, id); garage(false); });
+  $('#garX').onclick = () => garage(false); const off = $('#garOff'); if (off) off.onclick = () => { setRide(false); garage(false); };
+}
+$('#garB').onclick = () => garage();
+document.addEventListener('pointerdown', e => { if ($('#garP').hidden || e.target.closest('#garP,#garB')) return; garage(false); }, { capture: true });
 // a little firework: a ring of coloured sparks that bursts and falls
 function miniBurst(x, y, z, n = 28, cols = RIDE_FW(1)) {
   if (!PS.add || RM) return; const base = Math.random() * 6;
@@ -1320,7 +1349,7 @@ const toggleMute = () => { audioInit(); S.muted = A.muted = !S.muted; setVol(); 
 // world HUD buttons: a drawn icon plus a label (the label hides on phones)
 function hudBtn(id, ic, label) { const b = $(id), badge = b.querySelector('.badge'); b.innerHTML = `${ic}<span class="lb">${label}</span>`; if (badge) b.append(badge); b.setAttribute('aria-label', label); b.title = label; }
 $('#wxB').onclick = () => { sfx.click(); wxInfo(); }; $('#pockB').onclick = () => { sfx.click(); openPocket(); };
-hudBtn('#friB', ICON.friends, 'Friends'); hudBtn('#travelB', ICON.travel, 'Travel'); hudBtn('#profB', ICON.profile, 'Profile'); hudBtn('#wset', ICON.settings, 'Settings'); hudBtn('#wvClose', ICON.close, 'Close');
+hudBtn('#friB', ICON.friends, 'Friends'); hudBtn('#travelB', ICON.travel, 'Travel'); hudBtn('#garB', ICON.ride, 'My rides'); hudBtn('#profB', ICON.profile, 'Profile'); hudBtn('#wset', ICON.settings, 'Settings'); hudBtn('#wvClose', ICON.close, 'Close');
 /* ---------- full screen: the Fullscreen API where there is one; iPhone Safari has none, so explain Add to Home Screen ---------- */
 const FS = {
   el: () => document.fullscreenElement || document.webkitFullscreenElement,
