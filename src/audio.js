@@ -1,4 +1,5 @@
-// Procedural music + sound effects. Everything is synthesised with Web Audio; no audio files.
+// Music + sound effects. Each place in the world (and the Wonder Vault) plays its own song from music/*.mp3,
+// looped with a smooth crossfade; escape rooms and sound effects are synthesised with Web Audio.
 export const A = { ctx: null, song: null, want: null, step: 0, next: 0, amb: [], vol: { music: .55, sfx: .8 }, muted: false };
 const PI = Math.PI;
 const mf = n => 440 * 2 ** ((n - 69) / 12);
@@ -22,8 +23,54 @@ export function audioInit() {
   A.noise = nb;
   setVol();
   setInterval(tick, 25);
-  document.addEventListener('visibilitychange', () => { if (!A.ctx) return; document.hidden ? A.ctx.suspend() : A.ctx.resume(); });
+  A.trk = c.createGain(); A.trk.connect(comp); setVol();
+  document.addEventListener('visibilitychange', () => { if (!A.ctx) return; if (document.hidden) { A.ctx.suspend(); for (const d of TR.decks) d.el.pause(); } else { A.ctx.resume(); trackKick(); } });
   if (A.want) playSong(A.want);
+}
+// Phones only let a page make sound after a touch: every touch / click / key resumes audio and (re)starts the song.
+export function unlockAudio() { audioInit(); if (!A.ctx) return; if (A.ctx.state !== 'running') A.ctx.resume().catch(() => { }); trackKick(true); }
+
+/* ---------- songs from files, looped with a crossfade ---------- */
+const TRACKS = { gardens: 'music/gardens.mp3', punggol: 'music/punggol.mp3', amk: 'music/amk.mp3', ecp: 'music/ecp.mp3', changi: 'music/changi.mp3', vault: 'music/vault.mp3' };
+const XF = 3.2;      // the songs fade out over their last ~3 s: the next pass starts there and they overlap
+const TR = { decks: [], cur: null, name: null, failed: {} };
+function deck() {
+  const el = new Audio(); el.preload = 'auto'; el.crossOrigin = 'anonymous'; el.setAttribute('playsinline', '');
+  const d = { el, g: null, busy: false };
+  try { const src = A.ctx.createMediaElementSource(el); d.g = A.ctx.createGain(); d.g.gain.value = 0; src.connect(d.g); d.g.connect(A.trk); } catch (e) { d.g = null; }
+  el.addEventListener('error', () => { if (TR.cur === d && TR.name) { TR.failed[TR.name] = 1; const n = TR.name; TR.name = null; TR.cur = null; A.song = null; playSong(n); } });
+  return d;
+}
+function decks() { if (!TR.decks.length) TR.decks = [deck(), deck()]; return TR.decks; }
+function ramp(d, to, sec) { const t = A.ctx.currentTime; if (d.g) { d.g.gain.cancelScheduledValues(t); d.g.gain.setValueAtTime(d.g.gain.value, t); d.g.gain.linearRampToValueAtTime(to, t + sec); } else d.el.volume = to; }
+function startDeck(d, url, fadeIn) {
+  if (d.el.getAttribute('src') !== url) d.el.src = url;
+  try { d.el.currentTime = 0; } catch (e) { }
+  d.busy = true; if (d.g) { d.g.gain.cancelScheduledValues(A.ctx.currentTime); d.g.gain.setValueAtTime(0, A.ctx.currentTime); }
+  const p = d.el.play(); if (p && p.catch) p.catch(() => { }); ramp(d, 1, fadeIn);
+}
+function stopDeck(d, sec) { if (!d || !d.busy) return; ramp(d, 0, sec); d.busy = false; clearTimeout(d.st); d.st = setTimeout(() => { if (!d.busy) d.el.pause(); }, sec * 1000 + 80); }
+function playTrack(name) {
+  if (TR.name === name && TR.cur) return trackKick();
+  const [a, b] = decks(), next = TR.cur === a ? b : a, old = TR.cur;
+  TR.name = name; TR.cur = next; clearTimeout(next.st);
+  startDeck(next, TRACKS[name], old ? 1.2 : 1.8); if (old) stopDeck(old, 1.4);
+}
+function stopTrack(sec = 1.2) { if (TR.cur) stopDeck(TR.cur, sec); TR.cur = null; TR.name = null; }
+// keep it going: a blocked play() is retried on the next touch, and near the end the next pass starts underneath
+function trackKick(gesture) {
+  if (!TR.cur) return; const d = TR.cur;
+  if (d.el.paused && A.ctx && (gesture || A.ctx.state === 'running')) { const p = d.el.play(); if (p && p.catch) p.catch(() => { }); }
+  if (gesture) for (const o of TR.decks) if (o !== d && !o.busy && o.el.getAttribute('src')) { const q = o.el.play(); if (q && q.then) q.then(() => { if (!o.busy) o.el.pause(); }, () => { }); } // unlock the spare deck too
+}
+// for tests: what the song player is doing
+export function trackState() { return { name: TR.name, decks: TR.decks.map(d => ({ src: d.el.getAttribute('src'), t: +d.el.currentTime.toFixed(2), dur: +(d.el.duration || 0).toFixed(1), paused: d.el.paused, busy: d.busy, g: d.g ? +d.g.gain.value.toFixed(2) : null, cur: d === TR.cur })), ctx: A.ctx && A.ctx.state, failed: Object.keys(TR.failed) }; }
+export function trackSeek(sec) { if (TR.cur && TR.cur.el.duration) TR.cur.el.currentTime = TR.cur.el.duration - sec; }
+function trackTick() {
+  const d = TR.cur; if (!d || !d.el.duration || !isFinite(d.el.duration) || d.el.paused) return;
+  const sp = TR.decks[0] === d ? TR.decks[1] : TR.decks[0], url = TRACKS[TR.name];
+  if (!sp.busy && sp.el.getAttribute('src') !== url && d.el.currentTime >= d.el.duration - XF - 25) { sp.el.src = url; sp.el.load(); } // fetch the next pass early
+  if (d.el.currentTime >= d.el.duration - XF) { const [a, b] = TR.decks, nx = d === a ? b : a; TR.cur = nx; clearTimeout(nx.st); startDeck(nx, TRACKS[TR.name], .9); stopDeck(d, XF); }
 }
 
 export function setVol() {
@@ -31,6 +78,7 @@ export function setVol() {
   const t = A.ctx.currentTime;
   A.master.gain.setTargetAtTime(A.muted ? 0 : 1, t, .05);
   A.mus.gain.setTargetAtTime(A.vol.music * .75, t, .1);
+  if (A.trk) A.trk.gain.setTargetAtTime(A.vol.music * .62, t, .1); // the song files are mastered loud: sit them under the game sounds
   A.ambG.gain.setTargetAtTime(A.vol.sfx * .8, t, .1);
   A.fx.gain.setTargetAtTime(A.vol.sfx, t, .05);
 }
@@ -185,10 +233,13 @@ const SONGS = {
 export function playSong(name) {
   A.want = name;
   if (!A.ctx) return;
+  if (name && TRACKS[name] && !TR.failed[name]) { A.song = null; playTrack(name); return; }   // a song file for this place
+  if (TR.cur) stopTrack();
   if (A.song === SONGS[name]) return;
-  A.song = SONGS[name] || null; A.step = 0; A.next = A.ctx.currentTime + .15;
+  A.song = SONGS[name] || null; A.step = 0; A.next = A.ctx.currentTime + .15;                  // synthesised music (rooms, or a file that failed)
 }
 function tick() {
+  trackTick();
   if (!A.ctx || !A.song || A.ctx.state !== 'running') return;
   const sd = 60 / A.song.bpm / 4;
   if (A.next < A.ctx.currentTime - .5) A.next = A.ctx.currentTime + .05;
@@ -255,7 +306,7 @@ const S0 = {
   jam(t) { tone(t, 90, .5, { type: 'square', g: .06, lp: 500, out: A.fx }); noiz(t, .3, { g: .2, f: 300, type: 'lowpass' }); },
   tick(t) { tone(t, 1600, .03, { type: 'square', g: .02, pluck: 1, lp: 4000, out: A.fx }); },
   // wading in the sea: a soft slosh plus a few rising droplet blips (big = landing a jump in the water)
-  splash(t, big = 0) { const v = big ? 1 : .6; noiz(t, big ? .45 : .16, { g: .1 * v, f: 700 + Math.random() * 300, type: 'lowpass', q: 1.2 }); noiz(t + .01, big ? .3 : .1, { g: .045 * v, f: 2400, type: 'bandpass', q: 1.1 });
+  wade(t, big = 0) { const v = big ? 1 : .6; noiz(t, big ? .45 : .16, { g: .1 * v, f: 700 + Math.random() * 300, type: 'lowpass', q: 1.2 }); noiz(t + .01, big ? .3 : .1, { g: .045 * v, f: 2400, type: 'bandpass', q: 1.1 });
     for (let i = 0; i < (big ? 7 : 3); i++) tone(t + .03 + Math.random() * (big ? .35 : .14), 600 + Math.random() * 900, .05, { type: 'sine', g: .018 * v, glide: 1500 + Math.random() * 900, out: A.fx }); },
   crunch(t) { noiz(t, .09, { g: .1, f: 700 + Math.random() * 300, type: 'bandpass', q: .9 }); noiz(t, .05, { g: .03, f: 3200, type: 'highpass' }); },
   pomf(t) { noiz(t, .18, { g: .16, f: 420, type: 'lowpass', q: 1 }); noiz(t, .08, { g: .05, f: 2400, type: 'bandpass', q: .8 }); },

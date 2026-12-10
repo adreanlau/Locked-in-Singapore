@@ -4,7 +4,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { THREE, CTX, api, PI, V3, clamp, ease, esc, mkRng, fx, dispose } from './core.js';
-import { A, audioInit, setVol, playSong, startAmb, stopAmb, sfx, setWeather } from './audio.js';
+import { A, audioInit, unlockAudio, trackState, trackSeek, setVol, playSong, startAmb, stopAmb, sfx, setWeather } from './audio.js';
 import { condAt, updateWeather, condLabel } from './weather.js';
 import { SNOWU, trackFeet, onWater } from './snow.js';
 import { treatModel } from './town.js';
@@ -271,7 +271,7 @@ function updateWorld(dt, t) {
   updateRide(dt, t, moved, ((((WP.ry - ry0 + PI * 3) % (PI * 2)) - PI) / Math.max(dt, .001)) * .1); updateNav(dt, t);
   const snowy = SNOWU.uSnow.value > .3;
   const wet = !WP.sit && onWater(Z, WP.pos.x, WP.pos.z);
-  if (moved > .5 && WP.y === 0 && !RIDE.on) { WP.stepAcc += moved * dt; if (WP.stepAcc > (run ? 1.3 : .9)) { WP.stepAcc = 0; wet ? sfx.splash() : snowy ? sfx.crunch() : sfx.step(); } }
+  if (moved > .5 && WP.y === 0 && !RIDE.on) { WP.stepAcc += moved * dt; if (WP.stepAcc > (run ? 1.3 : .9)) { WP.stepAcc = 0; wet ? sfx.wade() : snowy ? sfx.crunch() : sfx.step(); } }
   const pr = trackFeet(Z, 'me', WP.pos.x, WP.pos.z, WP.ry, WP.y === 0 && !WP.sit && !RIDE.on && !wet);
   if (pr && PS.soft) (pr === 'sand' ? sandPuff : snowPuff)(WP.pos.x, WP.pos.z, run ? 4 : 2);
   wadeFx(Z, dt, wet, moved, run);
@@ -366,13 +366,13 @@ function updRipples(dt) { for (const r of RIP.list) { if (!r.m.visible) continue
 const WADE = { acc: 0, still: 0, air: false, snd: 0 };
 function wadeFx(Z, dt, wet, moved, run) {
   updRipples(dt); const air = WP.y > .001;
-  if (wet && WADE.air && !air) { splash(WP.pos.x, WP.pos.z, 28, 1.5); ripple(WP.pos.x, WP.pos.z, 1); ripple(WP.pos.x, WP.pos.z, 0); sfx.splash(1); }
+  if (wet && WADE.air && !air) { splash(WP.pos.x, WP.pos.z, 28, 1.5); ripple(WP.pos.x, WP.pos.z, 1); ripple(WP.pos.x, WP.pos.z, 0); sfx.wade(1); }
   WADE.air = air; if (!wet || air) { WADE.acc = 0; return; }
   const fx = Math.sin(WP.ry), fz = Math.cos(WP.ry);
   if (RIDE.on && moved > 1.5) { // riding through the shallows: twin spray fans off the wheels and a wake of rings
     if (Math.random() < dt * 30) splash(WP.pos.x - fx * .5, WP.pos.z - fz * .5, 2, .9, -fx * moved * .15, -fz * moved * .15);
     if ((WADE.acc += dt) > .22) { WADE.acc = 0; ripple(WP.pos.x - fx * .5, WP.pos.z - fz * .5, moved > 8 ? 1 : 0); }
-    if ((WADE.snd -= dt) <= 0) { WADE.snd = .4; sfx.splash(); }
+    if ((WADE.snd -= dt) <= 0) { WADE.snd = .4; sfx.wade(); }
     return;
   }
   if (moved > .5) { WADE.acc += moved * dt; WADE.still = 0; if (WADE.acc > (run ? .9 : .6)) { WADE.acc = 0; splash(WP.pos.x + fx * .2, WP.pos.z + fz * .2, run ? 7 : 4); ripple(WP.pos.x, WP.pos.z); } }
@@ -1260,8 +1260,11 @@ function myLook() { return ownedOnly(online() ? cleanLook(AUTH.profile.look) : c
 function rebuildMe() { WP.treat = null; if (WP.av) { scene.remove(WP.av.g); dispose(WP.av.g); } WP.av = makeAvatar(myLook(), { lowShells: 10 }); scene.add(WP.av.g); WP.av.g.visible = MODE === 'world' && playing; WP.holdM = null; attachHeld(); }
 
 function hideStartHud() { playing = false; document.body.classList.remove('playing'); freeLock(); $('#start').hidden = false; $('#whud').hidden = true; $('#nbBtn').hidden = true; $('#joy').hidden = $('#actB').hidden = $('#jumpB').hidden = true; if (WP.av) WP.av.g.visible = false; }
+// the start screen plays the song of the place behind it, as soon as the ZYNTEX intro has finished
+const introGate = new Promise(r => { if (window.__introDone || !document.getElementById('intro')) r(); else addEventListener('introdone', r, { once: true }); });
+function startMusic() { introGate.then(() => { if (playing) return; audioInit(); playSong(S.muted ? null : (ZONES[S.zone] || ZONES.gardens).song); }); }
 function showStart() {
-  hideStartHud();
+  hideStartHud(); startMusic();
   const needAuth = NETCFG && !online() && !AUTH.guest;
   $('#vAuth').hidden = !needAuth; $('#vReady').hidden = needAuth;
   if (needAuth) setTab(AUTH.tab);
@@ -1968,7 +1971,8 @@ ncv.addEventListener('pointerdown', e => { if (nmode !== 'draw') return; pen = t
 ncv.addEventListener('pointermove', e => { if (!pen) return; ncx.lineTo(...npt(e)); ncx.stroke(); });
 const nup = () => { if (!pen) return; pen = false; page().draw = ncv.toDataURL(); touchP(); }; ncv.addEventListener('pointerup', nup); ncv.addEventListener('pointercancel', nup);
 new ResizeObserver(() => { if (!nb.hidden) sizeCv(); }).observe(ncv);
-document.addEventListener('pointerdown', () => audioInit(), { capture: true });
+// sound starts at the very first touch, click or key anywhere (phones don't allow it before that)
+for (const ev of ['pointerdown', 'touchend', 'click', 'keydown']) document.addEventListener(ev, unlockAudio, { capture: true, passive: true });
 
 /* ================= main loop ================= */
 let last = performance.now();
@@ -2014,4 +2018,4 @@ async function boot() {
 boot();
 
 // test hooks (harmless in play)
-window.__lockedIn = { openDaily, claimDaily, expireTemps, openBag: () => openPocket(), _build: (mid, idx, seed) => { const r = buildMissionRoom(mid, idx, seed); const out = r.steps.map(s => s.res.mod + ":" + s.res.kind + ":" + s.res.ans); dispose(r.group); CTX.R = R; return out; }, MISSIONS, enterZone, openMission, startMission, act, drop, equip, hint, worldAct, newQuest, openPocket, sitOn, standUp, condAt, get calls() { return renderer.info.render.calls; }, get R() { return R; }, get MS() { return MS; }, get Z() { return WORLD.Z; }, get MODE() { return MODE; }, PL, WP, S: () => S, SB, throwSnowball, PEERS, RIDE, setRide, NAV, setNav, owns, openMyGifts, tryInteract: id => { const it = R && R.inter.find(x => x.id === id); if (it) tryInteract(it); return !!it; }, play: () => $('#playB').click(), backToWorld, SOC, PAV, openMap };
+window.__lockedIn = { trackState, trackSeek, openDaily, claimDaily, expireTemps, openBag: () => openPocket(), _build: (mid, idx, seed) => { const r = buildMissionRoom(mid, idx, seed); const out = r.steps.map(s => s.res.mod + ":" + s.res.kind + ":" + s.res.ans); dispose(r.group); CTX.R = R; return out; }, MISSIONS, enterZone, openMission, startMission, act, drop, equip, hint, worldAct, newQuest, openPocket, sitOn, standUp, condAt, get calls() { return renderer.info.render.calls; }, get R() { return R; }, get MS() { return MS; }, get Z() { return WORLD.Z; }, get MODE() { return MODE; }, PL, WP, S: () => S, SB, throwSnowball, PEERS, RIDE, setRide, NAV, setNav, owns, openMyGifts, tryInteract: id => { const it = R && R.inter.find(x => x.id === id); if (it) tryInteract(it); return !!it; }, play: () => $('#playB').click(), backToWorld, SOC, PAV, openMap };

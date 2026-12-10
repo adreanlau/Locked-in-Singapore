@@ -642,8 +642,8 @@ ul.pocket{list-style:none;padding:0;margin:8px 0}ul.pocket li{display:flex;align
 // the screen is touched. If the video can't play at all (e.g. iPhone Low Power Mode), the logo shows briefly.
 (function () {
   var box = document.getElementById('intro'), v = document.getElementById('introV'), done = false, safety;
-  if (navigator.webdriver && !/[?&]intro=1/.test(location.search)) { box.remove(); return; } // automated tests skip it
-  function finish() { if (done) return; done = true; clearTimeout(safety); try { v.pause(); } catch (e) {} box.classList.add('out'); setTimeout(function () { box.remove(); }, 550); }
+  if (navigator.webdriver && !/[?&]intro=1/.test(location.search)) { box.remove(); window.__introDone = true; return; } // automated tests skip it
+  function finish() { if (done) return; done = true; clearTimeout(safety); try { v.pause(); } catch (e) {} box.classList.add('out'); window.__introDone = true; window.dispatchEvent(new Event('introdone')); setTimeout(function () { box.remove(); }, 550); }
   function arm(ms) { clearTimeout(safety); safety = setTimeout(finish, ms); }
   function still() { box.classList.add('still'); arm(2200); } // the logo on its own, then into the game
   function playing() { box.classList.add('playing'); arm(8000); }
