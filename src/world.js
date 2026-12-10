@@ -380,7 +380,7 @@ const BUILD = {
     lights({ hemi: ['#e8f6ff', '#ffe8c8', .75], sun: { col: '#fff6e4', int: 1.8, dir: [-.25, .85, .5] } });
     Z.fog = ['#dcf0fa', 90, 470];
     ground(P.cuteGrass('#94da8e'), 120);
-    patch(P.sand(), 0, 32, 600, 40, [50, 4], .02);
+    patch(P.sand(), 0, 32, 600, 40, [50, 4], .02); Z.sand = [[-300, 300, 12, 52, 47]]; // footprints on the beach (damp past z 47)
     water(0, 202, 800, 300, '#2f9be6', .3); foam(0, 52.5, 600);
     patch(P.asphalt(), 0, 4, 5, 300, [1, 30], .03, PI / 2); patch(P.paving('#c9b48a', '#b8a378', 4), 0, -4, 300, 3, [60, 1], .031);
     for (let i = 0; i < 30; i++) palm(-85 + i * 6 + RND() * 3, 16 + RND() * 8, .9 + RND() * .4);

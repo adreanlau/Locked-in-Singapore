@@ -6,7 +6,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { THREE, CTX, api, PI, V3, clamp, ease, esc, mkRng, fx, dispose } from './core.js';
 import { A, audioInit, setVol, playSong, startAmb, stopAmb, sfx, setWeather } from './audio.js';
 import { condAt, updateWeather, condLabel } from './weather.js';
-import { SNOWU, trackFeet } from './snow.js';
+import { SNOWU, trackFeet, onWater } from './snow.js';
 import { treatModel } from './town.js';
 import { POEMS, QITEM, QICON, QUEST_FISH, questModel } from './quest.js';
 import * as P from './tex.js';
@@ -221,7 +221,7 @@ function updateWorld(dt, t) {
   Z.px = WP.pos.x; Z.pz = WP.pos.z;
   for (const f of Z.upd) f(dt, t);
   updateNPCs(dt, t, WP.pos.x, WP.pos.z);
-  if (SNOWU.uSnow.value > .3) for (const n of Z.npcs) { const p = n.av.g.position; if (Math.abs(p.x - camera.position.x) + Math.abs(p.z - camera.position.z) < 40) trackFeet(Z, n, p.x, p.z, 0, true); }
+  if (SNOWU.uSnow.value > .3 || Z.sandPrints) for (const n of Z.npcs) { const p = n.av.g.position; if (Math.abs(p.x - camera.position.x) + Math.abs(p.z - camera.position.z) < 40) trackFeet(Z, n, p.x, p.z, 0, true); }
   if (!playing) { // attract mode: slow orbit
     const a = t * .05; camera.position.set(Z.spawn[0] + Math.sin(a) * 38, 14, Z.spawn[1] - 20 + Math.cos(a) * 38); camera.lookAt(Z.spawn[0], 8, Z.spawn[1] - 22);
     wxTick(Z, dt); return;
@@ -257,12 +257,15 @@ function updateWorld(dt, t) {
     WP.pos.set(U.x0 + (U.x1 - U.x0) * k, 0, U.z0 + (U.z1 - U.z0) * k); seatY = U.y0 * (1 - k) + Math.sin(k * PI) * .12; if (U.t >= 1) WP.unsit = null;
   }
   if (WP.treat && (WP.treatT -= dt) <= 0) dropTreat();
-  const av = WP.av; av.seated = !!WP.sit; av.ground = !!(WP.sit && WP.sit.y != null); av.g.position.set(WP.pos.x, WP.y + seatY + (RIDE.on ? DECK : 0), WP.pos.z); av.g.rotation.set(tilt, WP.ry, RIDE.on ? RIDE.lean : 0, 'YXZ');
+  const av = WP.av; av.seated = !!WP.sit; av.ground = !!(WP.sit && WP.sit.y != null); av.g.position.set(WP.pos.x, WP.y + seatY + (RIDE.on ? DECK : -wadeY(Z, WP.pos.x, WP.pos.z)), WP.pos.z); av.g.rotation.set(tilt, WP.ry, RIDE.on ? RIDE.lean : 0, 'YXZ');
   if (RIDE.on) { av.anim(0, dt, true); av.armL.rotation.x = av.armR.rotation.x = -1.35; av.legL.rotation.x = .12; av.legR.rotation.x = -.2; } else av.anim(WP.y > 0 ? 0 : moved, dt, WP.y > 0);
   updateRide(dt, t, moved, ((((WP.ry - ry0 + PI * 3) % (PI * 2)) - PI) / Math.max(dt, .001)) * .1); updateNav(dt, t);
   const snowy = SNOWU.uSnow.value > .3;
-  if (moved > .5 && WP.y === 0 && !RIDE.on) { WP.stepAcc += moved * dt; if (WP.stepAcc > (run ? 1.3 : .9)) { WP.stepAcc = 0; snowy ? sfx.crunch() : sfx.step(); } }
-  if (trackFeet(Z, 'me', WP.pos.x, WP.pos.z, WP.ry, WP.y === 0 && !WP.sit && !RIDE.on) && PS.soft) snowPuff(WP.pos.x, WP.pos.z, run ? 4 : 2);
+  const wet = !WP.sit && onWater(Z, WP.pos.x, WP.pos.z);
+  if (moved > .5 && WP.y === 0 && !RIDE.on) { WP.stepAcc += moved * dt; if (WP.stepAcc > (run ? 1.3 : .9)) { WP.stepAcc = 0; wet ? sfx.splash() : snowy ? sfx.crunch() : sfx.step(); } }
+  const pr = trackFeet(Z, 'me', WP.pos.x, WP.pos.z, WP.ry, WP.y === 0 && !WP.sit && !RIDE.on && !wet);
+  if (pr && PS.soft) (pr === 'sand' ? sandPuff : snowPuff)(WP.pos.x, WP.pos.z, run ? 4 : 2);
+  wadeFx(Z, dt, wet, moved, run);
   updateSnowballs(Z, dt, t); rideBtn();
   // camera
   const tgt = new V3(WP.pos.x, WP.y + 1.65, WP.pos.z);
@@ -328,6 +331,44 @@ let wxKey = '', wxSnd = '';
 const WX_ICON = { day: '☀️', dawn: '🌅', dusk: '🌅', night: '🌙', rain: '🌧️', snow: '❄️' };
 /* ================= snow fun: puffs and snowballs ================= */
 function snowPuff(x, z, n = 2) { for (let i = 0; i < n; i++) { const a = Math.random() * PI * 2, v = .4 + Math.random() * .6; PS.soft.emit({ x: x + Math.cos(a) * .1, y: .06, z: z + Math.sin(a) * .1, vx: Math.cos(a) * v, vy: .8 + Math.random() * .7, vz: Math.sin(a) * v, color: [.95, .97, 1], life: .5 + Math.random() * .4, size: .1 + Math.random() * .08, tile: 0, g: -3, drag: 2.5 }); } }
+/* ================= beach fun: sand puffs, sea splashes and ripples ================= */
+function sandPuff(x, z, n = 2) { for (let i = 0; i < n; i++) { const a = Math.random() * PI * 2, v = .3 + Math.random() * .5; PS.soft.emit({ x: x + Math.cos(a) * .1, y: .05, z: z + Math.sin(a) * .1, vx: Math.cos(a) * v, vy: .5 + Math.random() * .5, vz: Math.sin(a) * v, color: [.93, .82, .62], life: .35 + Math.random() * .3, size: .06 + Math.random() * .05, tile: 0, g: 2, drag: 2.5 }); } }
+// how high the sea surface sits here: calm and shallow at the edge, deeper a few metres in
+function seaY(Z, x, z) { const w = (Z.wet || []).find(([x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1); if (!w) return 0; return .07 + .14 * clamp(Math.min(x - w[0], w[1] - x, z - w[2], w[3] - z) / 5, 0, 1); }
+// sink the kitty a little as it wades out, so the water laps around its legs
+function wadeY(Z, x, z) { const y = seaY(Z, x, z); return y ? clamp(y * 1.1, 0, .2) : 0; }
+function splash(x, z, n = 6, up = 1, vx0 = 0, vz0 = 0) {
+  if (!PS.soft || RM) return; const y = seaY(WORLD.Z, x, z) || .08;
+  for (let i = 0; i < n; i++) { const a = Math.random() * PI * 2, v = (.6 + Math.random() * 1.4) * up; PS.soft.emit({ x: x + Math.cos(a) * .15, y, z: z + Math.sin(a) * .15, vx: Math.cos(a) * v + vx0, vy: (1.6 + Math.random() * 1.8) * up, vz: Math.sin(a) * v + vz0, color: Math.random() < .5 ? [1, 1, 1] : [.78, .92, 1], life: .45 + Math.random() * .4, size: .06 + Math.random() * .07, tile: 0, g: 9, drag: .5 }); }
+  // a crown of bigger drops for a big splash
+  if (up > 1.2) for (let i = 0; i < 14; i++) { const a = i / 14 * PI * 2; PS.soft.emit({ x: x + Math.cos(a) * .3, y, z: z + Math.sin(a) * .3, vx: Math.cos(a) * 1.6, vy: 2.4 + Math.random(), vz: Math.sin(a) * 1.6, color: [.92, .97, 1], life: .55, size: .1 + Math.random() * .05, tile: 0, g: 9, drag: .4 }); }
+}
+// expanding foam rings on the water: a small pool of flat meshes, reused oldest-first
+const RIP = { list: [], i: 0, geo: null };
+function ripple(x, z, big = 0) {
+  if (!RIP.geo) RIP.geo = new THREE.RingGeometry(.86, 1, 40).rotateX(-PI / 2);
+  let r = RIP.list[RIP.i];
+  if (!r) { r = { m: new THREE.Mesh(RIP.geo, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false })), t: 9 }; r.m.renderOrder = 2; RIP.list[RIP.i] = r; }
+  RIP.i = (RIP.i + 1) % 18; if (r.m.parent !== scene) scene.add(r.m);
+  r.m.position.set(x, seaY(WORLD.Z, x, z) + .02, z); r.t = 0; r.life = big ? 1.4 : 1; r.r0 = big ? .35 : .2; r.sp = big ? 1.9 : 1.1; r.a = big ? .75 : .55; r.m.visible = true;
+}
+function updRipples(dt) { for (const r of RIP.list) { if (!r.m.visible) continue; r.t += dt; const k = r.t / r.life; if (k >= 1) { r.m.visible = false; continue; } r.m.scale.setScalar(r.r0 + r.sp * r.t); r.m.material.opacity = r.a * (1 - k) * (1 - k); } }
+// my own splashing: every stride while wading, a spray behind the scooter, a big splash when I land a jump in the sea
+const WADE = { acc: 0, still: 0, air: false, snd: 0 };
+function wadeFx(Z, dt, wet, moved, run) {
+  updRipples(dt); const air = WP.y > .001;
+  if (wet && WADE.air && !air) { splash(WP.pos.x, WP.pos.z, 28, 1.5); ripple(WP.pos.x, WP.pos.z, 1); ripple(WP.pos.x, WP.pos.z, 0); sfx.splash(1); }
+  WADE.air = air; if (!wet || air) { WADE.acc = 0; return; }
+  const fx = Math.sin(WP.ry), fz = Math.cos(WP.ry);
+  if (RIDE.on && moved > 1.5) { // riding through the shallows: twin spray fans off the wheels and a wake of rings
+    if (Math.random() < dt * 30) splash(WP.pos.x - fx * .5, WP.pos.z - fz * .5, 2, .9, -fx * moved * .15, -fz * moved * .15);
+    if ((WADE.acc += dt) > .22) { WADE.acc = 0; ripple(WP.pos.x - fx * .5, WP.pos.z - fz * .5, moved > 8 ? 1 : 0); }
+    if ((WADE.snd -= dt) <= 0) { WADE.snd = .4; sfx.splash(); }
+    return;
+  }
+  if (moved > .5) { WADE.acc += moved * dt; WADE.still = 0; if (WADE.acc > (run ? .9 : .6)) { WADE.acc = 0; splash(WP.pos.x + fx * .2, WP.pos.z + fz * .2, run ? 7 : 4); ripple(WP.pos.x, WP.pos.z); } }
+  else if ((WADE.still += dt) > 1.4) { WADE.still = 0; ripple(WP.pos.x, WP.pos.z); } // standing in the sea: gentle rings as the waves lap
+}
 function snowSplat(x, y, z) { if (!PS.soft) return; for (let i = 0; i < 16; i++) { const a = Math.random() * PI * 2, u = Math.random(), v = 1.5 + Math.random() * 2.5; PS.soft.emit({ x, y, z, vx: Math.cos(a) * v * (1 - u * .5), vy: 1 + u * 3, vz: Math.sin(a) * v * (1 - u * .5), color: [.96, .98, 1], life: .5 + Math.random() * .5, size: .12 + Math.random() * .12, tile: 0, g: -9, drag: 1.5 }); } }
 const SB = { list: [], cool: 0, geo: null, mat: null, said: 0, out: [], n: 0, seen: new Set(), hits: 0, ouch: 0 };
 const SB_SAY = ['Oi! Got me!', 'Brrr, so cold lah!', 'Wah, you ah! Wait ah…', 'Hehe, snowball fight!', 'Nice shot leh!', 'Aiyo, my fur all wet now.'];
@@ -1478,7 +1519,10 @@ function updatePeers(dt) {
       const spd = Math.hypot(g.position.x - o.tgt.x, g.position.z - o.tgt.z) * 8; o.av.anim(0, dt, true); o.av.armL.rotation.x = o.av.armR.rotation.x = -1.35; const c = o.sc.update(dt, performance.now() / 1000, Math.min(21, spd));
       if (spd > 2 && PS.add && !RM && Math.random() < dt * 10) PS.add.emit({ x: g.position.x - Math.sin(g.rotation.y) * .6, y: .12, z: g.position.z - Math.cos(g.rotation.y) * .6, vx: (Math.random() - .5) * 1.5, vy: 1 + Math.random(), vz: (Math.random() - .5) * 1.5, g: 5, drag: .8, life: .5, size: .06, color: c.clone(), tile: PT_.sparkle, spin: 4, flicker: .5 });
     } else { if (o.sc) o.sc.g.visible = false; o.av.anim(o.mv || d > .15 ? 4.5 : 0, dt); }
-    if (WORLD.Z && trackFeet(WORLD.Z, o, g.position.x, g.position.z, g.rotation.y, !o.si && !o.rd && g.position.y < .05)) snowPuff(g.position.x, g.position.z, 2);
+    const pw = WORLD.Z && !o.si && g.position.y < .4 && onWater(WORLD.Z, g.position.x, g.position.z);
+    const pr = WORLD.Z && trackFeet(WORLD.Z, o, g.position.x, g.position.z, g.rotation.y, !o.si && !o.rd && !pw && g.position.y < .05);
+    if (pr && PS.soft) (pr === 'sand' ? sandPuff : snowPuff)(g.position.x, g.position.z, 2);
+    if (pw) { if (!o.rd) g.position.y = -wadeY(WORLD.Z, g.position.x, g.position.z); if ((o.mv || d > .15) && (o.spl = (o.spl || 0) + dt) > (o.rd ? .2 : .4)) { o.spl = 0; splash(g.position.x, g.position.z, o.rd ? 5 : 4); ripple(g.position.x, g.position.z); } }
   }
 }
 function hidePeers() { for (const o of PEERS.values()) if (o.av) o.av.g.visible = false; }

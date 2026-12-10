@@ -97,16 +97,19 @@ export function snowify(root) {
 }
 
 /* ---------------- paw prints ---------------- */
-function pawTex() {
+// SAND: the same print pressed into dry beach sand: warm brown dips, a pale crumbly rim
+const PAL = { snow: ['rgba(255,255,255,.45)', 'rgba(132,146,178,.7)', 'rgba(196,206,228,.55)', 'rgba(92,104,140,.45)'], sand: ['rgba(255,248,228,.7)', 'rgba(150,108,62,.85)', 'rgba(186,148,98,.7)', 'rgba(98,68,36,.7)'] };
+function pawTex(kind = 'snow') {
+  const [cLip, cDip, cFloor, cWall] = PAL[kind];
   // a real cat print pressed into snow: soft grey-blue dips with uneven edges, a little lighter on the
   // floor of each dip, a shadow on the far wall and a faint bright lip where snow got pushed up
   const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
   const pads = [[64, 44, 24, 20], [33, 84, 10, 12.5], [52, 97, 10, 12.5], [76, 97, 10, 12.5], [95, 84, 10, 12.5]];
   const blob = (x, y, rx, ry, rough) => { g.beginPath(); for (let k = 0; k <= 28; k++) { const a = k / 28 * PI2, w = 1 + (Math.sin(a * 3 + x) * .5 + Math.sin(a * 5 + y) * .5) * rough; g.lineTo(x + Math.cos(a) * rx * w, y + Math.sin(a) * ry * w); } g.closePath(); };
-  for (const [x, y, rx, ry] of pads) { blob(x, y - 3, rx * 1.35, ry * 1.35, .06); g.fillStyle = 'rgba(255,255,255,.45)'; g.fill(); }        // pushed-up lip
-  for (const [x, y, rx, ry] of pads) { blob(x, y, rx, ry, .08); g.fillStyle = 'rgba(132,146,178,.7)'; g.fill(); }                          // the dip
-  for (const [x, y, rx, ry] of pads) { blob(x, y + ry * .2, rx * .62, ry * .55, .05); g.fillStyle = 'rgba(196,206,228,.55)'; g.fill(); }    // packed floor, catching light
-  for (const [x, y, rx, ry] of pads) { g.save(); blob(x, y, rx, ry, .08); g.clip(); g.fillStyle = 'rgba(92,104,140,.45)'; g.fillRect(x - rx * 1.5, y - ry * 1.6, rx * 3, ry * .8); g.restore(); } // shadowed far wall
+  for (const [x, y, rx, ry] of pads) { blob(x, y - 3, rx * 1.35, ry * 1.35, .06); g.fillStyle = cLip; g.fill(); }        // pushed-up lip
+  for (const [x, y, rx, ry] of pads) { blob(x, y, rx, ry, .08); g.fillStyle = cDip; g.fill(); }                          // the dip
+  for (const [x, y, rx, ry] of pads) { blob(x, y + ry * .2, rx * .62, ry * .55, .05); g.fillStyle = cFloor; g.fill(); }    // packed floor, catching light
+  for (const [x, y, rx, ry] of pads) { g.save(); blob(x, y, rx, ry, .08); g.clip(); g.fillStyle = cWall; g.fillRect(x - rx * 1.5, y - ry * 1.6, rx * 3, ry * .8); g.restore(); } // shadowed far wall
   // soften every edge (scale down and back up: works on every browser, unlike canvas filters)
   const s2 = document.createElement('canvas'); s2.width = s2.height = 52; const g2 = s2.getContext('2d'); g2.imageSmoothingQuality = 'high'; g2.drawImage(c, 0, 0, 52, 52);
   g.clearRect(0, 0, 128, 128); g.imageSmoothingQuality = 'high'; g.drawImage(s2, 0, 0, 128, 128);
@@ -122,15 +125,16 @@ void main(){ float age = max(0., uT - aT), k = clamp(age / uLife, 0., 1.);
 const PF = `uniform sampler2D uMap; uniform float uL; varying vec2 vUv; varying float vA, vB;
 void main(){ vec4 t = texture2D(uMap, vUv, vB); float a = t.a * vA * smoothstep(.5, .36, length(vUv - .5)); if (a < .01) discard; gl_FragColor = vec4(t.rgb * uL, a); }`;
 
-export function makePrints(Z, n = 420) {
+// kind 'snow': prints in settled snow; 'sand': prints on a beach (they fade as snow covers the sand)
+export function makePrints(Z, n = 420, kind = 'snow') {
   const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
   const aT = new THREE.InstancedBufferAttribute(new Float32Array(n).fill(-999), 1); aT.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('aT', aT);
   const mat = new THREE.ShaderMaterial({ vertexShader: PV, fragmentShader: PF, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
-    uniforms: { uMap: { value: pawTex() }, uT: { value: 0 }, uSnow: SNOWU.uSnow, uL: { value: 1 }, uLife: { value: 25 } } });
+    uniforms: { uMap: { value: pawTex(kind) }, uT: { value: 0 }, uSnow: kind === 'sand' ? { value: 1 } : SNOWU.uSnow, uL: { value: 1 }, uLife: { value: 25 } } });
   const im = new THREE.InstancedMesh(geo, mat, n); im.frustumCulled = false; im.renderOrder = 2; im.userData.noSnow = true;
   const zero = new THREE.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < n; i++) im.setMatrixAt(i, zero);
   Z.group.add(im);
-  return { im, aT, mat, n, i: 0, t: 0, who: new Map(), m4: new THREE.Matrix4(), q: new THREE.Quaternion(), v: new THREE.Vector3(), s: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0) };
+  return { kind, im, aT, mat, n, i: 0, t: 0, who: new Map(), m4: new THREE.Matrix4(), q: new THREE.Quaternion(), v: new THREE.Vector3(), s: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0) };
 }
 // height of the ground overlay (paths, plazas) at x,z so a print sits on top of it
 function groundY(Z, x, z) {
@@ -139,10 +143,14 @@ function groundY(Z, x, z) {
   for (const d of Z.discs || []) if (Math.hypot(x - d.x, z - d.z) < d.r) y = Math.max(y, d.y);
   return y;
 }
-const onWater = (Z, x, z) => (Z.wet || []).some(([x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1);
-// call every frame for each walker; drops alternating prints every stride. Returns true on a new print.
+export const onWater = (Z, x, z) => (Z.wet || []).some(([x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1);
+// Z.sand: beach rectangles [x0, x1, z0, z1, wetZ]: past wetZ the sand is damp and the sea washes prints away sooner
+const onSand = (Z, x, z) => (Z.sand || []).find(([x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1);
+// call every frame for each walker; drops alternating prints every stride.
+// Returns 'snow' or 'sand' when it leaves a new print (so the caller can kick up a puff), else false.
 export function trackFeet(Z, key, x, z, ry, grounded, size = .24) {
-  const P = Z.prints; if (!P || SNOWU.uSnow.value < .3) return false;
+  const snowy = SNOWU.uSnow.value >= .3, sand = !snowy && onSand(Z, x, z);
+  const P = snowy ? Z.prints : sand ? Z.sandPrints : null; if (!P) return false;
   let w = P.who.get(key); if (!w) { w = { x, z, side: 1 }; P.who.set(key, w); return false; }
   const d = Math.hypot(x - w.x, z - w.z);
   if (!grounded || d > 3) { w.x = x; w.z = z; return false; }
@@ -150,14 +158,17 @@ export function trackFeet(Z, key, x, z, ry, grounded, size = .24) {
   const hx = (x - w.x) / d, hz = (z - w.z) / d; w.x = x; w.z = z; w.side = -w.side;
   if (onWater(Z, x, z)) return false;
   const yaw = Math.atan2(hx, hz), px = x + hz * w.side * size * .48, pz = z - hx * w.side * size * .48;
-  P.q.setFromAxisAngle(P.up, yaw); P.v.set(px, groundY(Z, px, pz) + .006, pz); P.s.set(size, 1, size * 1.12);
-  P.im.setMatrixAt(P.i, P.m4.compose(P.v, P.q, P.s)); P.aT.array[P.i] = P.t;
+  P.q.setFromAxisAngle(P.up, yaw); P.v.set(px, groundY(Z, px, pz) + .006, pz); const k = sand ? 1.3 : 1; P.s.set(size * k, 1, size * 1.12 * k);
+  // damp sand by the water: the waves smooth the prints out about twice as fast
+  P.im.setMatrixAt(P.i, P.m4.compose(P.v, P.q, P.s)); P.aT.array[P.i] = P.t - (sand && sand[4] != null && z > sand[4] ? P.mat.uniforms.uLife.value * .45 : 0);
   P.im.instanceMatrix.addUpdateRange(P.i * 16, 16); P.aT.addUpdateRange(P.i, 1);
   P.im.instanceMatrix.needsUpdate = true; P.aT.needsUpdate = true;
   P.i = (P.i + 1) % P.n;
-  return true;
+  return P.kind;
 }
 export function updatePrints(Z, dt, light, snowing = 0) {
-  const P = Z.prints; if (!P) return; P.t += dt; P.mat.uniforms.uT.value = P.t; P.mat.uniforms.uLife.value = 28 - snowing * 12; P.mat.uniforms.uL.value = .22 + .78 * light;
-  P.im.visible = SNOWU.uSnow.value > .25;
+  const P = Z.prints; if (P) { P.t += dt; P.mat.uniforms.uT.value = P.t; P.mat.uniforms.uLife.value = 28 - snowing * 12; P.mat.uniforms.uL.value = .22 + .78 * light;
+  P.im.visible = SNOWU.uSnow.value > .25; }
+  // beach prints last about half a minute, and disappear under settling snow
+  const Q = Z.sandPrints; if (Q) { Q.t += dt; Q.mat.uniforms.uT.value = Q.t; Q.mat.uniforms.uLife.value = 32; Q.mat.uniforms.uL.value = .3 + .7 * light; Q.mat.uniforms.uSnow.value = 1 - SNOWU.uSnow.value; Q.im.visible = SNOWU.uSnow.value < .7; }
 }
