@@ -1,5 +1,13 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
+<html lang="en" data-build="7cc8c8317e"><head><meta charset="utf-8">
+<script>
+// ask for the newest version stamp right away; if this page is an older saved copy, load the new one (once)
+window.__ver = fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (j) {
+  var mine = document.documentElement.getAttribute('data-build');
+  if (j && j.p && mine && j.p !== mine) { var k = 'lis-reload-' + j.p; try { if (!sessionStorage.getItem(k)) { sessionStorage.setItem(k, 1); var u = new URL(location.href); u.searchParams.set('u', j.p); location.replace(u.toString()); return 'reload'; } } catch (e) {} }
+  return j;
+});
+</script>
 <meta name="author" content="ZYNTEX"><meta name="copyright" content="© 2026 ZYNTEX. All rights reserved.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
@@ -679,7 +687,10 @@ ul.pocket{list-style:none;padding:0;margin:8px 0}ul.pocket li{display:flex;align
   // the 2 seconds only count once the logo is really on screen (frames don't run while the page can't draw yet)
   function painted(fn) { requestAnimationFrame(function () { requestAnimationFrame(fn); }); }
   function hold() { if (held) return; held = true; par.classList.add('on'); painted(function () { setTimeout(startVideo, 2200); }); }
-  painted(function () { if (img.complete && img.naturalWidth) hold(); else { img.addEventListener('load', hold); img.addEventListener('error', startVideo); setTimeout(hold, 1500); } arm(16000); });
+  function go() { painted(function () { if (img.complete && img.naturalWidth) hold(); else { img.addEventListener('load', hold); img.addEventListener('error', startVideo); setTimeout(hold, 1500); } arm(16000); }); }
+  // wait for the update check first (at most 1.2 s): if a newer page is out, it reloads before anything shows
+  var went = false; function go1(r) { if (went || r === 'reload') return; went = true; go(); }
+  if (window.__ver && window.__ver.then) { window.__ver.then(go1); setTimeout(go1, 1200); } else go1();
 })();
 </script>
 <div id="load"><div><h1>Locked In: Singapore</h1><p id="loadMsg">Building the city…</p><div class="bar"><i id="loadBar" style="width:4%"></i></div><p id="loadSub"></p></div></div>
@@ -811,7 +822,7 @@ let SRC='game.js?v='+Date.now();
 (async()=>{
   try{
     // always ask for the newest version stamp, then load that exact game file (an update never hides behind an old cached copy)
-    try{const vr=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(vr.ok){const j=await vr.json();if(j&&/^[0-9a-f]{6,40}$/.test(j.v))SRC='game.js?v='+j.v}}catch(e){}
+    try{const j=window.__ver?await window.__ver:null;if(j==='reload')return;if(j&&/^[0-9a-f]{6,40}$/.test(j.v))SRC='game.js?v='+j.v}catch(e){}
     const r=await fetch(SRC);const total=+r.headers.get('content-length')||0;
     if(r.body&&r.body.getReader){const rd=r.body.getReader();let got=0;for(;;){const {done,value}=await rd.read();if(done)break;got+=value.length;bar.style.width=(total?Math.min(90,4+got/total*86):Math.min(90,4+got/1e6*60))+'%';sub.textContent=(got/1048576).toFixed(1)+' MB'+(total?' of '+(total/1048576).toFixed(1)+' MB':'')+' loaded'}}
   }catch(e){}

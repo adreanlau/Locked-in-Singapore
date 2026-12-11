@@ -4,7 +4,7 @@
   "private": true,
   "description": "Open-world escape room game set in Singapore. three.js + Supabase Realtime multiplayer.",
   "scripts": {
-    "build": "esbuild src/main.js --bundle --format=esm --minify --target=es2020 --outfile=game.js && node -e \"const c=require('crypto'),f=require('fs');f.writeFileSync('version.json',JSON.stringify({v:c.createHash('sha1').update(f.readFileSync('game.js')).digest('hex').slice(0,10)})+'\\n')\"",
+    "build": "esbuild src/main.js --bundle --format=esm --minify --target=es2020 --outfile=game.js && node tools/stamp.js",
     "start": "python3 -m http.server 8000"
   },
   "dependencies": {
