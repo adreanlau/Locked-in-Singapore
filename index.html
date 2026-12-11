@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Locked In">
-<meta name="theme-color" content="#ffd6e6"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#ffd6e6"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="preload" href="topaziq-logo.png" as="image">
 <title>Locked In: Singapore</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;800&family=Special+Elite&display=swap" rel="stylesheet">
@@ -627,35 +627,59 @@ ul.pocket{list-style:none;padding:0;margin:8px 0}ul.pocket li{display:flex;align
 /* ZYNTEX studio intro: plays first on every launch, portrait or landscape */
 #intro{position:fixed;inset:0;z-index:100000;background:#13131a;display:grid;place-items:center;overflow:hidden;transition:opacity .5s ease;touch-action:manipulation;-webkit-user-select:none;user-select:none}
 #intro.out{opacity:0;pointer-events:none}
+#intro .parent{position:absolute;inset:0;z-index:2;background:#fff;display:grid;place-items:center;transition:opacity .45s ease}#intro .parent.gone{opacity:0;pointer-events:none}
+#intro .parent img{width:min(80vw,620px);height:auto;opacity:0;transition:opacity .35s ease}#intro .parent.on img{opacity:1}
+@media (orientation:landscape){#intro .parent img{width:min(58vw,620px)}}
 #intro video,#intro .poster{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(124vw,177.78vh);width:min(124vw,177.78dvh);max-width:none;aspect-ratio:16/9;height:auto;display:block;object-fit:cover;background:#13131a}
 #intro .poster{opacity:0;transition:opacity .35s}#intro.still .poster{opacity:1}#intro.still video{opacity:0}
 #intro .copy{position:absolute;left:0;right:0;bottom:max(14px,env(safe-area-inset-bottom));text-align:center;color:#8c8c9a;font:700 12px/1.3 Nunito,system-ui,sans-serif;letter-spacing:.04em}
 .sc .copy{margin:18px 0 0;text-align:center;font-size:13px;color:var(--mute);font-weight:700}
 </style></head><body>
-<div id="intro" role="dialog" aria-label="ZYNTEX">
+<div id="intro" role="dialog" aria-label="TOPAZIQ presents ZYNTEX">
   <img class="poster" src="zyntex-logo.jpg" alt="ZYNTEX" draggable="false">
   <video id="introV" src="zyntex-intro.mp4" playsinline webkit-playsinline preload="auto" disablepictureinpicture aria-hidden="true"></video>
   <p class="copy">© 2026 ZYNTEX. All rights reserved.</p>
+  <div class="parent" id="introP"><img src="topaziq-logo.png" alt="TOPAZIQ" draggable="false"></div>
 </div>
 <script>
-// Studio intro: starts by itself on every launch. It tries to play with sound; where the browser only allows
-// silent autoplay (most phones before the first touch), it plays silently and the sound comes on the moment
-// the screen is touched. If the video can't play at all (e.g. iPhone Low Power Mode), the logo shows briefly.
+// Launch intro, like most games: first the parent company's logo (TOPAZIQ) on its own for a moment, then the
+// ZYNTEX studio video. The video tries to play with sound; where the browser only allows silent autoplay (most
+// phones before the first touch), it plays silently and the sound comes on the moment the screen is touched
+// (a touch while the TOPAZIQ logo shows also counts). If the video can't play at all (e.g. iPhone Low Power
+// Mode), the ZYNTEX logo shows briefly instead.
 (function () {
-  var box = document.getElementById('intro'), v = document.getElementById('introV'), done = false, safety;
+  var box = document.getElementById('intro'), v = document.getElementById('introV'), par = document.getElementById('introP'), done = false, safety, started = false, touched = false;
   if (navigator.webdriver && !/[?&]intro=1/.test(location.search)) { box.remove(); window.__introDone = true; return; } // automated tests skip it
   function finish() { if (done) return; done = true; clearTimeout(safety); try { v.pause(); } catch (e) {} box.classList.add('out'); window.__introDone = true; window.dispatchEvent(new Event('introdone')); setTimeout(function () { box.remove(); }, 550); }
   function arm(ms) { clearTimeout(safety); safety = setTimeout(finish, ms); }
   function still() { box.classList.add('still'); arm(2200); } // the logo on its own, then into the game
   function playing() { box.classList.add('playing'); arm(8000); }
-  v.addEventListener('ended', finish); v.addEventListener('error', still);
-  // a touch during the intro turns the sound on (phones allow it from that moment)
-  function unmute() { if (done || !box.classList.contains('playing') || (!v.muted && !v.paused)) return; v.muted = false; var q = v.play(); if (q && q.catch) q.catch(function () { v.muted = true; v.play().catch(function () {}); }); }
-  box.addEventListener('touchend', unmute); box.addEventListener('click', unmute);
-  v.muted = false; var p = v.play();
-  if (p && p.then) p.then(playing, function () { v.muted = true; v.play().then(playing, still); });
-  else playing();
-  arm(10000);
+  v.addEventListener('ended', function () { if (started) finish(); }); v.addEventListener('error', function () { if (started) still(); else v.dataset.bad = 1; });
+  function touch() {
+    if (done) return;
+    if (!started) { // still on the TOPAZIQ logo: let the video play with sound later (phones need it started from a touch)
+      if (touched) return; touched = true; v.muted = false;
+      var q = v.play(); v.pause(); try { v.currentTime = 0; } catch (e) {} if (q && q.catch) q.catch(function () {}); // play+pause inside the touch unlocks sound for this video
+      return;
+    }
+    if (!box.classList.contains('playing') || (!v.muted && !v.paused)) return; v.muted = false; var r = v.play(); if (r && r.catch) r.catch(function () { v.muted = true; v.play().catch(function () {}); });
+  }
+  box.addEventListener('touchend', touch); box.addEventListener('click', touch);
+  function startVideo() {
+    if (started || done) return; started = true; par.classList.add('gone');
+    if (v.dataset.bad) return still();
+    try { v.currentTime = 0; } catch (e) {}
+    v.muted = false; var p = v.play();
+    if (p && p.then) p.then(playing, function () { v.muted = true; v.play().then(playing, still); });
+    else playing();
+    arm(10000);
+  }
+  // hold the TOPAZIQ logo about 2 seconds once it has loaded (never wait more than 1.5 s for the picture)
+  var img = par.querySelector('img'), held = false;
+  // the 2 seconds only count once the logo is really on screen (frames don't run while the page can't draw yet)
+  function painted(fn) { requestAnimationFrame(function () { requestAnimationFrame(fn); }); }
+  function hold() { if (held) return; held = true; par.classList.add('on'); painted(function () { setTimeout(startVideo, 2200); }); }
+  painted(function () { if (img.complete && img.naturalWidth) hold(); else { img.addEventListener('load', hold); img.addEventListener('error', startVideo); setTimeout(hold, 1500); } arm(16000); });
 })();
 </script>
 <div id="load"><div><h1>Locked In: Singapore</h1><p id="loadMsg">Building the city…</p><div class="bar"><i id="loadBar" style="width:4%"></i></div><p id="loadSub"></p></div></div>
