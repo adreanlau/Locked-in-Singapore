@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="7cc8c8317e"><head><meta charset="utf-8">
+<html lang="en" data-build="87f60c514d"><head><meta charset="utf-8">
 <script>
 // ask for the newest version stamp right away; if this page is an older saved copy, load the new one (once)
 window.__ver = fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (j) {
@@ -115,6 +115,7 @@ html,body,button,a,input,label,select,textarea,[role=button],.glass{touch-action
 #help ul{margin:0 0 16px;padding-left:20px;line-height:1.8}
 #setp{position:absolute;right:max(10px,env(safe-area-inset-right));top:calc(max(10px,env(safe-area-inset-top)) + 56px);padding:14px 16px;width:250px;display:grid;gap:10px;z-index:2}
 #setp label{display:grid;gap:4px;font-size:14px;font-weight:700}
+#setp .verl{margin:2px 0 0;text-align:center;font-size:12px;font-weight:700;color:var(--mute);line-height:1.35}#setp .verl .ver{display:block;font-weight:800}
 #setp input[type=range]{width:100%;accent-color:#ffd76a;height:28px}
 .seg{display:flex;gap:6px}.seg button{flex:1;min-height:40px;border-radius:9px;border:1px solid #ffffff33;background:transparent;font-weight:800}
 .seg button[aria-pressed=true]{background:#ffd76a;color:#1a1408}
@@ -737,6 +738,7 @@ ul.pocket{list-style:none;padding:0;margin:8px 0}ul.pocket li{display:flex;align
     <label>Sound effects<input type="range" id="vFx" min="0" max="1" step="0.05"></label>
     <label>Mouse speed<input type="range" id="vSens" min="0.4" max="2" step="0.1"></label>
     <div><b style="font-size:14px">Graphics</b><div class="seg" id="qSeg"><button data-q="high">High</button><button data-q="low">Fast</button></div></div>
+    <p class="verl">Locked In: Singapore <span class="ver" data-ver="long">Version 3.1.0 · build 87f60c5</span></p>
     <button class="pri" id="setDone">Done</button>
   </div>
   <div id="help" hidden><div class="glass"><h3>How to play</h3><ul id="helpList"></ul><button class="pri" id="helpOk">Let's go</button></div></div>
@@ -768,7 +770,7 @@ ul.pocket{list-style:none;padding:0;margin:8px 0}ul.pocket li{display:flex;align
     </div>
   </div>
   <div class="rankp" id="rankp"></div>
-  <p class="copy">© 2026 ZYNTEX. All rights reserved.</p>
+  <p class="copy">© 2026 ZYNTEX. All rights reserved. · <span class="ver" data-ver="short">v3.1.0</span></p>
 </div></section>
 
 <section id="wv" hidden role="dialog" aria-modal="true" aria-labelledby="wvT"><div class="wvw">
