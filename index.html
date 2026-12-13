@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="87f60c514d"><head><meta charset="utf-8">
+<html lang="en" data-build="185d5a3a65"><head><meta charset="utf-8">
 <script>
 // ask for the newest version stamp right away; if this page is an older saved copy, load the new one (once)
 window.__ver = fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (j) {
@@ -78,6 +78,7 @@ kbd{font:700 13px Nunito,sans-serif;background:var(--panel);border:1px solid var
 .bd.lock b{color:var(--mute)}
 /* game */
 html,body,button,a,input,label,select,textarea,[role=button],.glass{touch-action:manipulation}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea,[contenteditable]:not([contenteditable=false]){-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 #game{position:fixed;inset:0;background:#000;z-index:5;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
 #cv{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none}
 .glass{background:#0b1714c4;color:#f1ede2;border:1px solid #ffffff22;border-radius:12px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
@@ -563,10 +564,16 @@ svg.fish{width:28px;height:28px;flex:none;vertical-align:middle}
 #actB{font-size:17px}#actB.word{font-size:15px}
 }
 /* very narrow phones (iPhone SE, small Androids): the top buttons wrap onto a second row instead of running off the screen */
-@media(max-width:400px){#whud .hud-r{flex-wrap:wrap!important;right:max(10px,env(safe-area-inset-right))}}
+/* phones held upright: the top buttons wrap onto a second row instead of running off the screen (there are 9 of them now) */
+@media(max-width:720px) and (orientation:portrait),(max-width:400px){#whud .hud-r{flex-wrap:wrap!important;right:max(10px,env(safe-area-inset-right))}}
 @media(max-width:720px){#chat{width:min(230px,56vw);bottom:calc(max(14px,env(safe-area-inset-bottom)) + 166px)}}
 /* landscape phone: chat sits beside the joystick instead of on top of it */
-@media(max-height:500px) and (min-width:721px){#chat{left:calc(max(18px,env(safe-area-inset-left)) + 150px);bottom:max(10px,env(safe-area-inset-bottom));width:min(280px,32vw)}#chatLog{max-height:44px}#nbBtn{width:56px;height:72px;font-size:16px}}
+@media(max-height:500px) and (min-width:500px){#chat{left:calc(max(18px,env(safe-area-inset-left)) + 150px);bottom:max(10px,env(safe-area-inset-bottom));width:min(280px,32vw)}#chatLog{max-height:44px}#nbBtn{width:56px;height:72px;font-size:16px}}
+/* small landscape phones (iPhone SE): a narrower chat so it clears the snowball and scooter buttons, no map tip under the mini map */
+@media(max-height:500px) and (min-width:500px) and (max-width:720px){#chat{width:min(240px,26vw)}}
+@media(max-height:340px) and (min-width:500px){#miniTip{display:none}}
+/* the narrowest phones: a slightly smaller joystick so it doesn't touch the E button */
+@media(max-width:340px){#joy{width:112px;height:112px}}
 
 /* weather chip, pocket, snowman riddle */
 #splat{position:fixed;inset:0;pointer-events:none;z-index:14;opacity:0;background:radial-gradient(circle at var(--sx,50%) var(--sy,45%),#fff 0,#fffffff2 9%,#f4f8ffd0 15%,#eef4ff80 21%,transparent 30%),radial-gradient(circle at calc(var(--sx,50%) + 12%) calc(var(--sy,45%) - 9%),#fffffff0 0,transparent 5%),radial-gradient(circle at calc(var(--sx,50%) - 13%) calc(var(--sy,45%) + 7%),#fffffff0 0,transparent 4%),radial-gradient(circle at calc(var(--sx,50%) + 6%) calc(var(--sy,45%) + 14%),#ffffffe8 0,transparent 3.5%)}
@@ -604,6 +611,8 @@ svg.fish{width:28px;height:28px;flex:none;vertical-align:middle}
 #sbB[hidden]{display:none}#sbB svg{width:38px;height:38px}#sbB .wsv,#sbB.water svg:first-child{display:none}#sbB.water .wsv{display:block}#sbB.water{background:linear-gradient(#bfeaff,#5fbdf0);box-shadow:0 3px 0 #3d97cf}#sbB.water span{background:#3d97cf}#sbB span{position:absolute;right:-4px;top:-4px;background:#7f9ce0;color:#fff;font:800 11px Nunito,sans-serif;border-radius:8px;padding:1px 5px}
 @media(pointer:coarse){#sbB span{display:none}}#sbB:active{transform:scale(.92)}
 @media(max-width:720px){#sbB{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 92px);width:54px;height:54px}}
+/* landscape phones: the snowball / splash button sits left of the E button, clear of the mini map (this has to come after the rules above) */
+@media(max-height:500px) and (min-width:500px){#sbB{right:calc(max(14px,env(safe-area-inset-right)) + 178px);bottom:calc(max(18px,env(safe-area-inset-bottom)) + 30px);width:54px;height:54px}}
 .wxb{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;font-weight:800;font-size:14px;cursor:pointer;pointer-events:auto}.wxb #wxIc{font-size:18px;line-height:1}
 @media(max-width:720px){.wxb #wxTxt{display:none}.wxb{padding:4px 9px;min-height:36px}}
 #whud #pockB.held{box-shadow:0 0 0 3px #ffd84a,0 6px 16px -6px #a0406a88}#whud .hud-r .badge{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;line-height:18px;border-radius:9px;background:#ff5a8a;color:#fff;font:900 11px/18px Nunito,sans-serif;text-align:center;padding:0 5px;box-shadow:0 0 0 2px #fff;pointer-events:none}
@@ -738,7 +747,7 @@ ul.pocket{list-style:none;padding:0;margin:8px 0}ul.pocket li{display:flex;align
     <label>Sound effects<input type="range" id="vFx" min="0" max="1" step="0.05"></label>
     <label>Mouse speed<input type="range" id="vSens" min="0.4" max="2" step="0.1"></label>
     <div><b style="font-size:14px">Graphics</b><div class="seg" id="qSeg"><button data-q="high">High</button><button data-q="low">Fast</button></div></div>
-    <p class="verl">Locked In: Singapore <span class="ver" data-ver="long">Version 3.1.0 · build 87f60c5</span></p>
+    <p class="verl">Locked In: Singapore <span class="ver" data-ver="long">Version 3.1.1 · build 185d5a3</span></p>
     <button class="pri" id="setDone">Done</button>
   </div>
   <div id="help" hidden><div class="glass"><h3>How to play</h3><ul id="helpList"></ul><button class="pri" id="helpOk">Let's go</button></div></div>
@@ -770,7 +779,7 @@ ul.pocket{list-style:none;padding:0;margin:8px 0}ul.pocket li{display:flex;align
     </div>
   </div>
   <div class="rankp" id="rankp"></div>
-  <p class="copy">© 2026 ZYNTEX. All rights reserved. · <span class="ver" data-ver="short">v3.1.0</span></p>
+  <p class="copy">© 2026 ZYNTEX. All rights reserved. · <span class="ver" data-ver="short">v3.1.1</span></p>
 </div></section>
 
 <section id="wv" hidden role="dialog" aria-modal="true" aria-labelledby="wvT"><div class="wvw">
