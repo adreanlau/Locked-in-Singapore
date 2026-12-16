@@ -67,14 +67,15 @@ const OWN = m => Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile');
 function okMat(m) {
   if (!m || m.userData.noSnow || m.userData.snowy) return false;
   if (!(m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial)) return false;
-  if (OWN(m)) return false;                                     // water, fur… already custom
+  if (OWN(m) && !m.userData.pre) return false;                 // water, fur… already custom (Blender ground keeps its own step)
   if (m.transparent && m.opacity < .95) return false;           // glass, domes
   if (m.emissiveMap || (m.emissive && (m.emissive.r + m.emissive.g + m.emissive.b) * (m.emissiveIntensity ?? 1) > .15)) return false; // glowing signs, lamps
   return true;
 }
 function patch(m, cov) {
-  m.userData.snowy = true;
+  m.userData.snowy = true; const pre = m.userData.pre, key = 'snow2' + (m.userData.preKey || '');
   m.onBeforeCompile = sh => {
+    if (pre) pre(sh);
     sh.uniforms.uSnow = SNOWU.uSnow; sh.uniforms.uSnowL = SNOWU.uSnowL; sh.uniforms.uSnowCov = { value: cov };
     sh.vertexShader = V_HEAD + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>' + V_BODY);
     sh.fragmentShader = F_HEAD + sh.fragmentShader
@@ -83,7 +84,7 @@ function patch(m, cov) {
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>' + F_METAL)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>' + F_SPARK);
   };
-  m.customProgramCacheKey = () => 'snow2';
+  m.customProgramCacheKey = () => key;
   m.needsUpdate = true;
 }
 // skip: objects (and everything under them) flagged userData.noSnow — avatars, cats, the snowman…

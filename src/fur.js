@@ -38,18 +38,18 @@ function addFur({ mesh, len, face = false, cov = [], soft = 1, order = -2 }, n) 
     sh.fragmentShader = 'varying vec3 vFp; varying float vK;\nfloat fh3(vec3 p){ p = fract(p * .1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }\n' + sh.fragmentShader
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
         // soft wisps: each shell adds a little see-through fuzz, so edges blend instead of breaking into pixels
-        vec3 fp = vFp * 70.; vec3 cl = floor(fp); float n = fh3(cl);
+        vec3 fp = vFp * 105.; vec3 cl = floor(fp); float n = fh3(cl);
         vec3 ctr = vec3(fh3(cl + 7.1), fh3(cl + 3.7), fh3(cl + 1.3)) * .4 + .3;
         float clump = fh3(floor(vFp * 12.));
         float sl = .5 + .25 * n + .25 * clump;
-        float t = vK / sl, dd = length(fract(fp) - ctr), rr = .8 * (1. - t * t) + .25, fw = clamp(fwidth(dd) * 1.5, .08, .45);
+        float t = vK / sl, dd = length(fract(fp) - ctr), rr = .62 * (1. - t * t) + .16, fw = clamp(fwidth(dd) * 1.1, .04, .32);
         float furA = (1. - smoothstep(rr - fw, rr + fw, dd)) * (1. - smoothstep(.55, 1., t)) * (1. - smoothstep(.97, 1.03, vK / sl));
         // strands smaller than a couple of pixels shimmer as the kitty moves: there, fade to smooth even fuzz instead
-        float lod = smoothstep(.25, .7, length(fwidth(fp)));
+        float lod = smoothstep(.35, .9, length(fwidth(fp)));
         float even = .55 * (1. - smoothstep(.4, 1., vK));
-        furA = mix(mix(furA, even, .35), even, lod) * .7;
+        furA = mix(mix(furA, even, .1), even, lod) * .92;
         if (furA < .01) discard;`)
-      .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= mix(.86, 1.08, vK); diffuseColor.a = furA;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= mix(.8, 1.1, vK) * mix(.86, 1.12, fh3(cl + 2.9)) * mix(.92, 1.05, clump); diffuseColor.a = furA;')
       // light catching the fuzzy tips at the edges, like a real plush toy
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * pow(1. - abs(dot(normal, normalize(vViewPosition))), 2.5) * .16 * vK;')
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n reflectedLight.indirectDiffuse *= mix(.78, 1., vK);');

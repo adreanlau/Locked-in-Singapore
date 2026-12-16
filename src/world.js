@@ -1,6 +1,7 @@
 // Open world: five stylised Singapore places, avatars, walking NPCs.
 import { THREE, CTX, PI, V3, TX, M, mesh, box, cyl, sph, grp, plane, fx, glowSprite, mkRng, clamp, goldFish } from './core.js';
 import * as P from './tex.js';
+import * as A from './art.js';
 import { MISSIONS, DIFF } from './rooms.js';
 import { initWeather } from './weather.js';
 import { dressTown, batchStatic } from './town.js';
@@ -30,7 +31,13 @@ export { makeAvatar, randomLook, SHIRTS };
 /* ================= cute style ================= */
 // PT: a pastel version of any painted texture. OV: ground overlays (paths, plazas) each win the depth test
 // against what is under them, so roads and paving never flicker where they cross.
-const PT = (c, rx, ry) => TX(P.pastel(c, .24), rx, ry);
+const PT = (c, rx, ry) => TX(c.__art ? c : P.pastel(c, .24), rx, ry);
+// a surface is either a painted canvas or (Blender art) a function (repeatX, repeatY) -> material
+const GRASS = tint => rx => A.grassMat(tint, rx * 1.7);
+const PAVE = (a, b, grout = '#f4f0ec', n = 8) => (rx, ry) => A.paverMat(a, b, grout, rx * n / 8, ry * n / 8);
+const PAVING = (a, b, n = 8) => PAVE(a, b, '#8a8278', n);
+const SAND = (rx, ry) => A.sandMat(rx * 3, ry * 2.5);
+const SURF = (c, rx, ry, o = {}) => typeof c === 'function' ? c(rx, ry) : M(o.col || '#fff', { map: PT(c, rx, ry), roughness: o.rough ?? .9 });
 let ovN = 0; const OV = m => { ovN++; m.material.polygonOffset = true; m.material.polygonOffsetFactor = -1 - ovN * .5; m.material.polygonOffsetUnits = -2 - ovN * 2; m.renderOrder = ovN; return m; };
 // soften every plain colour in the zone into a pastel toy palette
 function cutify(root) {
@@ -95,9 +102,9 @@ export function blockedW(x, z, r = .35) {
   for (const c of Z.circs) if ((x - c.x) ** 2 + (z - c.z) ** 2 < (c.r + r) ** 2) return true;
   return false;
 }
-function ground(canvas, rep, col = '#fff', size = 600) { ovN = 0; const t = PT(canvas, rep, rep); const g = plane(size, size, M(col, { map: t, roughness: .95 }), 0, 0, 0); g.rotation.x = -PI / 2; g.receiveShadow = true; return g; }
-function patch(canvas, x, z, w, d, rep = [1, 1], y = .02, ry = 0, rough = .9) { (Z.paths = Z.paths || []).push({ x, z, w, d, ry, y: .03 + ovN * .012 }); const t = PT(canvas, rep[0], rep[1]); const p = plane(w, d, M('#fff', { map: t, roughness: rough }), x, .03 + ovN * .012, z); p.rotation.set(-PI / 2, 0, ry); p.receiveShadow = true; return OV(p); }
-function disc(canvas, x, z, r, rep = 4, y = .03) { (Z.discs = Z.discs || []).push({ x, z, r, y: .03 + ovN * .012 }); const t = PT(canvas, rep, rep); const p = mesh(new THREE.CircleGeometry(r, 48), M('#fff', { map: t, roughness: .9 }), x, .03 + ovN * .012, z); p.rotation.x = -PI / 2; p.castShadow = false; p.receiveShadow = true; return OV(p); }
+function ground(canvas, rep, col = '#fff', size = 600) { ovN = 0; const g = plane(size, size, SURF(canvas, rep, rep, { col, rough: .95 }), 0, 0, 0); g.rotation.x = -PI / 2; g.receiveShadow = true; return g; }
+function patch(canvas, x, z, w, d, rep = [1, 1], y = .02, ry = 0, rough = .9) { (Z.paths = Z.paths || []).push({ x, z, w, d, ry, y: .03 + ovN * .012 }); const p = plane(w, d, SURF(canvas, rep[0], rep[1], { rough }), x, .03 + ovN * .012, z); p.rotation.set(-PI / 2, 0, ry); p.receiveShadow = true; return OV(p); }
+function disc(canvas, x, z, r, rep = 4, y = .03) { (Z.discs = Z.discs || []).push({ x, z, r, y: .03 + ovN * .012 }); const p = mesh(new THREE.CircleGeometry(r, 48), SURF(canvas, rep, rep), x, .03 + ovN * .012, z); p.rotation.x = -PI / 2; p.castShadow = false; p.receiveShadow = true; return OV(p); }
 // Water sits just above the ground plane (it used to be under it, so grass covered every sea and river).
 // Waves are moved on the GPU: they only rise from the base level and calm down near the edges, so the
 // ground never shows through a trough and the shoreline stays put.
@@ -105,7 +112,8 @@ function water(x, z, w, d, col = '#1d4b63', amp = .12) {
   const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.fillStyle = col; g.fillRect(0, 0, 256, 256);
   for (let i = 0; i < 160; i++) { g.strokeStyle = `rgba(255,255,255,${.05 + Math.random() * .1})`; g.lineWidth = 1 + Math.random() * 2; const yy = Math.random() * 256, xx = Math.random() * 256; g.beginPath(); g.moveTo(xx, yy); g.quadraticCurveTo(xx + 10, yy - 3, xx + 22, yy); g.stroke(); }
   const t = TX(P.pastel(c, .18), w / 12, d / 12);
-  const mat = M('#fff', { map: t, roughness: .12, metalness: .2, envMapIntensity: 1.2 }); mat.userData.keep = true;
+  const nm = A.artTex('water_n.jpg', w / 16, d / 16, { srgb: false, stand: '#8080ff' }); // Blender-rendered ripples
+  const mat = M('#fff', { map: t, normalMap: nm, normalScale: new THREE.Vector2(.55, .55), roughness: .08, metalness: .2, envMapIntensity: 1.3 }); mat.userData.keep = true;
   const U = { uT: { value: 0 }, uA: { value: amp }, uH: { value: new THREE.Vector2(w / 2, d / 2) } };
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
@@ -119,7 +127,7 @@ function water(x, z, w, d, col = '#1d4b63', amp = .12) {
   const sx = Math.min(240, Math.ceil(w / 2.5)), sz = Math.min(160, Math.ceil(d / 2.5));
   const m = mesh(new THREE.PlaneGeometry(w, d, sx, sz), mat, x, .05, z); m.rotation.x = -PI / 2; m.castShadow = false; m.receiveShadow = false;
   (Z.wet = Z.wet || []).push([x - w / 2, x + w / 2, z - d / 2, z + d / 2]);
-  Z.upd.push((dt, tt) => { U.uT.value = tt; t.offset.x = tt * .012; t.offset.y = Math.sin(tt * .2) * .02; });
+  Z.upd.push((dt, tt) => { U.uT.value = tt; t.offset.x = tt * .012; t.offset.y = Math.sin(tt * .2) * .02; nm.offset.set(tt * .018, tt * .011); });
   return m;
 }
 // Foamy waves washing up a beach along x at shoreline z (sea towards +z): two soft white bands that slide in and fade.
@@ -233,10 +241,10 @@ const BUILD = {
     sky([[0, '#3a2a78'], [.36, '#8a6ad0'], [.47, '#f2a6d8'], [.5, '#ffd6e8'], [.56, '#b89ad8'], [1, '#6a5a9a']], true, { col: '#fff4d8', size: 34, dir: [-.4, .5, -.6] }, 10, '#ffe0f0');
     lights({ hemi: ['#d8c8ff', '#ffc8e0', .9], sun: { col: '#ffe0f0', int: 1.1, dir: [-.4, .8, -.5] }, amb: .15 });
     Z.fog = ['#c8b0e8', 80, 430];
-    ground(P.cuteGrass('#7fcf8f'), 120);
-    disc(P.candyTiles('#ffc6dc', '#fff1f6'), 0, -12, 34, 14);
-    patch(P.candyTiles('#d8c8ff', '#fff6fb'), 0, 48, 6, 60, [1, 10]);
-    patch(P.candyTiles('#d8c8ff', '#fff6fb'), -30, 22, 60, 5, [10, 1], .021);
+    ground(GRASS('#7fcf8f'), 120);
+    disc(PAVE('#ffc6dc', '#fff1f6'), 0, -12, 34, 14);
+    patch(PAVE('#d8c8ff', '#fff6fb'), 0, 48, 6, 60, [1, 10]);
+    patch(PAVE('#d8c8ff', '#fff6fb'), -30, 22, 60, 5, [10, 1], .021);
     pawPath(0, 76, 0, 22, 22, '#ff9ec4');
     water(0, -150, 600, 170, '#3a9fe0', .18); box(600, .6, 1, M('#4a4a52'), 0, 0, -63);
     // Supertrees with a light show
@@ -320,7 +328,7 @@ const BUILD = {
     sky([[0, '#8a9ae8'], [.32, '#e8a6d8'], [.46, '#ffc0b0'], [.5, '#ffe6c0'], [1, '#c8a0b8']], false, { col: '#fff0c8', size: 70, dir: [-1, .12, .1] }, 16, '#fff0f6');
     lights({ hemi: ['#ffe0ec', '#c8a8b8', .8], sun: { col: '#ffd0b0', int: 1.7, dir: [-1, .45, .15] } });
     Z.fog = ['#f0c8d4', 90, 430];
-    ground(P.cuteGrass('#8fd69a'), 120);
+    ground(GRASS('#8fd69a'), 120);
     // waterway along z with bridges
     water(0, 0, 18, 200, '#45b2e6', .07); patch(P.planks('#9a7a52'), -10.5, 0, 3, 200, [1, 40], .03); patch(P.planks('#9a7a52'), 10.5, 0, 3, 200, [1, 40], .03);
     for (const z of [-30, 30]) { box(18, .5, 4, M('#d8d0c0', { roughness: .7 }), 0, 0, z); for (const s of [-1.9, 1.9]) box(18, 1.1, .12, M('#ff7a2a'), 0, .5, z + s); }
@@ -347,8 +355,8 @@ const BUILD = {
     sky([[0, '#6aaef0'], [.42, '#a8d4fa'], [.5, '#e8f4ff'], [1, '#c8d8e8']], false, { col: '#fff6d8', size: 50, dir: [.3, .9, .4] }, 18);
     lights({ hemi: ['#e6f2ff', '#f0d8e0', .75], sun: { col: '#fff4e0', int: 1.8, dir: [.4, .9, .5] } });
     Z.fog = ['#dcecf8', 90, 430];
-    ground(P.candyTiles('#ffe2c8', '#fff8ee', '#ffffff', 12), 60);
-    patch(P.asphalt(), 0, 0, 12, 200, [1, 12], .025); patch(P.asphalt(), -40, 0, 12, 200, [1, 12], .026, PI / 2);
+    ground(PAVE('#ffe2c8', '#fff8ee', '#ffffff', 12), 60);
+    patch(A.asphaltCanvas(), 0, 0, 12, 200, [1, 12], .025); patch(A.asphaltCanvas(), -40, 0, 12, 200, [1, 12], .026, PI / 2);
     // AMK Hub mall
     const mall = building({ x: 0, z: -45, w: 64, d: 32, h: 18, face: P.cuteFacade('#ffd6e6', '#ffffff', '#c6e8ff', 10, 4, 7), rep: [3, 1], roof: '#ffb3cf' });
     signBoard('AMK HUB', 0, 19.6, -28.9, 0, 14, 3, '#ff6f9f', '#fff', 1);
@@ -379,10 +387,10 @@ const BUILD = {
     sky([[0, '#5aa8f0'], [.42, '#9ad4fa'], [.5, '#e8f8ff'], [1, '#bfe0ee']], false, { col: '#fffbe8', size: 60, dir: [-.2, .8, .6] }, 20);
     lights({ hemi: ['#e8f6ff', '#ffe8c8', .75], sun: { col: '#fff6e4', int: 1.8, dir: [-.25, .85, .5] } });
     Z.fog = ['#dcf0fa', 90, 470];
-    ground(P.cuteGrass('#94da8e'), 120);
-    patch(P.sand(), 0, 32, 600, 40, [50, 4], .02); Z.sand = [[-300, 300, 12, 52, 47]]; // footprints on the beach (damp past z 47)
+    ground(GRASS('#94da8e'), 120);
+    patch(SAND, 0, 32, 600, 40, [50, 4], .02); Z.sand = [[-300, 300, 12, 52, 47]]; // footprints on the beach (damp past z 47)
     water(0, 202, 800, 300, '#2f9be6', .3); foam(0, 52.5, 600);
-    patch(P.asphalt(), 0, 4, 5, 300, [1, 30], .03, PI / 2); patch(P.paving('#c9b48a', '#b8a378', 4), 0, -4, 300, 3, [60, 1], .031);
+    patch(A.asphaltCanvas(), 0, 4, 5, 300, [1, 30], .03, PI / 2); patch(PAVING('#c9b48a', '#b8a378', 4), 0, -4, 300, 3, [60, 1], .031);
     for (let i = 0; i < 30; i++) palm(-85 + i * 6 + RND() * 3, 16 + RND() * 8, .9 + RND() * .4);
     for (let i = 0; i < 14; i++) rainTree(-85 + i * 13 + RND() * 4, -30 - RND() * 14, 1 + RND() * .3);
     dressSea(Z, RND, { addBox, addCirc, lotClear });
@@ -406,10 +414,10 @@ const BUILD = {
     sky([[0, '#5a4aa8'], [.36, '#b08ad8'], [.46, '#ffa8b8'], [.5, '#ffd8b0'], [.53, '#d8a8c8'], [1, '#7a6a9a']], true, { col: '#ffc8a0', size: 60, dir: [1, .08, .3] }, 12, '#ffe8f0');
     lights({ hemi: ['#f0d0ff', '#d8b0c8', .9], sun: { col: '#ffc0a0', int: 1.6, dir: [1, .35, .3] }, amb: .1 });
     Z.fog = ['#d8b8d8', 80, 430];
-    ground(P.asphalt(false), 80, '#ffffff');
-    patch(P.paving('#b8b2a8', '#a8a298', 10), 0, -18, 200, 30, [20, 3], .02);
+    ground(A.asphaltCanvas(false), 80, '#ffffff');
+    patch(PAVING('#b8b2a8', '#a8a298', 10), 0, -18, 200, 30, [20, 3], .02);
     for (let i = 0; i < 40; i++) { const s = glowSprite(i % 2 ? '#7fd0ff' : '#ffd27a', .8, -100 + i * 5, .3, 70); }
-    patch(P.asphalt(true), 0, 70, 8, 260, [1, 20], .025, PI / 2);
+    patch(A.asphaltCanvas(true), 0, 70, 8, 260, [1, 20], .025, PI / 2);
     // terminal
     building({ x: 0, z: -45, w: 150, d: 22, h: 14, face: P.cuteFacade('#e8dcff', '#ffffff', '#c6e8ff', 12, 3, 41), rep: [6, 1], roof: '#c7a6ff' });
     signBoard('TERMINAL 5', 0, 15.6, -33.9, 0, 18, 2.4, '#b08cf0', '#fff', 1.1);
@@ -515,7 +523,7 @@ function roadGates(id) {
     Z.upd.push((dt, tt) => { portal.rotation.z = tt * .8; pmat.opacity = .6 + Math.sin(tt * 2.4) * .15; });
     for (const s of [-2.6, 2.6]) addCirc(x + Math.cos(ry) * s, z - Math.sin(ry) * s, .45);
     // a road leading in to the gate
-    patch(P.asphalt(), x - dx * 8, z - dz * 8, 5, 18, [1, 4], .03, Math.atan2(-dx, -dz));
+    patch(A.asphaltCanvas(), x - dx * 8, z - dz * 8, 5, 18, [1, 4], .03, Math.atan2(-dx, -dz));
     Z.gates.push({ to: nb, x, z, dx, dz, inX: x - dx * 4.5, inZ: z - dz * 4.5, yawIn: Math.atan2(dx, dz) });
   }
 }

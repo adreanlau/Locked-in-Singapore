@@ -3,6 +3,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { preloadArt, loadSkies, skyEnv } from './art.js';
 import { THREE, CTX, api, PI, V3, clamp, ease, esc, mkRng, fx, dispose } from './core.js';
 import { A, audioInit, unlockAudio, trackState, trackSeek, setVol, playSong, startAmb, stopAmb, sfx, setWeather } from './audio.js';
 import { condAt, updateWeather, condLabel } from './weather.js';
@@ -102,7 +103,7 @@ function initGL() {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   camera = new THREE.PerspectiveCamera(70, 16 / 9, .1, 1000); camera.rotation.order = 'YXZ'; camera.layers.enable(1);
-  const pm = new THREE.PMREMGenerator(renderer); ENV = pm.fromScene(new RoomEnvironment(), .04).texture; pm.dispose();
+  const pm = new THREE.PMREMGenerator(renderer); ENV = pm.fromScene(new RoomEnvironment(), .04).texture; pm.dispose(); preloadArt(); loadSkies(renderer);
   scene = new THREE.Scene(); scene.add(camera);
   PS.soft = new Particles(9000, false); PS.add = new Particles(6000, true); scene.add(PS.soft.points, PS.add.points);
   FW.light = new THREE.PointLight('#ffffff', 0, 220, 1.3); scene.add(FW.light);
@@ -210,7 +211,7 @@ function enterZone(id, at) {
   if (WORLD.Z) { scene.remove(WORLD.Z.group); dispose(WORLD.Z.group); }
   clearLabels(); clearPeers(); if (PS.soft) { PS.soft.clear(); PS.add.clear(); } FW.shows = []; if (FW.light) FW.light.intensity = 0;
   const Z = buildZone(id); S.zone = id; save();
-  scene.add(Z.group); scene.background = null; scene.environment = ENV; scene.environmentIntensity = Z.night ? .3 : .4;
+  scene.add(Z.group); scene.background = null; scene.environment = skyEnv(Z.night ? 'night' : 'day') || ENV; scene.environmentIntensity = Z.night ? .3 : .4;
   scene.fog = new THREE.Fog(Z.fog[0], Z.fog[1], Z.fog[2]); Z.fogObj = scene.fog; WP.sit = null; WP.unsit = null; wxKey = '';
   renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = Z.night ? .95 : .85; bloom.threshold = 1.05; // neutral keeps the pastel colours
   camera.near = .25; camera.far = 1000; camera.fov = 65; camera.updateProjectionMatrix();
@@ -546,6 +547,7 @@ let wxBow = 0;
 function wxTick(Z, dt) {
   const r = updateWeather(Z, dt, camera); if (!r) return; const c = r.c;
   renderer.toneMappingExposure = r.exp; scene.environmentIntensity = .1 + .3 * c.light;
+  const sk = skyEnv(c.phase === 'night' ? 'night' : c.phase === 'day' ? 'day' : 'sunset'); if (sk && MODE === 'world') scene.environment = sk; // the real sky Blender rendered lights the town
   const k = condLabel(c); if (k !== wxKey) { const was = wxKey; wxKey = k; $('#wxIc').textContent = WX_ICON[c.winter ? 'snow' : c.rain > .3 ? 'rain' : c.phase]; $('#wxB').setAttribute('aria-label', 'Weather: ' + k); $('#wxB').title = k; $('#wxTxt').textContent = k;
     if (was && playing && MODE === 'world') { if (c.winter && !was.startsWith('Winter')) chatSys('It started snowing! A snowman has appeared somewhere nearby.'); else if (c.rain > .3 && !was.startsWith('Rain')) chatSys('It started to rain.'); } }
   if (c.bow > .35 && !wxBow && playing && MODE === 'world') chatSys('The rain has stopped and the sun is out. Look up: a rainbow!'); if (c.bow > .35) wxBow = 1; else if (c.bow < .05) wxBow = 0;

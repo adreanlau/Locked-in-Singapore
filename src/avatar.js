@@ -3,6 +3,8 @@
 import { THREE, M, PI, CTX } from './core.js';
 import { SLOT_KEYS, SIZES as WSIZES, ITEMS as WITEMS, dress, fxOf } from './wardrobe.js';
 import { furify } from './fur.js';
+import { HEAD } from './gen/kittyhead.js';
+import { furDetail, irisImage } from './art.js';
 
 export const FURS = ['#f7b25c', '#f6e3c4', '#fbf6ee', '#b9bcc6', '#4a3f44', '#b07a52', '#ee8f4d', '#d9c2a3'];
 export const PATTERNS = ['Tabby stripes', 'Plain', 'White socks', 'Calico patches', 'Spots', 'Tuxedo'];
@@ -57,19 +59,60 @@ function hex2(h) { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n 
 const mix = (h, k) => { const [r, g, b] = hex2(h); const f = v => Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)); return `rgb(${f(r)},${f(g)},${f(b)})`; };
 function tex(key, paint) {
   let t = TEX.get(key); if (t) return t;
-  const c = paint(); t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; TEX.set(key, t); return t;
+  const c = paint(); t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.userData.paint = paint; TEX.set(key, t); return t;
 }
+// Blender pictures (fine hair, iris) arrive after the first kitties are built: repaint those textures in place
+let FUR_IMG = null, IRIS_IMG = null;
+const repaint = pre => { for (const [k, t] of TEX) if (k.startsWith(pre) && t.userData.paint) { const c = t.userData.paint(); if (c !== t.image) { t.dispose(); t.image = c; } t.needsUpdate = true; } };
+furDetail(img => { FUR_IMG = img; repaint('fur'); });
+irisImage(img => { IRIS_IMG = img; repaint('iris'); });
+
+/* ---------- the head shape sculpted in Blender (tools/blender/kitty.py) ---------- */
+let HEAD_R = null;
+function headRadii() {
+  if (!HEAD_R) { const b = atob(HEAD.data), n = b.length / 2; HEAD_R = new Float32Array(n); for (let i = 0; i < n; i++) HEAD_R[i] = (b.charCodeAt(i * 2) | b.charCodeAt(i * 2 + 1) << 8) / 32768; }
+  return HEAD_R;
+}
+function headGeo() {
+  const g = new THREE.SphereGeometry(HEAD.r, HEAD.w, HEAD.h), p = g.attributes.position, r = headRadii();
+  for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * r[i], p.getY(i) * r[i], p.getZ(i) * r[i]);
+  g.computeVertexNormals();
+  // the seam and the poles are split points: give each pair one shared normal so no line shows
+  const nr = g.attributes.normal, W = HEAD.w, v = new THREE.Vector3(), u = new THREE.Vector3();
+  for (let iy = 0; iy <= HEAD.h; iy++) { const a = iy * (W + 1), b = a + W; v.fromBufferAttribute(nr, a).add(u.fromBufferAttribute(nr, b)).normalize(); nr.setXYZ(a, v.x, v.y, v.z); nr.setXYZ(b, v.x, v.y, v.z); }
+  for (const iy of [0, HEAD.h]) for (let ix = 0; ix <= W; ix++) nr.setXYZ(iy * (W + 1) + ix, 0, iy ? -1 : 1, 0);
+  return g;
+}
+// how far the sculpted surface sits out from the plain sphere in a direction (head-group space, before the 1.12/.95 squash)
+function headScale(x, y, z) {
+  const r = headRadii(), W = HEAD.w, H = HEAD.h, l = Math.hypot(x, y, z) || 1;
+  const th = Math.acos(Math.max(-1, Math.min(1, y / l))), phi = Math.atan2(z, -x);
+  const u = ((phi / (2 * PI)) % 1 + 1) % 1 * W, v = th / PI * H, i0 = Math.min(W - 1, Math.floor(u)), j0 = Math.min(H - 1, Math.floor(v)), fu = u - i0, fv = v - j0;
+  const at = (i, j) => r[j * (W + 1) + i];
+  return (at(i0, j0) * (1 - fu) + at(i0 + 1, j0) * fu) * (1 - fv) + (at(i0, j0 + 1) * (1 - fu) + at(i0 + 1, j0 + 1) * fu) * fv;
+}
+// move a face feature out with the sculpted cheeks so nothing sinks into them
+function onFace(o) { const p = o.position, f = headScale(p.x / 1.12, p.y / .95, p.z); p.multiplyScalar(f); }
 let sd = 1; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
 function fluff(g, w, h, base, n = 2600) { for (let i = 0; i < n; i++) { g.strokeStyle = mix(base, (rnd() - .5) * .16); g.lineWidth = 1; const x = rnd() * w, y = rnd() * h; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rnd() - .5) * 3, y + 2 + rnd() * 4); g.stroke(); } }
 function blob(g, x, y, rx, ry, col, soft = .55) { const gr = g.createRadialGradient(x, y, 0, x, y, Math.max(rx, ry)); gr.addColorStop(0, col); gr.addColorStop(soft, col); gr.addColorStop(1, col.replace('rgb(', 'rgba(').replace(')', ',0)')); g.save(); g.translate(x, y); g.scale(rx / Math.max(rx, ry), ry / Math.max(rx, ry)); g.translate(-x, -y); g.fillStyle = gr; g.beginPath(); g.arc(x, y, Math.max(rx, ry), 0, 7); g.fill(); g.restore(); }
 // glossy eyes: deep at the top, glowing lighter at the bottom like a glass marble
 function irisTex(col) {
   return tex('iris' + col, () => {
-    const [c, g] = canvas(8, 128), gr = g.createLinearGradient(0, 0, 0, 128);
-    gr.addColorStop(0, mix(col, -.62)); gr.addColorStop(.38, mix(col, -.25)); gr.addColorStop(.62, col); gr.addColorStop(.86, mix(col, .45)); gr.addColorStop(1, mix(col, .2));
-    g.fillStyle = gr; g.fillRect(0, 0, 8, 128); return c;
+    if (!IRIS_IMG) { const [c, g] = canvas(8, 128), gr = g.createLinearGradient(0, 0, 0, 128);
+      gr.addColorStop(0, mix(col, -.62)); gr.addColorStop(.38, mix(col, -.25)); gr.addColorStop(.62, col); gr.addColorStop(.86, mix(col, .45)); gr.addColorStop(1, mix(col, .2));
+      g.fillStyle = gr; g.fillRect(0, 0, 8, 128); return c; }
+    const S2 = 256, [c, g] = canvas(S2, S2);
+    g.fillStyle = col; g.fillRect(0, 0, S2, S2);
+    g.globalCompositeOperation = 'multiply'; g.drawImage(IRIS_IMG, 0, 0, S2, S2);
+    g.globalCompositeOperation = 'color-dodge'; g.fillStyle = 'rgba(70,70,70,1)'; g.fillRect(0, 0, S2, S2); // back up to a rich, bright colour
+    g.globalCompositeOperation = 'screen'; const lo = g.createLinearGradient(0, 0, 0, S2); lo.addColorStop(0, 'rgba(0,0,0,0)'); lo.addColorStop(.55, 'rgba(0,0,0,0)'); lo.addColorStop(1, mix(col, .35)); g.fillStyle = lo; g.fillRect(0, 0, S2, S2);
+    g.globalCompositeOperation = 'source-over'; const hi = g.createLinearGradient(0, 0, 0, S2); hi.addColorStop(0, 'rgba(10,8,20,.42)'); hi.addColorStop(.4, 'rgba(10,8,20,0)'); g.fillStyle = hi; g.fillRect(0, 0, S2, S2);
+    return c;
   });
 }
+// flat-on picture coordinates for a squashed sphere seen from the front (iris and cornea)
+function frontUV(geo) { const p = geo.attributes.position, uv = geo.attributes.uv; geo.computeBoundingSphere(); const r = geo.boundingSphere.radius; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / r * .5 + .5, p.getY(i) / r * .5 + .5); return geo; }
 // sphere UV: u=0.25 faces forward (+z), 0.75 backward; canvas top is the top of the head
 function furTex(base, pat, part) {
   return tex(`fur${base}${pat}${part}`, () => {
@@ -86,9 +129,11 @@ function furTex(base, pat, part) {
       if (pat === 0) for (let r = 0; r < 5; r++) for (let x = 0; x < W; x += 30) { if (Math.abs(x - W * .25) < 70) continue; stroke(x + (r % 2) * 14, H * (.22 + r * .13), 7, PI / 2 + Math.sin(x) * .2, 4); }
       blob(g, W * .25, H * .55, 78, 70, light, .6); // belly
     }
+    if (FUR_IMG) { g.globalCompositeOperation = 'soft-light'; for (let y = 0; y < H; y += 128) for (let x = 0; x < W; x += 128) g.drawImage(FUR_IMG, x, y, 128, 128); g.globalCompositeOperation = 'source-over'; }
     return c;
   });
 }
+const CORNEA = new THREE.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: .06, roughness: .02, metalness: 0, envMapIntensity: 2.2, depthWrite: false });
 const HOOD_COL = ['#ef3b4a', '#ffb08f', '#59b85c', '#ffe25a', '#9a6ad6', '#79b04c', '#fffaf5', '#86d46d', null];
 function hoodTex(kind) {
   return tex('hood' + kind, () => {
@@ -166,7 +211,7 @@ export function makeAvatar(look = {}, opt = {}) {
 
   // head
   const head = new THREE.Group(); head.position.set(0, 1.3, .02); g.add(head);
-  const skull = add(S(.4, 32, 24), headM, 0, 0, 0, head, true); skull.scale.set(1.12, .95, 1);
+  const skull = add(headGeo(), headM, 0, 0, 0, head, true); skull.scale.set(1.12, .95, 1);
 
   // eyes: big glossy eyes with sparkles
   const eyeM = M('#ffffff', { map: irisTex(EYE_COLS[L.ec]), roughness: .08, emissive: EYE_COLS[L.ec], emissiveIntensity: .1 }), eyes = [];
@@ -174,7 +219,7 @@ export function makeAvatar(look = {}, opt = {}) {
     const e = new THREE.Group(); e.position.set(s * .162, -.02, .345); e.rotation.y = s * .38; head.add(e); if (L.ey === 2) e.scale.setScalar(1.2); e.userData.sy = e.scale.y; eyes.push(e);
     if (L.ey === 1) { add(new THREE.TorusGeometry(.06, .016, 8, 18, PI), dark, 0, -.015, .02, e); continue; }
     const o = add(S(.112, 22, 16), dark, 0, 0, 0, e); o.scale.set(.84, 1, .42);
-    const ir = add(S(.094, 22, 16), eyeM, 0, -.01, .012, e); ir.scale.set(.82, .95, .42);
+    const ir = add(frontUV(S(.094, 22, 16)), eyeM, 0, -.01, .012, e); ir.scale.set(.82, .95, .42);
     const pu = add(S(.05, 16, 10), dark, 0, -.008, .022, e); pu.scale.set(.85, 1, .42);
     add(S(.032, 12, 8), white, .026, .038, .036, e).scale.set(1, 1.1, .5);
     add(S(.014, 8, 6), white, -.026, -.045, .036, e).scale.set(1, 1, .5);
@@ -197,6 +242,9 @@ export function makeAvatar(look = {}, opt = {}) {
   else if (L.mo === 3) { w(); const t = add(S(.022, 14, 10), pink, 0, my - .024, mz - .006, head); t.scale.set(1.15, 1.15, .5); const cr = add(new THREE.BoxGeometry(.0035, .018, .004), M('#e0607e', { roughness: .5 }), 0, my - .026, mz + .005, head); cr.rotation.x = -.35; }
   else { const o = add(new THREE.TorusGeometry(.022, .008, 8, 16), mouthM, 0, my - .01, mz, head); o.rotation.x = -.35; }
 
+  // a clear glossy cornea over each eye: catches the sky like a real eye
+  for (const e of eyes) if (L.ey !== 1) { const cn = add(S(.104, 22, 14), CORNEA, 0, -.006, .02, e); cn.scale.set(.86, .98, .46); cn.renderOrder = 2; }
+  for (const o of head.children) if (o !== skull) onFace(o); // sit eyes, nose, mouth and blush on the Blender-sculpted face
   // ears (hidden under the bunny and froggy hoods)
   const earsOn = HS !== 6 && HS !== 7, earGs = [];
   if (earsOn) for (const s of [-1, 1]) {
@@ -255,10 +303,10 @@ export function makeAvatar(look = {}, opt = {}) {
       else if (o.geometry.type === 'LatheGeometry') { o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox, th = y => Math.acos(Math.max(-1, Math.min(1, (y + o.position.y - .62) / C))); cov.push([th(b.max.y), th(b.min.y)]); }
     }
     cov.push([-.5, .82]); // the neck sits under the head and collar: no fur poking through them
-    parts.push({ mesh: body, len: .13, cov, order: -4 });
-    if (HS >= 8) parts.push({ mesh: skull, len: .085, face: true, order: -2, soft: L.pc ? .72 : 1, cov: [L.pc ? [-.5, 1.1] : null, L.pe ? [1.4, 1.76] : null] });
+    parts.push({ mesh: body, len: .1, cov, order: -4 });
+    if (HS >= 8) parts.push({ mesh: skull, len: .07, face: true, order: -2, soft: L.pc ? .72 : 1, cov: [L.pc ? [-.5, 1.1] : null, L.pe ? [1.4, 1.76] : null] });
     for (const a of [armL, armR]) a.traverse(o => { if (o.isMesh && o.material === pawM) parts.push({ mesh: o, len: .045, order: -3 }); else if (o.isMesh && o.material === bean) o.position.z += .034; });
-    for (const l of [legL, legR]) if (l.children.length === 1) l.traverse(o => { if (o.isMesh && o.material === pawM) parts.push({ mesh: o, len: .07, order: -4 }); });
+    for (const l of [legL, legR]) if (l.children.length === 1) l.traverse(o => { if (o.isMesh && o.material === pawM) parts.push({ mesh: o, len: .055, order: -4 }); });
     tail.traverse(o => { if (o.isMesh && isFur(o.material) || (o.isMesh && o.parent === tail && o.material && o.material.sheen)) parts.push({ mesh: o, len: .085, order: -4 }); });
     for (const e of earGs) e.g.traverse(o => { if (o.isMesh && isFur(o.material)) parts.push({ mesh: o, len: .022, order: -1 }); });
     furify(parts, shells);
