@@ -314,11 +314,16 @@ export function makeAvatar(look = {}, opt = {}) {
 
   // a pink tongue for grooming and yawning, hidden most of the time
   const tongue = add(S(.032, 12, 8), pink, 0, -.192, .366, head); tongue.scale.set(1.1, .8, .6); tongue.visible = false;
+  // far away the fur and the tiny bits (toe beans, eye sparkles, mouth...) can't be seen: skip drawing them (lod)
+  const lodFur = [], lodTiny = [];
+  g.traverse(o => { if (!o.isMesh || o === tongue) return; if (o.userData.fur) { lodFur.push(o); return; }
+    if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); const sc = o.scale; if (o.geometry.boundingSphere.radius * Math.max(sc.x, sc.y, sc.z) < .045) lodTiny.push(o); });
   // everything sits in a rig so idle poses can lean, sit and spin without touching the avatar's world transform
   const rig = new THREE.Group(); while (g.children.length) rig.add(g.children[0]); g.add(rig);
   const DUR = { lick: 3.4, scratch: 2.6, stretch: 2.8, sit: 5, wash: 3.2, chase: 2.4, tilt: 2.6, bat: 2.4 }, ACTS = Object.keys(DUR);
   const sm = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
   const av = {
+    lod(d) { const f = d < 16, k = d < 26; if (f !== av._lf) { av._lf = f; for (const o of lodFur) o.visible = f; } if (k !== av._lk) { av._lk = k; for (const o of lodTiny) o.visible = k; } },
     g, head, armL, armR, legL, legR, fx: fxOf(L), phase: Math.random() * 6, idle: { still: 0, next: 1.5 + Math.random() * 3, act: null, u: 0, last: '' },
     anim(speed, dt, busy) {
       av.phase += dt * (4 + speed * 2) * (speed > .05 ? 1 : 0); const t = performance.now() / 1000; av.speed = speed;

@@ -4,6 +4,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { preloadArt, loadSkies, skyEnv } from './art.js';
+import { drawLayers, drawRoute, findRoute, MC } from './mapdraw.js';
 import { THREE, CTX, api, PI, V3, clamp, ease, esc, mkRng, fx, dispose } from './core.js';
 import { A, audioInit, unlockAudio, trackState, trackSeek, setVol, playSong, startAmb, stopAmb, sfx, setWeather } from './audio.js';
 import { condAt, updateWeather, condLabel } from './weather.js';
@@ -206,9 +207,9 @@ function overlayOpen() { return !$('#wv').hidden || !$('#md').hidden || !$('#big
 const WP = { pos: new V3(), vy: 0, y: 0, yaw: 0, pitch: .32, ry: 0, dist: 5.2, speed: 0, av: null, near: null, stepAcc: 0, sit: null, hold: null, holdM: null };
 let worldLook = null;
 function enterZone(id, at) {
-  if (!glOK) return;
+  if (!glOK) return; NAV.pt = null; NAV.route = null;
   if (R) leaveRoomScene();
-  if (WORLD.Z) { scene.remove(WORLD.Z.group); dispose(WORLD.Z.group); }
+  if (WORLD.Z) { cullRestore(); scene.remove(WORLD.Z.group); dispose(WORLD.Z.group); }
   clearLabels(); clearPeers(); if (PS.soft) { PS.soft.clear(); PS.add.clear(); } FW.shows = []; if (FW.light) FW.light.intensity = 0;
   const Z = buildZone(id); S.zone = id; save();
   scene.add(Z.group); scene.background = null; scene.environment = skyEnv(Z.night ? 'night' : 'day') || ENV; scene.environmentIntensity = Z.night ? .3 : .4;
@@ -460,7 +461,7 @@ function remoteSnowball(o, e) {
 function splatScreen(water) { const el = $('#splat'); el.classList.remove('on'); el.classList.toggle('water', !!water); void el.offsetWidth; el.style.setProperty('--sx', (20 + Math.random() * 60) + '%'); el.style.setProperty('--sy', (25 + Math.random() * 45) + '%'); el.classList.add('on'); if (navigator.vibrate) try { navigator.vibrate(40); } catch (e) { } }
 /* ================= the e-scooter ================= */
 const RIDE = { on: false, sc: null, fwT: 4, lean: 0, said: 0, v: 0 };
-const NAV = { to: null, arrow: null, gate: null, armed: true };
+const NAV = { to: null, arrow: null, gate: null, armed: true, pt: null, route: null };
 function setRide(on, pick) {
   if (on && !ownsRide()) { toast(`E-scooters are in the Wonder Vault, in the <b>Rides</b> tab (5,000 golden fish).`); return; }
   if (pick && owns(pick)) { S.ride = pick; save(); }
@@ -518,19 +519,24 @@ function updateRide(dt, t, moved, turn) {
 // the next gate to drive to, if a route is set
 function navGate() { const Z = WORLD.Z; if (!NAV.to || !Z || !Z.gates) return null; const r = routeTo(S.zone, NAV.to); if (!r || r.length < 2) return null; return Z.gates.find(g => g.to === r[1]) || null; }
 function setNav(to) {
+  NAV.pt = null; NAV.route = null;
   NAV.to = to && to !== S.zone ? to : null; navHud();
   if (NAV.to) { const r = routeTo(S.zone, NAV.to); chatSys(`Route to ${ZONES[NAV.to].name}: ${r.map(z => ZONES[z].name).join(' → ')}. Follow the arrow${ownsRide() ? ' (the scooter is faster!)' : ''}.`); }
 }
-function navHud() { const el = $('#navChip'); const g = navGate(); el.hidden = !(NAV.to && g && MODE === 'world' && playing); if (el.hidden) return; const d = Math.round(Math.hypot(g.x - WP.pos.x, g.z - WP.pos.z)), r = routeTo(S.zone, NAV.to);
+function navHud() { const el = $('#navChip');
+  if (NAV.pt) { el.hidden = !(MODE === 'world' && playing); if (el.hidden) return; const txt = `To <b>${esc(NAV.pt.name)}</b> · ${Math.round(Math.hypot(NAV.pt.x - WP.pos.x, NAV.pt.z - WP.pos.z))} m`; if (el.dataset.t !== txt) { el.dataset.t = txt; $('#navTxt').innerHTML = txt; } return; }
+  const g = navGate(); el.hidden = !(NAV.to && g && MODE === 'world' && playing); if (el.hidden) return; const d = Math.round(Math.hypot(g.x - WP.pos.x, g.z - WP.pos.z)), r = routeTo(S.zone, NAV.to);
   const txt = `To <b>${esc(ZONES[NAV.to].name)}</b> · ${r.length > 2 ? `via ${esc(ZONES[r[1]].name)} · ` : ''}${d} m`; if (el.dataset.t !== txt) { el.dataset.t = txt; $('#navTxt').innerHTML = txt; } }
-$('#navX').addEventListener('click', () => { NAV.to = null; navHud(); });
+$('#navX').addEventListener('click', () => { NAV.to = null; NAV.pt = null; NAV.route = null; navHud(); });
 function updateNav(dt, t) {
   const Z = WORLD.Z; if (!Z || !Z.gates) return;
   // gates: arriving through one, you have to step away from it before it works again
   let near = 1e9; for (const g of Z.gates) { const d = Math.hypot(g.x - WP.pos.x, g.z - WP.pos.z); near = Math.min(near, d); if (NAV.armed && d < 2.3 && !WP.sit && !overlayOpen()) { useGate(g); return; } }
   if (near > 5) NAV.armed = true;
   // a bouncy arrow over the kitty pointing to the next gate
-  const g = navGate();
+  if (NAV.pt && Math.hypot(NAV.pt.x - WP.pos.x, NAV.pt.z - WP.pos.z) < 3.5) { chatSys(`You made it to ${NAV.pt.name}!`); NAV.pt = null; NAV.route = null; }
+  const tg = navTarget(); let g = null;
+  if (tg) { const pts = navRoute() || [[WP.pos.x, WP.pos.z], [tg.x, tg.z]]; g = { x: tg.x, z: tg.z }; for (let i = 1; i < pts.length; i++) if (Math.hypot(pts[i][0] - WP.pos.x, pts[i][1] - WP.pos.z) > 3 || i === pts.length - 1) { g = { x: pts[i][0], z: pts[i][1] }; break; } }
   if (!NAV.arrow) { const a = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: '#ffd84a' }), m2 = new THREE.MeshBasicMaterial({ color: '#ff8fb8' }); const c = new THREE.Mesh(new THREE.ConeGeometry(.22, .45, 4), m); c.rotation.x = PI / 2; c.position.z = .3; a.add(c); const b = new THREE.Mesh(new THREE.BoxGeometry(.12, .06, .42), m2); a.add(b); fx(a); NAV.arrow = a; scene.add(a); }
   NAV.arrow.visible = !!g && MODE === 'world' && playing;
   if (g) { NAV.arrow.position.set(WP.pos.x, WP.y + 2.6 + Math.sin(t * 4) * .08 + (RIDE.on ? DECK : 0), WP.pos.z); NAV.arrow.rotation.y = Math.atan2(g.x - WP.pos.x, g.z - WP.pos.z); }
@@ -882,21 +888,53 @@ function updateLabels(t) {
   for (const [k, o] of LBL) if (o.f !== lblFrame) { o.el.remove(); LBL.delete(k); }
 }
 
+/* ================= detail by distance (keeps phones smooth) ================= */
+// Kitties far away drop their fur and tiny bits; whole things far across the zone are taken out of the scene
+// until you come closer (taken out rather than hidden, so the game's own show/hide of them still works).
+let lodT = 0; const CULL = { z: null, info: new Map(), out: new Set() };
+function cullRestore() { for (const o of CULL.out) { const f = CULL.info.get(o); if (f) f.parent.add(o); } CULL.out.clear(); CULL.info.clear(); CULL.z = null; }
+function lodTick() {
+  const Z = WORLD.Z; if (!Z) return; const cx = camera.position.x, cz = camera.position.z;
+  const lodAv = av => { if (av && av.lod) av.lod(Math.hypot(av.g.position.x - cx, av.g.position.z - cz)); };
+  for (const n of Z.npcs) lodAv(n.av); for (const o of PEERS.values()) lodAv(o.av); for (const m of Z.showroom || []) lodAv(m);
+  if (CULL.z !== Z) { // new zone: measure everything once; big groups that spread over the zone are looked inside
+    CULL.z = Z; CULL.info.clear(); CULL.out.clear(); const box = new THREE.Box3(), sp = new THREE.Sphere(), wp = new THREE.Vector3(); Z.group.updateMatrixWorld(true);
+    const scan = (par, depth) => { for (const o of par.children) { if (o.isLight || o.isCamera || o.userData.noCull || o.userData.fur) continue; box.setFromObject(o); if (box.isEmpty()) continue; box.getBoundingSphere(sp);
+      if (sp.radius > 40) { if (depth < 2 && o.children.length > 3 && !o.isInstancedMesh) scan(o, depth + 1); continue; }
+      wp.copy(o.position).applyMatrix4(par.matrixWorld); CULL.info.set(o, { parent: par, dx: sp.center.x - wp.x, dz: sp.center.z - wp.z, r: sp.radius }); } };
+    scan(Z.group, 0);
+  }
+  const wp = CULL.v || (CULL.v = new THREE.Vector3());
+  for (const [o, f] of CULL.info) {
+    wp.copy(o.position).applyMatrix4(f.parent.matrixWorld);
+    const d = Math.hypot(wp.x + f.dx - cx, wp.z + f.dz - cz) - f.r, far = d > 70 + f.r * 3.5, isOut = CULL.out.has(o);
+    if (far && !isOut) { if (o.parent === f.parent) { f.parent.remove(o); CULL.out.add(o); } }
+    else if (!far && isOut) { f.parent.add(o); CULL.out.delete(o); }
+  }
+}
+
 /* ================= minimap ================= */
 const mini = $('#mini'), mg = mini.getContext('2d'); let miniT = 0;
+// where the gold route goes: a picked place on this map (NAV.pt) or the road out to the next area
+function navTarget() { if (NAV.pt) return NAV.pt; const g = navGate(); return g ? { x: g.x, z: g.z } : null; }
+function navRoute() { const Z = WORLD.Z, t = navTarget(); if (!Z || !t) { NAV.route = null; return null; }
+  const R0 = NAV.route; if (!R0 || R0.t !== t || Math.hypot(R0.fx - WP.pos.x, R0.fz - WP.pos.z) > 2.5 || R0.z !== Z) { const pts = findRoute(Z, WP.pos.x, WP.pos.z, t.x, t.z); NAV.route = { t, z: Z, fx: WP.pos.x, fz: WP.pos.z, pts }; }
+  const pts = NAV.route.pts.slice(); pts[0] = [WP.pos.x, WP.pos.z]; return pts; }
 function drawMini() {
   const Z = WORLD.Z; if (!Z || MODE !== 'world' || !playing) return;
-  const W2 = mini.width, c = W2 / 2, sc = c / 70; mg.clearRect(0, 0, W2, W2);
-  mg.save(); mg.beginPath(); mg.arc(c, c, c - 2, 0, 7); mg.clip(); mg.fillStyle = '#c9f0d8'; mg.fillRect(0, 0, W2, W2);
+  const W2 = mini.width, c = W2 / 2, sc = c / 55; mg.clearRect(0, 0, W2, W2);
+  mg.save(); mg.beginPath(); mg.arc(c, c, c - 2, 0, 7); mg.clip();
   const cs = Math.cos(WP.yaw), sn = Math.sin(WP.yaw);
   const tr = (x, z) => { const dx = x - WP.pos.x, dz = z - WP.pos.z; const rx = dx * cs - dz * sn, rz = dx * sn + dz * cs; return [c + rx * sc, c + rz * sc]; };
-  mg.fillStyle = '#ffb8d2'; for (const b of Z.boxes) { if (b.x1 - b.x0 > 60 || b.z1 - b.z0 > 60) continue; const o = b.o, pts = o ? [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, c]) => tr(o.x + a * o.hw * o.c + c * o.hd * o.s, o.z - a * o.hw * o.s + c * o.hd * o.c)) : [tr(b.x0, b.z0), tr(b.x1, b.z0), tr(b.x1, b.z1), tr(b.x0, b.z1)]; mg.beginPath(); pts.forEach(([x, y], i) => i ? mg.lineTo(x, y) : mg.moveTo(x, y)); mg.fill(); }
-  for (const cc of Z.circs) { if (cc.r < 2) continue; const [x, y] = tr(cc.x, cc.z); mg.beginPath(); mg.arc(x, y, cc.r * sc, 0, 7); mg.fill(); }
+  // the street map, turned so the way you face is up
+  mg.save(); mg.translate(c, c); mg.scale(sc, sc); mg.rotate(WP.yaw); mg.translate(-WP.pos.x, -WP.pos.z);
+  drawLayers(mg, Z, sc); drawRoute(mg, navRoute(), sc, performance.now() / 1000);
+  mg.restore();
   mg.fillStyle = '#b89cf0'; for (const n of Z.npcs) { const [x, y] = tr(n.av.g.position.x, n.av.g.position.z); mg.beginPath(); mg.arc(x, y, 3, 0, 7); mg.fill(); }
   for (const p of PEERS.values()) if (p.av && p.av.g.visible) { const [x, y] = tr(p.av.g.position.x, p.av.g.position.z); mg.fillStyle = inMyParty(p.u) ? '#ffb03a' : '#3fd17a'; mg.beginPath(); mg.arc(x, y, inMyParty(p.u) ? 7 : 5, 0, 7); mg.fill(); }
   mg.restore();
   for (const m of Z.missions) { let [x, y] = tr(m.x, m.z); const dx = x - c, dy = y - c, l = Math.hypot(dx, dy); if (l > c - 12) { x = c + dx / l * (c - 12); y = c + dy / l * (c - 12); } mg.fillStyle = DIFF[MISSIONS[m.id].diff].color; mg.beginPath(); mg.arc(x, y, 9, 0, 7); mg.fill(); mg.strokeStyle = '#fff'; mg.lineWidth = 3; mg.stroke(); }
-  for (const sp of Z.spots) { let [x, y] = tr(sp.cx, sp.cz); const dx = x - c, dy = y - c, l = Math.hypot(dx, dy); if (l > c - 12) { x = c + dx / l * (c - 12); y = c + dy / l * (c - 12); } mg.strokeStyle = '#fff'; mg.lineWidth = 2.5; mg.beginPath(); if (sp.kind === 'vault') { mg.fillStyle = '#ffc23a'; mg.arc(x, y, 8, 0, 7); } else { mg.fillStyle = '#8a6ad8'; for (let k = 0; k < 10; k++) { const a = k / 10 * PI * 2 - PI / 2, r = k % 2 ? 3.5 : 8.5; mg.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } mg.closePath(); } mg.stroke(); mg.fill(); if (sp.kind === 'vault') { mg.fillStyle = '#fff'; mg.font = '800 10px Nunito'; mg.textAlign = 'center'; mg.textBaseline = 'middle'; mg.fillText('V', x, y + .5); } }
+  for (const sp of Z.spots) { if (!['vault', 'fw', 'wish'].includes(sp.kind)) continue; let [x, y] = tr(sp.cx, sp.cz); const dx = x - c, dy = y - c, l = Math.hypot(dx, dy); if (l > c - 12) { x = c + dx / l * (c - 12); y = c + dy / l * (c - 12); } mg.strokeStyle = '#fff'; mg.lineWidth = 2.5; mg.beginPath(); if (sp.kind === 'vault') { mg.fillStyle = '#ffc23a'; mg.arc(x, y, 8, 0, 7); } else { mg.fillStyle = '#8a6ad8'; for (let k = 0; k < 10; k++) { const a = k / 10 * PI * 2 - PI / 2, r = k % 2 ? 3.5 : 8.5; mg.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } mg.closePath(); } mg.stroke(); mg.fill(); if (sp.kind === 'vault') { mg.fillStyle = '#fff'; mg.font = '800 10px Nunito'; mg.textAlign = 'center'; mg.textBaseline = 'middle'; mg.fillText('V', x, y + .5); } }
   const ng = navGate(); for (const q of Z.gates || []) { let [x, y] = tr(q.x, q.z); const dx = x - c, dy = y - c, l = Math.hypot(dx, dy); if (l > c - 12) { x = c + dx / l * (c - 12); y = c + dy / l * (c - 12); } mg.fillStyle = q === ng ? '#ffb03a' : '#5ac8e8'; mg.strokeStyle = '#fff'; mg.lineWidth = 2.5; mg.beginPath(); mg.roundRect(x - 8, y - 8, 16, 16, 5); mg.fill(); mg.stroke(); mg.fillStyle = '#fff'; mg.font = '800 11px Nunito'; mg.textAlign = 'center'; mg.textBaseline = 'middle'; mg.fillText('➜', x, y + .5); }
   mg.fillStyle = '#ff5c96'; mg.strokeStyle = '#fff'; mg.lineWidth = 3; mg.beginPath(); mg.moveTo(c, c - 12); mg.lineTo(c + 8, c + 9); mg.lineTo(c, c + 4); mg.lineTo(c - 8, c + 9); mg.closePath(); mg.stroke(); mg.fill();
 }
@@ -1930,6 +1968,11 @@ $('#bigmap').addEventListener('click', e => { if (e.target === $('#bigmap')) clo
 function mapTap(e) {
   const r = $('#bigCv').getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, h = BMV.hit.find(q => Math.hypot(q.x - x, q.y - y) < q.r);
   const pop = $('#mapPop'); if (!h) { pop.hidden = true; return; }
+  if (h.pt) { const far = Math.round(Math.hypot(h.pt.x - WP.pos.x, h.pt.z - WP.pos.z));
+    pop.innerHTML = `<h4>${esc(h.pt.name)}</h4><p>${far} m away</p><div class="acts"><button class="pri" id="mpWay">Show me the way</button></div>`;
+    pop.hidden = false; const cr = $('#bigmap .mapcard').getBoundingClientRect(); pop.style.left = clamp(e.clientX - cr.left - 100, 8, cr.width - 230) + 'px'; pop.style.top = clamp(e.clientY - cr.top + 14, 50, cr.height - 140) + 'px';
+    $('#mpWay').onclick = () => { NAV.pt = { x: h.pt.x, z: h.pt.z, name: h.pt.name }; NAV.route = null; closeMap(); chatSys(`Follow the orange line on the map and the arrow to ${h.pt.name}.`); };
+    return; }
   const id = h.id, here = id === S.zone, route = routeTo(S.zone, id), n = Object.values(MISSIONS).filter(m => m.zone === id).length, scoot = ownsRide();
   pop.innerHTML = `<h4>${esc(ZONES[id].name)}</h4><p>${here ? 'You are here.' : `${route.length - 1} road${route.length > 2 ? 's' : ''} away${route.length > 2 ? ` (via ${route.slice(1, -1).map(z => esc(ZONES[z].name)).join(', ')})` : ''} · ${n} mission${n > 1 ? 's' : ''}`}</p>${here ? '' : `<div class="acts"><button class="pri sm" id="mpDrive">${scoot ? 'Drive there' : 'Walk there'}</button><button class="ghost sm" id="mpGo">Travel now</button></div>`}`;
   pop.hidden = false; const cr = $('#bigmap .mapcard').getBoundingClientRect(); pop.style.left = clamp(e.clientX - cr.left - 100, 8, cr.width - 230) + 'px'; pop.style.top = clamp(e.clientY - cr.top + 14, 50, cr.height - 140) + 'px';
@@ -1945,17 +1988,34 @@ function drawBig() {
   const b = Z.bounds, sc = Math.min(W2 / (b[1] - b[0]), H2 / (b[3] - b[2])) * .94 * BMV.zoom;
   const ox = W2 / 2 - (b[0] + b[1]) / 2 * sc + BMV.px, oz = H2 / 2 - (b[2] + b[3]) / 2 * sc + BMV.py, tr = (x, z) => [ox + x * sc, oz + z * sc];
   g.fillStyle = '#fdeef5'; g.fillRect(0, 0, W2, H2);
-  g.fillStyle = '#c9f0d8'; const [bx, by] = tr(b[0], b[2]); g.fillRect(bx, by, (b[1] - b[0]) * sc, (b[3] - b[2]) * sc);
-  g.fillStyle = '#9fd4f0'; for (const w of Z.wet || []) { const [x0, y0] = tr(Math.max(w[0], b[0]), Math.max(w[2], b[2])), [x1, y1] = tr(Math.min(w[1], b[1]), Math.min(w[3], b[3])); if (x1 > x0 && y1 > y0) g.fillRect(x0, y0, x1 - x0, y1 - y0); }
-  g.fillStyle = '#ffb8d2'; for (const q of Z.boxes) { const [x0, y0] = tr(q.x0, q.z0); g.fillRect(x0, y0, (q.x1 - q.x0) * sc, (q.z1 - q.z0) * sc); }
-  for (const c of Z.circs) { if (c.r < 1.5) continue; const [x, y] = tr(c.x, c.z); g.beginPath(); g.arc(x, y, c.r * sc, 0, 7); g.fill(); }
+  g.save(); g.translate(ox, oz); g.scale(sc, sc); drawLayers(g, Z, sc); drawRoute(g, navRoute(), sc, performance.now() / 1000); g.restore();
+  g.strokeStyle = 'rgba(120,90,110,.35)'; g.lineWidth = 2; g.setLineDash([6, 5]); { const [bx, by] = tr(b[0], b[2]); g.strokeRect(bx, by, (b[1] - b[0]) * sc, (b[3] - b[2]) * sc); } g.setLineDash([]);
   g.fillStyle = '#b89cf0'; for (const n of Z.npcs) { const [x, y] = tr(n.av.g.position.x, n.av.g.position.z); g.beginPath(); g.arc(x, y, 2.5, 0, 7); g.fill(); }
   g.font = '800 12px Nunito,sans-serif'; g.textAlign = 'center';
   // road gates, and the route line to the next one
-  const ng = navGate(); if (ng) { const [a, c] = tr(WP.pos.x, WP.pos.z), [d, e] = tr(ng.x, ng.z); g.setLineDash([8, 6]); g.lineWidth = 4; g.strokeStyle = '#ffb03a'; g.beginPath(); g.moveTo(a, c); g.lineTo(d, e); g.stroke(); g.setLineDash([]); }
-  for (const q of Z.gates || []) { const [x, y] = tr(q.x, q.z); g.fillStyle = q === ng ? '#ffb03a' : '#5ac8e8'; g.beginPath(); g.roundRect(x - 11, y - 11, 22, 22, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.stroke(); g.fillStyle = '#fff'; g.font = '800 14px Nunito'; g.fillText('➜', x, y + 5); const lb = 'To ' + ZONES[q.to].name; g.font = '800 12px Nunito,sans-serif'; g.lineWidth = 3; g.strokeStyle = '#fff'; const hw = g.measureText(lb).width / 2 + 6, lx2 = Math.max(hw, Math.min(W2 - hw, x)); g.strokeText(lb, lx2, y - 16); g.fillStyle = '#2a6a8a'; g.fillText(lb, lx2, y - 16); BMV.hit.push({ x, y, r: 22, id: q.to }); }
+  const ng = navGate(), LBL = [];
+  const lab = (t, x, y, col, pri) => LBL.push({ t, x, y, col, pri });
+  for (const q of Z.gates || []) { const [x, y] = tr(q.x, q.z); g.fillStyle = q === ng ? '#ffb03a' : '#5ac8e8'; g.beginPath(); g.roundRect(x - 11, y - 11, 22, 22, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.stroke(); g.fillStyle = '#fff'; g.font = '800 14px Nunito'; g.fillText('➜', x, y + 5); lab('To ' + ZONES[q.to].name, x, y - 16, '#2a6a8a', 1); BMV.hit.push({ x, y, r: 22, id: q.to }); }
   for (const p of PEERS.values()) if (p.av && p.av.g.visible) { const [x, y] = tr(p.av.g.position.x, p.av.g.position.z); const pt = inMyParty(p.u); g.fillStyle = pt ? '#ffb03a' : '#3fd17a'; g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill(); g.lineWidth = 3; g.strokeStyle = '#fff'; g.strokeText(p.name, x, y - 9); g.fillStyle = '#5b3550'; g.fillText(p.name, x, y - 9); }
-  for (const m of Z.missions) { const [x, y] = tr(m.x, m.z), mm = MISSIONS[m.id], d = DIFF[mm.diff]; g.fillStyle = d.color; g.beginPath(); g.arc(x, y, 8, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(); const lb = `${mm.name} (${d.name})${S.ms[m.id] ? ' ✓' : ''}`; g.lineWidth = 3; g.strokeStyle = '#fff'; g.strokeText(lb, x, y + 22); g.fillStyle = '#5b3550'; g.fillText(lb, x, y + 22); }
+  // places you can be guided to: tap one for a route along the paths
+  const SPOT = { vault: ['Wonder Vault', '#ffc23a', 'V'], fw: ['Fireworks', '#8a6ad8', '✦'], wish: ['Wishing fountain', '#5ac8e8', '✧'], treat: ['Snack stall', '#ff8f6a', '•'], snowman: ['Snowman', '#7fa8e8', '❄'] };
+  const seenT = new Set();
+  for (const sp of Z.spots) { const k = SPOT[sp.kind]; if (!k || (sp.kind === 'treat' && seenT.size > 2) || (sp.kind === 'snowman' && !(Z.snowman && Z.snowman.g && Z.snowman.g.visible))) continue; if (sp.kind === 'treat') seenT.add(sp);
+    const [x, y] = tr(sp.cx, sp.cz); g.fillStyle = k[1]; g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.stroke(); g.fillStyle = '#fff'; g.font = '800 11px Nunito'; g.fillText(k[2], x, y + 4);
+    lab(k[0], x, y - 15, '#5b3550', sp.kind === 'treat' ? 4 : 2);
+    BMV.hit.push({ x, y, r: 18, pt: { x: sp.x, z: sp.z, name: k[0] } }); }
+  for (const m of Z.missions) { const [x, y] = tr(m.x, m.z), mm = MISSIONS[m.id], d = DIFF[mm.diff]; g.fillStyle = d.color; g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.stroke(); lab(`${mm.name} (${d.name})${S.ms[m.id] ? ' ✓' : ''}`, x, y + 22, '#5b3550', 0);
+    BMV.hit.push({ x, y, r: 20, pt: { x: m.x, z: m.z, name: mm.name } }); }
+  { g.font = '800 12px Nunito,sans-serif'; g.textAlign = 'center'; const done = [];
+    for (const L of LBL.sort((a, b) => a.pri - b.pri)) { const w = g.measureText(L.t).width + 8, x = Math.max(w / 2 + 2, Math.min(W2 - w / 2 - 2, L.x)), r = [x - w / 2, L.y - 12, x + w / 2, L.y + 4];
+      if (done.some(q => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1])) continue; done.push(r);
+      g.lineWidth = 3.5; g.strokeStyle = '#fff'; g.lineJoin = 'round'; g.strokeText(L.t, x, L.y); g.fillStyle = L.col; g.fillText(L.t, x, L.y); } }
+  if (NAV.pt) { const [x, y] = tr(NAV.pt.x, NAV.pt.z); g.fillStyle = MC.route; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 8, y - 14); g.arc(x, y - 18, 8, PI * .8, PI * .2); g.closePath(); g.fill(); g.stroke(); }
+  // a little key so the colours read at once
+  { const L = [['Road', MC.road], ['Footpath', MC.path], ['Building', MC.bld], ['Water', MC.water], ['Your route', MC.route]]; g.font = '800 11px Nunito,sans-serif'; g.textAlign = 'left';
+    let lx = 10; const ly = H2 - 14; g.fillStyle = 'rgba(255,255,255,.88)'; g.beginPath(); g.roundRect(4, ly - 13, Math.min(W2 - 8, 370), 22, 10); g.fill();
+    for (const [n, col] of L) { g.fillStyle = col; g.strokeStyle = '#b8a6b0'; g.lineWidth = 1; g.beginPath(); g.roundRect(lx, ly - 7, 12, 10, 3); g.fill(); g.stroke(); g.fillStyle = '#5b3550'; g.fillText(n, lx + 15, ly + 2); lx += g.measureText(n).width + 28; }
+    g.textAlign = 'center'; }
   const [px, py] = tr(WP.pos.x, WP.pos.z); g.save(); g.translate(px, py); g.rotate(-WP.yaw); g.fillStyle = '#ff5c96'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, -11); g.lineTo(8, 9); g.lineTo(0, 4); g.lineTo(-8, 9); g.closePath(); g.stroke(); g.fill(); g.restore();
   $('#mapT').textContent = ZONES[S.zone].name;
 }
@@ -2019,7 +2079,7 @@ let lobbyT = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(.05, (now - last) / 1000); last = now; const t = now / 1000;
-  if (MODE === 'world') { updateWorld(dt, t); updatePeers(dt); miniT += dt; if (miniT > .1) { miniT = 0; drawMini(); } }
+  if (MODE === 'world') { updateWorld(dt, t); updatePeers(dt); miniT += dt; if (miniT > .1) { miniT = 0; drawMini(); } lodT += dt; if (lodT > .25) { lodT = 0; lodTick(); } }
   else if (MODE === 'room') updateRoom(dt, t);
   if (MODE === 'world') updateFireworks(dt);
   updateFx(dt);
@@ -2057,4 +2117,4 @@ async function boot() {
 boot();
 
 // test hooks (harmless in play)
-window.__lockedIn = { trackState, trackSeek, openDaily, claimDaily, expireTemps, openBag: () => openPocket(), _build: (mid, idx, seed) => { const r = buildMissionRoom(mid, idx, seed); const out = r.steps.map(s => s.res.mod + ":" + s.res.kind + ":" + s.res.ans); dispose(r.group); CTX.R = R; return out; }, MISSIONS, enterZone, openMission, startMission, act, drop, equip, hint, worldAct, newQuest, openPocket, sitOn, standUp, condAt, get calls() { return renderer.info.render.calls; }, get R() { return R; }, get MS() { return MS; }, get Z() { return WORLD.Z; }, get MODE() { return MODE; }, PL, WP, S: () => S, SB, throwSnowball, PEERS, RIDE, setRide, NAV, setNav, owns, openMyGifts, tryInteract: id => { const it = R && R.inter.find(x => x.id === id); if (it) tryInteract(it); return !!it; }, play: () => $('#playB').click(), backToWorld, SOC, PAV, openMap };
+window.__lockedIn = { trackState, trackSeek, openDaily, claimDaily, expireTemps, openBag: () => openPocket(), _build: (mid, idx, seed) => { const r = buildMissionRoom(mid, idx, seed); const out = r.steps.map(s => s.res.mod + ":" + s.res.kind + ":" + s.res.ans); dispose(r.group); CTX.R = R; return out; }, MISSIONS, enterZone, openMission, startMission, act, drop, equip, hint, worldAct, newQuest, openPocket, sitOn, standUp, condAt, get calls() { return renderer.info.render.calls; }, get R() { return R; }, get MS() { return MS; }, get Z() { return WORLD.Z; }, get MODE() { return MODE; }, PL, WP, S: () => S, SB, throwSnowball, PEERS, RIDE, setRide, NAV, setNav, owns, openMyGifts, tryInteract: id => { const it = R && R.inter.find(x => x.id === id); if (it) tryInteract(it); return !!it; }, play: () => $('#playB').click(), backToWorld, SOC, PAV, openMap, BMV };

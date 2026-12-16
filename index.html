@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="2f4a95f167"><head><meta charset="utf-8">
+<html lang="en" data-build="01b9312587"><head><meta charset="utf-8">
 <script>
 // ask for the newest version stamp right away; if this page is an older saved copy, load the new one (once)
 window.__ver = fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (j) {
@@ -15,7 +15,8 @@ window.__ver = fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then
 <meta name="theme-color" content="#ffd6e6"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="preload" href="topaziq-logo.png" as="image">
 <title>Locked In: Singapore</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;800&family=Special+Elite&display=swap" rel="stylesheet">
+<!-- fonts load without holding up the first picture (the TOPAZIQ logo shows straight away) -->
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;800&family=Special+Elite&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 /* VOICE: playful, a bit spooky, first person, with a little Singapore flavour from the locals.
    IDEA: an open-world Singapore you walk around in third person; glowing golden fish mark escape missions of 1 to 10 rooms.
@@ -696,11 +697,11 @@ ul.pocket{list-style:none;padding:0;margin:8px 0}ul.pocket li{display:flex;align
   var img = par.querySelector('img'), held = false;
   // the 2 seconds only count once the logo is really on screen (frames don't run while the page can't draw yet)
   function painted(fn) { requestAnimationFrame(function () { requestAnimationFrame(fn); }); }
-  function hold() { if (held) return; held = true; par.classList.add('on'); painted(function () { setTimeout(startVideo, 2200); }); }
+  function hold() { if (held) return; held = true; par.classList.add('on'); painted(function () { setTimeout(startVideo, 1800); }); }
   function go() { painted(function () { if (img.complete && img.naturalWidth) hold(); else { img.addEventListener('load', hold); img.addEventListener('error', startVideo); setTimeout(hold, 1500); } arm(16000); }); }
   // wait for the update check first (at most 1.2 s): if a newer page is out, it reloads before anything shows
   var went = false; function go1(r) { if (went || r === 'reload') return; went = true; go(); }
-  if (window.__ver && window.__ver.then) { window.__ver.then(go1); setTimeout(go1, 1200); } else go1();
+  if (window.__ver && window.__ver.then) { window.__ver.then(go1); setTimeout(go1, 700); } else go1();
 })();
 </script>
 <div id="load"><div><h1>Locked In: Singapore</h1><p id="loadMsg">Building the city…</p><div class="bar"><i id="loadBar" style="width:4%"></i></div><p id="loadSub"></p></div></div>
@@ -747,7 +748,7 @@ ul.pocket{list-style:none;padding:0;margin:8px 0}ul.pocket li{display:flex;align
     <label>Sound effects<input type="range" id="vFx" min="0" max="1" step="0.05"></label>
     <label>Mouse speed<input type="range" id="vSens" min="0.4" max="2" step="0.1"></label>
     <div><b style="font-size:14px">Graphics</b><div class="seg" id="qSeg"><button data-q="high">High</button><button data-q="low">Fast</button></div></div>
-    <p class="verl">Locked In: Singapore <span class="ver" data-ver="long">Version 3.2.0 · build 2f4a95f</span></p>
+    <p class="verl">Locked In: Singapore <span class="ver" data-ver="long">Version 3.3.0 · build 01b9312</span></p>
     <button class="pri" id="setDone">Done</button>
   </div>
   <div id="help" hidden><div class="glass"><h3>How to play</h3><ul id="helpList"></ul><button class="pri" id="helpOk">Let's go</button></div></div>
@@ -779,7 +780,7 @@ ul.pocket{list-style:none;padding:0;margin:8px 0}ul.pocket li{display:flex;align
     </div>
   </div>
   <div class="rankp" id="rankp"></div>
-  <p class="copy">© 2026 ZYNTEX. All rights reserved. · <span class="ver" data-ver="short">v3.2.0</span></p>
+  <p class="copy">© 2026 ZYNTEX. All rights reserved. · <span class="ver" data-ver="short">v3.3.0</span></p>
 </div></section>
 
 <section id="wv" hidden role="dialog" aria-modal="true" aria-labelledby="wvT"><div class="wvw">
@@ -837,7 +838,11 @@ let SRC='game.js?v='+Date.now();
     const r=await fetch(SRC);const total=+r.headers.get('content-length')||0;
     if(r.body&&r.body.getReader){const rd=r.body.getReader();let got=0;for(;;){const {done,value}=await rd.read();if(done)break;got+=value.length;bar.style.width=(total?Math.min(90,4+got/total*86):Math.min(90,4+got/1e6*60))+'%';sub.textContent=(got/1048576).toFixed(1)+' MB'+(total?' of '+(total/1048576).toFixed(1)+' MB':'')+' loaded'}}
   }catch(e){}
+  // the game only starts once the intro is over: starting it during the intro froze the screen on the
+  // TOPAZIQ logo while the ZYNTEX sound already played (the download above still happens during the intro)
+  await new Promise(res=>{if(window.__introDone)return res();addEventListener('introdone',()=>setTimeout(res,600),{once:true})});
   bar.style.width='92%';sub.textContent='Setting up the 3D engine…';
+  await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))); // let "Setting up" show first
   const s=document.createElement('script');s.type='module';s.src=SRC;
   s.onerror=()=>{document.getElementById('loadMsg').textContent='The game files could not load. Try reloading the page.'};
   document.body.appendChild(s);

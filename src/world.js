@@ -33,10 +33,13 @@ export { makeAvatar, randomLook, SHIRTS };
 // against what is under them, so roads and paving never flicker where they cross.
 const PT = (c, rx, ry) => TX(c.__art ? c : P.pastel(c, .24), rx, ry);
 // a surface is either a painted canvas or (Blender art) a function (repeatX, repeatY) -> material
-const GRASS = tint => rx => A.grassMat(tint, rx * 1.7);
-const PAVE = (a, b, grout = '#f4f0ec', n = 8) => (rx, ry) => A.paverMat(a, b, grout, rx * n / 8, ry * n / 8);
+const GRASS = tint => Object.assign(rx => A.grassMat(tint, rx * 1.7), { kind: 'grass' });
+const PAVE = (a, b, grout = '#f4f0ec', n = 8) => Object.assign((rx, ry) => A.paverMat(a, b, grout, rx * n / 8, ry * n / 8), { kind: 'path', col: a });
 const PAVING = (a, b, n = 8) => PAVE(a, b, '#8a8278', n);
-const SAND = (rx, ry) => A.sandMat(rx * 3, ry * 2.5);
+const SAND = Object.assign((rx, ry) => A.sandMat(rx * 3, ry * 2.5), { kind: 'sand' });
+// what a surface is, for the maps: road, path (paving), sand, deck (planks), grass
+const deck = c => { c.__deck = true; return c; };
+const KIND = c => c.kind || (c.__art ? 'road' : c.__deck ? 'deck' : 'path');
 const SURF = (c, rx, ry, o = {}) => typeof c === 'function' ? c(rx, ry) : M(o.col || '#fff', { map: PT(c, rx, ry), roughness: o.rough ?? .9 });
 let ovN = 0; const OV = m => { ovN++; m.material.polygonOffset = true; m.material.polygonOffsetFactor = -1 - ovN * .5; m.material.polygonOffsetUnits = -2 - ovN * 2; m.renderOrder = ovN; return m; };
 // soften every plain colour in the zone into a pastel toy palette
@@ -102,9 +105,9 @@ export function blockedW(x, z, r = .35) {
   for (const c of Z.circs) if ((x - c.x) ** 2 + (z - c.z) ** 2 < (c.r + r) ** 2) return true;
   return false;
 }
-function ground(canvas, rep, col = '#fff', size = 600) { ovN = 0; const g = plane(size, size, SURF(canvas, rep, rep, { col, rough: .95 }), 0, 0, 0); g.rotation.x = -PI / 2; g.receiveShadow = true; return g; }
-function patch(canvas, x, z, w, d, rep = [1, 1], y = .02, ry = 0, rough = .9) { (Z.paths = Z.paths || []).push({ x, z, w, d, ry, y: .03 + ovN * .012 }); const p = plane(w, d, SURF(canvas, rep[0], rep[1], { rough }), x, .03 + ovN * .012, z); p.rotation.set(-PI / 2, 0, ry); p.receiveShadow = true; return OV(p); }
-function disc(canvas, x, z, r, rep = 4, y = .03) { (Z.discs = Z.discs || []).push({ x, z, r, y: .03 + ovN * .012 }); const p = mesh(new THREE.CircleGeometry(r, 48), SURF(canvas, rep, rep), x, .03 + ovN * .012, z); p.rotation.x = -PI / 2; p.castShadow = false; p.receiveShadow = true; return OV(p); }
+function ground(canvas, rep, col = '#fff', size = 600) { ovN = 0; Z.groundKind = KIND(canvas) === 'road' ? 'tarmac' : KIND(canvas); Z.groundCol = canvas.col; const g = plane(size, size, SURF(canvas, rep, rep, { col, rough: .95 }), 0, 0, 0); g.rotation.x = -PI / 2; g.receiveShadow = true; return g; }
+function patch(canvas, x, z, w, d, rep = [1, 1], y = .02, ry = 0, rough = .9) { (Z.paths = Z.paths || []).push({ x, z, w, d, ry, y: .03 + ovN * .012, kind: KIND(canvas), col: canvas.col }); const p = plane(w, d, SURF(canvas, rep[0], rep[1], { rough }), x, .03 + ovN * .012, z); p.rotation.set(-PI / 2, 0, ry); p.receiveShadow = true; return OV(p); }
+function disc(canvas, x, z, r, rep = 4, y = .03) { (Z.discs = Z.discs || []).push({ x, z, r, y: .03 + ovN * .012, kind: KIND(canvas), col: canvas.col }); const p = mesh(new THREE.CircleGeometry(r, 48), SURF(canvas, rep, rep), x, .03 + ovN * .012, z); p.rotation.x = -PI / 2; p.castShadow = false; p.receiveShadow = true; return OV(p); }
 // Water sits just above the ground plane (it used to be under it, so grass covered every sea and river).
 // Waves are moved on the GPU: they only rise from the base level and calm down near the edges, so the
 // ground never shows through a trough and the shoreline stays put.
@@ -330,7 +333,7 @@ const BUILD = {
     Z.fog = ['#f0c8d4', 90, 430];
     ground(GRASS('#8fd69a'), 120);
     // waterway along z with bridges
-    water(0, 0, 18, 200, '#45b2e6', .07); patch(P.planks('#9a7a52'), -10.5, 0, 3, 200, [1, 40], .03); patch(P.planks('#9a7a52'), 10.5, 0, 3, 200, [1, 40], .03);
+    water(0, 0, 18, 200, '#45b2e6', .07); patch(deck(P.planks('#9a7a52')), -10.5, 0, 3, 200, [1, 40], .03); patch(deck(P.planks('#9a7a52')), 10.5, 0, 3, 200, [1, 40], .03);
     for (const z of [-30, 30]) { box(18, .5, 4, M('#d8d0c0', { roughness: .7 }), 0, 0, z); for (const s of [-1.9, 1.9]) box(18, 1.1, .12, M('#ff7a2a'), 0, .5, z + s); }
     addBox(0, -60, 18, 56); addBox(0, 0, 18, 56); addBox(0, 60, 18, 56);
     const cols = ['#5ac8b8', '#ffb347', '#ff7fa8', '#7f9cf5', '#9ed36a', '#c38cf0'];
