@@ -29,15 +29,17 @@ const V = { open: false, ctx: null, tab: 'pc', sel: null, arm: 0, gift: null, re
 
 export function openVault(ctx) {
   V.ctx = ctx; V.open = true; V.sel = null; V.arm = 0; V.gift = null;
-  $('#wv').hidden = false; ctx.onOpen && ctx.onOpen();
-  initPreview(); tabs(); setTab(V.tab); balance(); detail();
-  cancelAnimationFrame(V.raf); V.last = performance.now(); V.raf = requestAnimationFrame(loop);
+  $('#wv').hidden = false; ctx.onOpen && ctx.onOpen(); V.openT = performance.now();
+  // paint the shop first, then build the 3D preview: the vault opens at once instead of freezing for a moment
+  V.ready = false; $('#wv').classList.add('warming'); tabs(); setTab(V.tab); balance(); detail();
+  cancelAnimationFrame(V.raf); V.last = performance.now();
+  requestAnimationFrame(() => setTimeout(() => { if (!V.open) return; initPreview(); V.ready = true; buildPreview(); $('#wv').classList.remove('warming'); V.last = performance.now(); V.raf = requestAnimationFrame(loop); }, 30));
   $('#wvClose').focus();
 }
 export function closeVault() {
   if (!V.open) return; V.open = false; $('#wv').hidden = true; cancelAnimationFrame(V.raf); V.tq = [];
-  if (V.av) { V.scene.remove(V.av.g); dispose(V.av.g); V.av = null; } if (V.sc) { V.scene.remove(V.sc.g); V.sc.dispose(); V.sc = null; }
-  if (V.rend) { V.ps.dispose(); V.pa.dispose(); V.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); V.rend.dispose(); V.rend.forceContextLoss(); V.rend = V.scene = null; }
+  // the preview renderer and kitty stay ready for next time (rebuilding them is what made opening slow)
+  if (V.sc) { V.scene.remove(V.sc.g); V.sc.dispose(); V.sc = null; }
   if (V.trend) { V.trend.dispose(); V.trend.forceContextLoss(); V.trend = null; V.tscene = null; }
   V.ctx && V.ctx.onClose && V.ctx.onClose();
 }
@@ -69,9 +71,12 @@ function tryLook() {
   return l;
 }
 function buildPreview() {
-  if (!V.scene) return;
-  if (V.av) { V.scene.remove(V.av.g); dispose(V.av.g); }
-  V.av = makeAvatar(tryLook(), { shells: 18, lowShells: 16 }); V.av.g.traverse(o => { if (o.isMesh && !o.userData.fur) o.castShadow = true; }); V.scene.add(V.av.g);
+  if (!V.scene || !V.ready) return;
+  const key = JSON.stringify(tryLook());
+  if (!V.av || V.avKey !== key) {
+    if (V.av) { V.scene.remove(V.av.g); dispose(V.av.g); }
+    V.av = makeAvatar(tryLook(), { shells: 18, lowShells: 16 }); V.avKey = key; V.av.g.traverse(o => { if (o.isMesh && !o.userData.fur) o.castShadow = true; }); V.scene.add(V.av.g);
+  }
   // the Rides tab: the kitty stands on the scooter
   if (V.sc) { V.scene.remove(V.sc.g); V.sc.dispose(); V.sc = null; }
   if (V.tab === 'rs') { V.sc = makeScooter(V.sel && V.sel.ride ? V.sel.i : 1); V.scene.add(V.sc.g); V.av.g.position.set(0, DECK, -.08); } else V.av.g.position.set(0, 0, 0);
@@ -92,8 +97,8 @@ function loop(now) {
   if (V.burstT > 0) V.burstT -= dt;
   V.ps.setScale(V.cam, cv.height); V.pa.setScale(V.cam, cv.height); V.ps.update(dt); V.pa.update(dt);
   V.rend.render(V.scene, V.cam);
-  // thumbnails trickle in one per frame so opening the shop stays smooth
-  if (V.tq.length) thumbNext();
+  // thumbnails trickle in (every other frame, once the shop has settled) so opening stays smooth
+  if (V.tq.length && now - V.openT > 700 && (V.tick = (V.tick | 0) + 1) % 2 === 0) thumbNext();
 }
 function celebrate() {
   const cols = ['#ff5c96', '#ffd84a', '#8fd0ff', '#9be58a', '#c9a6f7'].map(c => new THREE.Color(c));
@@ -176,9 +181,9 @@ function select(id) {
 }
 function rides() {
   // keep the scooter you were looking at; else the one you ride, else the first
-  const cur = V.sel && V.sel.ride ? V.sel.id : (V.ctx.riding && V.ctx.riding()) || 'rs1';
+  let cur = V.sel && V.sel.ride ? V.sel.id : (V.ctx.riding && V.ctx.riding()) || 'rs1'; if (!itemOf(cur) || itemOf(cur).gacha) cur = 'rs1'; // gacha-only rides aren't sold here
   V.sel = itemOf(cur); V.zoom = false; $('#wvGrid').className = 'wvgrid';
-  $('#wvGrid').innerHTML = ITEMS.rs.map((it, i) => { const id = itemId('rs', i + 1), own = V.ctx.owns(id); return `<button class="wvc fx ridec" data-id="${id}" aria-pressed="${id === cur}"><span class="th">${scooterSvg(i + 1)}<i class="fxb">${esc(it.vibe)}</i>${own ? `<i class="st own">${tmpDays(id) ? 'Borrowed' : 'Owned'}</i>` : ''}</span><b>${esc(it.name)}</b>${own ? (tmpDays(id) ? `<small class="ok tmp">${tmpTxt(tmpDays(id))}</small>` : '<small class="ok">In your garage</small>') : `<small class="pr">${fishSvg()}${it.price.toLocaleString()}</small>`}</button>`; }).join('');
+  $('#wvGrid').innerHTML = ITEMS.rs.map((it, i) => { if (it.gacha) return ''; const id = itemId('rs', i + 1), own = V.ctx.owns(id); return `<button class="wvc fx ridec" data-id="${id}" aria-pressed="${id === cur}"><span class="th">${scooterSvg(i + 1)}<i class="fxb">${esc(it.vibe)}</i>${own ? `<i class="st own">${tmpDays(id) ? 'Borrowed' : 'Owned'}</i>` : ''}</span><b>${esc(it.name)}</b>${own ? (tmpDays(id) ? `<small class="ok tmp">${tmpTxt(tmpDays(id))}</small>` : '<small class="ok">In your garage</small>') : `<small class="pr">${fishSvg()}${it.price.toLocaleString()}</small>`}</button>`; }).join('');
   $('#wvGrid').onclick = e => { const b = e.target.closest('[data-id]'); if (!b) return; select(b.dataset.id); V.zoom = false; };
   V.tq = []; buildPreview(); detail();
 }

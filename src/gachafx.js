@@ -8,7 +8,10 @@ const TIER = {
   c: { name: 'COMMON', stars: 1, col: '#6cc4ff', pal: ['#6cc4ff', '#bfe6ff', '#ffffff', '#ff9cc4', '#9be3ff'] },
   r: { name: 'RARE', stars: 2, col: '#c17cff', pal: ['#c17cff', '#e2c4ff', '#ff8fd0', '#ffffff', '#9f6bff'] },
   l: { name: 'LEGENDARY', stars: 3, col: '#ffbf2e', pal: ['#ffd84a', '#ffb020', '#fff4c0', '#ffffff', '#ff8fb8', '#ffe9a0'] },
+  m: { name: 'MYTHIC', stars: 5, col: '#ff4fd8', pal: ['#ff5a5a', '#ffb020', '#ffe14a', '#5cf08a', '#5cc8ff', '#b07aff', '#ff4fd8', '#ffffff'] },
 };
+const RANK = { c: 0, r: 1, l: 2, m: 3 };
+const hslHex = (h, s, l) => { const k = n => (n + h * 12) % 12, a = s * Math.min(l, 1 - l), f = n => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)))).toString(16).padStart(2, '0'); return '#' + f(0) + f(8) + f(4); };
 const PINK = '#ff7fbf';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const eOut = k => 1 - Math.pow(1 - clamp(k, 0, 1), 3);
@@ -38,26 +41,40 @@ function bolt(x0, y0, x1, y1) {
   return pts;
 }
 
-// o: { tier: 'c'|'r'|'l', img: picture url (or null), icon: fallback svg, badge: 'NEW!' / '×2', sfx(name, ...args), onClose }
+// o: { tier: best tier 'c'|'r'|'l'|'m', cards: [{ tier, img, icon, badge, name }] (1 card, or 10 for a 10x draw), sfx(name, ...args), onClose }
+// A 10x draw charges one mystery card (its colour teases the best prize), then it bursts into 10 cards that flip one by one.
 export function gachaShow(o) {
-  const T = TIER[o.tier] || TIER.c, L = o.tier === 'l', R = o.tier === 'r';
-  const T1 = L ? 1000 : R ? 1150 : Infinity, T2 = L ? 1750 : Infinity, RV = L ? 2550 : 1850, ENTER = 480;
+  const cards = o.cards && o.cards.length ? o.cards : [{ tier: o.tier, img: o.img, icon: o.icon, badge: o.badge }], multi = cards.length > 1;
+  const T = TIER[o.tier] || TIER.c, M = o.tier === 'm', L = o.tier === 'l' || M, R = o.tier === 'r';
+  const T1 = M ? 950 : o.tier === 'l' ? 1000 : R ? 1150 : Infinity, T2 = M ? 1650 : L ? 1750 : Infinity, T3 = M ? 2400 : Infinity, RV = M ? 3300 : L ? 2550 : 1850, ENTER = 480;
+  const DEAL = RV + 120, FLIP0 = RV + 650, FLIPD = 170, PANEL = multi ? FLIP0 + cards.length * FLIPD + 500 : RV + 850;
   const sfx = (k, ...a) => { try { o.sfx && o.sfx(k, ...a); } catch (e) { } };
   const el = document.createElement('div'); el.id = 'gfx'; el.className = 'gfx g-t' + o.tier;
   el.innerHTML = `<div class="gfx-stage"><canvas></canvas><div class="gfx-card"><div class="gfx-in">
-    <div class="gfx-face gfx-back"><span class="gfx-q">?</span><b>KITTY GACHA</b></div>
-    <div class="gfx-face gfx-front"><span class="gfx-tier">${T.name}</span><div class="gfx-img">${o.img ? `<img src="${o.img}" alt="">` : o.icon || ''}</div>
-      <span class="gfx-stars">${'<i>★</i>'.repeat(T.stars)}</span>${o.badge ? `<span class="gfx-badge">${o.badge}</span>` : ''}</div></div></div></div>
-    <div class="gfx-stamp">${L ? 'LEGENDARY!' : R ? 'RARE!' : ''}</div><div class="gfx-panel" role="dialog" aria-label="Your prize"></div><p class="gfx-skip">Tap to skip</p>`;
+    <div class="gfx-face gfx-back"><span class="gfx-q">?</span><b>KITTY GACHA${multi ? ' ×10' : ''}</b></div>
+    <div class="gfx-face gfx-front"><span class="gfx-tier">${T.name}</span><div class="gfx-img">${cards[0].img ? `<img src="${cards[0].img}" alt="">` : cards[0].icon || ''}</div>
+      <span class="gfx-stars">${'<i>★</i>'.repeat(T.stars)}</span>${cards[0].badge ? `<span class="gfx-badge">${cards[0].badge}</span>` : ''}</div></div></div>
+    ${multi ? `<div class="gfx-grid">${cards.map(c => { const ct = TIER[c.tier] || TIER.c; return `<div class="gfx-mc g-t${c.tier}" style="--tc:${ct.col}"><div class="gfx-in"><div class="gfx-face gfx-back"><span class="gfx-q">?</span></div><div class="gfx-face gfx-front"><div class="gfx-img">${c.img ? `<img src="${c.img}" alt="">` : c.icon || ''}</div><span class="gfx-stars">${'<i>★</i>'.repeat(ct.stars)}</span>${c.badge ? `<span class="gfx-badge">${c.badge}</span>` : ''}</div></div><small class="gfx-mn">${c.name || ''}</small></div>`; }).join('')}</div>` : ''}</div>
+    <div class="gfx-stamp">${M ? 'MYTHIC!' : L ? 'LEGENDARY!' : R ? 'RARE!' : ''}</div><div class="gfx-panel" role="dialog" aria-label="Your prize"></div><button class="gfx-x" aria-label="Close">×</button><p class="gfx-skip">Tap to skip</p>`;
   document.body.appendChild(el);
   const cv = el.querySelector('canvas'), x = cv.getContext('2d'), stage = el.querySelector('.gfx-stage'), card = el.querySelector('.gfx-card'), inner = el.querySelector('.gfx-in'), panel = el.querySelector('.gfx-panel');
-  let W = 0, H = 0, DPR = 1, CW = 0, CH = 0, land = false, maxR = 0;
+  const mcs = [...el.querySelectorAll('.gfx-mc')].map((e, i) => ({ e, c: cards[i], x: 0, y: 0, ft: FLIP0 + i * FLIPD, done: false }));
+  let W = 0, H = 0, DPR = 1, CW = 0, CH = 0, land = false, maxR = 0, GX = 0, GY = 0, MW = 0, MH = 0;
   const size = () => {
     W = innerWidth; H = innerHeight; DPR = Math.min(2, devicePixelRatio || 1); cv.width = W * DPR; cv.height = H * DPR; cv.style.width = W + 'px'; cv.style.height = H + 'px';
     land = W > H * 1.15; CH = land ? Math.min(H * .66, 330) : Math.min(H * .35, 330, W * .62 * 1.4); CW = CH / 1.4; maxR = Math.hypot(W, H) * .6;
     card.style.width = CW + 'px'; card.style.height = CH + 'px'; card.style.fontSize = (CW / 10) + 'px';
-    if (land) Object.assign(panel.style, { left: W * .5 + 'px', width: W * .46 + 'px', top: '50%', transform: 'translateY(-50%)', bottom: 'auto', maxHeight: H * .92 + 'px' });
-    else { const top = CH + 84 + 12; Object.assign(panel.style, { left: '4%', width: '92%', top: top + 'px', transform: 'none', bottom: 'auto', maxHeight: (H - top - 8) + 'px' }); }
+    if (multi) { // 5 x 2 grid of small cards (with a name under each)
+      const gap = 8, cap = 18, aw = land ? W * .54 : W;
+      MW = Math.min((aw - 28 - gap * 4) / 5, land ? ((H - 60) / 2 - cap - gap) / 1.4 : 96); MH = MW * 1.4;
+      const gw = MW * 5 + gap * 4, gh = (MH + cap) * 2 + gap; GX = (aw - gw) / 2; GY = land ? Math.max(48, (H - gh) / 2 + 10) : Math.max(70, Math.min(H * .12, 96));
+      mcs.forEach((m, i) => { const c = i % 5, r = Math.floor(i / 5); m.x = GX + c * (MW + gap); m.y = GY + r * (MH + cap + gap); Object.assign(m.e.style, { left: m.x + 'px', top: m.y + 'px', width: MW + 'px', height: MH + 'px', fontSize: (MW / 10) + 'px' });
+        m.e.style.setProperty('--dx', (W / 2 - m.x - MW / 2) + 'px'); m.e.style.setProperty('--dy', ((land ? H * .5 : H * .44) - m.y - MH / 2) + 'px'); });
+      GX += gw / 2; GY += gh / 2; // grid centre (light rays come from here)
+      if (land) Object.assign(panel.style, { left: W * .56 + 'px', width: W * .42 + 'px', top: '50%', transform: 'translateY(-50%)', bottom: 'auto', maxHeight: H * .92 + 'px' });
+      else { const top = GY + gh / 2 + 10; Object.assign(panel.style, { left: '4%', width: '92%', top: top + 'px', transform: 'none', bottom: 'auto', maxHeight: (H - top - 4) + 'px' }); }
+    } else if (land) Object.assign(panel.style, { left: W * .5 + 'px', width: W * .46 + 'px', top: '50%', transform: 'translateY(-50%)', bottom: 'auto', maxHeight: H * .92 + 'px' });
+    else { const top = CH + 84 + 12; Object.assign(panel.style, { left: '4%', width: '92%', top: top + 'px', transform: 'none', bottom: 'auto', maxHeight: (H - top - 4) + 'px' }); }
   };
   size(); addEventListener('resize', size);
 
@@ -67,22 +84,29 @@ export function gachaShow(o) {
   const setGlow = c => { cur = c; card.style.setProperty('--gc', c); };
   setGlow(PINK); card.style.setProperty('--tc', T.col);
   const reduce = matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const skip = () => { const t = performance.now() - t0; if (t >= RV - 5) return; t0 = performance.now() - (RV - 5); fired.t1 = fired.t2 = fired.sw = true; setGlow(L || R ? T.col : PINK); };
+  let panelAt = PANEL;
+  const skip = () => {
+    const t = performance.now() - t0;
+    if (t < RV - 5) { t0 = performance.now() - (RV - 5); fired.t1 = fired.t2 = fired.t3 = fired.sw = true; setGlow(L || R ? T.col : PINK); return; }
+    if (multi && !fired.pn) { const tn = performance.now() - t0; let j = 0; for (const m of mcs) if (!m.done) m.ft = Math.max(DEAL + 450, tn) + 40 * j++; panelAt = Math.min(panelAt, Math.max(DEAL + 450, tn) + 40 * j + 450); }
+  };
   if (reduce) skip();
-  el.addEventListener('pointerdown', e => { if (!panel.contains(e.target)) skip(); });
+  el.addEventListener('pointerdown', e => { if (!panel.contains(e.target) && !e.target.closest('.gfx-x')) skip(); });
+  el.querySelector('.gfx-x').onclick = () => close();
   const onKey = e => { if (e.key === 'Escape' && el.classList.contains('g-pn')) { e.preventDefault(); close(); } else if ((e.key === ' ' || e.key === 'Enter' || e.key === 'Escape') && !el.classList.contains('g-rv')) { e.preventDefault(); skip(); } };
   addEventListener('keydown', onKey, true);
 
-  const burst = (n, cx, cy, spd) => {
+  const burst = (n, cx, cy, spd, pal = T.pal) => {
     for (let i = 0; i < n; i++) {
-      const a = Math.random() * TAU, v = spd * (.25 + Math.random() * .9), r = Math.random(), col = pick(T.pal);
+      const a = Math.random() * TAU, v = spd * (.25 + Math.random() * .9), r = Math.random(), col = pick(pal);
       P.push(r < .42 ? { k: 'g', x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0, max: .7 + Math.random() * 1.1, s: 12 + Math.random() * 26, col, drag: 2.4, g: 60 }
         : r < .78 ? { k: 's', x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0, max: 1 + Math.random() * 1.3, s: 4 + Math.random() * 8, col, rot: Math.random() * TAU, vr: (Math.random() - .5) * 10, drag: 2, g: 140 }
-          : { k: 'c', x: cx, y: cy, vx: Math.cos(a) * v * .8, vy: Math.sin(a) * v * .8 - 200, life: 0, max: 1.8 + Math.random() * 1.4, s: 5 + Math.random() * 5, col: pick([...T.pal, '#ff7fbf', '#7fe0b0']), rot: Math.random() * TAU, vr: (Math.random() - .5) * 14, drag: 1.6, g: 520, fl: Math.random() * TAU });
+          : { k: 'c', x: cx, y: cy, vx: Math.cos(a) * v * .8, vy: Math.sin(a) * v * .8 - 200, life: 0, max: 1.8 + Math.random() * 1.4, s: 5 + Math.random() * 5, col: pick([...pal, '#ff7fbf', '#7fe0b0']), rot: Math.random() * TAU, vr: (Math.random() - .5) * 14, drag: 1.6, g: 520, fl: Math.random() * TAU });
     }
   };
   const cardPos = t => {
     const pre = { x: W / 2, y: land ? H * .5 : H * .44 }, fin = land ? { x: W * .27, y: H * .5 } : { x: W / 2, y: CH * .5 + 84 };
+    if (multi && t >= RV) return { x: GX, y: GY };
     const k = eOut((t - RV - 450) / 550); return { x: pre.x + (fin.x - pre.x) * k, y: pre.y + (fin.y - pre.y) * k };
   };
 
@@ -97,16 +121,24 @@ export function gachaShow(o) {
     if (t < RV && t > nextTick) { sfx('gTick', k); nextTick = t + 300 - 210 * k; }
     if (!fired.t1 && t > T1) { fired.t1 = true; setGlow(TIER.r.col); flash = .55; shake = 8; sfx('gTease', 1); rings.push({ r: CW * .5, v: 900, a: .9, w: 8, col: TIER.r.col }); burst(30, cx, cy, 500); }
     if (!fired.t2 && t > T2) { fired.t2 = true; setGlow(TIER.l.col); flash = .7; shake = 16; sfx('gTease', 2); for (let i = 0; i < 3; i++) bolts.push({ pts: bolt(Math.random() * W, -10, cx + (Math.random() - .5) * CW, cy - CH * .3), life: .22 }); rings.push({ r: CW * .5, v: 1100, a: 1, w: 12, col: TIER.l.col }); burst(50, cx, cy, 700); }
+    if (!fired.t3 && t > T3) { fired.t3 = true; flash = .85; shake = 20; sfx('gTease', 3); rings.push({ r: CW * .5, v: 1300, a: 1, w: 14, col: '#ffffff' }); burst(80, cx, cy, 900, TIER.m.pal); for (let i = 0; i < 5; i++) bolts.push({ pts: bolt(Math.random() * W, -10, cx, cy), life: .25, col: hslHex(Math.random(), 1, .6) }); }
+    if (t > T3 && t < RV && now - (fired.pg || 0) > 70) { fired.pg = now; setGlow(hslHex((t / 900) % 1, 1, .62)); }
     if (L && t > T2 && t < RV && Math.random() < dt * 5) bolts.push({ pts: bolt(Math.random() < .5 ? -10 : W + 10, Math.random() * H * .7, cx, cy), life: .16 });
     if (!fired.rv && t >= RV) {
       fired.rv = true; setGlow(T.col); flash = 1; shake = L ? 22 : R ? 12 : 7; sfx('gBurst', o.tier); el.classList.add('g-rv');
       try { navigator.vibrate && navigator.vibrate(L ? [40, 60, 120] : R ? [30, 40, 60] : 35); } catch (e) { }
       for (let i = 0; i < (L ? 4 : 3); i++) rings.push({ r: CW * .45, v: 1300 + i * 380, a: 1, w: 14 - i * 3, col: i % 2 ? '#ffffff' : T.col, d: i * .09 });
       burst(L ? 340 : R ? 220 : 140, cx, cy, L ? 1500 : 1150);
-      if (L) for (let i = 0; i < 4; i++) bolts.push({ pts: bolt(Math.random() * W, -10, cx, cy), life: .25 });
+      if (L) for (let i = 0; i < 4; i++) bolts.push({ pts: bolt(Math.random() * W, -10, cx, cy), life: .25, col: M ? hslHex(Math.random(), 1, .6) : null });
+      if (multi) { card.style.display = 'none'; el.classList.add('g-deal'); mcs.forEach((m, i) => { m.e.style.transitionDelay = (i * 40) + 'ms'; }); }
     }
-    if (!fired.st && t > RV + 260) { fired.st = true; el.classList.add('g-st'); }
-    if (!fired.pn && t > RV + 850) { fired.pn = true; el.classList.add('g-pn'); }
+    if (multi) for (const m of mcs) if (!m.done && t >= m.ft) { // flip the next small card with its own little burst
+      m.done = true; m.e.classList.add('f'); const rk = RANK[m.c.tier] || 0, mx = m.x + MW / 2, my = m.y + MH / 2, ct = TIER[m.c.tier] || TIER.c;
+      burst([16, 30, 60, 110][rk], mx, my, [380, 520, 800, 1100][rk], ct.pal); sfx('gFlip', rk, mcs.indexOf(m));
+      if (rk >= 2) { flash = rk === 3 ? .7 : .4; shake = rk === 3 ? 14 : 8; rings.push({ r: MW * .5, v: 700, a: 1, w: 8, col: ct.col }); }
+    }
+    if (!fired.st && t > (multi ? Math.min(FLIP0 + cards.length * FLIPD, panelAt - 300) : RV + 260)) { fired.st = true; el.classList.add('g-st'); }
+    if (!fired.pn && t > panelAt) { fired.pn = true; el.classList.add('g-pn'); }
 
     /* ---- card ---- */
     let px = cx, py = cy, sc = land ? 1 : 1.12, rz = 0, ry = 0, fy = 0;
@@ -141,6 +173,7 @@ export function gachaShow(o) {
     x.globalCompositeOperation = 'lighter';
     // light rays: faint while charging, full after the flip
     const ri = t >= RV ? Math.min(1, (t - RV) / 250) * (L ? 1 : .8) : (t > T2 ? .35 : t > T1 ? .22 : .1) * k;
+    if (M && t >= RV && now - (fired.pg || 0) > 70) { fired.pg = now; cur = hslHex((t / 1400) % 1, 1, .6); }
     if (ri > .01) for (const [n, sp, col, al, wd] of [[14, .00025, cur, .5, .085], [9, -.00017, '#ffffff', .22, .05]]) {
       const g = x.createRadialGradient(cx, cy, CW * .15, cx, cy, maxR); g.addColorStop(0, rgba(col, al * ri)); g.addColorStop(1, rgba(col, 0)); x.fillStyle = g; x.beginPath();
       for (let i = 0; i < n; i++) { const a = t * sp + i * TAU / n; x.moveTo(cx, cy); x.arc(cx, cy, maxR, a - wd, a + wd); x.closePath(); } x.fill();
@@ -173,7 +206,7 @@ export function gachaShow(o) {
     // lightning
     for (let i = bolts.length - 1; i >= 0; i--) {
       const b = bolts[i]; b.life -= dt; if (b.life <= 0) { bolts.splice(i, 1); continue; } const fl = Math.random() < .25 ? .3 : 1;
-      for (const [w, c] of [[10, rgba(TIER.l.col, .35 * fl)], [3.5, rgba('#fff7d6', .95 * fl)]]) { x.strokeStyle = c; x.lineWidth = w; x.lineJoin = 'round'; x.beginPath(); b.pts.forEach(([a, bb], j) => j ? x.lineTo(a, bb) : x.moveTo(a, bb)); x.stroke(); }
+      for (const [w, c] of [[10, rgba(b.col || TIER.l.col, .35 * fl)], [3.5, rgba('#fff7d6', .95 * fl)]]) { x.strokeStyle = c; x.lineWidth = w; x.lineJoin = 'round'; x.beginPath(); b.pts.forEach(([a, bb], j) => j ? x.lineTo(a, bb) : x.moveTo(a, bb)); x.stroke(); }
     }
     x.globalCompositeOperation = 'source-over';
     if (flash > .01) { x.fillStyle = `rgba(255,255,255,${flash})`; x.fillRect(0, 0, W, H); flash *= Math.exp(-(t > RV && t < RV + 120 ? 1.5 : 5.5) * dt); }
@@ -184,5 +217,10 @@ export function gachaShow(o) {
     if (closed) return; closed = true; cancelAnimationFrame(raf); removeEventListener('resize', size); removeEventListener('keydown', onKey, true);
     el.classList.add('out'); setTimeout(() => el.remove(), 260); o.onClose && o.onClose();
   }
-  return { el, panel, close, skip };
+  // swap in a 3D picture once it has been rendered (they are made during the charge, so the spin starts at once)
+  function setImg(i, url) {
+    if (!url) return; const box = multi ? mcs[i] && mcs[i].e.querySelector('.gfx-img') : card.querySelector('.gfx-front .gfx-img');
+    if (box) box.innerHTML = `<img src="${url}" alt="">`;
+  }
+  return { el, panel, close, skip, setImg };
 }

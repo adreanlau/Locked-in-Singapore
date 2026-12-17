@@ -19,6 +19,22 @@ function starTex() {
 }
 const starShape = (r1, r2) => { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i / 10 * PI * 2 + PI / 2, r = i % 2 ? r2 : r1; i ? s.lineTo(Math.cos(a) * r, Math.sin(a) * r) : s.moveTo(Math.cos(a) * r, Math.sin(a) * r); } return s; };
 
+// one glowing phoenix feather: gold at the root, through orange and pink to violet at the tip, with a bright shaft
+let FEATHER = null;
+function featherTex() {
+  if (FEATHER) return FEATHER; const c = document.createElement('canvas'); c.width = 64; c.height = 256; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 256, 0, 0); [[0, '#fff3b0'], [.25, '#ffb020'], [.5, '#ff5a3c'], [.75, '#ff3fa0'], [1, '#9a5cff']].forEach(([o, col]) => gr.addColorStop(o, col));
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 256);
+  g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1.5; for (let y = 20; y < 250; y += 9) { g.beginPath(); g.moveTo(32, y + 10); g.lineTo(4, y); g.moveTo(32, y + 10); g.lineTo(60, y); g.stroke(); }
+  const sh = g.createLinearGradient(0, 0, 64, 0); sh.addColorStop(.42, 'rgba(255,255,255,0)'); sh.addColorStop(.5, 'rgba(255,255,240,.95)'); sh.addColorStop(.58, 'rgba(255,255,255,0)'); g.fillStyle = sh; g.fillRect(0, 0, 64, 256);
+  FEATHER = new THREE.CanvasTexture(c); FEATHER.colorSpace = THREE.SRGBColorSpace; return FEATHER;
+}
+function featherGeo(L, w) { // a pointed leaf shape, with uvs that run up the feather
+  const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.quadraticCurveTo(w, L * .42, 0, L); sh.quadraticCurveTo(-w, L * .42, 0, 0);
+  const geo = new THREE.ShapeGeometry(sh, 10), p = geo.attributes.position, uv = geo.attributes.uv;
+  for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / (2 * w) + .5, p.getY(i) / L); return geo;
+}
+
 // led: 'rainbow' (all colours), 'pastel' (soft rainbow) or a list of hues (0..1) the lights flow between
 export const DESIGNS = [
   { name: 'Kitty E-Scooter', vibe: 'Cute', desc: 'A zippy pastel e-scooter with rainbow RGB LED lights, an underglow and a trail of sparks and little fireworks.', body: '#ff8fb8', trim: '#ffffff', grip: '#ffd1e6', tape: '#2a2730', led: 'rainbow', head: 'kitty', tag: 'Rainbow RGB lights' },
@@ -28,6 +44,8 @@ export const DESIGNS = [
   { name: 'Lucky Dragon', vibe: 'Bold', desc: 'Lucky red and gold with dragon horns and whiskers, a jade pearl, golden scales and a curly dragon tail. Red and gold fireworks follow you.', body: '#d81f2b', metal: .2, rough: .35, trim: '#f2c14e', trimMetal: true, grip: '#f2c14e', tape: '#3a0a0a', led: [0, .11, .38], head: 'dragon', tail: true, fw: ['#ff3a2a', '#ffd04a', '#3fd17a', '#ffffff'], tag: 'Dragon horns and tail' },
   { name: 'Galaxy Star', vibe: 'Magical', desc: 'Painted with a starry galaxy, topped with a glowing star, and little stars orbit the stem as you ride.', body: '#ffffff', map: true, metal: .1, rough: .3, trim: '#d9ccff', grip: '#b07aff', tape: '#140f30', led: [.72, .6, .9], head: 'star', orbit: true, fw: ['#b07aff', '#5cc8ff', '#ff7ae6', '#fff6c8'], tag: 'Orbiting stars' },
   { name: 'Shark Splash', vibe: 'Fun', desc: 'An ocean-blue shark with a fin on top, a tail at the back, a toothy grin and cool water-blue lights.', body: '#5ab8dc', trim: '#ffffff', grip: '#ffffff', tape: '#1f3a4a', led: [.5, .58], head: 'shark', shark: true, fw: ['#5cc8ff', '#bff0ff', '#ffffff', '#3fb2d8'], tag: 'Fin, tail and teeth' },
+  // gacha only (never sold in the Wonder Vault): guaranteed within 50 Kitty Gacha spins
+  { name: 'Aurora Phoenix', vibe: 'Mythic', gacha: true, desc: 'Kitty Gacha exclusive! A pearl hover-scooter that floats on glowing anti-gravity rings, with blazing phoenix wings that flap faster the quicker you go, a flame crown, and shimmering aurora streamers flowing behind you.', body: '#fff6fb', pearl: true, trim: '#ffb84a', trimMetal: true, grip: '#ff6a9a', tape: '#2a1030', led: [.02, .09, .92, .78, .48], head: 'phoenix', phoenix: true, fw: ['#ff6a3d', '#ffb020', '#ff5fa2', '#b07aff', '#5cf0c8', '#ffffff'], tag: 'Hovers · phoenix wings · aurora trail' },
 ];
 export const RIDE_FW = n => (DESIGNS[n - 1] || DESIGNS[0]).fw || ['#ff5c96', '#ffd84a', '#5ce08a', '#5cc8ff', '#b07aff', '#ffffff'];
 
@@ -37,7 +55,8 @@ export function makeScooter(n = 1) {
   const D = DESIGNS[n - 1] || DESIGNS[0];
   const g = new THREE.Group(); g.userData.noSnow = true;
   const add = (geo, m, x, y, z, p = g) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; };
-  const body = std(D.body, { roughness: D.rough ?? .35, metalness: D.metal ?? .15, map: D.map ? starTex() : null });
+  const body = D.pearl ? new THREE.MeshPhysicalMaterial({ color: D.body, roughness: .16, metalness: .05, clearcoat: 1, clearcoatRoughness: .08, iridescence: 1, iridescenceIOR: 1.7, iridescenceThicknessRange: [180, 820], sheen: .6, sheenColor: new THREE.Color('#ffc0e6') })
+    : std(D.body, { roughness: D.rough ?? .35, metalness: D.metal ?? .15, map: D.map ? starTex() : null });
   const trim = D.trimGlow ? glowM(D.trim) : std(D.trim, D.trimMetal ? { metalness: .55, roughness: .26, emissive: D.trim, emissiveIntensity: .15 } : { roughness: .4 });
   const white = std('#ffffff', { roughness: .4 }), tape = std(D.tape, { roughness: .9 }), chrome = std('#e8ecf2', { metalness: .85, roughness: .2 }), tyre = std('#26232a', { roughness: .9 });
   const live = []; // little animations: (dt, t, speed) => void
@@ -95,6 +114,14 @@ export function makeScooter(n = 1) {
     live.push((dt, t) => { pearl.position.y = .9 + Math.sin(t * 3) * .01; pearl.rotation.y += dt * 2; }); }
   if (D.head === 'star') { roundLight(); const st = new THREE.Mesh(new THREE.ExtrudeGeometry(starShape(.06, .026), { depth: .02, bevelEnabled: true, bevelSize: .006, bevelThickness: .006, bevelSegments: 1 }), std('#fff0a0', { emissive: '#ffd84a', emissiveIntensity: .9, roughness: .3 })); st.position.set(0, .77, .03); stem.add(st);
     live.push((dt, t) => { st.rotation.y = Math.sin(t * 1.6) * .5; }); }
+  if (D.head === 'phoenix') { roundLight(); // a crown of flickering flames on the headlight
+    const flames = [];
+    for (const [x, h, c] of [[-.032, .07, '#ff8a3d'], [0, .1, '#ffd24a'], [.032, .07, '#ff4fa0']]) {
+      const f = add(new THREE.ConeGeometry(.016, h, 8), glowM(c), x, .735 + h / 2, .035, stem); f.castShadow = false;
+      const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex(), color: c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .9 })); gl.position.set(x, .75 + h * .6, .04); gl.scale.setScalar(.12); stem.add(gl);
+      flames.push([f, gl, h, Math.random() * 9]);
+    }
+    live.push((dt, t) => { for (const [f, gl, h, ph] of flames) { const k = 1 + Math.sin(t * 13 + ph) * .12 + Math.sin(t * 29 + ph * 2) * .08; f.scale.set(1, k, 1); f.position.y = .735 + h * k / 2; gl.scale.setScalar(.1 + .05 * k); } }); }
   if (D.head === 'shark') { roundLight(); const fin = new THREE.Shape(); fin.moveTo(-.05, 0); fin.quadraticCurveTo(0, .04, .03, .11); fin.quadraticCurveTo(.03, .04, .05, 0); fin.closePath();
     const f = new THREE.Mesh(new THREE.ExtrudeGeometry(fin, { depth: .012, bevelEnabled: true, bevelSize: .004, bevelThickness: .004, bevelSegments: 1 }), body); f.rotation.y = PI / 2; f.position.set(-.006, .705, .06); stem.add(f);
     const eyeB = std('#1a1a22', { roughness: .2 });
@@ -141,6 +168,66 @@ export function makeScooter(n = 1) {
     const belly = add(new RoundedBoxGeometry(.3, .02, .9, 2, .008), white, 0, .102, 0); belly.castShadow = false;
     live.push((dt, t) => { f.rotation.y = PI / 2 + Math.sin(t * 4) * .15; }); }
 
+  // ---- Aurora Phoenix: hover rings instead of wheels, flapping phoenix wings, aurora streamers ----
+  const extra = []; let tips = null;
+  if (D.phoenix) {
+    for (const w of wheels) w.visible = false; fe.visible = false;
+    const pods = [];
+    for (const z of [.46, -.44]) {
+      const pg = new THREE.Group(); pg.position.set(0, .1, z); g.add(pg);
+      const core = add(new THREE.SphereGeometry(.05, 16, 12), glowM('#ffffff'), 0, 0, 0, pg); core.castShadow = false;
+      const rings = [.085, .12].map((r, i) => { const m = glowM('#ff7ad8'); const o = add(new THREE.TorusGeometry(r, .008, 6, 32), m, 0, 0, 0, pg); o.castShadow = false; o.rotation.x = PI / 2 + (i ? .5 : -.5); return o; });
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(.22, 24), new THREE.MeshBasicMaterial({ map: dotTex(), color: '#ff7ad8', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); disc.rotation.x = -PI / 2; disc.position.y = -.085; disc.renderOrder = 6; pg.add(disc);
+      pods.push({ pg, rings, disc });
+    }
+    // wings: a fan of glowing feathers each side, plus a softer additive copy for the aura
+    const fm = new THREE.MeshBasicMaterial({ map: featherTex(), transparent: true, side: THREE.DoubleSide, depthWrite: false, opacity: .95 });
+    const fa = new THREE.MeshBasicMaterial({ map: featherTex(), transparent: true, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .45 });
+    const wings = []; tips = [];
+    for (const sx of [-1, 1]) {
+      const wg = new THREE.Group(); wg.position.set(sx * .2, .58, -.32); wg.rotation.x = -.3; wg.scale.setScalar(2.9); g.add(wg);
+      for (let i = 0; i < 7; i++) {
+        const L = .32 + i * .055 - (i > 4 ? (i - 4) * .07 : 0), geo = featherGeo(L, .05 + i * .004);
+        const f = new THREE.Mesh(geo, fm); f.rotation.z = -sx * (.42 + i * .17); f.renderOrder = 7; wg.add(f);
+        const a = new THREE.Mesh(geo, fa); a.scale.setScalar(1.12); f.add(a); a.renderOrder = 8;
+        if (i === 4) { const tip = new THREE.Object3D(); tip.position.set(0, L, 0); f.add(tip); tips.push(tip); }
+      }
+      wings.push({ wg, sx });
+    }
+    // aurora streamers from the wing tips and a wide glowing band low behind the deck, in world space
+    const TN = 46, ribbons = [{ src: tips[0], hw: .09, off: 0, wave: .06 }, { src: tips[1], hw: .09, off: .33, wave: .06 }, { src: null, local: new THREE.Vector3(0, .06, -.55), hw: .34, off: .6, wave: 0 }];
+    for (const rb of ribbons) {
+      const pos = new Float32Array(TN * 6), col = new Float32Array(TN * 6), idx = [];
+      for (let i = 0; i < TN - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3).setUsage(THREE.DynamicDrawUsage)); geo.setIndex(idx); geo.setDrawRange(0, 0);
+      rb.mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+      rb.mesh.frustumCulled = false; rb.mesh.renderOrder = 9; rb.mesh.userData.noSnow = true; rb.hist = []; extra.push(rb.mesh);
+    }
+    const wp = new THREE.Vector3(), side = new THREE.Vector3(), hc = new THREE.Color();
+    live.push((dt, t, sp) => {
+      for (const { pg, rings, disc } of pods) { pg.position.y = .1 + Math.sin(t * 4 + pg.position.z * 6) * .012; rings[0].rotation.z += dt * 5; rings[1].rotation.z -= dt * 3.5; const c = hue(t, pg.position.z > 0 ? 0 : .5, .62); rings[0].material.color.copy(c); rings[1].material.color.copy(c).offsetHSL(.1, 0, 0); disc.material.color.copy(c); disc.material.opacity = .65 + Math.sin(t * 9) * .15; }
+      const fl = 2.2 + Math.min(12, sp) * .35, amp = .12 + Math.min(.22, sp * .02), open = Math.min(.25, sp * .02);
+      for (const { wg, sx } of wings) { wg.rotation.z = -sx * (Math.sin(t * fl * PI) * amp + open - .05); wg.rotation.x = -.3 - open * 1.1; }
+      if (!g.parent) return; // a picture, not the world
+      g.updateWorldMatrix(true, true); side.set(1, 0, 0).transformDirection(g.matrixWorld);
+      for (const rb of ribbons) {
+        if (rb.mesh.parent !== g.parent) g.parent.add(rb.mesh); rb.mesh.visible = g.visible;
+        if (rb.src) rb.src.getWorldPosition(wp); else wp.copy(rb.local).applyMatrix4(g.matrixWorld);
+        const H = rb.hist; if (!H.length || wp.distanceTo(H[0].p) > .1) H.unshift({ p: wp.clone(), s: side.clone(), age: 0 });
+        for (const h of H) h.age += dt; while (H.length > TN || (H.length && H[H.length - 1].age > 1.3)) H.pop();
+        const pos = rb.mesh.geometry.attributes.position, col = rb.mesh.geometry.attributes.color, n = H.length;
+        for (let i = 0; i < n; i++) {
+          const h = H[i], k = Math.pow(Math.max(0, 1 - h.age / 1.3), 1.4) * (1 - i / TN) * Math.min(1, i / 2 + .3), w = rb.hw * (1 - i / TN * .5);
+          const y = h.p.y + (rb.wave ? Math.sin(h.age * 7 + i * .45) * rb.wave : 0);
+          pos.setXYZ(i * 2, h.p.x - h.s.x * w, y, h.p.z - h.s.z * w); pos.setXYZ(i * 2 + 1, h.p.x + h.s.x * w, y + (rb.wave ? .03 : 0), h.p.z + h.s.z * w);
+          hc.setHSL(((.35 + t * .1 + i * .022 + rb.off) % 1 + 1) % 1, 1, .58).multiplyScalar(k * (rb.wave ? 1 : .7));
+          col.setXYZ(i * 2, hc.r, hc.g, hc.b); col.setXYZ(i * 2 + 1, hc.r * (rb.wave ? 1 : .6), hc.g * (rb.wave ? 1 : .6), hc.b);
+        }
+        pos.needsUpdate = col.needsUpdate = true; rb.mesh.geometry.setDrawRange(0, Math.max(0, n - 1) * 6);
+      }
+    });
+  }
+
   g.traverse(o => { if (o.material) o.material.userData.keep = true; });
 
   const col3 = new THREE.Color(), ca = new THREE.Color(), cb = new THREE.Color(); let spin = 0;
@@ -151,7 +238,9 @@ export function makeScooter(n = 1) {
     return ca.setHSL(P[i], 1, lit).lerp(cb.setHSL(P[(i + 1) % P.length], 1, lit), s);
   };
   return {
-    g, wheels, design: n,
+    g, wheels, design: n, mythic: !!D.phoenix,
+    // world positions of the wing tips (main.js sheds embers from them)
+    tips: tips ? () => tips.map(o => o.getWorldPosition(new THREE.Vector3())) : null,
     // speed in m/s; t in seconds. Returns the current LED colour so effects can match it.
     update(dt, t, speed) {
       for (const L of leds) L.m.color.copy(hue(t + Math.sin(t * 6) * .04, L.off));
@@ -163,7 +252,7 @@ export function makeScooter(n = 1) {
       for (const f of live) f(dt, t, speed);
       return col3;
     },
-    dispose() { g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); } // shared textures stay
+    dispose() { g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); for (const m of extra) { if (m.parent) m.parent.remove(m); m.geometry.dispose(); m.material.dispose(); } } // shared textures stay
   };
 }
 
@@ -180,6 +269,7 @@ export function scooterSvg(n = 1) {
     visor: `<path d="M87 21h14l-2 10h-10z" fill="${b}" stroke="${tr}" stroke-width="1.5"/><path d="M89 25l4 1M99 25l-4 1" stroke="${D.eye}" stroke-width="2" stroke-linecap="round"/>`,
     dragon: `<circle cx="94" cy="26" r="5" fill="${b}"/><circle cx="94" cy="26" r="3" fill="#fff6c8"/><path d="M90 21q-4-8 2-10M98 21q4-8-2-10" stroke="${tr}" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M89 28q-8 2-10-3M99 28q8 2 10-3" stroke="${tr}" stroke-width="1.2" fill="none"/><circle cx="104" cy="8" r="3" fill="#3fd18a"/>`,
     star: `<circle cx="94" cy="26" r="5" fill="${b}"/><circle cx="94" cy="26" r="3" fill="#fff6c8"/><path d="M94 9l2 5 5 .5-4 3 1.5 5-4.5-3-4.5 3 1.5-5-4-3 5-.5z" fill="#ffe36a"/>`,
+    phoenix: `<circle cx="94" cy="26" r="5" fill="#fff"/><circle cx="94" cy="26" r="3" fill="#fff6c8"/><path d="M90 21q0-6 2-9q0 5 2 6q1-7 4-10q-1 7 1 9q2-3 3-5q0 6-2 9z" fill="#ff9a3d"/>`,
     shark: `<circle cx="94" cy="26" r="5" fill="${b}"/><circle cx="94" cy="26" r="3" fill="#fff6c8"/><path d="M90 22q3-10 8-12q-2 6 0 12z" fill="${b}"/>`,
   }[D.head];
   const extra = (D.plates ? `<path d="M34 58h40l-4 6H38z" fill="${tr}"/><ellipse cx="24" cy="62" rx="6" ry="3" fill="${D.thrust}" opacity=".8"/>` : '')
@@ -188,13 +278,14 @@ export function scooterSvg(n = 1) {
     + (D.tail ? `<path d="M30 58q-12-6-8-18q8-4 6 6" stroke="${b}" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M26 44l-4-4 6 0z" fill="${tr}"/>` : '')
     + (D.orbit ? `<path d="M80 34l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z" fill="#ffe36a"/><path d="M106 40l1 2 2 1-2 1-1 2-1-2-2-1 2-1z" fill="#ffe36a"/>` : '')
     + (D.shark ? `<path d="M30 56l-10-12q8 0 12 8z" fill="${b}"/>` : '')
+    + (D.phoenix ? `<defs><linearGradient id="phw${n}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ffd24a"/><stop offset=".5" stop-color="#ff5a3c"/><stop offset=".8" stop-color="#ff3fa0"/><stop offset="1" stop-color="#9a5cff"/></linearGradient></defs><g fill="url(#phw${n})"><path d="M44 56q-14-10-18-36q8 12 14 14q-6-14-4-28q8 18 16 24q-2-10 2-18q4 20 4 40z"/></g>` : '')
     + (D.head === 'kitty' ? `<path d="M50 30l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#ffd84a"/>` : '');
   const nose = D.shark ? `<path d="M74 66l2 3 2-3 2 3 2-3" stroke="#fff" stroke-width="1.5" fill="none"/>` : '';
   const core = D.core ? `<circle cx="91" cy="40" r="4" fill="${D.core}" stroke="${tr}" stroke-width="1.5"/>` : '';
   return `<svg viewBox="0 0 120 90" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" x2="1">${stops}</linearGradient></defs>
 <ellipse cx="60" cy="80" rx="46" ry="6" fill="url(#${id})" opacity=".45"/>${extra}<path d="M28 66h52a6 6 0 0 0 0-12H34z" fill="${b}"/><rect x="30" y="66" width="50" height="3" rx="1.5" fill="url(#${id})"/>${nose}
 <path d="M84 60 96 16" stroke="${b}" stroke-width="6" stroke-linecap="round"/>${core}<path d="M86 15h20" stroke="#e8ecf2" stroke-width="5" stroke-linecap="round"/><circle cx="104" cy="15" r="3.5" fill="${gr}"/>${head}
-<circle cx="32" cy="70" r="10" fill="#2a2730"/><circle cx="32" cy="70" r="4.5" fill="${D.rims ? tr : '#fff'}"/><circle cx="88" cy="70" r="10" fill="#2a2730"/><circle cx="88" cy="70" r="4.5" fill="${D.rims ? tr : '#fff'}"/>
+${D.phoenix ? `<g><ellipse cx="32" cy="72" rx="11" ry="4" fill="none" stroke="#ff7ad8" stroke-width="2"/><ellipse cx="88" cy="72" rx="11" ry="4" fill="none" stroke="#7af0ff" stroke-width="2"/><circle cx="32" cy="70" r="4" fill="#fff"/><circle cx="88" cy="70" r="4" fill="#fff"/></g>` : `<circle cx="32" cy="70" r="10" fill="#2a2730"/><circle cx="32" cy="70" r="4.5" fill="${D.rims ? tr : '#fff'}"/><circle cx="88" cy="70" r="10" fill="#2a2730"/><circle cx="88" cy="70" r="4.5" fill="${D.rims ? tr : '#fff'}"/>`}
 <path d="M14 40l4-4M10 52h6M16 62l4 2" stroke="url(#${id})" stroke-width="3" stroke-linecap="round"/></svg>`;
 }
 export const SCOOTER_SVG = scooterSvg(1);

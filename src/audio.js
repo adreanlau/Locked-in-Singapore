@@ -332,13 +332,18 @@ const S0 = {
   gWhoosh(t) { noiz(t, .5, { g: .16, f: 700, type: 'bandpass', q: .8, a: .12 }); tone(t, 220, .45, { type: 'sine', g: .05, glide: 900, out: A.fx }); },
   gSwell(t, d = 1.4) { tone(t, 110, d, { type: 'sawtooth', g: .022, a: d * .92, r: .08, lp: 1100, glide: 440, out: A.fx }); tone(t, 220, d, { type: 'sine', g: .05, a: d * .92, r: .08, glide: 990, out: A.fx }); tone(t, 330, d, { type: 'triangle', g: .018, a: d * .92, r: .08, glide: 1480, det: 8, out: A.fx }); noiz(t, d, { g: .06, f: 3000, type: 'highpass', a: d * .9 }); },
   gTick(t, k = 0) { tone(t, 880 + k * 1100, .07, { type: 'triangle', g: .03 + k * .02, pluck: 1, out: A.fx }); noiz(t, .01, { g: .05, f: 6000, type: 'highpass' }); },
+  gFlip(t, rk = 0, i = 0) { noiz(t, .05, { g: .1, f: 2600, type: 'bandpass', q: 1 }); pl(t + .01, 76 + i, .3, .045, 'triangle', A.fx);
+    if (rk >= 1) [79, 84, 88].forEach((n, j) => pl(t + .03 + j * .04, n + rk * 2, .6, .04, 'triangle', A.fx));
+    if (rk >= 2) { tone(t, 90, .7, { g: .22, pluck: 1, glide: 40, out: A.fx }); [84, 88, 91, 96].forEach((n, j) => pl(t + .1 + j * .05, n, .8, .05, rk === 3 ? 'square' : 'triangle', A.fx)); } },
   gTease(t, lvl = 1) {
+    if (lvl === 3) { noiz(t, 2, { g: .45, f: 160, type: 'lowpass', a: .03 }); tone(t, 55, 1.8, { g: .4, pluck: 1, glide: 28, out: A.fx }); [72, 76, 79, 84, 88, 91, 96, 100].forEach((n, i) => pl(t + .05 + i * .04, n, 1.1, .05, i % 2 ? 'square' : 'triangle', A.fx)); for (const n of [60, 67, 72, 76]) tone(t + .3, mf(n), 1.6, { type: 'sawtooth', g: .016, lp: 2600, a: .3, r: 1, det: 9, out: A.fx }); return; }
     if (lvl === 2) { tone(t, 72, 1.3, { g: .4, pluck: 1, glide: 34, out: A.fx }); noiz(t, 1.5, { g: .4, f: 220, type: 'lowpass', a: .02 }); noiz(t, .3, { g: .18, f: 5200, type: 'highpass' }); [84, 88, 91, 96].forEach((n, i) => pl(t + .06 + i * .05, n, .9, .055, 'triangle', A.fx)); }
     else { noiz(t, .25, { g: .14, f: 6500, type: 'highpass' }); [79, 83, 86, 91].forEach((n, i) => pl(t + i * .045, n, .8, .05, 'triangle', A.fx)); tone(t, 1568, 1.1, { g: .035, pluck: 1, out: A.fx }); }
   },
   gBurst(t, tier = 'c') {
     noiz(t, .9, { g: .45, f: 280, type: 'lowpass' }); tone(t, 120, .7, { g: .3, pluck: 1, glide: 42, out: A.fx }); noiz(t, .4, { g: .14, f: 4000, type: 'highpass' });
     for (let i = 0; i < 18; i++) noiz(t + .05 + Math.random() * 1, .03, { g: .03 + Math.random() * .05, f: 4000 + Math.random() * 4000, type: 'bandpass', q: 3 });
+    if (tier === 'm') tier = 'l';
     const arp = tier === 'l' ? [67, 72, 76, 79, 84, 88, 91, 96] : tier === 'r' ? [72, 76, 79, 84, 88] : [72, 76, 79, 84];
     arp.forEach((n, i) => pl(t + .08 + i * .06, n, .8, .06, 'triangle', A.fx));
     const ch = tier === 'l' ? [60, 64, 67, 72, 76] : [60, 64, 67, 72], at = t + .1 + arp.length * .06;

@@ -240,7 +240,7 @@ export const ITEMS = {
     it('Crystal Drops', 'Clear crystal drops. Sparkles follow you.', 'sparkle', P => { for (const { a } of earAnchors(P)) { P.add(S(.01), silver(), 0, 0, 0, a); const c = P.add(new THREE.OctahedronGeometry(.035), new THREE.MeshStandardMaterial({ color: '#cfefff', transparent: true, opacity: .8, roughness: .02, metalness: .3, emissive: '#8fd8ff', emissiveIntensity: .4 }), 0, -.06, 0, a); c.scale.y = 1.6; } }),
   ],
   // rides are not worn: they live in the Rides tab of the Wonder Vault and you hop on them in the world
-  rs: DESIGNS.map(d => ({ name: d.name, desc: d.desc + ' Ride it anywhere, and down the roads between all of Singapore.', vibe: d.vibe, tag: d.tag, fx: null, ride: true, price: 5000, build: null })),
+  rs: DESIGNS.map(d => ({ name: d.name, desc: d.desc + ' Ride it anywhere, and down the roads between all of Singapore.', vibe: d.vibe, tag: d.tag, fx: null, ride: true, gacha: !!d.gacha, price: 5000, build: null })),
 };
 export const RIDE_ID = 'rs1';
 export const RIDE_IDS = ITEMS.rs.map((_, i) => 'rs' + (i + 1));
