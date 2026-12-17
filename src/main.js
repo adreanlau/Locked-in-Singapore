@@ -21,6 +21,7 @@ import { makeScooter, DECK, RIDE_FW, DESIGNS, scooterSvg } from './scooter.js';
 import { openVault, closeVault, vaultOpen } from './shop.js';
 import { Show, COOLDOWN, holidayAt } from './fireworks.js';
 import { ICON } from './icons.js';
+import { GACHA_PRICE, TIERS, tierOf, itemPct, sellOf, fmtPct, roll } from './gacha.js';
 import { joinLobby, joinParty, newPartyId, PARTY_MAX, loadFriends, findPlayer, sendRequest, acceptRequest, removeFriendship, giftsFor, sendGiftRow, openGifts, sentTo, ownedBy, namesOf, isTester } from './social.js';
 import { sb, initSupa, pwChecks, pwOK, emailOK, IGN_RE, signUp, signIn, signOut, sendReset, setPassword, currentSession, getProfile, ignTaken, createProfile, updateProfile } from './supa.js';
 import { ZONES, buildZone, blockedW, makeAvatar, SHIRTS, randomLook, updateNPCs, npcTalk, ROADS, routeTo } from './world.js';
@@ -72,6 +73,11 @@ const DAY_MS = 864e5, TEMP_DAYS = 30;
 const cleanTemp = o => { const r = {}, now = Date.now(); if (o && typeof o === 'object') for (const [id, t] of Object.entries(o)) { const it = itemOf(id); if (it && Number.isFinite(+t) && +t > now - 60 * DAY_MS) r[it.id] = Math.min(+t, now + (TEMP_DAYS + 1) * DAY_MS); } return r; };
 S.temp = cleanTemp(S.temp);
 const forever = id => S.own.includes(id);
+// Kitty Gacha spares: extra copies won from the vending machines, S.dup = { itemId: how many extra }
+const cleanDup = o => { const r = {}; if (o && typeof o === 'object') for (const [id, n] of Object.entries(o)) { const it = itemOf(id); if (it && (n | 0) > 0) r[it.id] = Math.min(999, n | 0); } return r; };
+// a spare with no 'real' copy (it was given away) becomes the real one
+const fixDup = () => { for (const id of Object.keys(S.dup)) if (!S.own.includes(id)) { S.own.push(id); delete S.temp[id]; if (!--S.dup[id]) delete S.dup[id]; } };
+S.dup = cleanDup(S.dup); fixDup();
 const tempLeft = id => forever(id) ? 0 : Math.max(0, (S.temp[id] || 0) - Date.now()); // ms left on a 30-day item
 const owns = id => forever(id) || tempLeft(id) > 0;
 // daily login reward: S.daily = { n: days claimed this week (0..7), last: 'YYYY-MM-DD' of the last claim }
@@ -306,9 +312,9 @@ function updateWorld(dt, t) {
 }
 let promptKey = '';
 function setPrompt(n) {
-  const k = n ? (n.kind === 'mission' ? 'm' + n.m.id : n.kind === 'vault' ? 'vault' : n.kind === 'fw' ? 'fw' + Math.ceil(fwCool()) : n.kind === 'seat' ? 'seat' + (n.st.label || (n.st.swing ? 'sw' : '')) : n.kind === 'stand' ? n.kind : n.kind === 'snowman' ? 'sm' + smState() + (S.quest ? S.quest.k : '') : n.kind === 'wish' ? 'wish' : n.kind === 'treat' ? 't' + n.sp.item : n.kind === 'cat' ? 'c' + n.sp.name : 'n' + n.n.name) : '';
+  const k = n ? (n.kind === 'mission' ? 'm' + n.m.id : n.kind === 'vault' ? 'vault' : n.kind === 'fw' ? 'fw' + Math.ceil(fwCool()) : n.kind === 'seat' ? 'seat' + (n.st.label || (n.st.swing ? 'sw' : '')) : n.kind === 'stand' ? n.kind : n.kind === 'snowman' ? 'sm' + smState() + (S.quest ? S.quest.k : '') : n.kind === 'wish' ? 'wish' : n.kind === 'treat' ? 't' + n.sp.item : n.kind === 'cat' ? 'c' + n.sp.name : n.kind === 'gacha' ? 'gacha' : 'n' + n.n.name) : '';
   if (k === promptKey) return; promptKey = k; const p = $('#prompt');
-  const ab = $('#actB'), word = n ? { mission: 'Enter', vault: 'Shop', fw: 'Launch', npc: 'Talk', seat: 'Sit', stand: 'Stand', wish: 'Wish', treat: 'Get', cat: 'Pet', snowman: { give: 'Give', take: 'Take out' }[smState()] || 'Talk' }[n.kind] : ''; ab.textContent = word || 'E'; ab.classList.toggle('word', !!word); ab.setAttribute('aria-label', word || 'Interact');
+  const ab = $('#actB'), word = n ? { mission: 'Enter', vault: 'Shop', fw: 'Launch', npc: 'Talk', seat: 'Sit', stand: 'Stand', wish: 'Wish', treat: 'Get', cat: 'Pet', gacha: 'Gacha', snowman: { give: 'Give', take: 'Take out' }[smState()] || 'Talk' }[n.kind] : ''; ab.textContent = word || 'E'; ab.classList.toggle('word', !!word); ab.setAttribute('aria-label', word || 'Interact');
   if (!n || overlayOpen()) { p.hidden = true; return; }
   p.hidden = false; $('#pKey').textContent = TOUCH ? 'Tap' : 'E';
   if (n.kind === 'mission') { const m = MISSIONS[n.m.id], d = DIFF[m.diff]; $('#pTxt').textContent = 'Enter the room'; $('#pSub').textContent = `${m.name} · ${d.name} · ${roomRange(d)}`; }
@@ -317,6 +323,7 @@ function setPrompt(n) {
   else if (n.kind === 'seat') { $('#pTxt').textContent = n.st.label || (n.st.swing ? 'Sit on the swing' : 'Sit on the bench'); $('#pSub').textContent = ''; }
   else if (n.kind === 'wish') { $('#pTxt').textContent = 'Make a wish'; $('#pSub').textContent = 'Toss a coin into the fountain'; }
   else if (n.kind === 'treat') { $('#pTxt').textContent = `Get a ${TREAT[n.sp.item][0]}`; $('#pSub').textContent = 'Free for kitties!'; }
+  else if (n.kind === 'gacha') { $('#pTxt').textContent = 'Kitty Gacha'; $('#pSub').textContent = `${GACHA_PRICE} golden fish for a surprise Wonder Vault item`; }
   else if (n.kind === 'cat') { $('#pTxt').textContent = `Pet ${n.sp.name}`; $('#pSub').textContent = 'A community cat having a nap'; }
   else if (n.kind === 'stand') { $('#pTxt').textContent = 'Stand up'; $('#pSub').textContent = 'or just walk away'; }
   else if (n.kind === 'snowman') { const st = smState(), q = S.quest && QITEM[S.quest.k], pty = partyOn();
@@ -336,6 +343,7 @@ function worldAct() {
   else if (n.kind === 'wish') makeWish(n.sp);
   else if (n.kind === 'treat') getTreat(n.sp.item);
   else if (n.kind === 'cat') petCat(n.sp);
+  else if (n.kind === 'gacha') openGacha();
   else { const line = npcTalk(n.n, performance.now() / 1000); sfx.talk(); chatLine(n.n.name, line, 'npc'); }
 }
 /* ================= benches ================= */
@@ -621,7 +629,7 @@ function burstAt(x, y, z) { const cols = [[1, .85, .3], [1, .6, .8], [.7, .9, 1]
 function holdItem(k) { putAway(); WP.hold = k; attachHeld(); pocketBtn(); }
 function attachHeld() { if (!WP.hold || !WP.av) return; const m = questModel(WP.hold); m.scale.setScalar(2.2); m.position.set(0, .62, .5); WP.av.g.add(m); WP.holdM = m; }
 function putAway() { if (WP.holdM) { WP.holdM.parent && WP.holdM.parent.remove(WP.holdM); dispose(WP.holdM); } WP.holdM = null; WP.hold = null; pocketBtn(); promptKey = ''; }
-function pocketBtn() { const b = $('#pockB'); if (!b) return; const n = S.pocket.length + bagItems().length; b.hidden = MODE !== 'world' || !playing; $('#pockN').hidden = !n; $('#pockN').textContent = n; b.classList.toggle('held', !!WP.hold); requestAnimationFrame(layoutHud); }
+function pocketBtn() { const b = $('#pockB'); if (!b) return; const n = S.pocket.length + bagItems().length + spareItems().length; b.hidden = MODE !== 'world' || !playing; $('#pockN').hidden = !n; $('#pockN').textContent = n; b.classList.toggle('held', !!WP.hold); requestAnimationFrame(layoutHud); }
 /* ================= the bag: snowman finds + daily-reward items ================= */
 const bagItems = () => Object.keys(S.temp).filter(id => tempLeft(id) > 0).map(itemOf).sort((a, b) => S.temp[a.id] - S.temp[b.id]);
 const daysTxt = id => { const ms = tempLeft(id), d = Math.ceil(ms / DAY_MS), h = Math.max(1, Math.ceil(ms / 36e5)); return ms >= DAY_MS ? `${d} day${d > 1 ? 's' : ''} left` : `${h} hour${h > 1 ? 's' : ''} left`; };
@@ -632,13 +640,18 @@ function openPocket() {
   const qrows = S.pocket.map(k => `<li><span class="pi">${QICON[k]}</span><span class="pn"><b>${esc(QITEM[k].n)}</b>${q && q.k === k ? '<small>for the snowman</small>' : ''}</span><button class="${WP.hold === k ? 'ghost' : 'pri'}" data-pk="${k}">${WP.hold === k ? 'Put away' : 'Take out'}</button></li>`).join('');
   const trows = bagItems().map(it => { const on = it.ride ? rid === it.id : (look[it.k] | 0) === it.i;
     return `<li><span class="pi svg">${slotIcon(it)}</span><span class="pn"><b>${esc(it.name)}</b><small>${esc(slotName(it))} · <span class="left">${daysTxt(it.id)}</span></small></span><button class="${on ? 'ghost' : 'pri'}" data-tm="${it.id}">${it.ride ? (on ? 'Hop off' : 'Ride') : (on ? 'Take off' : 'Wear')}</button></li>`; }).join('');
+  const srows = spareItems().map(it => { const t = tierOf(it), n = S.dup[it.id] + 1;
+    return `<li class="spare"><span class="pi svg">${slotIcon(it)}</span><span class="pn"><b>${esc(it.name)} <i class="xn">×${n}</i></b><small><span class="gt" style="--tc:${t.col}">${t.name}</span> · 1 in your ${it.ride ? 'garage' : 'wardrobe'} + ${n - 1} spare${n > 2 ? 's' : ''}</small></span><span class="sbtn"><button class="ghost" data-sell="${it.id}">Sell +${sellOf(it)}</button><button class="pri" data-give="${it.id}">Give</button></span></li>`; }).join('');
   modal(`<div class="bag"><h3 class="bagh">${ICON.bag}<span>My bag</span></h3>
   <h4>Quest items</h4>${qrows ? `<ul class="pocket">${qrows}</ul>` : '<p class="bage">Nothing here yet. Things you find for the snowman go in your bag, and leave it when you give them to him.</p>'}
   ${q ? `<p class="clue">☃️ Snowman's riddle: find the <b>${esc(qi.n.toLowerCase())}</b> in <b>${esc(MISSIONS[qi.m].name)}</b>.${S.pocket.includes(q.k) ? ' You have it! Take it out and give it to a snowman (they appear in winter).' : ''}</p>` : ''}
   <h4>Daily rewards <small>(borrowed for 30 days)</small></h4>${trows ? `<ul class="pocket">${trows}</ul>` : '<p class="bage">Hats, bolsters and scooters from the daily reward stay here for 30 days, then they go back.</p>'}
+  <h4>Gacha spares <small>(extra copies from the vending machines)</small></h4>${srows ? `<ul class="pocket">${srows}</ul>` : '<p class="bage">Win something you already have at a Kitty Gacha machine and keep it: it waits here as a spare to sell or give a friend.</p>'}
   <div class="acts">${q ? '<button class="ghost" id="pkPoem">Read the riddle</button>' : ''}<button class="ghost" id="pkDay">${ICON.daily}Daily reward</button><button class="pri" data-close>Close</button></div></div>`);
   $('#mdBody').onclick = e => {
     const b = e.target.closest('[data-pk]'); if (b) { const k = b.dataset.pk; if (WP.hold === k) putAway(); else holdItem(k); sfx.click(); closeModal(); return; }
+    const sl = e.target.closest('[data-sell]'); if (sl) { const it = itemOf(sl.dataset.sell); if (!sl.dataset.arm) { sl.dataset.arm = 1; sl.textContent = `Sure? +${sellOf(it)}`; sl.className = 'pri sure'; return; } sellSpare(it); openPocket(); return; }
+    const gv = e.target.closest('[data-give]'); if (gv) { const it = itemOf(gv.dataset.give); giftPick(it, () => openPocket()); return; }
     const t = e.target.closest('[data-tm]'); if (!t) return; const it = itemOf(t.dataset.tm); if (!it || !owns(it.id)) return;
     if (it.ride) { const on = RIDE.on && RIDE.sc && 'rs' + RIDE.sc.design === it.id; closeModal(); setRide(!on, it.id); return; }
     const on = (myLook()[it.k] | 0) === it.i; wearItem(it.k, on ? 0 : it.i); sfx[on ? 'drop' : 'pop'] && sfx[on ? 'drop' : 'pop'](); openPocket();
@@ -710,11 +723,18 @@ function onQuestEv(p) {
   else if (p.k === 'sqr') { if (!S.quest || S.quest.k !== p.q) return; if (WP.hold === p.q) putAway(); S.pocket = S.pocket.filter(k => k !== p.q); S.lastQuest = p.q; S.quest = null; addFish(QUEST_FISH); sfx.win(); promptKey = ''; pocketBtn(); toast(`☃️ <b>${esc(by)}</b> gave the snowman the ${esc(it.n.toLowerCase())}. <b>+${QUEST_FISH} golden fish</b> for you too!`, [], 10000, 'party'); }
 }
 // tapping the snowman itself works too
-const tapRay = new THREE.Raycaster();
+const tapRay = new THREE.Raycaster(), TAPM = new THREE.Matrix4(), TAPR = new THREE.Ray(), TAPB = new THREE.Box3(new V3(-.55, 0, -.45), new V3(.55, 2.3, .45)); // TAPB: a vending machine
 function worldTap(nx, ny) {
-  const Z = WORLD.Z, sm = Z && Z.snowman; if (!sm || !sm.g.visible || sm.spot.off || overlayOpen()) return;
+  const Z = WORLD.Z; if (!Z || overlayOpen() || MODE !== 'world' || !playing) return;
+  tapRay.setFromCamera(new THREE.Vector2(nx, ny), camera);
+  // a Kitty Gacha machine you can reach
+  for (const sp of Z.spots) if (sp.kind === 'gacha' && Math.hypot(sp.x - WP.pos.x, sp.z - WP.pos.z) < 6) {
+    TAPM.makeRotationY(sp.ry || 0).setPosition(sp.cx, 0, sp.cz).invert(); TAPR.copy(tapRay.ray).applyMatrix4(TAPM);
+    if (TAPR.intersectsBox(TAPB)) { openGacha(); return; }
+  }
+  const sm = Z.snowman; if (!sm || !sm.g.visible || sm.spot.off) return;
   if (Math.hypot(sm.x - WP.pos.x, sm.z - WP.pos.z) > 7) return;
-  tapRay.setFromCamera(new THREE.Vector2(nx, ny), camera); if (tapRay.intersectObject(sm.g, true).length) snowmanAct();
+  if (tapRay.intersectObject(sm.g, true).length) snowmanAct();
 }
 
 /* ================= fireworks ================= */
@@ -744,6 +764,93 @@ function updateFireworks(dt) {
   for (let i = FW.shows.length - 1; i >= 0; i--) { FW.shows[i].update(dt); if (FW.shows[i].done) FW.shows.splice(i, 1); }
   if (FW.light) FW.light.intensity *= Math.exp(-dt * 7);
   const Z = WORLD.Z, sp = Z && Z.spots.find(s => s.kind === 'fw'); if (sp) sp.cool = fwCool();
+}
+
+/* ================= Kitty Gacha: the vending machines ================= */
+const spareItems = () => Object.keys(S.dup).filter(id => S.dup[id] > 0).map(itemOf).filter(Boolean).sort((a, b) => TIERS.indexOf(tierOf(b)) - TIERS.indexOf(tierOf(a)) || a.name.localeCompare(b.name));
+const GCH = { busy: false };
+function gachaOdds() {
+  const rows = TIERS.slice().reverse().map(t => `<tr><td><span class="gt" style="--tc:${t.col}">${t.name}</span></td><td>${t.items.length} ${t.k === 'l' ? 'scooters' : t.k === 'r' ? 'items with effects' : 'items'}</td><td class="gp">${t.pct}%</td><td>${fmtPct(t.pct / t.items.length)} each</td></tr>`).join('');
+  const every = TIERS.slice().reverse().map(t => `<li class="gh" style="--tc:${t.col}">${t.name} · ${fmtPct(t.pct / t.items.length)} each</li>${t.items.map(it => `<li><span>${esc(it.name)}</span><small>${esc(slotName(it))}</small><b>${fmtPct(itemPct(it))}</b></li>`).join('')}`).join('');
+  return `<table class="godds"><thead><tr><th>Rarity</th><th>What's inside</th><th>Chance</th><th>One item</th></tr></thead><tbody>${rows}</tbody></table>
+  <details class="gall"><summary>See the odds for all ${TIERS.reduce((n, t) => n + t.items.length, 0)} items</summary><ul>${every}</ul></details>`;
+}
+function openGacha() {
+  freeLock(); $('#prompt').hidden = true; promptKey = '-';
+  const can = TESTER.on || S.tokens >= GACHA_PRICE;
+  modal(`<div class="gacha"><h3 class="bagh"><span class="gball" aria-hidden="true"></span><span>Kitty Gacha</span></h3>
+  <p class="dsub">Pay <b>${coinSvg()}${GACHA_PRICE} golden fish</b> for one surprise item from the Wonder Vault. Every spin is random. These are the odds:</p>
+  ${gachaOdds()}
+  <p class="gnote">Got it already? You choose: <b>sell</b> it back for fish (Common ${TIERS[0].sell}, Rare ${TIERS[1].sell}, Legendary ${TIERS[2].sell}), <b>keep</b> it as a spare in your bag, or <b>give</b> it to a friend.</p>
+  <p class="gbal">You have <b>${coinSvg()}${TESTER.on ? '∞' : S.tokens.toLocaleString()}</b> golden fish.</p>
+  <div class="acts">${can ? `<button class="pri big" id="gPay">Pay ${GACHA_PRICE} &amp; spin</button>` : `<button class="pri big" disabled>Need ${GACHA_PRICE - S.tokens} more fish</button>`}<button class="ghost" data-close>Not now</button></div></div>`);
+  const b = $('#gPay'); if (b) b.onclick = gachaSpin;
+}
+function gachaSpin() {
+  if (GCH.busy) return;
+  if (!TESTER.on && S.tokens < GACHA_PRICE) { sfx.wrong(); openGacha(); return; }
+  if (!TESTER.on) { S.earned = lifetime(); S.tokens -= GACHA_PRICE; }
+  const it = roll(), t = tierOf(it), dup = forever(it.id);
+  if (dup) S.dup[it.id] = (S.dup[it.id] | 0) + 1; // kept as a spare unless you choose to sell or give it
+  else { S.own.push(it.id); delete S.temp[it.id]; }
+  save(); pushProgress(); renderTok(); pocketBtn(); if (it.ride) rideBtn();
+  GCH.busy = true; sfx.click(); [0, 220, 440, 660, 880].forEach(d => setTimeout(() => sfx.tick && sfx.tick(), d));
+  gachaReveal(it, t, dup);
+  setTimeout(() => { GCH.busy = false; sfx[t.k === 'l' ? 'rank' : 'win'](); if (t.k !== 'c' && PS.add && MODE === 'world') burstAt(WP.pos.x, WP.y + 2, WP.pos.z); }, 1300);
+}
+function gachaReveal(it, t, dup, again) {
+  const n = (S.dup[it.id] | 0) + 1;
+  modal(`<div class="gacha spin${again ? ' now' : ''} t${t.k}" style="--tc:${t.col}">
+  <div class="gstage"><div class="gcap"><i class="top"></i><i class="bot"></i></div><div class="gprize">${slotIcon(it)}</div></div>
+  <div class="grev"><span class="gt" style="--tc:${t.col}">${t.name}</span>${dup ? '' : '<span class="gnew">NEW!</span>'}
+  <h3>${esc(it.name)}</h3><p class="dsub">${esc(it.desc)}</p>
+  ${dup ? `<p class="gdup">You already have this one! You now have <b>×${n}</b>. What do you want to do with the extra?</p>` : `<p class="gdup">It's yours forever: it's in your ${it.ride ? 'garage' : 'wardrobe'} now.</p>`}
+  <div class="acts">${dup
+    ? `<button class="ghost" id="gSell">Sell for ${coinSvg()}${sellOf(it)}</button><button class="pri" id="gKeep">Keep (×${n} in bag)</button><button class="ghost" id="gGive">${ICON.gift}Give</button>`
+    : `<button class="pri" id="gUse">${it.ride ? 'Ride it now' : 'Wear it now'}</button>`}
+  ${TESTER.on || S.tokens >= GACHA_PRICE ? `<button class="ghost" id="gAgain">Spin again (${GACHA_PRICE})</button>` : ''}<button class="ghost" data-close>Close</button></div></div></div>`);
+  const on = (id, f) => { const b = $(id); if (b) b.onclick = f; };
+  on('#gUse', () => { closeModal(); if (it.ride) { if (MODE === 'world' && playing) setRide(true, it.id); } else wearItem(it.k, it.i); });
+  on('#gKeep', () => { sfx.pop && sfx.pop(); closeModal(); toast(`${ICON.bag} <b>${esc(it.name)}</b> ×${n} is in your bag. Sell or give the spare any time.`, [], 5000); });
+  on('#gSell', () => { const f = sellSpare(it); if (f !== false) { closeModal(); toast(`${coinSvg()} Sold the spare <b>${esc(it.name)}</b> for <b>${f} golden fish</b>.`, [], 5000); } });
+  on('#gGive', () => giftPick(it, () => gachaReveal(it, t, true, true)));
+  on('#gAgain', gachaSpin);
+}
+// sell one spare back to the machine (fish don't count towards your rank: you already earned them once)
+function sellSpare(it) {
+  if (!(S.dup[it.id] > 0)) return false; const f = sellOf(it);
+  if (!--S.dup[it.id]) delete S.dup[it.id];
+  if (!TESTER.on) S.tokens += f;
+  sfx.coin && sfx.coin(); save(); pushProgress(); renderTok(); pocketBtn(); return f;
+}
+// pick a friend (or type a name) and send them a spare
+function giftPick(it, back) {
+  if (!online()) { toast('Sign in to send gifts to other players.', [], 5000); return; }
+  const G = { to: null, busy: false, msg: '' }; refreshFriends(true).then(() => { if (!G.to && !G.busy && $('#gpFr')) draw(); });
+  const draw = () => {
+    const fr = SOC.friends.filter(f => f.status === 'accepted').map(f => ({ uid: f.uid, ign: f.ign, on: !!onlineOf(f.uid) })).sort((a, b) => (b.on - a.on) || a.ign.localeCompare(b.ign));
+    if (G.to) modal(`<div class="gacha gift"><h3 class="bagh">${ICON.gift}<span>Send a gift</span></h3><p>Give your spare <b>${esc(it.name)}</b> to <b>${esc(G.to.ign)}</b>? You keep your own one.</p>
+      ${G.msg ? `<p class="wvmsg">${esc(G.msg)}</p>` : ''}<div class="acts"><button class="pri" id="gpSend" ${G.busy ? 'disabled' : ''}>${G.busy ? 'Sending…' : `Send to ${esc(G.to.ign)}`}</button><button class="ghost" id="gpBack">Back</button></div></div>`);
+    else modal(`<div class="gacha gift"><h3 class="bagh">${ICON.gift}<span>Who is it for?</span></h3><p>Give your spare <b>${esc(it.name)}</b> to…</p>
+      <div class="wvfr" id="gpFr">${fr.length ? fr.map((f, i) => `<button data-f="${i}"><i class="${f.on ? 'on' : ''}"></i>${esc(f.ign)}</button>`).join('') : '<p class="bage">No friends yet. Type their in-game name instead.</p>'}</div>
+      <form class="wvname" id="gpName"><input id="gpIgn" maxlength="16" placeholder="Or type a player's name" autocomplete="off" aria-label="Player name"><button class="pri" ${G.busy ? 'disabled' : ''}>Next</button></form>
+      ${G.msg ? `<p class="wvmsg">${esc(G.msg)}</p>` : ''}<div class="acts"><button class="ghost" id="gpBack">Cancel</button></div></div>`);
+    $('#mdBody').querySelectorAll('[data-f]').forEach(b => b.onclick = () => { const f = fr[+b.dataset.f]; G.to = { uid: f.uid, ign: f.ign }; G.msg = ''; draw(); });
+    const fm = $('#gpName'); if (fm) fm.onsubmit = async e => {
+      e.preventDefault(); const nm = $('#gpIgn').value.trim(); if (!nm || G.busy) return; G.busy = true; G.msg = ''; draw();
+      const r = await findPlayer(nm); G.busy = false;
+      if (r.error) G.msg = r.error; else if (!r.data) G.msg = `No player called "${nm}".`; else if (r.data.id === AUTH.user.id) G.msg = "That's you! Pick someone else."; else G.to = { uid: r.data.id, ign: r.data.ign };
+      draw();
+    };
+    $('#gpBack').onclick = () => { if (G.to) { G.to = null; G.msg = ''; draw(); } else back(); };
+    const sb2 = $('#gpSend'); if (sb2) sb2.onclick = async () => {
+      if (G.busy) return; if (!(S.dup[it.id] > 0)) { G.msg = 'That spare is gone already.'; draw(); return; }
+      G.busy = true; G.msg = ''; draw(); const r = await sendGift(it, G.to, false); G.busy = false;
+      if (!r.ok) { G.msg = r.msg || 'The gift could not be sent.'; draw(); return; }
+      sfx.buy(); pocketBtn(); closeModal(); toast(`${ICON.gift} Your spare <b>${esc(it.name)}</b> is on its way to <b>${esc(G.to.ign)}</b>!`, [], 6000);
+    };
+  };
+  draw();
 }
 
 /* ================= Wonder Vault ================= */
@@ -783,6 +890,7 @@ async function sendGift(it, to, buy) {
   if (r.oldCheck && it.ride) return { ok: false, msg: 'Scooter gifts need a one-time setup: run supabase/gifts-rides.sql in Supabase.' };
   if (r.error) return { ok: false, msg: r.error };
   if (buy) { if (!TESTER.on) { S.earned = lifetime(); S.tokens -= it.price; } }
+  else if ((S.dup[it.id] | 0) > 0) { if (!--S.dup[it.id]) delete S.dup[it.id]; } // give a spare: the one you have stays
   else {
     if (it.ride) { if (RIDE.on && RIDE.sc && RIDE.sc.design === it.i) setRide(false); }
     else if ((myLook()[it.k] | 0) === it.i) wearItem(it.k, 0);
@@ -1402,9 +1510,9 @@ async function afterSignIn(user) {
 function useProfile(p) {
   AUTH.profile = p;
   // keep guest progress aside, then load the account's
-  if (!S.guestSave) S.guestSave = { tokens: S.tokens, ms: S.ms, rank: S.rank || 0, own: S.own, earned: S.earned, quest: S.quest, pocket: S.pocket, daily: S.daily, temp: S.temp };
+  if (!S.guestSave) S.guestSave = { tokens: S.tokens, ms: S.ms, rank: S.rank || 0, own: S.own, earned: S.earned, quest: S.quest, pocket: S.pocket, daily: S.daily, temp: S.temp, dup: S.dup };
   const pr = (p.progress && typeof p.progress === 'object') ? p.progress : {};
-  S.tokens = Math.max(0, p.tokens | 0); S.ms = (pr.ms && typeof pr.ms === 'object') ? pr.ms : {}; S.own = cleanOwn(pr.own); S.earned = Math.max(pr.earned | 0, S.tokens); S.rank = Math.max(pr.rank | 0, rankOf(S.earned)); S.quest = cleanQuest(pr.sq); S.pocket = cleanPocket(pr.pk); S.daily = cleanDaily(pr.dl); S.temp = cleanTemp(pr.tmp); putAway(); save(); dayBtn(); pocketBtn();
+  S.tokens = Math.max(0, p.tokens | 0); S.ms = (pr.ms && typeof pr.ms === 'object') ? pr.ms : {}; S.own = cleanOwn(pr.own); S.earned = Math.max(pr.earned | 0, S.tokens); S.rank = Math.max(pr.rank | 0, rankOf(S.earned)); S.quest = cleanQuest(pr.sq); S.pocket = cleanPocket(pr.pk); S.daily = cleanDaily(pr.dl); S.temp = cleanTemp(pr.tmp); S.dup = cleanDup(pr.dp); fixDup(); putAway(); save(); dayBtn(); pocketBtn();
   rebuildMe(); mpConnect(); socialStart();
   TESTER.on = OWNER_IGNS.includes(String(p.ign || '').toLowerCase()); renderTok(); if (!TESTER.on) isTester(p.id).then(v => { if (AUTH.profile === p || (AUTH.profile && AUTH.profile.id === p.id)) { TESTER.on = TESTER.on || v; renderTok(); } }); setTimeout(openMyGifts, 1500);
   if ($('#start').hidden) { mpPush(true); } else showStart();
@@ -1414,7 +1522,7 @@ function onSignedOut() {
   socialStop(); TESTER.on = false;
   AUTH.user = AUTH.profile = null; AUTH.guest = false;
   if (ROOM && ROOM.close) ROOM.close(); ROOM = null; clearPeers(); PEERS.clear(); $('#onlTxt').textContent = 'Offline'; $('#onl').classList.add('off');
-  if (S.guestSave) { S.tokens = S.guestSave.tokens; S.ms = S.guestSave.ms; S.rank = S.guestSave.rank; S.own = cleanOwn(S.guestSave.own); S.earned = Math.max(S.guestSave.earned | 0, S.tokens); S.quest = cleanQuest(S.guestSave.quest); S.pocket = cleanPocket(S.guestSave.pocket); S.daily = cleanDaily(S.guestSave.daily); S.temp = cleanTemp(S.guestSave.temp); putAway(); delete S.guestSave; save(); dayBtn(); pocketBtn(); }
+  if (S.guestSave) { S.tokens = S.guestSave.tokens; S.ms = S.guestSave.ms; S.rank = S.guestSave.rank; S.own = cleanOwn(S.guestSave.own); S.earned = Math.max(S.guestSave.earned | 0, S.tokens); S.quest = cleanQuest(S.guestSave.quest); S.pocket = cleanPocket(S.guestSave.pocket); S.daily = cleanDaily(S.guestSave.daily); S.temp = cleanTemp(S.guestSave.temp); S.dup = cleanDup(S.guestSave.dup); fixDup(); putAway(); delete S.guestSave; save(); dayBtn(); pocketBtn(); }
   rebuildMe(); showStart();
 }
 let progT;
@@ -1425,7 +1533,7 @@ function pushProgress() {
 // fish packs this account has bought before (no first-buy bonus on those again). The payment server writes this list;
 // the game only reads it and keeps it when it saves.
 const packsBought = () => { const f = AUTH.profile && AUTH.profile.progress && AUTH.profile.progress.fp; return Array.isArray(f) ? f.filter(x => typeof x === 'string').slice(0, 20) : []; };
-const progressRow = () => ({ tokens: S.tokens, progress: { ms: S.ms, rank: S.rank || 0, own: S.own, earned: lifetime(), sq: S.quest, pk: S.pocket, dl: S.daily, tmp: S.temp, fp: packsBought() } });
+const progressRow = () => ({ tokens: S.tokens, progress: { ms: S.ms, rank: S.rank || 0, own: S.own, earned: lifetime(), sq: S.quest, pk: S.pocket, dl: S.daily, tmp: S.temp, dp: S.dup, fp: packsBought() } });
 
 // --- creator ---
 const CC = { open: false, first: false, look: null, rend: null, scene: null, cam: null, av: null, yaw: .5, zoom: 0, drag: null, raf: 0 };
@@ -1998,7 +2106,7 @@ function drawBig() {
   for (const q of Z.gates || []) { const [x, y] = tr(q.x, q.z); g.fillStyle = q === ng ? '#ffb03a' : '#5ac8e8'; g.beginPath(); g.roundRect(x - 11, y - 11, 22, 22, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.stroke(); g.fillStyle = '#fff'; g.font = '800 14px Nunito'; g.fillText('➜', x, y + 5); lab('To ' + ZONES[q.to].name, x, y - 16, '#2a6a8a', 1); BMV.hit.push({ x, y, r: 22, id: q.to }); }
   for (const p of PEERS.values()) if (p.av && p.av.g.visible) { const [x, y] = tr(p.av.g.position.x, p.av.g.position.z); const pt = inMyParty(p.u); g.fillStyle = pt ? '#ffb03a' : '#3fd17a'; g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill(); g.lineWidth = 3; g.strokeStyle = '#fff'; g.strokeText(p.name, x, y - 9); g.fillStyle = '#5b3550'; g.fillText(p.name, x, y - 9); }
   // places you can be guided to: tap one for a route along the paths
-  const SPOT = { vault: ['Wonder Vault', '#ffc23a', 'V'], fw: ['Fireworks', '#8a6ad8', '✦'], wish: ['Wishing fountain', '#5ac8e8', '✧'], treat: ['Snack stall', '#ff8f6a', '•'], snowman: ['Snowman', '#7fa8e8', '❄'] };
+  const SPOT = { vault: ['Wonder Vault', '#ffc23a', 'V'], fw: ['Fireworks', '#8a6ad8', '✦'], wish: ['Wishing fountain', '#5ac8e8', '✧'], treat: ['Snack stall', '#ff8f6a', '•'], snowman: ['Snowman', '#7fa8e8', '❄'], gacha: ['Kitty Gacha', '#ff5fa2', 'G'] };
   const seenT = new Set();
   for (const sp of Z.spots) { const k = SPOT[sp.kind]; if (!k || (sp.kind === 'treat' && seenT.size > 2) || (sp.kind === 'snowman' && !(Z.snowman && Z.snowman.g && Z.snowman.g.visible))) continue; if (sp.kind === 'treat') seenT.add(sp);
     const [x, y] = tr(sp.cx, sp.cz); g.fillStyle = k[1]; g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.stroke(); g.fillStyle = '#fff'; g.font = '800 11px Nunito'; g.fillText(k[2], x, y + 4);
@@ -2117,4 +2225,4 @@ async function boot() {
 boot();
 
 // test hooks (harmless in play)
-window.__lockedIn = { trackState, trackSeek, openDaily, claimDaily, expireTemps, openBag: () => openPocket(), _build: (mid, idx, seed) => { const r = buildMissionRoom(mid, idx, seed); const out = r.steps.map(s => s.res.mod + ":" + s.res.kind + ":" + s.res.ans); dispose(r.group); CTX.R = R; return out; }, MISSIONS, enterZone, openMission, startMission, act, drop, equip, hint, worldAct, newQuest, openPocket, sitOn, standUp, condAt, get calls() { return renderer.info.render.calls; }, get R() { return R; }, get MS() { return MS; }, get Z() { return WORLD.Z; }, get MODE() { return MODE; }, PL, WP, S: () => S, SB, throwSnowball, PEERS, RIDE, setRide, NAV, setNav, owns, openMyGifts, tryInteract: id => { const it = R && R.inter.find(x => x.id === id); if (it) tryInteract(it); return !!it; }, play: () => $('#playB').click(), backToWorld, SOC, PAV, openMap, BMV };
+window.__lockedIn = { trackState, openGacha, sellSpare, V3, get camera() { return camera; }, trackSeek, openDaily, claimDaily, expireTemps, openBag: () => openPocket(), _build: (mid, idx, seed) => { const r = buildMissionRoom(mid, idx, seed); const out = r.steps.map(s => s.res.mod + ":" + s.res.kind + ":" + s.res.ans); dispose(r.group); CTX.R = R; return out; }, MISSIONS, enterZone, openMission, startMission, act, drop, equip, hint, worldAct, newQuest, openPocket, sitOn, standUp, condAt, get calls() { return renderer.info.render.calls; }, get R() { return R; }, get MS() { return MS; }, get Z() { return WORLD.Z; }, get MODE() { return MODE; }, PL, WP, S: () => S, SB, throwSnowball, PEERS, RIDE, setRide, NAV, setNav, owns, openMyGifts, tryInteract: id => { const it = R && R.inter.find(x => x.id === id); if (it) tryInteract(it); return !!it; }, play: () => $('#playB').click(), backToWorld, SOC, PAV, openMap, BMV };

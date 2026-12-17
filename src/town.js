@@ -233,9 +233,13 @@ export function dressTown(H) {
     box(.95, 1.95, .7, mat(pick(['#ff8fb8', '#8fd0ff', '#c7a6ff'])), 0, 0, 0, g);
     const vc = document.createElement('canvas'); vc.width = 128; vc.height = 192; const vx = vc.getContext('2d'); vx.fillStyle = '#eaf6ff'; vx.fillRect(0, 0, 128, 192);
     for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) { vx.fillStyle = ['#ff5a7a', '#ffb340', '#4ab0ff', '#5ad08a', '#b07aff'][(r * 4 + c) % 5]; vx.beginPath(); vx.roundRect(10 + c * 28, 12 + r * 34, 20, 28, 6); vx.fill(); }
-    vx.fillStyle = '#6e3b55'; vx.fillRect(14, 156, 100, 24);
+    vx.fillStyle = '#6e3b55'; vx.fillRect(14, 156, 100, 24); vx.fillStyle = '#ffe27a'; vx.font = 'bold 15px sans-serif'; vx.textAlign = 'center'; vx.fillText('100 FISH', 64, 174);
     const vt = new THREE.CanvasTexture(vc); vt.colorSpace = THREE.SRGBColorSpace; plane(.76, 1.2, K(new THREE.MeshStandardMaterial({ map: vt, emissive: '#ffffff', emissiveMap: vt, emissiveIntensity: .45, roughness: .3 })), 0, 1.18, .356, 0, g);
-    addBox(x, z, 1, .8, ry);
+    // a glowing GACHA sign on top: these are the Kitty Gacha machines
+    const sc = document.createElement('canvas'); sc.width = 256; sc.height = 64; const sx2 = sc.getContext('2d'); sx2.fillStyle = '#ff5fa2'; sx2.beginPath(); sx2.roundRect(4, 4, 248, 56, 26); sx2.fill();
+    sx2.fillStyle = '#fff'; sx2.font = 'bold 38px sans-serif'; sx2.textAlign = 'center'; sx2.textBaseline = 'middle'; sx2.fillText('★ GACHA ★', 128, 34);
+    const st = new THREE.CanvasTexture(sc); st.colorSpace = THREE.SRGBColorSpace; plane(.9, .225, K(new THREE.MeshStandardMaterial({ map: st, emissive: '#ffffff', emissiveMap: st, emissiveIntensity: .7, roughness: .4, transparent: true })), 0, 2.12, .2, 0, g);
+    addBox(x, z, 1, .8, ry); const [fx, fz] = rot(x, z, ry, 0, 1.05); spots.push({ kind: 'gacha', x: fx, z: fz, cx: x, cz: z, r: 1.4, ry });
   }
   {
     const p = lot(.6, [8, 30]); if (p) { const [x, z] = p, ry = face(x, z), g = grp(x, 0, z, ry); const red = mat('#e8384f', { roughness: .45 }); box(.55, .95, .45, red, 0, 0, 0, g); const tp = mesh(new THREE.CylinderGeometry(.275, .275, .45, 18, 1, false, 0, PI), red, 0, .95, 0, g); tp.rotation.z = PI / 2; tp.rotation.y = PI / 2; box(.32, .04, .05, mat('#2a2230'), 0, .72, .23, g); addCirc(x, z, .4); }
