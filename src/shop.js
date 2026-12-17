@@ -121,6 +121,25 @@ function thumbNext() {
   const im = document.querySelector(`#wvGrid [data-id="${id}"] img`); if (im) { im.src = url; im.classList.add('in'); }
 }
 
+// a bigger picture of one item for the Kitty Gacha card (scooters on their own, clothes on a plain kitty)
+export function itemThumb(id, look, size = 360) {
+  const it = itemOf(id); if (!it || !thumbScene()) return null;
+  let obj, y, d;
+  try {
+    V.trend.setSize(size, size, false);
+    if (it.ride) { obj = makeScooter(it.i).g; obj.rotation.y = -.75; [y, d] = FRAME.rs; y = .5; d = 2.9; }
+    else {
+      const l = cleanLook(look); for (const k of SLOT_KEYS) l[k] = 0; l[it.k] = it.i; if (it.k !== 'pc' && l.hs < 8) l.hs = 8;
+      const av = makeAvatar(l, { shells: 14, lowShells: 14 }); av.anim(0, .016); obj = av.g; obj.rotation.y = it.k === 'pb' ? .35 : it.k === 'pr' ? -.55 : -.3; [y, d] = FRAME[it.k];
+    }
+    V.tscene.add(obj); V.tcam.position.set(0, y + (it.k === 'ps' ? .55 : .12), d); V.tcam.lookAt(0, y, 0);
+    V.trend.render(V.tscene, V.tcam); return V.trend.domElement.toDataURL('image/png');
+  } catch (e) { console.warn('gacha picture', e); return null; }
+  finally { if (obj) { V.tscene.remove(obj); dispose(obj); } if (V.trend) V.trend.setSize(200, 200, false); }
+}
+// let the picture renderer go when the shop isn't using it
+export function thumbFree() { if (V.open || !V.trend) return; V.trend.dispose(); V.trend.forceContextLoss(); V.trend = null; V.tscene = null; }
+
 /* ---------- UI ---------- */
 const fishSvg = () => V.ctx.coin('#ffd76a', 'fish');
 // days left on a daily-reward item you are borrowing (0 = you own it for good, or not at all)

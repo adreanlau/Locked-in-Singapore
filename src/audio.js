@@ -328,6 +328,23 @@ const S0 = {
   scootOn(t) { tone(t, 520, .14, { type: 'triangle', g: .06, glide: 1040, out: A.fx }); [76, 80, 83, 88].forEach((n, i) => pl(t + .08 + i * .06, n, .3, .05, 'triangle', A.fx)); },
   scootOff(t) { tone(t, 900, .16, { type: 'triangle', g: .05, glide: 420, out: A.fx }); },
   miniPop(t, k = 1) { noiz(t, .1, { g: .1 * k, f: 1800, type: 'bandpass', q: 2 }); for (let i = 0; i < 7; i++) noiz(t + .06 + Math.random() * .35, .02, { g: (.03 + Math.random() * .05) * k, f: 3000 + Math.random() * 3000, type: 'bandpass', q: 2 }); },
+  // Kitty Gacha show: card whooshes in, energy swells, ticks speed up, a tease when it turns Rare / Legendary, then the burst
+  gWhoosh(t) { noiz(t, .5, { g: .16, f: 700, type: 'bandpass', q: .8, a: .12 }); tone(t, 220, .45, { type: 'sine', g: .05, glide: 900, out: A.fx }); },
+  gSwell(t, d = 1.4) { tone(t, 110, d, { type: 'sawtooth', g: .022, a: d * .92, r: .08, lp: 1100, glide: 440, out: A.fx }); tone(t, 220, d, { type: 'sine', g: .05, a: d * .92, r: .08, glide: 990, out: A.fx }); tone(t, 330, d, { type: 'triangle', g: .018, a: d * .92, r: .08, glide: 1480, det: 8, out: A.fx }); noiz(t, d, { g: .06, f: 3000, type: 'highpass', a: d * .9 }); },
+  gTick(t, k = 0) { tone(t, 880 + k * 1100, .07, { type: 'triangle', g: .03 + k * .02, pluck: 1, out: A.fx }); noiz(t, .01, { g: .05, f: 6000, type: 'highpass' }); },
+  gTease(t, lvl = 1) {
+    if (lvl === 2) { tone(t, 72, 1.3, { g: .4, pluck: 1, glide: 34, out: A.fx }); noiz(t, 1.5, { g: .4, f: 220, type: 'lowpass', a: .02 }); noiz(t, .3, { g: .18, f: 5200, type: 'highpass' }); [84, 88, 91, 96].forEach((n, i) => pl(t + .06 + i * .05, n, .9, .055, 'triangle', A.fx)); }
+    else { noiz(t, .25, { g: .14, f: 6500, type: 'highpass' }); [79, 83, 86, 91].forEach((n, i) => pl(t + i * .045, n, .8, .05, 'triangle', A.fx)); tone(t, 1568, 1.1, { g: .035, pluck: 1, out: A.fx }); }
+  },
+  gBurst(t, tier = 'c') {
+    noiz(t, .9, { g: .45, f: 280, type: 'lowpass' }); tone(t, 120, .7, { g: .3, pluck: 1, glide: 42, out: A.fx }); noiz(t, .4, { g: .14, f: 4000, type: 'highpass' });
+    for (let i = 0; i < 18; i++) noiz(t + .05 + Math.random() * 1, .03, { g: .03 + Math.random() * .05, f: 4000 + Math.random() * 4000, type: 'bandpass', q: 3 });
+    const arp = tier === 'l' ? [67, 72, 76, 79, 84, 88, 91, 96] : tier === 'r' ? [72, 76, 79, 84, 88] : [72, 76, 79, 84];
+    arp.forEach((n, i) => pl(t + .08 + i * .06, n, .8, .06, 'triangle', A.fx));
+    const ch = tier === 'l' ? [60, 64, 67, 72, 76] : [60, 64, 67, 72], at = t + .1 + arp.length * .06;
+    ch.forEach(n => tone(at, mf(n), tier === 'l' ? 2.2 : 1.3, { type: 'sawtooth', g: tier === 'l' ? .022 : .016, lp: 2400, a: .04, r: 1.2, det: 6, out: A.fx }));
+    if (tier === 'l') { [79, 84, 88, 91].forEach((n, i) => pl(at + .35 + i * .09, n, 1, .05, 'square', A.fx)); tone(at, 65, 1.6, { g: .18, pluck: 1, out: A.fx }); }
+  },
   // fireworks; v = loudness by distance, d = sound delay (light arrives first)
   fwLaunch(t, v = 1) { noiz(t, 1, { g: .09 * v, f: 1700, type: 'bandpass', q: 3, a: .05 }); tone(t, 700, 1.2, { type: 'sine', g: .025 * v, glide: 2600, out: A.fx }); },
   fwBoom(t, v = 1, d = 0) { t += d; noiz(t, 2.4, { g: .55 * v, f: 150, type: 'lowpass' }); noiz(t, .3, { g: .35 * v, f: 1000, type: 'lowpass' }); tone(t, 75, .9, { g: .3 * v, pluck: 1, glide: 32, out: A.fx }); },

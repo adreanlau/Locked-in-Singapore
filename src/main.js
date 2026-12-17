@@ -18,7 +18,8 @@ import { cleanLook, packLook, OPTS, TOP_COLS } from './avatar.js';
 import { SLOTS, SLOT_KEYS, itemId, itemOf, RIDE_IDS, ITEMS as WITEMS } from './wardrobe.js';
 import { Particles, trail, T as PT_ } from './sparkle.js';
 import { makeScooter, DECK, RIDE_FW, DESIGNS, scooterSvg } from './scooter.js';
-import { openVault, closeVault, vaultOpen } from './shop.js';
+import { openVault, closeVault, vaultOpen, itemThumb, thumbFree } from './shop.js';
+import { gachaShow } from './gachafx.js';
 import { Show, COOLDOWN, holidayAt } from './fireworks.js';
 import { ICON } from './icons.js';
 import { GACHA_PRICE, TIERS, tierOf, itemPct, sellOf, fmtPct, roll } from './gacha.js';
@@ -73,6 +74,7 @@ const DAY_MS = 864e5, TEMP_DAYS = 30;
 const cleanTemp = o => { const r = {}, now = Date.now(); if (o && typeof o === 'object') for (const [id, t] of Object.entries(o)) { const it = itemOf(id); if (it && Number.isFinite(+t) && +t > now - 60 * DAY_MS) r[it.id] = Math.min(+t, now + (TEMP_DAYS + 1) * DAY_MS); } return r; };
 S.temp = cleanTemp(S.temp);
 const forever = id => S.own.includes(id);
+const GCH = { show: null }; // the Kitty Gacha show while it is on screen
 // Kitty Gacha spares: extra copies won from the vending machines, S.dup = { itemId: how many extra }
 const cleanDup = o => { const r = {}; if (o && typeof o === 'object') for (const [id, n] of Object.entries(o)) { const it = itemOf(id); if (it && (n | 0) > 0) r[it.id] = Math.min(999, n | 0); } return r; };
 // a spare with no 'real' copy (it was given away) becomes the real one
@@ -207,7 +209,7 @@ const JOY = { x: 0, y: 0 };
   const end = e => { if (e.pointerId !== id) return; id = null; JOY.x = JOY.y = 0; k.style.transform = ''; };
   j.addEventListener('pointerup', end); j.addEventListener('pointercancel', end); }
 function moveInput() { let f = 0, s = 0; if (keys.KeyW || keys.ArrowUp) f += 1; if (keys.KeyS || keys.ArrowDown) f -= 1; if (keys.KeyA) s -= 1; if (keys.KeyD) s += 1; f -= JOY.y; s += JOY.x; const l = Math.hypot(f, s); if (l > 1) { f /= l; s /= l; } return [f, s]; }
-function overlayOpen() { return !$('#wv').hidden || !$('#md').hidden || !$('#bigmap').hidden || !$('#nb').hidden || !$('#help').hidden || !$('#start').hidden || $('#fade').classList.contains('on'); }
+function overlayOpen() { return !!GCH.show || !$('#wv').hidden || !$('#md').hidden || !$('#bigmap').hidden || !$('#nb').hidden || !$('#help').hidden || !$('#start').hidden || $('#fade').classList.contains('on'); }
 
 /* ================= WORLD ================= */
 const WP = { pos: new V3(), vy: 0, y: 0, yaw: 0, pitch: .32, ry: 0, dist: 5.2, speed: 0, av: null, near: null, stepAcc: 0, sit: null, hold: null, holdM: null };
@@ -768,7 +770,6 @@ function updateFireworks(dt) {
 
 /* ================= Kitty Gacha: the vending machines ================= */
 const spareItems = () => Object.keys(S.dup).filter(id => S.dup[id] > 0).map(itemOf).filter(Boolean).sort((a, b) => TIERS.indexOf(tierOf(b)) - TIERS.indexOf(tierOf(a)) || a.name.localeCompare(b.name));
-const GCH = { busy: false };
 function gachaOdds() {
   const rows = TIERS.slice().reverse().map(t => `<tr><td><span class="gt" style="--tc:${t.col}">${t.name}</span></td><td>${t.items.length} ${t.k === 'l' ? 'scooters' : t.k === 'r' ? 'items with effects' : 'items'}</td><td class="gp">${t.pct}%</td><td>${fmtPct(t.pct / t.items.length)} each</td></tr>`).join('');
   const every = TIERS.slice().reverse().map(t => `<li class="gh" style="--tc:${t.col}">${t.name} · ${fmtPct(t.pct / t.items.length)} each</li>${t.items.map(it => `<li><span>${esc(it.name)}</span><small>${esc(slotName(it))}</small><b>${fmtPct(itemPct(it))}</b></li>`).join('')}`).join('');
@@ -787,34 +788,46 @@ function openGacha() {
   const b = $('#gPay'); if (b) b.onclick = gachaSpin;
 }
 function gachaSpin() {
-  if (GCH.busy) return;
+  if (GCH.show) GCH.show.close();
   if (!TESTER.on && S.tokens < GACHA_PRICE) { sfx.wrong(); openGacha(); return; }
   if (!TESTER.on) { S.earned = lifetime(); S.tokens -= GACHA_PRICE; }
   const it = roll(), t = tierOf(it), dup = forever(it.id);
   if (dup) S.dup[it.id] = (S.dup[it.id] | 0) + 1; // kept as a spare unless you choose to sell or give it
   else { S.own.push(it.id); delete S.temp[it.id]; }
   save(); pushProgress(); renderTok(); pocketBtn(); if (it.ride) rideBtn();
-  GCH.busy = true; sfx.click(); [0, 220, 440, 660, 880].forEach(d => setTimeout(() => sfx.tick && sfx.tick(), d));
-  gachaReveal(it, t, dup);
-  setTimeout(() => { GCH.busy = false; sfx[t.k === 'l' ? 'rank' : 'win'](); if (t.k !== 'c' && PS.add && MODE === 'world') burstAt(WP.pos.x, WP.y + 2, WP.pos.z); }, 1300);
+  let img = null; try { img = itemThumb(it.id, myLook(), 360); } catch (e) { }
+  closeModal(); for (const k in keys) keys[k] = false; JOY.x = JOY.y = 0; $('#prompt').hidden = true; promptKey = '-';
+  const n = (S.dup[it.id] | 0) + 1;
+  const G = GCH.show = gachaShow({ tier: t.k, img, icon: slotIcon(it), badge: dup ? `×${n}` : 'NEW!', sfx: (k, ...a) => sfx[k] && sfx[k](...a),
+    onClose() { if (GCH.show === G) GCH.show = null; thumbFree(); updLockMsg(); } });
+  G.panel.style.setProperty('--tc', t.col);
+  const again = TESTER.on || S.tokens >= GACHA_PRICE;
+  G.panel.innerHTML = `<h3>${esc(it.name)}</h3><p class="gd">${esc(it.desc)}</p>
+    ${dup ? `<p class="gq">You already have this one! Now you have <b>×${n}</b>. What do you want to do with the extra?</p>` : `<p class="gq">It's yours forever: it's in your ${it.ride ? 'garage' : 'wardrobe'} now.</p>`}
+    <div class="acts">${dup
+      ? `<button class="ghost" id="gSell">Sell for ${coinSvg()}${sellOf(it)}</button><button class="pri" id="gKeep">Keep (×${n} in bag)</button><button class="ghost" id="gGive">${ICON.gift}Give</button>`
+      : `<button class="pri" id="gUse">${it.ride ? 'Ride it now' : 'Wear it now'}</button>`}
+    ${again ? `<button class="ghost" id="gAgain">Spin again (${GACHA_PRICE})</button>` : ''}<button class="ghost" id="gClose">Close</button></div>`;
+  const on = (id, f) => { const b = G.panel.querySelector(id); if (b) b.onclick = f; };
+  on('#gUse', () => { G.close(); if (it.ride) { if (MODE === 'world' && playing) setRide(true, it.id); } else wearItem(it.k, it.i); });
+  on('#gKeep', () => { sfx.pop && sfx.pop(); G.close(); toast(`${ICON.bag} <b>${esc(it.name)}</b> ×${n} is in your bag. Sell or give the spare any time.`, [], 5000); });
+  on('#gSell', () => { const f = sellSpare(it); G.close(); if (f !== false) toast(`${coinSvg()} Sold the spare <b>${esc(it.name)}</b> for <b>${f} golden fish</b>.`, [], 5000); });
+  on('#gGive', () => { G.close(); giftPick(it, () => gachaReveal(it, t, true, true)); });
+  on('#gAgain', gachaSpin);
+  on('#gClose', () => G.close());
 }
 function gachaReveal(it, t, dup, again) {
   const n = (S.dup[it.id] | 0) + 1;
-  modal(`<div class="gacha spin${again ? ' now' : ''} t${t.k}" style="--tc:${t.col}">
-  <div class="gstage"><div class="gcap"><i class="top"></i><i class="bot"></i></div><div class="gprize">${slotIcon(it)}</div></div>
-  <div class="grev"><span class="gt" style="--tc:${t.col}">${t.name}</span>${dup ? '' : '<span class="gnew">NEW!</span>'}
+  modal(`<div class="gacha spin now t${t.k}" style="--tc:${t.col}">
+  <div class="gstage"><div class="gprize">${slotIcon(it)}</div></div>
+  <div class="grev"><span class="gt" style="--tc:${t.col}">${t.name}</span>
   <h3>${esc(it.name)}</h3><p class="dsub">${esc(it.desc)}</p>
-  ${dup ? `<p class="gdup">You already have this one! You now have <b>×${n}</b>. What do you want to do with the extra?</p>` : `<p class="gdup">It's yours forever: it's in your ${it.ride ? 'garage' : 'wardrobe'} now.</p>`}
-  <div class="acts">${dup
-    ? `<button class="ghost" id="gSell">Sell for ${coinSvg()}${sellOf(it)}</button><button class="pri" id="gKeep">Keep (×${n} in bag)</button><button class="ghost" id="gGive">${ICON.gift}Give</button>`
-    : `<button class="pri" id="gUse">${it.ride ? 'Ride it now' : 'Wear it now'}</button>`}
-  ${TESTER.on || S.tokens >= GACHA_PRICE ? `<button class="ghost" id="gAgain">Spin again (${GACHA_PRICE})</button>` : ''}<button class="ghost" data-close>Close</button></div></div></div>`);
+  ${dup ? `<p class="gdup">You have <b>×${n}</b>. What do you want to do with the extra?</p>` : ''}
+  <div class="acts">${dup && S.dup[it.id] > 0 ? `<button class="ghost" id="gSell">Sell for ${coinSvg()}${sellOf(it)}</button><button class="pri" id="gKeep">Keep (×${n} in bag)</button><button class="ghost" id="gGive">${ICON.gift}Give</button>` : ''}<button class="ghost" data-close>Close</button></div></div></div>`);
   const on = (id, f) => { const b = $(id); if (b) b.onclick = f; };
-  on('#gUse', () => { closeModal(); if (it.ride) { if (MODE === 'world' && playing) setRide(true, it.id); } else wearItem(it.k, it.i); });
-  on('#gKeep', () => { sfx.pop && sfx.pop(); closeModal(); toast(`${ICON.bag} <b>${esc(it.name)}</b> ×${n} is in your bag. Sell or give the spare any time.`, [], 5000); });
-  on('#gSell', () => { const f = sellSpare(it); if (f !== false) { closeModal(); toast(`${coinSvg()} Sold the spare <b>${esc(it.name)}</b> for <b>${f} golden fish</b>.`, [], 5000); } });
+  on('#gKeep', () => { sfx.pop && sfx.pop(); closeModal(); });
+  on('#gSell', () => { const f = sellSpare(it); closeModal(); if (f !== false) toast(`${coinSvg()} Sold the spare <b>${esc(it.name)}</b> for <b>${f} golden fish</b>.`, [], 5000); });
   on('#gGive', () => giftPick(it, () => gachaReveal(it, t, true, true)));
-  on('#gAgain', gachaSpin);
 }
 // sell one spare back to the machine (fish don't count towards your rank: you already earned them once)
 function sellSpare(it) {
@@ -2194,7 +2207,7 @@ function frame(now) {
   updateLabels(t);
   if (MODE === 'world' && playing) mpPush(false);
   lobbyT += dt; if (lobbyT > 1) { lobbyT = 0; lobbyPush(); layoutHud(); }
-  if (MODE !== 'none') render();
+  if (MODE !== 'none' && !GCH.show) render(); // the gacha show covers the whole screen
 }
 
 // Wonder Vault effect trails (hearts, sparkles...) for everyone nearby, then the particle sim
