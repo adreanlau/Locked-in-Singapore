@@ -18,12 +18,12 @@ import { cleanLook, packLook, OPTS, TOP_COLS } from './avatar.js';
 import { SLOTS, SLOT_KEYS, itemId, itemOf, RIDE_IDS, ITEMS as WITEMS } from './wardrobe.js';
 import { Particles, trail, T as PT_ } from './sparkle.js';
 import { makeScooter, DECK, RIDE_FW, DESIGNS, scooterSvg } from './scooter.js';
-import { openVault, closeVault, vaultOpen, itemThumb, thumbFree } from './shop.js';
+import { openVault, closeVault, vaultOpen, itemThumb, thumbFree, faceThumb } from './shop.js';
 import { gachaShow } from './gachafx.js';
 import { Show, COOLDOWN, holidayAt } from './fireworks.js';
 import { ICON } from './icons.js';
 import { GACHA_PRICE, TEN, TEN_PRICE, PITY, RANK, TIERS, tierOf, itemPct, sellOf, fmtPct, roll } from './gacha.js';
-import { joinLobby, joinParty, newPartyId, PARTY_MAX, loadFriends, findPlayer, sendRequest, acceptRequest, removeFriendship, giftsFor, sendGiftRow, openGifts, sentTo, ownedBy, namesOf, isTester } from './social.js';
+import { joinLobby, joinParty, newPartyId, PARTY_MAX, loadFriends, findPlayer, sendRequest, acceptRequest, removeFriendship, giftsFor, sendGiftRow, openGifts, sentTo, ownedBy, namesOf, isTester, topPlayers, aheadOf, LB_TOP } from './social.js';
 import { sb, initSupa, pwChecks, pwOK, emailOK, IGN_RE, signUp, signIn, signOut, sendReset, setPassword, currentSession, getProfile, ignTaken, createProfile, updateProfile } from './supa.js';
 import { ZONES, buildZone, blockedW, makeAvatar, SHIRTS, randomLook, updateNPCs, npcTalk, ROADS, routeTo } from './world.js';
 import * as WORLD from './world.js';
@@ -69,6 +69,24 @@ S.world = cleanWorld(S.world);
 const cleanOwn = v => Array.isArray(v) ? [...new Set(v.filter(id => typeof id === 'string' && itemOf(id)).map(id => itemOf(id).id))] : [];
 S.own = cleanOwn(S.own); S.earned = Math.max(S.earned | 0, S.tokens | 0);
 const lifetime = () => Math.max(S.earned | 0, S.tokens | 0);
+// ---- escape-room stars, best ever per room: ★ escaped, ★ beat the expected time, ★ no hints used ----
+// kept as bits in S.ms[id].sb (1 escaped, 2 fast, 4 no hints); saves from before stars count what the best time shows
+const STAR_MAX = 3;
+const expMin = d => d.par || d.parRoom * d.rooms[0];
+function starBits(id, st) {
+  const m = MISSIONS[id]; if (!m || !st || !(st.clears > 0)) return 0;
+  if (Number.isInteger(st.sb)) return (st.sb & 7) | 1;
+  return 1 | (Number.isFinite(st.best) && st.best <= expMin(DIFF[m.diff]) ? 2 : 0);
+}
+const starsOf = (id, st) => { const b = starBits(id, st); return (b & 1) + (b >> 1 & 1) + (b >> 2 & 1); };
+const starTotal = ms => Object.keys(MISSIONS).reduce((a, id) => a + starsOf(id, ms && ms[id]), 0);
+const roomsCleared = ms => Object.keys(MISSIONS).filter(id => starBits(id, ms && ms[id])).length;
+function starHelp(id) {
+  const b = starBits(id, S.ms[id]), d = DIFF[MISSIONS[id].diff];
+  return !(b & 2) ? `Next star: beat ${d.par ? fmt(d.par) : `${fmt(d.parRoom)} per room`}` : !(b & 4) ? 'Next star: escape with no hints' : '';
+}
+const STAR_ALL = () => Object.keys(MISSIONS).length * STAR_MAX;
+const starRow = (n, cls = 'stars') => `<span class="${cls}" aria-label="${n} of ${STAR_MAX} stars">${'★'.repeat(n)}<i>${'★'.repeat(STAR_MAX - n)}</i></span>`;
 // daily-reward items you can use for 30 days: S.temp = { itemId: expiry time in ms }
 const DAY_MS = 864e5, TEMP_DAYS = 30;
 const cleanTemp = o => { const r = {}, now = Date.now(); if (o && typeof o === 'object') for (const [id, t] of Object.entries(o)) { const it = itemOf(id); if (it && Number.isFinite(+t) && +t > now - 60 * DAY_MS) r[it.id] = Math.min(+t, now + (TEMP_DAYS + 1) * DAY_MS); } return r; };
@@ -1032,7 +1050,7 @@ function updateLabels(t) {
     for (const m of Z.missions) {
       const mm = MISSIONS[m.id], d = DIFF[mm.diff], st = S.ms[m.id];
       const o = lab('tok' + m.id, 'tokchip', (el) => { el.style.setProperty('--dc', d.color); el.addEventListener('click', () => openMission(m.id)); });
-      const txt = `${coinSvg()}<span><small>${d.name}</small><br>${esc(mm.name)}${st ? ' ✓' : ''}</span>`; if (o.txt !== txt) { o.el.innerHTML = txt; o.txt = txt; o.el.classList.toggle('done', !!st); o.el.setAttribute('aria-label', `${mm.name}, ${d.name}. Open mission`); }
+      const ns = starsOf(m.id, st), txt = `${coinSvg()}<span><small>${d.name}</small> ${starRow(ns)}<br>${esc(mm.name)}${st ? `<em>Best ${fmt(st.best)}</em>` : ''}</span>`; if (o.txt !== txt) { o.el.innerHTML = txt; o.txt = txt; o.el.classList.toggle('done', !!st); o.el.setAttribute('aria-label', `${mm.name}, ${d.name}, ${ns} of 3 stars${st ? `, best time ${fmt(st.best)}` : ''}. Open mission`); }
       const wp = new V3(); m.tok.getWorldPosition(wp); place(o, wp.x, wp.y + .9, wp.z, 75);
     }
     for (const n of Z.npcs) {
@@ -1126,7 +1144,8 @@ function openMission(id) {
   <b>Rewards</b><ul class="rew">${rewardRows(d).map(([a, b]) => `<li><span>${a}</span><b>+${b} golden fish</b></li>`).join('')}</ul>
   ${d.limit || d.limitRoom ? `<div class="warn">The clock counts down. Run out of time and the mission fails with no golden fish. Wrong codes ${d.pen ? `add ${d.pen} seconds and ` : ''}jam the lock after 3 tries in a row.</div>` : d.jam ? `<div class="warn">Guess wrong 3 times in a row and the lock jams for ${d.jam} seconds.</div>` : ''}
   ${(() => { const c = condAt(), q = questFor(id); return `<p class="wxline">${WX_ICON[c.cond === 'snow' ? 'snow' : c.cond === 'rain' ? 'rain' : c.phase]} <b>${esc(condLabel(c))}</b> right now: ${{ night: 'the rooms are dark (you carry a lantern) and light puzzles come first.', rain: 'rain brings reading and word puzzles first.', snow: 'snow drifts inside, and number and pattern puzzles come first.', day: 'bright rooms, with colour and gadget puzzles first.' }[c.cond]}</p>${q ? `<p class="wxline">☃️ The snowman's <b>${esc(QITEM[q].n.toLowerCase())}</b> is hidden in the first room.</p>` : ''}`; })()}
-  <p style="margin:12px 0 0;color:var(--mute);font-size:14px">Codes change every run. ${st ? `You've escaped ${st.clears}× · best ${fmt(st.best)}.` : 'Not escaped yet.'}</p>
+  ${(() => { const b = starBits(id, st); return `<div class="mstar"><div class="msh">${starRow(starsOf(id, st), 'stars big')}<span>${st ? `<b>Your best: ${fmt(st.best)}</b><small>Escaped ${st.clears}× · beat it to set a new record</small>` : '<b>Not escaped yet</b><small>Earn up to 3 stars for the leaderboard</small>'}</span></div><ul>${[[1, 'Escape'], [2, `Beat the expected time (${d.par ? fmt(d.par) : `${fmt(d.parRoom)} per room`})`], [4, 'Use no hints']].map(([k, t]) => `<li class="${b & k ? 'got' : ''}"><i>★</i>${t}</li>`).join('')}</ul></div>`; })()}
+  <p style="margin:8px 0 0;color:var(--mute);font-size:14px">Codes change every run.</p>
   <div class="acts">${run ? `<button class="ghost" id="mRes">Resume at room ${run.idx + 1} of ${run.n}</button>` : ''}<button class="ghost" data-close>Not now</button>${pty ? (iLead() ? `<button class="ghost" id="mSolo">Enter alone</button><button class="pri" id="mParty">Enter with party (${SOC.members.length})</button>` : `<button class="pri" id="mGo">Enter alone</button>`) : '<button class="pri" id="mGo">Enter the room</button>'}</div>${pty && !iLead() ? `<p class="hint2" style="text-align:right">Only your party leader, ${esc(safeStr(leaderOf() && leaderOf().n, 16))}, can start a party mission.</p>` : ''}</div>`);
   if ($('#mGo')) $('#mGo').onclick = () => { closeModal(); startMission(id, null); };
   if ($('#mSolo')) $('#mSolo').onclick = () => { closeModal(); startMission(id, null); };
@@ -1399,10 +1418,13 @@ function finishMission() {
   if (!MS.hints) lines.push(['No hints used', d.nohint]);
   if (MS.coins) lines.push([`Lucky fish ×${MS.coins}`, MS.coins]);
   const earned = lines.reduce((a, l) => a + l[1], 0), before = rankOf(lifetime());
-  S.tokens += earned; S.earned = lifetime() + earned; S.ms[mid] = { clears: (prev ? prev.clears : 0) + 1, best: prev ? Math.min(prev.best, total) : total }; S.run = null;
+  S.tokens += earned; S.earned = lifetime() + earned; const runBits = 1 | (total <= expected ? 2 : 0) | (!MS.hints ? 4 : 0), oldStars = starsOf(mid, prev);
+  S.ms[mid] = { clears: (prev ? prev.clears : 0) + 1, best: prev ? Math.min(prev.best, total) : total, sb: starBits(mid, prev) | runBits }; S.run = null;
+  const newStars = starsOf(mid, S.ms[mid]), newBest = !prev || total < prev.best;
   const after = rankOf(lifetime()); S.rank = Math.max(S.rank || 0, after); save(); pushProgress(); MS.finished = true; LK = null;
   stopAmb(); playSong(null); sfx.win(); if (after > before) setTimeout(() => sfx.rank(), 1200);
   modal(`<div class="win">${coinSvg(d.color)}<h3>Mission complete!</h3><p>${esc(m.name)} · <span class="dtag" style="--dc:${d.color}">${d.name}</span></p>
+  <div class="winst">${starRow(newStars, 'stars big')}<span>${newStars > oldStars ? `${newStars - oldStars} new star${newStars - oldStars > 1 ? 's' : ''}!` : newStars === STAR_MAX ? 'All 3 stars!' : starHelp(mid)}${newBest && prev ? ' · New best time!' : ''}</span></div>
   <div class="stats"><div><b>${MS.n}</b><span>rooms</span></div><div><b>${fmt(total)}</b><span>time${MS.pen ? ` (incl. +${MS.pen}s)` : ''}</span></div><div><b>${MS.hints}</b><span>hints</span></div></div>
   <ul class="earn">${lines.map(([a, b]) => `<li><span>${a}</span><b>+${b}</b></li>`).join('')}<li class="tot"><span>Golden fish earned</span><b>+${earned}</b></li></ul>
   <p>You now have <strong>${S.tokens}</strong> golden fish.</p>
@@ -1475,7 +1497,7 @@ function diffTable() {
 }
 function openHow() { modal(`<h3>How missions work</h3>${diffTable()}<div class="acts"><button class="pri" data-close>Got it</button></div>`); }
 function openProfile() {
-  const byZone = Object.keys(ZONES).map(z => `<div><b>${ZONES[z].name}</b></div>` + Object.entries(MISSIONS).filter(([, m]) => m.zone === z).map(([id, m]) => { const st = S.ms[id], d = DIFF[m.diff]; return `<div><span><span class="dtag" style="--dc:${d.color}">${d.name}</span> ${esc(m.name)}</span><span>${st ? `✓ ×${st.clears} · best ${fmt(st.best)}` : '—'}</span></div>`; }).join('')).join('');
+  const byZone = Object.keys(ZONES).map(z => `<div><b>${ZONES[z].name}</b></div>` + Object.entries(MISSIONS).filter(([, m]) => m.zone === z).map(([id, m]) => { const st = S.ms[id], d = DIFF[m.diff]; return `<div><span><span class="dtag" style="--dc:${d.color}">${d.name}</span> ${esc(m.name)}</span><span>${st ? `${starRow(starsOf(id, st))} ×${st.clears} · best ${fmt(st.best)}` : starRow(0)}</span></div>`; }).join('')).join('');
   modal(`<h3>${esc(myName())}</h3><div class="prof"><div class="rankp">${rankPanel()}</div><b>Missions</b><div class="mlog">${byZone}</div><b>Ranks</b><div class="badges sm">${RANKS.slice(1).map(([n, name], i) => `<div class="bd${lifetime() >= n ? '' : ' lock'}">${badge(i + 1)}<b>${name}</b><span>${n} golden fish</span></div>`).join('')}</div><b>Levels</b>${diffTable()}</div><div class="acts"><button class="ghost" id="editLook">Dress up my kitty</button>${online() ? '<button class="ghost" id="profOut">Sign out</button>' : ''}<button class="pri" data-close>Close</button></div>`);
   $('#editLook').onclick = () => { closeModal(); freeLock(); openCreator(); }; const po = $('#profOut'); if (po) po.onclick = async () => { closeModal(); await signOut(); onSignedOut(); };
 }
@@ -1588,7 +1610,7 @@ function pushProgress() {
 // fish packs this account has bought before (no first-buy bonus on those again). The payment server writes this list;
 // the game only reads it and keeps it when it saves.
 const packsBought = () => { const f = AUTH.profile && AUTH.profile.progress && AUTH.profile.progress.fp; return Array.isArray(f) ? f.filter(x => typeof x === 'string').slice(0, 20) : []; };
-const progressRow = () => ({ tokens: S.tokens, progress: { ms: S.ms, rank: S.rank || 0, own: S.own, earned: lifetime(), sq: S.quest, pk: S.pocket, dl: S.daily, tmp: S.temp, dp: S.dup, gp: S.pity, fp: packsBought() } });
+const progressRow = () => ({ tokens: S.tokens, progress: { ms: S.ms, rank: S.rank || 0, own: S.own, earned: lifetime(), sq: S.quest, pk: S.pocket, dl: S.daily, tmp: S.temp, dp: S.dup, gp: S.pity, fp: packsBought(), st: starTotal(S.ms), sc: roomsCleared(S.ms) } });
 
 // --- creator ---
 const CC = { open: false, first: false, look: null, rend: null, scene: null, cam: null, av: null, yaw: .5, zoom: 0, drag: null, raf: 0 };
@@ -1710,7 +1732,7 @@ const toggleMute = () => { audioInit(); S.muted = A.muted = !S.muted; setVol(); 
 // world HUD buttons: a drawn icon plus a label (the label hides on phones)
 function hudBtn(id, ic, label) { const b = $(id), badge = b.querySelector('.badge'); b.innerHTML = `${ic}<span class="lb">${label}</span>`; if (badge) b.append(badge); b.setAttribute('aria-label', label); b.title = label; }
 $('#wxB').onclick = () => { sfx.click(); wxInfo(); }; $('#pockB').onclick = () => { sfx.click(); openPocket(); }; $('#dayB').onclick = () => { sfx.click(); openDaily(); };
-hudBtn('#friB', ICON.friends, 'Friends'); hudBtn('#travelB', ICON.travel, 'Travel'); hudBtn('#garB', ICON.ride, 'My rides'); hudBtn('#pockB', ICON.bag, 'Bag'); hudBtn('#dayB', ICON.daily, 'Daily reward'); hudBtn('#profB', ICON.profile, 'Profile'); hudBtn('#wset', ICON.settings, 'Settings'); hudBtn('#wvClose', ICON.close, 'Close');
+hudBtn('#friB', ICON.friends, 'Friends'); hudBtn('#lbB', ICON.trophy, 'Leaderboard'); hudBtn('#travelB', ICON.travel, 'Travel'); hudBtn('#garB', ICON.ride, 'My rides'); hudBtn('#pockB', ICON.bag, 'Bag'); hudBtn('#dayB', ICON.daily, 'Daily reward'); hudBtn('#profB', ICON.profile, 'Profile'); hudBtn('#wset', ICON.settings, 'Settings'); hudBtn('#wvClose', ICON.close, 'Close');
 /* ---------- full screen: the Fullscreen API where there is one; iPhone Safari has none, so explain Add to Home Screen ---------- */
 const FS = {
   el: () => document.fullscreenElement || document.webkitFullscreenElement,
@@ -1895,6 +1917,52 @@ function socialStart() {
   SOC.lastLobby = ''; lobbyPush(); refreshFriends(true);
 }
 $('#friB').onclick = () => openFriends();
+$('#lbB').onclick = () => openLeaderboard();
+// ---------- leaderboard: every signed-in player, ranked by escape-room stars, then rooms cleared ----------
+const FACES = new Map(); // look -> picture, so each kitty face is drawn once
+const LB = { n: 0 };
+const MEDAL = ['#ffc83a', '#c9d2e0', '#e8a062'];
+function lbRow(p, pos, me) {
+  const r = rankOf(p.fish), m = typeof pos === 'number' && pos <= 3 ? ` t${pos}` : '';
+  return `<div class="lbr${me ? ' me' : ''}${m}"><b class="lbn"${m ? ` style="--md:${MEDAL[pos - 1]}"` : ''}>${pos}</b><span class="lbf"><img alt="" data-look="${esc(JSON.stringify(p.look || {}))}"></span><span class="lbi"><b>${esc(p.ign)}${me ? ' <small>You</small>' : ''}</b><span class="lbt">${badge(r)}${RANKS[r][1]}</span></span><span class="lbs"><b><i>★</i>${p.st}</b><small>${p.sc} room${p.sc === 1 ? '' : 's'}</small></span></div>`;
+}
+// draw the kitty faces one per frame, so the list never freezes
+function lbFaces(n) {
+  const imgs = [...document.querySelectorAll('#lbL img[data-look], #lbMe img[data-look]')];
+  const step = () => {
+    if (LB.n !== n || $('#md').hidden || !$('#lbL')) { thumbFree(); return; }
+    const img = imgs.shift(); if (!img) { thumbFree(); return; }
+    const k = img.dataset.look; let url = FACES.get(k);
+    if (url === undefined) { let look = {}; try { look = JSON.parse(k); } catch (e) { } url = faceThumb(look, 128); FACES.set(k, url); if (FACES.size > 300) FACES.delete(FACES.keys().next().value); }
+    if (url) { img.src = url; img.classList.add('on'); }
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+async function openLeaderboard() {
+  const n = ++LB.n;
+  modal(`<div class="lbd"><h3 class="bagh">${ICON.trophy}<span>Leaderboard</span></h3><p class="lbsub">Ranked by <b>stars</b> from the escape rooms, then by rooms cleared. Each room gives up to 3: <span class="stars">★</span> escape, <span class="stars">★</span> beat the expected time, <span class="stars">★</span> no hints. Spending golden fish never lowers your place.</p><div class="lblist" id="lbL">${online() ? '<p class="lbw">Loading the rankings…</p>' : '<p class="lbw">Sign in to join the leaderboard and see your place.</p>'}</div><div id="lbMe"></div><div class="acts"><button class="pri" data-close>Close</button></div></div>`);
+  if (!online()) return;
+  const meId = AUTH.user.id, mine = { id: meId, ign: AUTH.profile.ign, look: myLook(), fish: lifetime(), st: starTotal(S.ms), sc: roomsCleared(S.ms) };
+  const pp = AUTH.profile.progress || {}; if (pp.st !== mine.st || pp.sc !== mine.sc) pushProgress(); // older saves: put my stars on the board
+  const res = await topPlayers(); if (LB.n !== n || !$('#lbL')) return;
+  if (res.error) { $('#lbL').innerHTML = `<p class="lbw">Couldn't load the leaderboard: ${esc(res.error)}</p>`; return; }
+  // count everyone's stars the same way (and use my own up-to-date log), then sort; equal stars and rooms share a place
+  const better = (a, b) => b.st - a.st || b.sc - a.sc;
+  let list = res.data.filter(p => p.id !== meId).map(p => ({ ...p, st: starTotal(p.ms), sc: roomsCleared(p.ms) })).filter(p => p.sc > 0);
+  list.push(mine); list.sort((a, b) => better(a, b) || a.ign.localeCompare(b.ign));
+  const full = res.data.length >= LB_TOP;
+  if (full && list.length > LB_TOP) list = list.slice(0, LB_TOP);
+  if (!mine.sc) list = list.filter(p => p.id !== meId);
+  let pos = 0, myPos = 0;
+  $('#lbL').innerHTML = list.length ? list.map((p, i) => { if (!i || better(list[i - 1], p) < 0) pos = i + 1; if (p.id === meId) myPos = pos; return lbRow(p, pos, p.id === meId); }).join('') : '<p class="lbw">No one has escaped a room yet. Clear one to be the first on the board!</p>';
+  if (!myPos) {
+    let place = '–';
+    if (mine.sc) { const ahead = await aheadOf(mine.st, mine.sc); if (LB.n !== n || !$('#lbMe')) return; if (ahead != null) place = ahead + 1; }
+    $('#lbMe').innerHTML = `<p class="lbyou">${mine.sc ? 'Your place' : 'Escape any room to get on the board'}</p>${lbRow(mine, place, true)}`;
+  } else { const me = $('#lbL .lbr.me'), L = $('#lbL'); if (me && myPos > 4) L.scrollTop = me.offsetTop - (L.clientHeight - me.offsetHeight) / 2; } // scroll only the list, so Close stays in view
+  lbFaces(n);
+}
 $('#chatIn').addEventListener('blur', () => { if (TOUCH) setTimeout(() => window.scrollTo(0, 0), 50); });
 function socialStop() { if (SOC.party) leaveParty(true); if (SOC.lobby) SOC.lobby.close(); SOC.lobby = null; SOC.online = []; SOC.friends = []; friendsBadge(); $('#friB').hidden = true; }
 function lobbyPush() {
@@ -2280,4 +2348,4 @@ async function boot() {
 boot();
 
 // test hooks (harmless in play)
-window.__lockedIn = { trackState, openShop, openGacha, gachaDraw, sellSpare, V3, get camera() { return camera; }, trackSeek, openDaily, claimDaily, expireTemps, openBag: () => openPocket(), _build: (mid, idx, seed) => { const r = buildMissionRoom(mid, idx, seed); const out = r.steps.map(s => s.res.mod + ":" + s.res.kind + ":" + s.res.ans); dispose(r.group); CTX.R = R; return out; }, MISSIONS, enterZone, openMission, startMission, act, drop, equip, hint, worldAct, newQuest, openPocket, sitOn, standUp, condAt, get calls() { return renderer.info.render.calls; }, get R() { return R; }, get MS() { return MS; }, get Z() { return WORLD.Z; }, get MODE() { return MODE; }, PL, WP, S: () => S, SB, throwSnowball, PEERS, RIDE, setRide, NAV, setNav, owns, openMyGifts, tryInteract: id => { const it = R && R.inter.find(x => x.id === id); if (it) tryInteract(it); return !!it; }, play: () => $('#playB').click(), backToWorld, SOC, PAV, openMap, BMV };
+window.__lockedIn = { trackState, openShop, openGacha, gachaDraw, sellSpare, V3, get camera() { return camera; }, trackSeek, openDaily, claimDaily, expireTemps, openBag: () => openPocket(), _build: (mid, idx, seed) => { const r = buildMissionRoom(mid, idx, seed); const out = r.steps.map(s => s.res.mod + ":" + s.res.kind + ":" + s.res.ans); dispose(r.group); CTX.R = R; return out; }, MISSIONS, enterZone, openMission, startMission, act, drop, equip, hint, worldAct, newQuest, openPocket, sitOn, standUp, condAt, get calls() { return renderer.info.render.calls; }, get R() { return R; }, get MS() { return MS; }, finishMission, get Z() { return WORLD.Z; }, get MODE() { return MODE; }, PL, WP, S: () => S, SB, throwSnowball, PEERS, RIDE, setRide, NAV, setNav, owns, openMyGifts, tryInteract: id => { const it = R && R.inter.find(x => x.id === id); if (it) tryInteract(it); return !!it; }, play: () => $('#playB').click(), backToWorld, SOC, PAV, openMap, BMV };

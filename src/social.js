@@ -86,3 +86,18 @@ export const sentTo = (myId, toId) => rr(sb.from('gifts').select('item').eq('sen
 export async function ownedBy(uid) { const x = await r(sb.from('profiles').select('progress').eq('id', uid).maybeSingle()); const p = x.data && x.data.progress; return Array.isArray(p && p.own) ? p.own : []; }
 export async function namesOf(ids) { const x = await r(sb.from('profiles').select('id,ign').in('id', ids)); const o = {}; for (const p of x.data || []) o[p.id] = p.ign; return o; }
 export async function isTester(myId) { const x = await rr(sb.from('testers').select('id').eq('id', myId).maybeSingle()); return !!(x.data && x.data.id); }
+
+// ---------- leaderboard: everyone ranked by escape-room stars, then by how many rooms they have cleared ----------
+// (golden fish are not used: you spend those). Rows carry the mission log so the game can recount the stars itself.
+export const LB_TOP = 50;
+const num = v => (typeof v === 'number' && Number.isFinite(v) && v >= 0) ? Math.min(Math.floor(v), 1e7) : 0;
+export async function topPlayers() {
+  const x = await r(sb.from('profiles').select('id,ign,look,ms:progress->ms,earned:progress->earned').order('progress->st', { ascending: false, nullsFirst: false }).order('progress->sc', { ascending: false, nullsFirst: false }).order('ign').limit(LB_TOP));
+  if (x.error) return x;
+  return { data: (x.data || []).map(p => ({ id: p.id, ign: String(p.ign || '').slice(0, 16), look: p.look, ms: p.ms && typeof p.ms === 'object' ? p.ms : {}, fish: num(p.earned) })).filter(p => p.ign) };
+}
+// how many players are ahead of these stars and cleared rooms (your place is that + 1)
+export async function aheadOf(st, sc) {
+  st |= 0; sc |= 0;
+  try { const x = await sb.from('profiles').select('id', { count: 'exact', head: true }).or(`progress->st.gt.${st},and(progress->st.eq.${st},progress->sc.gt.${sc})`); return x.error ? null : x.count; } catch (e) { return null; }
+}
