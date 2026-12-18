@@ -7,11 +7,11 @@ import { SLOTS, SLOT_KEYS, ITEMS, FX_NAMES, PRICE, itemId, itemOf } from './ward
 import { Particles, trail, T } from './sparkle.js';
 import { makeScooter, SCOOTER_SVG, scooterSvg, DECK } from './scooter.js';
 
-// cash top-ups. Prices are suggestions; real payments need the owner's own payment links
-// (window.LOCKEDIN_CONFIG.fishPacks = { f500: 'https://buy.stripe.com/...', ... }) and a server that credits the fish.
+// cash top-ups through Stripe Checkout (supabase/functions/create-checkout + stripe-webhook, supabase/payments.sql).
+// Turned on by window.LOCKEDIN_CONFIG.payments = true. The functions hold the real prices: keep them in step with these.
 // 500 fish for S$1.98 is the base rate; bigger packs get a small bonus on top.
-// first: extra % the very first time an account buys that pack (the payment server must credit fish + firstFish(p)
-// and add the pack id to profiles.progress.fp). Later buys of the same pack give the normal amount.
+// first: extra % the very first time an account buys that pack (the webhook adds fish + firstFish(p)).
+// Later buys of the same pack give the normal amount.
 export const PACKS = [
   { id: 'f500', fish: 500, price: 'S$1.98', art: 1, first: 10 },
   { id: 'f1350', fish: 1350, price: 'S$4.98', art: 2, tag: '+7% bonus', first: 20 },
@@ -291,7 +291,7 @@ function giftPanel(it) {
 }
 function refresh() { balance(); if (V.tab === 'rs') { rides(); return; } const keep = V.sel; setTab(V.tab); if (keep) { V.sel = keep; document.querySelectorAll('#wvGrid [data-id]').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === keep.id)); buildPreview(); detail(); } }
 function packs() {
-  const cfg = (window.LOCKEDIN_CONFIG && window.LOCKEDIN_CONFIG.fishPacks) || null, signed = V.ctx.signedIn();
+  const cfg = !!(window.LOCKEDIN_CONFIG && window.LOCKEDIN_CONFIG.payments), signed = V.ctx.signedIn();
   $('#wvGrid').className = 'wvgrid packs';
   const had = (V.ctx.packsBought && V.ctx.packsBought()) || [];
   $('#wvGrid').innerHTML = PACKS.map(p => { const fb = !had.includes(p.id) ? firstFish(p) : 0; return `<div class="pack${fb ? ' fb' : ''}">${p.tag ? `<i class="ptag">${esc(p.tag)}</i>` : ''}${fb ? `<i class="pfirst">First buy +${p.first}%</i>` : ''}<div class="pile">${Array.from({ length: 1 + p.art * 2 }, (_, i) => `<span style="--i:${i}">${fishSvg()}</span>`).join('')}</div>
@@ -299,11 +299,9 @@ function packs() {
     `<p class="wvnote full">${!cfg ? 'Cash top-ups are coming soon. Until then, escape rooms are the way to earn golden fish!' : signed ? 'Payments open in a secure checkout page. Fish arrive in your account once the payment goes through.' : 'Sign in to buy fish with cash, so they are saved to your account.'}</p>`;
   $('#wvGrid').onclick = e => {
     const b = e.target.closest('[data-pack]'); if (!b) return;
-    const url = cfg && cfg[b.dataset.pack];
-    if (!url) { V.ctx.toast('Cash top-ups are coming soon. Keep escaping rooms to earn golden fish!'); return; }
+    if (!cfg) { V.ctx.toast('Cash top-ups are coming soon. Keep escaping rooms to earn golden fish!'); return; }
     if (!signed) { V.ctx.toast('Sign in first so the fish go to your account.'); return; }
-    // Stripe payment links accept client_reference_id, which the server uses to credit the right player
-    let u; try { u = new URL(url); } catch (e) { u = null; } if (!u || u.protocol !== 'https:') { V.ctx.toast('That top-up link is not set up correctly yet.'); return; }
-    u.searchParams.set('client_reference_id', V.ctx.uid()); window.open(u.toString(), '_blank', 'noopener');
+    if (b.disabled) return; b.disabled = true; const t = b.textContent; b.textContent = 'Opening…';
+    V.ctx.buyPack(b.dataset.pack).finally(() => { b.disabled = false; b.textContent = t; });
   };
 }

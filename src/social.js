@@ -101,3 +101,12 @@ export async function aheadOf(st, sc) {
   st |= 0; sc |= 0;
   try { const x = await sb.from('profiles').select('id', { count: 'exact', head: true }).or(`progress->st.gt.${st},and(progress->st.eq.${st},progress->sc.gt.${sc})`); return x.error ? null : x.count; } catch (e) { return null; }
 }
+
+// ---------- fish top-ups (Stripe): open checkout, then collect paid fish ----------
+export async function startCheckout(pack) {
+  try { const x = await sb.functions.invoke('create-checkout', { body: { pack } }); if (x.error || !x.data || !x.data.url) return { error: (x.data && x.data.error) || "Couldn't open the payment page. Please try again." }; return { url: x.data.url }; }
+  catch (e) { return { error: "Can't reach the payment server." }; }
+}
+export const myPurchases = () => rr(sb.from('purchases').select('id,pack,fish,claimed').order('created_at').limit(200));
+// mark one paid row collected; only succeeds once, so fish can't be collected twice
+export async function collectPurchase(id) { const x = await r(sb.from('purchases').update({ claimed: true }).eq('id', id).eq('claimed', false).select('id,fish')); return x.data && x.data[0] ? x.data[0].fish | 0 : 0; }

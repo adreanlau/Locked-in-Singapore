@@ -23,7 +23,7 @@ import { gachaShow } from './gachafx.js';
 import { Show, COOLDOWN, holidayAt } from './fireworks.js';
 import { ICON } from './icons.js';
 import { GACHA_PRICE, TEN, TEN_PRICE, PITY, RANK, TIERS, tierOf, itemPct, sellOf, fmtPct, roll } from './gacha.js';
-import { joinLobby, joinParty, newPartyId, PARTY_MAX, loadFriends, findPlayer, sendRequest, acceptRequest, removeFriendship, giftsFor, sendGiftRow, openGifts, sentTo, ownedBy, namesOf, isTester, topPlayers, aheadOf, LB_TOP } from './social.js';
+import { joinLobby, joinParty, newPartyId, PARTY_MAX, loadFriends, findPlayer, sendRequest, acceptRequest, removeFriendship, giftsFor, sendGiftRow, openGifts, sentTo, ownedBy, namesOf, isTester, topPlayers, aheadOf, LB_TOP, startCheckout, myPurchases, collectPurchase } from './social.js';
 import { sb, initSupa, pwChecks, pwOK, emailOK, IGN_RE, signUp, signIn, signOut, sendReset, setPassword, currentSession, getProfile, ignTaken, createProfile, updateProfile } from './supa.js';
 import { ZONES, buildZone, blockedW, makeAvatar, SHIRTS, randomLook, updateNPCs, npcTalk, ROADS, routeTo } from './world.js';
 import * as WORLD from './world.js';
@@ -946,7 +946,7 @@ function openShop() {
   for (const k in keys) keys[k] = false; JOY.x = JOY.y = 0; freeLock(); $('#prompt').hidden = true; promptKey = '-';
   openVault({
     look: () => myLook(), tokens: () => TESTER.on ? Infinity : S.tokens, tester: () => TESTER.on, owns, temp: id => Math.ceil(tempLeft(id) / DAY_MS), coin: coinSvg, sfx: k => sfx[k] && sfx[k](), toast: h => toast(h, [], 6000),
-    signedIn: online, uid: () => AUTH.user ? AUTH.user.id : '', packsBought: () => packsBought(),
+    signedIn: online, uid: () => AUTH.user ? AUTH.user.id : '', packsBought: () => packsBought(), buyPack: pack => buyPack(pack),
     buy(it) {
       if (forever(it.id)) return { ok: true };
       if (!TESTER.on && S.tokens < it.price) return { ok: false, msg: 'Not enough golden fish yet.' };
@@ -1606,7 +1606,7 @@ function useProfile(p) {
   if (!S.guestSave) S.guestSave = { tokens: S.tokens, ms: S.ms, rank: S.rank || 0, own: S.own, earned: S.earned, quest: S.quest, pocket: S.pocket, daily: S.daily, temp: S.temp, dup: S.dup, pity: S.pity };
   const pr = (p.progress && typeof p.progress === 'object') ? p.progress : {};
   S.tokens = Math.max(0, p.tokens | 0); S.ms = (pr.ms && typeof pr.ms === 'object') ? pr.ms : {}; S.own = cleanOwn(pr.own); S.earned = pr.earned > 0 ? pr.earned | 0 : S.tokens; S.rank = Math.max(pr.rank | 0, rankOf(S.earned)); S.quest = cleanQuest(pr.sq); S.pocket = cleanPocket(pr.pk); S.daily = cleanDaily(pr.dl); S.temp = cleanTemp(pr.tmp); S.dup = cleanDup(pr.dp); fixDup(); S.pity = cleanPity(pr.gp); putAway(); save(); dayBtn(); pocketBtn();
-  rebuildMe(); mpConnect(); socialStart();
+  rebuildMe(); mpConnect(); socialStart(); afterCheckout();
   TESTER.on = OWNER_IGNS.includes(String(p.ign || '').toLowerCase()); renderTok(); if (!TESTER.on) isTester(p.id).then(v => { if (AUTH.profile === p || (AUTH.profile && AUTH.profile.id === p.id)) { TESTER.on = TESTER.on || v; renderTok(); } }); setTimeout(openMyGifts, 1500);
   if ($('#start').hidden) { mpPush(true); } else showStart();
   if (needsMakeover() && !CC.open) openCreator('makeover');
@@ -1625,7 +1625,36 @@ function pushProgress() {
 }
 // fish packs this account has bought before (no first-buy bonus on those again). The payment server writes this list;
 // the game only reads it and keeps it when it saves.
-const packsBought = () => { const f = AUTH.profile && AUTH.profile.progress && AUTH.profile.progress.fp; return Array.isArray(f) ? f.filter(x => typeof x === 'string').slice(0, 20) : []; };
+const packsBought = () => { const f = AUTH.profile && AUTH.profile.progress && AUTH.profile.progress.fp; return [...new Set([...(Array.isArray(f) ? f.filter(x => typeof x === 'string').slice(0, 20) : []), ...PURCH.packs])]; };
+// ---- fish top-ups: Stripe Checkout opens in this tab; when the player comes back, paid fish are collected ----
+const PURCH = { packs: [], busy: false, back: (() => { try { const u = new URL(location.href), v = u.searchParams.get('paid'); if (v !== null) { u.searchParams.delete('paid'); history.replaceState(null, '', u.pathname + u.search + u.hash); } return v; } catch (e) { return null; } })() };
+async function buyPack(pack) {
+  if (!online()) { toast('Sign in first so the fish go to your account.'); return; }
+  saveNow(); clearTimeout(progT); await updateProfile(AUTH.user.id, progressRow()); // nothing is lost while the player is on the payment page
+  const r = await startCheckout(pack);
+  if (r.error) { toast(esc(r.error), [], 6000); return; }
+  location.assign(r.url);
+}
+async function collectFish() {
+  if (!online() || PURCH.busy) return 0; PURCH.busy = true; let got = 0;
+  try {
+    const r = await myPurchases(); if (r.error) return 0;
+    PURCH.packs = [...new Set((r.data || []).map(x => x.pack))];
+    for (const x of r.data || []) if (!x.claimed) { const f = await collectPurchase(x.id); if (f > 0) { S.tokens += f; got += f; } }
+    // paid fish are saved to the account at once, so closing the game right away can't lose them
+    if (got) { saveNow(); clearTimeout(progT); const u = await updateProfile(AUTH.user.id, progressRow()); if (u.data) AUTH.profile = u.data; else pushProgress(); renderTok(); sfx.coin && sfx.coin(); toast(`${coinSvg()} <b>+${got.toLocaleString()} golden fish</b> arrived. Thank you for supporting the game!`, [], 9000); }
+  } finally { PURCH.busy = false; }
+  return got;
+}
+// just back from a successful checkout: the payment can take a few seconds to reach us, so look a few times
+async function afterCheckout() {
+  if (PURCH.back === '0') { PURCH.back = null; toast('Payment cancelled. No money was taken.', [], 5000); return; }
+  if (PURCH.back !== '1') { collectFish(); return; }
+  PURCH.back = null; toast('Payment received! Your fish are on the way…', [], 5000);
+  for (const ms of [0, 3000, 6000, 10000, 20000, 30000]) { await new Promise(r => setTimeout(r, ms)); if (await collectFish()) return; }
+  toast('Your payment went through but the fish are taking longer than usual. They will appear the next time you open the game.', [], 12000);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) collectFish(); });
 const progressRow = () => ({ tokens: S.tokens, progress: { ms: S.ms, rank: S.rank || 0, own: S.own, earned: lifetime(), sq: S.quest, pk: S.pocket, dl: S.daily, tmp: S.temp, dp: S.dup, gp: S.pity, fp: packsBought(), st: starTotal(S.ms), sc: roomsCleared(S.ms) } });
 
 // --- creator ---
