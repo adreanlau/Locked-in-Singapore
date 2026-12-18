@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="b2083d2f79"><head><meta charset="utf-8">
+<html lang="en" data-build="83d9b56a87"><head><meta charset="utf-8">
 <script>
 // ask for the newest version stamp right away; if this page is an older saved copy, load the new one (once)
 window.__ver = fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (j) {
@@ -13,7 +13,11 @@ window.__ver = fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Locked In">
 <meta name="theme-color" content="#ffd6e6"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="preload" href="topaziq-logo.png" as="image">
-<title>Locked In: Singapore</title>
+<title>Locked In: Singapore · Cosy kitty escape rooms</title>
+<meta name="description" content="Cosy kitty escape rooms across Singapore. Solve puzzles, earn stars, climb the leaderboard, dress up your cat and explore with friends. Free to play on any phone.">
+<link rel="canonical" href="https://adreanlau.github.io/Locked-in-Singapore/">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Locked In: Singapore"><meta property="og:title" content="Locked In: Singapore · Cosy kitty escape rooms"><meta property="og:description" content="Cosy kitty escape rooms across Singapore. Solve puzzles, earn stars, climb the leaderboard, dress up your cat and explore with friends. Free to play on any phone."><meta property="og:url" content="https://adreanlau.github.io/Locked-in-Singapore/"><meta property="og:image" content="https://adreanlau.github.io/Locked-in-Singapore/og-image.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="A kitty in a strawberry hood at Gardens by the Bay at sunset, with the game title">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Locked In: Singapore · Cosy kitty escape rooms"><meta name="twitter:description" content="Cosy kitty escape rooms across Singapore. Solve puzzles, earn stars, climb the leaderboard, dress up your cat and explore with friends. Free to play on any phone."><meta name="twitter:image" content="https://adreanlau.github.io/Locked-in-Singapore/og-image.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- fonts load without holding up the first picture (the TOPAZIQ logo shows straight away) -->
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;800&family=Special+Elite&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
@@ -630,6 +634,7 @@ svg.fish{width:28px;height:28px;flex:none;vertical-align:middle}
 .mstar{margin:12px 0 0;padding:10px 12px;border-radius:16px;background:#fff6dc;border:2px solid #ffe3a0}.msh{display:flex;align-items:center;gap:12px}.msh>span:last-child{display:grid}.msh small{color:var(--mute);font-weight:700}
 .mstar ul{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:3px;font-size:14px;font-weight:700;color:var(--mute)}.mstar li i{font-style:normal;color:#d9cdd6;margin-right:6px}.mstar li.got{color:var(--ink)}.mstar li.got i{color:#ffbf1f}
 .winst{display:flex;flex-direction:column;align-items:center;gap:2px;margin:6px 0 4px}.winst>span:last-child{font-weight:800;color:#a0577e;font-size:14px}
+#glLost{position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:#ffd6e6e6;padding:24px}#glLost>div{max-width:340px;text-align:center;background:#fff;border-radius:24px;padding:22px;box-shadow:0 18px 40px -16px #a0577e}#glLost b{font:700 22px Fredoka,sans-serif;color:#ff5c96}#glLost p{color:var(--mute)}
 /* leaderboard */
 .lbd{display:grid;gap:8px}.lbsub{margin:0;color:var(--mute);font-size:13.5px;line-height:1.45}
 .lblist{position:relative;display:grid;gap:6px;max-height:min(52vh,430px);overflow:auto;padding:2px 4px 2px 2px;overscroll-behavior:contain}
@@ -877,7 +882,7 @@ ul.pocket .sbtn{display:flex;gap:6px;flex:none}ul.pocket button.sure{background:
     <label>Sound effects<input type="range" id="vFx" min="0" max="1" step="0.05"></label>
     <label>Mouse speed<input type="range" id="vSens" min="0.4" max="2" step="0.1"></label>
     <div><b style="font-size:14px">Graphics</b><div class="seg" id="qSeg"><button data-q="high">High</button><button data-q="low">Fast</button></div></div>
-    <p class="verl">Locked In: Singapore <span class="ver" data-ver="long">Version 3.6.0 · build b2083d2</span></p>
+    <p class="verl">Locked In: Singapore <span class="ver" data-ver="long">Version 3.7.0 · build 83d9b56</span></p>
     <button class="pri" id="setDone">Done</button>
   </div>
   <div id="help" hidden><div class="glass"><h3>How to play</h3><ul id="helpList"></ul><button class="pri" id="helpOk">Let's go</button></div></div>
@@ -909,7 +914,7 @@ ul.pocket .sbtn{display:flex;gap:6px;flex:none}ul.pocket button.sure{background:
     </div>
   </div>
   <div class="rankp" id="rankp"></div>
-  <p class="copy">© 2026 ZYNTEX. All rights reserved. · <span class="ver" data-ver="short">v3.6.0</span></p>
+  <p class="copy">© 2026 ZYNTEX. All rights reserved. · <span class="ver" data-ver="short">v3.7.0</span></p>
 </div></section>
 
 <section id="wv" hidden role="dialog" aria-modal="true" aria-labelledby="wvT"><div class="wvw">
@@ -925,7 +930,7 @@ ul.pocket .sbtn{display:flex;gap:6px;flex:none}ul.pocket button.sure{background:
   <div class="ccp">
     <h2 id="ccT">Your kitty</h2>
     <p class="ccnote" id="ccNote" hidden>Everyone in Locked In is a plush kitty now! Your name, golden fish, ranks and missions are all safe. Just pick your new look.</p>
-    <div id="ignRow" class="col"><label for="ign">In-game name <small>(what other players see)</small></label><input id="ign" maxlength="16" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="e.g. Merlion_Max"><p class="wnote" id="ignMsg">3 to 16 letters, numbers or _</p></div>
+    <div id="ignRow" class="col"><label for="ign">In-game name <small>(what other players see)</small></label><input id="ign" maxlength="16" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="e.g. Kopi_Max"><p class="wnote" id="ignMsg">3 to 16 letters, numbers or _</p></div>
     <div id="ccOpts"></div>
     <p id="ccMsg" class="amsg" role="alert"></p>
     <div class="row ccact"><button class="ghost light" id="ccRand">Surprise me</button><button class="ghost light" id="ccCancel">Cancel</button><button class="pri" id="ccSave">Save character</button></div>

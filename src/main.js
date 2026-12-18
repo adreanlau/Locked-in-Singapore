@@ -35,7 +35,7 @@ const fmt = s => { s = Math.max(0, Math.round(s)); return String(Math.floor(s / 
 const hash = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 
 /* ================= ranks + save ================= */
-const RANKS = [[0, 'New Recruit'], [10, 'Lock Picker'], [20, 'Clue Hunter'], [30, 'Code Cracker'], [40, 'Puzzle Smith'], [50, 'Escape Artist'], [60, 'Shadow Walker'], [70, 'Vault Breaker'], [80, 'Mind Bender'], [90, 'Master of Keys'], [100, 'Legend of the Locks'], [150, 'Lion City Legend'], [200, 'Merlion Mastermind'], [300, 'Eternal Escapist']];
+const RANKS = [[0, 'New Recruit'], [10, 'Lock Picker'], [20, 'Clue Hunter'], [30, 'Code Cracker'], [40, 'Puzzle Smith'], [50, 'Escape Artist'], [60, 'Shadow Walker'], [70, 'Vault Breaker'], [80, 'Mind Bender'], [90, 'Master of Keys'], [100, 'Legend of the Locks'], [150, 'Lion City Legend'], [200, 'Marina Mastermind'], [300, 'Eternal Escapist']];
 const rankOf = t => { let i = 0; RANKS.forEach((r, j) => { if (t >= r[0]) i = j; }); return i; };
 const TIER = i => i === 0 ? ['#7d8c86', '#55625d'] : i <= 3 ? ['#d08a4a', '#8a5426'] : i <= 6 ? ['#d7dee4', '#8c99a4'] : i <= 9 ? ['#f2c04a', '#a87612'] : i <= 10 ? ['#8ff0ff', '#3a9fc0'] : ['#e7a8ff', '#8a3ac0'];
 function badge(i) {
@@ -67,8 +67,10 @@ try { const w = new URLSearchParams(location.search).get('world'); if (w) S.worl
 S.world = cleanWorld(S.world);
 // Wonder Vault: items bought (ids like 'pc3') and lifetime fish (rank never drops when you spend)
 const cleanOwn = v => Array.isArray(v) ? [...new Set(v.filter(id => typeof id === 'string' && itemOf(id)).map(id => itemOf(id).id))] : [];
-S.own = cleanOwn(S.own); S.earned = Math.max(S.earned | 0, S.tokens | 0);
-const lifetime = () => Math.max(S.earned | 0, S.tokens | 0);
+// golden fish earned in total (sets the rank title). Spending never lowers it, and selling spares or buying fish never raises it.
+// Only very old saves that never counted it start from the fish they hold.
+S.own = cleanOwn(S.own); S.earned = S.earned > 0 ? S.earned | 0 : S.tokens | 0;
+const lifetime = () => S.earned | 0;
 // ---- escape-room stars, best ever per room: ★ escaped, ★ beat the expected time, ★ no hints used ----
 // kept as bits in S.ms[id].sb (1 escaped, 2 fast, 4 no hints); saves from before stars count what the best time shows
 const STAR_MAX = 3;
@@ -116,6 +118,8 @@ if (!S.lk) { S.lk = Object.assign({}, cleanLook({}), { tc: (S.look | 0) % 10 });
 const KITTY = l => Object.assign(cleanLook(l), { kitty: 1 });
 const needsMakeover = () => online() ? !(AUTH.profile.look && AUTH.profile.look.kitty) : !S.kitty;
 const NETCFG = (window.LOCKEDIN_CONFIG && /^https:\/\/[a-z0-9.-]+$/i.test(String(window.LOCKEDIN_CONFIG.supabaseUrl || '').replace(/\/$/, '')) && window.LOCKEDIN_CONFIG.supabaseKey) ? { supabaseUrl: String(window.LOCKEDIN_CONFIG.supabaseUrl).replace(/\/$/, ''), supabaseKey: String(window.LOCKEDIN_CONFIG.supabaseKey) } : null;
+const saveNow = () => { clearTimeout(saveT); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } };
+addEventListener('pagehide', saveNow); document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
 let saveT; const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }, 250); };
 A.vol = S.vol; A.muted = S.muted; CTX.q = S.q;
 
@@ -126,9 +130,20 @@ const TESTER = { on: false }; // unlimited Wonder Vault fish: the owner's accoun
 const OWNER_IGNS = ['adrex']; // in-game names are unique (ignoring capitals), so only that account matches
 const PS = { soft: null, add: null }; // world particles: effect trails + fireworks
 const FW = { shows: [], seen: new Set(), mine: null, light: null, coolUntil: 0 };
+let GL_LOST = false;
+function glLostCard() {
+  if (document.getElementById('glLost')) return;
+  const el = document.createElement('div'); el.id = 'glLost'; el.setAttribute('role', 'alertdialog');
+  el.innerHTML = '<div><b>The city took a little nap</b><p>Your phone paused the 3D graphics to save memory. Your progress is saved.</p><button class="pri">Tap to carry on</button></div>';
+  el.querySelector('button').onclick = () => { try { saveNow(); } catch (_) { } location.reload(); };
+  document.body.appendChild(el);
+}
 function initGL() {
   try { renderer = new THREE.WebGLRenderer({ canvas: cvEl, antialias: true, powerPreference: 'high-performance' }); } catch (e) { glOK = false; return; }
   CTX.renderer = renderer;
+  // iPhones can drop the 3D graphics when the game sits in the background or memory runs low: save, and offer a one-tap restart
+  cvEl.addEventListener('webglcontextlost', e => { e.preventDefault(); GL_LOST = true; try { saveNow(); } catch (_) { } glLostCard(); });
+  cvEl.addEventListener('webglcontextrestored', () => { try { saveNow(); } catch (_) { } location.reload(); });
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -1429,9 +1444,10 @@ function finishMission() {
   <ul class="earn">${lines.map(([a, b]) => `<li><span>${a}</span><b>+${b}</b></li>`).join('')}<li class="tot"><span>Golden fish earned</span><b>+${earned}</b></li></ul>
   <p>You now have <strong>${S.tokens}</strong> golden fish.</p>
   ${after > before ? `<div class="newrank">${badge(after)}<div><small>New rank unlocked</small><h3 style="margin:0;font-size:24px">${RANKS[after][1]}</h3><span>${RANKS[after][0]} golden fish</span></div></div>` : nextRankLine()}
-  <div class="acts" style="justify-content:center"><button class="ghost" id="again">Play again</button><button class="pri" id="back">Back to ${esc(ZONES[MS.returnZone || S.zone].name)}</button></div></div>`);
+  <div class="acts" style="justify-content:center"><button class="ghost" id="shareWin">Share</button><button class="ghost" id="again">Play again</button><button class="pri" id="back">Back to ${esc(ZONES[MS.returnZone || S.zone].name)}</button></div></div>`);
   mpPush(true);
   partyAgain(mid); $('#back').onclick = () => { closeModal(); backToWorld(); };
+  $('#shareWin').onclick = e => shareGame(`I escaped ${m.name} (${d.name}) in ${fmt(total)} and got ${'★'.repeat(newStars)}${'☆'.repeat(STAR_MAX - newStars)} in Locked In: Singapore 🐱🔐 Can you beat my time?`, e.currentTarget);
 }
 function failMission() {
   if (!MS || R.done) return; R.done = true; MS.finished = true; if (!$('#md').hidden) closeModal(); LK = null; const m = MISSIONS[MS.mid], mid = MS.mid; S.run = null; save();
@@ -1589,7 +1605,7 @@ function useProfile(p) {
   // keep guest progress aside, then load the account's
   if (!S.guestSave) S.guestSave = { tokens: S.tokens, ms: S.ms, rank: S.rank || 0, own: S.own, earned: S.earned, quest: S.quest, pocket: S.pocket, daily: S.daily, temp: S.temp, dup: S.dup, pity: S.pity };
   const pr = (p.progress && typeof p.progress === 'object') ? p.progress : {};
-  S.tokens = Math.max(0, p.tokens | 0); S.ms = (pr.ms && typeof pr.ms === 'object') ? pr.ms : {}; S.own = cleanOwn(pr.own); S.earned = Math.max(pr.earned | 0, S.tokens); S.rank = Math.max(pr.rank | 0, rankOf(S.earned)); S.quest = cleanQuest(pr.sq); S.pocket = cleanPocket(pr.pk); S.daily = cleanDaily(pr.dl); S.temp = cleanTemp(pr.tmp); S.dup = cleanDup(pr.dp); fixDup(); S.pity = cleanPity(pr.gp); putAway(); save(); dayBtn(); pocketBtn();
+  S.tokens = Math.max(0, p.tokens | 0); S.ms = (pr.ms && typeof pr.ms === 'object') ? pr.ms : {}; S.own = cleanOwn(pr.own); S.earned = pr.earned > 0 ? pr.earned | 0 : S.tokens; S.rank = Math.max(pr.rank | 0, rankOf(S.earned)); S.quest = cleanQuest(pr.sq); S.pocket = cleanPocket(pr.pk); S.daily = cleanDaily(pr.dl); S.temp = cleanTemp(pr.tmp); S.dup = cleanDup(pr.dp); fixDup(); S.pity = cleanPity(pr.gp); putAway(); save(); dayBtn(); pocketBtn();
   rebuildMe(); mpConnect(); socialStart();
   TESTER.on = OWNER_IGNS.includes(String(p.ign || '').toLowerCase()); renderTok(); if (!TESTER.on) isTester(p.id).then(v => { if (AUTH.profile === p || (AUTH.profile && AUTH.profile.id === p.id)) { TESTER.on = TESTER.on || v; renderTok(); } }); setTimeout(openMyGifts, 1500);
   if ($('#start').hidden) { mpPush(true); } else showStart();
@@ -1599,7 +1615,7 @@ function onSignedOut() {
   socialStop(); TESTER.on = false;
   AUTH.user = AUTH.profile = null; AUTH.guest = false;
   if (ROOM && ROOM.close) ROOM.close(); ROOM = null; clearPeers(); PEERS.clear(); $('#onlTxt').textContent = 'Offline'; $('#onl').classList.add('off');
-  if (S.guestSave) { S.tokens = S.guestSave.tokens; S.ms = S.guestSave.ms; S.rank = S.guestSave.rank; S.own = cleanOwn(S.guestSave.own); S.earned = Math.max(S.guestSave.earned | 0, S.tokens); S.quest = cleanQuest(S.guestSave.quest); S.pocket = cleanPocket(S.guestSave.pocket); S.daily = cleanDaily(S.guestSave.daily); S.temp = cleanTemp(S.guestSave.temp); S.dup = cleanDup(S.guestSave.dup); fixDup(); S.pity = cleanPity(S.guestSave.pity); putAway(); delete S.guestSave; save(); dayBtn(); pocketBtn(); }
+  if (S.guestSave) { S.tokens = S.guestSave.tokens; S.ms = S.guestSave.ms; S.rank = S.guestSave.rank; S.own = cleanOwn(S.guestSave.own); S.earned = S.guestSave.earned > 0 ? S.guestSave.earned | 0 : S.tokens; S.quest = cleanQuest(S.guestSave.quest); S.pocket = cleanPocket(S.guestSave.pocket); S.daily = cleanDaily(S.guestSave.daily); S.temp = cleanTemp(S.guestSave.temp); S.dup = cleanDup(S.guestSave.dup); fixDup(); S.pity = cleanPity(S.guestSave.pity); putAway(); delete S.guestSave; save(); dayBtn(); pocketBtn(); }
   rebuildMe(); showStart();
 }
 let progT;
@@ -1918,6 +1934,14 @@ function socialStart() {
 }
 $('#friB').onclick = () => openFriends();
 $('#lbB').onclick = () => openLeaderboard();
+// share the game (phone share sheet, or copy the link): brag about a time or a place on the board
+const gameUrl = () => location.origin + location.pathname.replace(/index\.html$/, '');
+async function shareGame(text, btn) {
+  const url = gameUrl();
+  try { if (navigator.share) { await navigator.share({ title: 'Locked In: Singapore', text, url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(`${text} ${url}`); if (btn) btn.textContent = 'Link copied!'; toast('Link copied. Paste it to your friends!', [], 4000); }
+  catch (e) { toast(`Share this link: <b>${esc(url)}</b>`, [], 8000); }
+}
 // ---------- leaderboard: every signed-in player, ranked by escape-room stars, then rooms cleared ----------
 const FACES = new Map(); // look -> picture, so each kitty face is drawn once
 const LB = { n: 0 };
@@ -1941,7 +1965,8 @@ function lbFaces(n) {
 }
 async function openLeaderboard() {
   const n = ++LB.n;
-  modal(`<div class="lbd"><h3 class="bagh">${ICON.trophy}<span>Leaderboard</span></h3><p class="lbsub">Ranked by <b>stars</b> from the escape rooms, then by rooms cleared. Each room gives up to 3: <span class="stars">★</span> escape, <span class="stars">★</span> beat the expected time, <span class="stars">★</span> no hints. Spending golden fish never lowers your place.</p><div class="lblist" id="lbL">${online() ? '<p class="lbw">Loading the rankings…</p>' : '<p class="lbw">Sign in to join the leaderboard and see your place.</p>'}</div><div id="lbMe"></div><div class="acts"><button class="pri" data-close>Close</button></div></div>`);
+  modal(`<div class="lbd"><h3 class="bagh">${ICON.trophy}<span>Leaderboard</span></h3><p class="lbsub">Ranked by <b>stars</b> from the escape rooms, then by rooms cleared. Each room gives up to 3: <span class="stars">★</span> escape, <span class="stars">★</span> beat the expected time, <span class="stars">★</span> no hints. Spending golden fish never lowers your place.</p><div class="lblist" id="lbL">${online() ? '<p class="lbw">Loading the rankings…</p>' : '<p class="lbw">Sign in to join the leaderboard and see your place.</p>'}</div><div id="lbMe"></div><div class="acts"><button class="ghost" id="lbShare">Share</button><button class="pri" data-close>Close</button></div></div>`);
+  $('#lbShare').onclick = e => { const me = $('#lbL .lbr.me .lbn') || $('#lbMe .lbr.me .lbn'), pl = me ? me.textContent : '', st = starTotal(S.ms); shareGame(pl && pl !== '–' && st ? `I'm #${pl} on the Locked In: Singapore leaderboard with ★${st}! Think you can catch me? 🐱🏆` : 'Come escape rooms with me in Locked In: Singapore, a cosy kitty puzzle adventure across Singapore! 🐱🔐', e.currentTarget); };
   if (!online()) return;
   const meId = AUTH.user.id, mine = { id: meId, ign: AUTH.profile.ign, look: myLook(), fish: lifetime(), st: starTotal(S.ms), sc: roomsCleared(S.ms) };
   const pp = AUTH.profile.progress || {}; if (pp.st !== mine.st || pp.sc !== mine.sc) pushProgress(); // older saves: put my stars on the board
@@ -2317,7 +2342,7 @@ function frame(now) {
   updateLabels(t);
   if (MODE === 'world' && playing) mpPush(false);
   lobbyT += dt; if (lobbyT > 1) { lobbyT = 0; lobbyPush(); layoutHud(); }
-  if (MODE !== 'none' && !GCH.show && !vaultOpen()) render(); // the gacha show and the Wonder Vault cover the whole screen
+  if (MODE !== 'none' && !GL_LOST && !GCH.show && !vaultOpen()) render(); // the gacha show and the Wonder Vault cover the whole screen
 }
 
 // Wonder Vault effect trails (hearts, sparkles...) for everyone nearby, then the particle sim
