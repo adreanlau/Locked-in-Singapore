@@ -6,9 +6,9 @@ Create an account, design your character, and play together with friends online 
 
 ## Play
 
-Open the GitHub Pages link for this repo. To play with friends, pick the same **World code**
+Play at https://locked-in-singapore.topaziq-zyntext-qervyn.workers.dev/ . To play with friends, pick the same **World code**
 on the start screen (for example `lau-family`), or send them an invite link from
-**Online → Invite friends**. It looks like `https://<you>.github.io/Locked-in-Singapore/?world=lau-family`.
+**Online → Invite friends**. It looks like `https://locked-in-singapore.topaziq-zyntext-qervyn.workers.dev/?world=lau-family`.
 
 **Controls:** click the game, then move the mouse to look. WASD to walk, Shift to run, Space to jump, **E** to
 interact, T to travel, N for the notebook, **Tab** for the big map (or tap the mini map), **F** for friends,
@@ -57,7 +57,7 @@ One-time setup in the Supabase dashboard:
 3. **Password rule on the server too:** Authentication → Sign In / Providers → Email:
    minimum password length **8**, password requirements **letters, digits and symbols**.
 4. **Links in emails:** Authentication → URL Configuration: set **Site URL** to your game link
-   (`https://adreanlau.github.io/Locked-in-Singapore/`) and add the same link under **Redirect URLs**.
+   (`https://locked-in-singapore.topaziq-zyntext-qervyn.workers.dev/`) and add the same link, plus the link followed by `**`, under **Redirect URLs**.
 5. **Email confirmation:** Supabase's built-in email sender only sends a few emails per hour. For a small group
    of friends you can turn off **Confirm email** (Authentication → Sign In / Providers → Email), or set up
    your own SMTP under Authentication → Emails so confirmation and password-reset emails always arrive.
@@ -65,10 +65,12 @@ One-time setup in the Supabase dashboard:
 Multiplayer uses Realtime Presence and Broadcast on a channel per **World code**, plus a lobby channel for
 friend and party notifications and a channel per party; nothing about movement or chat is stored. If you turned on "private channels only" under Realtime settings, turn it off.
 
-## Hosting on GitHub Pages
+## Hosting on Cloudflare
 
-**Settings → Pages → Build and deployment → Deploy from a branch → `main` / `(root)`**.
-The built `game.js` is committed, so no build step runs on GitHub.
+Cloudflare Workers serves the files straight from this repo (`wrangler.jsonc`, with `.assetsignore` keeping
+source and setup files out). Build command: empty. Deploy command: `npx wrangler deploy`. The built `game.js`
+is committed, so no build step runs there. The old GitHub Pages address shows a "We've moved!" card that
+takes players, and their saved progress, to the new site.
 
 ## Developing
 

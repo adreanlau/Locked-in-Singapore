@@ -11,7 +11,7 @@ const PACKS: Record<string, { fish: number; cents: number; first: number }> = {
   f2800: { fish: 2800, cents: 998, first: 30 },
   f5800: { fish: 5800, cents: 1998, first: 50 },
 };
-const GAME_URL = Deno.env.get('GAME_URL') || 'https://adreanlau.github.io/Locked-in-Singapore/';
+const GAME_URL = Deno.env.get('GAME_URL') || 'https://locked-in-singapore.topaziq-zyntext-qervyn.workers.dev/';
 const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY') ?? '');
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? Deno.env.get('SERVICE_KEY') ?? '');
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };

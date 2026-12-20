@@ -1,5 +1,19 @@
 <!DOCTYPE html>
-<html lang="en" data-build="2ba47c3a07"><head><meta charset="utf-8">
+<html lang="en" data-build="f271eeedc5"><head><meta charset="utf-8">
+<script>
+// moving house: the old address sends a player's saved progress along in the link (#carry=...), because each
+// web address keeps its own saves. Take it only if this address has no save yet, or a smaller one; keep a backup.
+(function () { try {
+  var h = location.hash; if (h.indexOf('#carry=') !== 0) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  var b = h.slice(7).replace(/-/g, '+').replace(/_/g, '/'), d = JSON.parse(decodeURIComponent(escape(atob(b))));
+  if (!d || typeof d !== 'object' || Array.isArray(d)) return;
+  var K = 'lockedin.v3', mine = null; try { mine = JSON.parse(localStorage.getItem(K)); } catch (e) {}
+  if (mine && (mine.earned | 0) >= (d.earned | 0)) return;
+  if (mine) localStorage.setItem(K + '.before-move', JSON.stringify(mine));
+  localStorage.setItem(K, JSON.stringify(d)); sessionStorage.setItem('lis-moved', 1);
+} catch (e) {} })();
+</script>
 <script>
 // ask for the newest version stamp right away; if this page is an older saved copy, load the new one (once)
 window.__ver = fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (j) {
@@ -15,9 +29,9 @@ window.__ver = fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then
 <meta name="theme-color" content="#ffd6e6"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="preload" href="topaziq-logo.png" as="image">
 <title>Locked In: Singapore · Cosy kitty escape rooms</title>
 <meta name="description" content="Cosy kitty escape rooms across Singapore. Solve puzzles, earn stars, climb the leaderboard, dress up your cat and explore with friends. Free to play on any phone.">
-<link rel="canonical" href="https://adreanlau.github.io/Locked-in-Singapore/">
-<meta property="og:type" content="website"><meta property="og:site_name" content="Locked In: Singapore"><meta property="og:title" content="Locked In: Singapore · Cosy kitty escape rooms"><meta property="og:description" content="Cosy kitty escape rooms across Singapore. Solve puzzles, earn stars, climb the leaderboard, dress up your cat and explore with friends. Free to play on any phone."><meta property="og:url" content="https://adreanlau.github.io/Locked-in-Singapore/"><meta property="og:image" content="https://adreanlau.github.io/Locked-in-Singapore/og-image.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="A kitty in a strawberry hood at Gardens by the Bay at sunset, with the game title">
-<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Locked In: Singapore · Cosy kitty escape rooms"><meta name="twitter:description" content="Cosy kitty escape rooms across Singapore. Solve puzzles, earn stars, climb the leaderboard, dress up your cat and explore with friends. Free to play on any phone."><meta name="twitter:image" content="https://adreanlau.github.io/Locked-in-Singapore/og-image.jpg">
+<link rel="canonical" href="https://locked-in-singapore.topaziq-zyntext-qervyn.workers.dev/">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Locked In: Singapore"><meta property="og:title" content="Locked In: Singapore · Cosy kitty escape rooms"><meta property="og:description" content="Cosy kitty escape rooms across Singapore. Solve puzzles, earn stars, climb the leaderboard, dress up your cat and explore with friends. Free to play on any phone."><meta property="og:url" content="https://locked-in-singapore.topaziq-zyntext-qervyn.workers.dev/"><meta property="og:image" content="https://locked-in-singapore.topaziq-zyntext-qervyn.workers.dev/og-image.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="A kitty in a strawberry hood at Gardens by the Bay at sunset, with the game title">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Locked In: Singapore · Cosy kitty escape rooms"><meta name="twitter:description" content="Cosy kitty escape rooms across Singapore. Solve puzzles, earn stars, climb the leaderboard, dress up your cat and explore with friends. Free to play on any phone."><meta name="twitter:image" content="https://locked-in-singapore.topaziq-zyntext-qervyn.workers.dev/og-image.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- fonts load without holding up the first picture (the TOPAZIQ logo shows straight away) -->
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;800&family=Special+Elite&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
@@ -463,6 +477,10 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline-color:#f
 #load h1{color:var(--acc)}
 #fade{background:#ffeef6;color:var(--ink)}
 @media(max-width:720px){#start{background:#fff3f9e6}}
+/* start screen: one soft pastel backdrop on every screen size (the city behind it isn't drawn yet, which showed as
+   a black half on wide screens), with the sign-in box in the middle */
+#start{justify-items:center;background:radial-gradient(120% 90% at 15% 10%,#ffe3ef 0,#0000 60%),radial-gradient(110% 90% at 90% 90%,#e6defe 0,#0000 60%),#fff3f9}
+#start .sc>h1,#start .sc>h1+p{text-align:center}
 
 /* notification bubbles: they pop in like soap bubbles, requests get an icon and a little thought-bubble tail */
 #toasts{gap:20px}
@@ -789,6 +807,34 @@ ul.pocket .sbtn{display:flex;gap:6px;flex:none}ul.pocket button.sure{background:
 #intro .copy{position:absolute;left:0;right:0;bottom:max(14px,env(safe-area-inset-bottom));text-align:center;color:#8c8c9a;font:700 12px/1.3 Nunito,system-ui,sans-serif;letter-spacing:.04em}
 .sc .copy{margin:18px 0 0;text-align:center;font-size:13px;color:var(--mute);font-weight:700}
 </style></head><body>
+<script>
+// the game's old home: tell players about the new address, with one button that takes their progress along
+if (location.hostname === 'adreanlau.github.io') (function () {
+  var NEW = 'https://locked-in-singapore.topaziq-zyntext-qervyn.workers.dev/';
+  try { if (sessionStorage.getItem('lis-stay')) return; } catch (e) {}
+  var st = document.createElement('style');
+  st.textContent = '#moved{position:fixed;inset:0;z-index:100001;display:grid;place-items:center;padding:24px;background:linear-gradient(160deg,#ffe3ef,#e9e1ff);font-family:Nunito,system-ui,sans-serif}'
+    + '#moved>div{max-width:360px;width:100%;text-align:center;background:#fff;border-radius:28px;padding:26px 22px 20px;box-shadow:0 22px 50px -20px #a0577e}'
+    + '#moved .paw{font-size:44px;line-height:1}#moved h2{margin:8px 0 6px;font:700 28px Fredoka,system-ui,sans-serif;color:#ff5c96}'
+    + '#moved p{margin:0 0 12px;color:#7a6477;font-size:15px;line-height:1.45}#moved small{display:block;color:#9b8a99;font-size:12.5px;margin-top:10px}'
+    + '#moved .go{display:block;width:100%;border:0;border-radius:18px;padding:15px;margin-top:6px;font:700 18px Fredoka,system-ui,sans-serif;color:#fff;background:linear-gradient(180deg,#ff86b3,#ff5c96);box-shadow:0 8px 18px -8px #ff5c96;cursor:pointer}'
+    + '#moved .stay{border:0;background:none;color:#a0577e;font:600 14px Nunito,system-ui,sans-serif;margin-top:10px;padding:8px;cursor:pointer;text-decoration:underline}';
+  document.head.appendChild(st);
+  var m = document.createElement('div'); m.id = 'moved'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', "We've moved");
+  m.innerHTML = '<div><div class="paw">🐾</div><h2>We\'ve moved!</h2><p>Locked In: Singapore has a new home. Same game, same kitties, and your fish, stars and outfits come with you.</p>'
+    + '<button class="go" type="button">Go to new site</button><small>Signed in? Just sign in again on the new site. If you saved the game to your Home Screen, add the new site there too.</small>'
+    + '<button class="stay" type="button">Stay here for now</button></div>';
+  function go() {
+    var u = NEW + location.search, s = null;
+    try { s = localStorage.getItem('lockedin.v3'); } catch (e) {}
+    if (s) try { u += '#carry=' + btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); } catch (e) {}
+    location.href = u;
+  }
+  m.querySelector('.go').onclick = go;
+  m.querySelector('.stay').onclick = function () { try { sessionStorage.setItem('lis-stay', 1); } catch (e) {} m.remove(); };
+  document.body.appendChild(m);
+})();
+</script>
 <div id="intro" role="dialog" aria-label="TOPAZIQ presents ZYNTEX">
   <img class="poster" src="zyntex-logo.jpg" alt="ZYNTEX" draggable="false">
   <video id="introV" src="zyntex-intro.mp4" playsinline webkit-playsinline preload="auto" disablepictureinpicture aria-hidden="true"></video>
@@ -884,7 +930,7 @@ ul.pocket .sbtn{display:flex;gap:6px;flex:none}ul.pocket button.sure{background:
     <label>Mouse speed<input type="range" id="vSens" min="0.4" max="2" step="0.1"></label>
     <div><b style="font-size:14px">Graphics</b><div class="seg" id="qSeg"><button data-q="high">High</button><button data-q="low">Fast</button></div></div>
     <p class="verl"><a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a></p>
-    <p class="verl">Locked In: Singapore <span class="ver" data-ver="long">Version 3.8.2 · build 2ba47c3</span></p>
+    <p class="verl">Locked In: Singapore <span class="ver" data-ver="long">Version 3.8.3 · build f271eee</span></p>
     <button class="pri" id="setDone">Done</button>
   </div>
   <div id="help" hidden><div class="glass"><h3>How to play</h3><ul id="helpList"></ul><button class="pri" id="helpOk">Let's go</button></div></div>
@@ -917,7 +963,7 @@ ul.pocket .sbtn{display:flex;gap:6px;flex:none}ul.pocket button.sure{background:
     </div>
   </div>
   <div class="rankp" id="rankp"></div>
-  <p class="copy">© 2026 ZYNTEX. All rights reserved. · <a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a> · <span class="ver" data-ver="short">v3.8.2</span></p>
+  <p class="copy">© 2026 ZYNTEX. All rights reserved. · <a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a> · <span class="ver" data-ver="short">v3.8.3</span></p>
 </div></section>
 
 <section id="wv" hidden role="dialog" aria-modal="true" aria-labelledby="wvT"><div class="wvw">
