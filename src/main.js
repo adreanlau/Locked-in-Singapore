@@ -386,7 +386,7 @@ function worldAct() {
 }
 /* ================= benches ================= */
 const SEAT_Y = .41, SV = new V3();
-function sitOn(st) { if (WP.y > .01) return; WP.unsit = null; WP.sitFrom = { x: WP.pos.x, z: WP.pos.z, ry: WP.ry }; WP.sitT = 0; WP.sit = st; st.who = 'me'; WP.vy = 0; sfx.click(); mpPush(true); }
+function sitOn(st) { if (WP.y > .01) return; if (RIDE.on) setRide(false); WP.unsit = null; WP.sitFrom = { x: WP.pos.x, z: WP.pos.z, ry: WP.ry }; WP.sitT = 0; WP.sit = st; st.who = 'me'; WP.vy = 0; sfx.click(); mpPush(true); }
 function standUp() { const st = WP.sit; if (!st) return; WP.sit = null; st.who = null; const d = st.y != null ? .55 : .85, x = st.x + st.fx * d, z = st.z + st.fz * d, ok = !blockedW(x, z); WP.unsit = { x0: WP.pos.x, z0: WP.pos.z, x1: ok ? x : WP.pos.x, z1: ok ? z : WP.pos.z, y0: (WP.seatY ?? SEAT_Y) * ease(WP.sitT ?? 1), t: 0 }; mpPush(true); }
 
 /* ================= day, night and weather ================= */
@@ -707,7 +707,18 @@ function openPocket() {
 // a missed day doesn't reset anything: the next login just gets the next day's reward
 const DAILY = [{ fish: 5 }, { fish: 20 }, { fish: 30 }, { fish: 80 }, { slot: 'pc', name: 'Mystery hat' }, { slot: 'pb', name: 'Mystery bolster' }, { slot: 'rs', name: 'Mystery scooter' }];
 const todayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const canClaim = () => S.daily.last < todayKey();
+// every claim is also written down on this device, per account (and one for playing as a guest), outside the
+// save that swaps between guest and account. So a claim that didn't reach the server yet, an older copy of the game
+// in another tab saving over it, or logging out and back in can never hand out the same day twice. Playing as a
+// guest can't claim on a day anyone already claimed on this device.
+const CLAIMS_KEY = 'lockedin.claims';
+const claimsAll = () => { try { const o = JSON.parse(localStorage.getItem(CLAIMS_KEY)); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; } };
+const claimWho = () => AUTH.user ? AUTH.user.id : 'guest';
+const claimRec = () => cleanDaily(claimsAll()[claimWho()]);
+function claimNote() { const o = claimsAll(); o[claimWho()] = { n: S.daily.n, last: S.daily.last }; o.any = todayKey(); try { localStorage.setItem(CLAIMS_KEY, JSON.stringify(o)); } catch (e) { } }
+// take this device's record if it is newer than what the save (or the server) says
+function claimMend() { const r = claimRec(); if (r.last > S.daily.last) { S.daily = r; return true; } return false; }
+const canClaim = () => { const t = todayKey(); return S.daily.last < t && claimRec().last < t && (AUTH.user || claimsAll().any !== t); };
 const dailyNext = () => S.daily.n >= 7 ? 1 : S.daily.n + 1;
 function untilMidnight() { const n = new Date(), m = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1), mins = Math.max(1, Math.ceil((m - n) / 6e4)); return mins >= 60 ? `${Math.floor(mins / 60)} h ${mins % 60} min` : `${mins} min`; }
 // a random hat / bolster / scooter you don't have yet (else one you're borrowing gets 30 more days)
@@ -717,7 +728,7 @@ function claimDaily() {
   if (!canClaim()) return null; const day = dailyNext(), D = DAILY[day - 1]; let got;
   if (D.fish) { addFish(D.fish); got = { fish: D.fish }; }
   else { const id = pickTemp(D.slot); if (id) { S.temp[id] = Math.max(S.temp[id] || 0, Date.now()) + TEMP_DAYS * DAY_MS; got = { id }; } else { const f = D.slot === 'rs' ? 1000 : 500; addFish(f); got = { fish: f, all: D.slot }; } }
-  S.daily = { n: day, last: todayKey() }; save(); pushProgress(); dayBtn(); pocketBtn(); if (got.id && got.id.startsWith('rs')) rideBtn();
+  S.daily = { n: day, last: todayKey() }; claimNote(); save(); saveNow(); if (online()) { clearTimeout(progT); updateProfile(AUTH.user.id, progressRow()).then(r => { if (r.data) AUTH.profile = r.data; else pushProgress(); }); } dayBtn(); pocketBtn(); if (got.id && got.id.startsWith('rs')) rideBtn();
   return Object.assign({ day }, got);
 }
 function dailyBoard() {
@@ -1515,7 +1526,7 @@ function openHow() { modal(`<h3>How missions work</h3>${diffTable()}<div class="
 function openProfile() {
   const byZone = Object.keys(ZONES).map(z => `<div><b>${ZONES[z].name}</b></div>` + Object.entries(MISSIONS).filter(([, m]) => m.zone === z).map(([id, m]) => { const st = S.ms[id], d = DIFF[m.diff]; return `<div><span><span class="dtag" style="--dc:${d.color}">${d.name}</span> ${esc(m.name)}</span><span>${st ? `${starRow(starsOf(id, st))} ×${st.clears} · best ${fmt(st.best)}` : starRow(0)}</span></div>`; }).join('')).join('');
   modal(`<h3>${esc(myName())}</h3><div class="prof"><div class="rankp">${rankPanel()}</div><b>Missions</b><div class="mlog">${byZone}</div><b>Ranks</b><div class="badges sm">${RANKS.slice(1).map(([n, name], i) => `<div class="bd${lifetime() >= n ? '' : ' lock'}">${badge(i + 1)}<b>${name}</b><span>${n} golden fish</span></div>`).join('')}</div><b>Levels</b>${diffTable()}</div><div class="acts"><button class="ghost" id="editLook">Dress up my kitty</button>${online() ? '<button class="ghost" id="profOut">Sign out</button>' : ''}<button class="pri" data-close>Close</button></div>`);
-  $('#editLook').onclick = () => { closeModal(); freeLock(); openCreator(); }; const po = $('#profOut'); if (po) po.onclick = async () => { closeModal(); await signOut(); onSignedOut(); };
+  $('#editLook').onclick = () => { closeModal(); freeLock(); openCreator(); }; const po = $('#profOut'); if (po) po.onclick = async () => { closeModal(); await flushProgress(); await signOut(); onSignedOut(); };
 }
 const MAP = { gardens: [66, 54], punggol: [84, 20], amk: [57, 29], ecp: [88, 46], changi: [107, 32] };
 function openTravel() {
@@ -1588,7 +1599,7 @@ $('#aForgot').onclick = async () => {
 };
 $('#guestB').onclick = () => { AUTH.guest = true; showStart(); };
 $('#toAuth').onclick = () => { AUTH.guest = false; showStart(); };
-$('#outB').onclick = async () => { await signOut(); onSignedOut(); };
+$('#outB').onclick = async () => { await flushProgress(); await signOut(); onSignedOut(); };
 $('#pname').oninput = e => { S.name = e.target.value.replace(BADCH, '').slice(0, 16); save(); $('#helloName').textContent = S.name || 'Guest'; };
 $('#wcode').onchange = e => { e.target.value = cleanWorld(e.target.value); };
 $('#lookB').onclick = () => openCreator();
@@ -1605,7 +1616,7 @@ function useProfile(p) {
   // keep guest progress aside, then load the account's
   if (!S.guestSave) S.guestSave = { tokens: S.tokens, ms: S.ms, rank: S.rank || 0, own: S.own, earned: S.earned, quest: S.quest, pocket: S.pocket, daily: S.daily, temp: S.temp, dup: S.dup, pity: S.pity };
   const pr = (p.progress && typeof p.progress === 'object') ? p.progress : {};
-  S.tokens = Math.max(0, p.tokens | 0); S.ms = (pr.ms && typeof pr.ms === 'object') ? pr.ms : {}; S.own = cleanOwn(pr.own); S.earned = pr.earned > 0 ? pr.earned | 0 : S.tokens; S.rank = Math.max(pr.rank | 0, rankOf(S.earned)); S.quest = cleanQuest(pr.sq); S.pocket = cleanPocket(pr.pk); S.daily = cleanDaily(pr.dl); S.temp = cleanTemp(pr.tmp); S.dup = cleanDup(pr.dp); fixDup(); S.pity = cleanPity(pr.gp); putAway(); save(); dayBtn(); pocketBtn();
+  S.tokens = Math.max(0, p.tokens | 0); S.ms = (pr.ms && typeof pr.ms === 'object') ? pr.ms : {}; S.own = cleanOwn(pr.own); S.earned = pr.earned > 0 ? pr.earned | 0 : S.tokens; S.rank = Math.max(pr.rank | 0, rankOf(S.earned)); S.quest = cleanQuest(pr.sq); S.pocket = cleanPocket(pr.pk); S.daily = cleanDaily(pr.dl); const mended = claimMend(); S.temp = cleanTemp(pr.tmp); S.dup = cleanDup(pr.dp); fixDup(); S.pity = cleanPity(pr.gp); putAway(); save(); dayBtn(); pocketBtn(); if (mended) pushProgress();
   rebuildMe(); mpConnect(); socialStart(); afterCheckout();
   TESTER.on = OWNER_IGNS.includes(String(p.ign || '').toLowerCase()); renderTok(); if (!TESTER.on) isTester(p.id).then(v => { if (AUTH.profile === p || (AUTH.profile && AUTH.profile.id === p.id)) { TESTER.on = TESTER.on || v; renderTok(); } }); setTimeout(openMyGifts, 1500);
   if ($('#start').hidden) { mpPush(true); } else showStart();
@@ -1615,14 +1626,21 @@ function onSignedOut() {
   socialStop(); TESTER.on = false;
   AUTH.user = AUTH.profile = null; AUTH.guest = false;
   if (ROOM && ROOM.close) ROOM.close(); ROOM = null; clearPeers(); PEERS.clear(); $('#onlTxt').textContent = 'Offline'; $('#onl').classList.add('off');
-  if (S.guestSave) { S.tokens = S.guestSave.tokens; S.ms = S.guestSave.ms; S.rank = S.guestSave.rank; S.own = cleanOwn(S.guestSave.own); S.earned = S.guestSave.earned > 0 ? S.guestSave.earned | 0 : S.tokens; S.quest = cleanQuest(S.guestSave.quest); S.pocket = cleanPocket(S.guestSave.pocket); S.daily = cleanDaily(S.guestSave.daily); S.temp = cleanTemp(S.guestSave.temp); S.dup = cleanDup(S.guestSave.dup); fixDup(); S.pity = cleanPity(S.guestSave.pity); putAway(); delete S.guestSave; save(); dayBtn(); pocketBtn(); }
+  clearTimeout(progT); progT = 0; restoreGuest();
   rebuildMe(); showStart();
+}
+// back to the progress made without an account (kept aside while signed in)
+function restoreGuest() {
+  if (S.guestSave) { S.tokens = S.guestSave.tokens; S.ms = S.guestSave.ms; S.rank = S.guestSave.rank; S.own = cleanOwn(S.guestSave.own); S.earned = S.guestSave.earned > 0 ? S.guestSave.earned | 0 : S.tokens; S.quest = cleanQuest(S.guestSave.quest); S.pocket = cleanPocket(S.guestSave.pocket); S.daily = cleanDaily(S.guestSave.daily); S.temp = cleanTemp(S.guestSave.temp); S.dup = cleanDup(S.guestSave.dup); fixDup(); S.pity = cleanPity(S.guestSave.pity); putAway(); delete S.guestSave; }
+  claimMend(); save(); dayBtn(); pocketBtn();
 }
 let progT;
 function pushProgress() {
   if (!online()) return; clearTimeout(progT);
-  progT = setTimeout(async () => { const r = await updateProfile(AUTH.user.id, progressRow()); if (r.data) AUTH.profile = r.data; }, 800);
+  progT = setTimeout(async () => { progT = 0; if (!AUTH.user) return; const r = await updateProfile(AUTH.user.id, progressRow()); if (r.data) AUTH.profile = r.data; }, 800);
 }
+// before signing out: save anything still waiting to go to the server (it can't be saved once signed out)
+async function flushProgress() { if (!progT || !online()) return; clearTimeout(progT); progT = 0; try { const r = await updateProfile(AUTH.user.id, progressRow()); if (r.data) AUTH.profile = r.data; } catch (e) { } }
 // fish packs this account has bought before (no first-buy bonus on those again). The payment server writes this list;
 // the game only reads it and keeps it when it saves.
 const packsBought = () => { const f = AUTH.profile && AUTH.profile.progress && AUTH.profile.progress.fp; return [...new Set([...(Array.isArray(f) ? f.filter(x => typeof x === 'string').slice(0, 20) : []), ...PURCH.packs])]; };
@@ -1770,6 +1788,7 @@ async function authInit() {
   });
   const s = await currentSession();
   if (s && s.user) { authMsg('Signing you in…', true); await afterSignIn(s.user); }
+  else if (S.guestSave) { restoreGuest(); rebuildMe(); }
 }
 
 /* ================= settings / mute ================= */
