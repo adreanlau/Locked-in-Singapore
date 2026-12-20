@@ -1,0 +1,8 @@
+// Cloudflare Workers settings: serve the already-built game files as a static site.
+{
+  "name": "locked-in-singapore",
+  "compatibility_date": "2025-09-01",
+  "assets": {
+    "directory": "./"
+  }
+}

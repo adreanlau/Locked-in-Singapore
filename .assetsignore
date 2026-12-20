@@ -1,0 +1,16 @@
+.git
+.gitignore
+.nojekyll
+node_modules
+src
+tools
+supabase
+art
+README.md
+index.v1.html
+index.v2.html
+wrangler.jsonc
+.assetsignore
+package.json
+package-lock.json
+.wrangler
