@@ -4,6 +4,7 @@
 // main.js adds the spark trail and the mini fireworks with the shared particle systems.
 import { THREE, PI } from './core.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { XB, SVGX } from './scooterx.js';
 
 const std = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .45 }, o));
 const glowM = c => new THREE.MeshBasicMaterial({ color: c });
@@ -46,6 +47,19 @@ export const DESIGNS = [
   { name: 'Shark Splash', vibe: 'Fun', desc: 'An ocean-blue shark with a fin on top, a tail at the back, a toothy grin and cool water-blue lights.', body: '#5ab8dc', trim: '#ffffff', grip: '#ffffff', tape: '#1f3a4a', led: [.5, .58], head: 'shark', shark: true, fw: ['#5cc8ff', '#bff0ff', '#ffffff', '#3fb2d8'], tag: 'Fin, tail and teeth' },
   // gacha only (never sold in the Wonder Vault): guaranteed within 50 Kitty Gacha spins
   { name: 'Aurora Phoenix', vibe: 'Mythic', gacha: true, desc: 'Kitty Gacha exclusive! A pearl hover-scooter that floats on glowing anti-gravity rings, with blazing phoenix wings that flap faster the quicker you go, a flame crown, and shimmering aurora streamers flowing behind you.', body: '#fff6fb', pearl: true, trim: '#ffb84a', trimMetal: true, grip: '#ff6a9a', tape: '#2a1030', led: [.02, .09, .92, .78, .48], head: 'phoenix', phoenix: true, fw: ['#ff6a3d', '#ffb020', '#ff5fa2', '#b07aff', '#5cf0c8', '#ffffff'], tag: 'Hovers · phoenix wings · aurora trail' },
+  // the second wave (head 'x': the design's builder in scooterx.js makes its head and extras)
+  { name: 'UFO Saucer', vibe: 'Space', x: 'ufo', desc: 'A silver flying saucer that hovers with no wheels, with chasing rim lights, a glowing tractor beam and a little alien headlight with bobbing antennae.', body: '#c8d2e8', metal: .6, rough: .25, trim: '#9a7aff', trimMetal: true, grip: '#b07aff', tape: '#2a2f45', led: [.42, .5, .75], head: 'x', fw: ['#7af0c0', '#b6ff7a', '#b07aff', '#ffffff'], tag: 'Hovers · tractor beam' },
+  { name: 'Sunflower', vibe: 'Sunny', x: 'sunflower', desc: 'Sunny yellow with a big sunflower around the light, sunflower wheels, leafy stem and deck, and two busy bees buzzing around you.', body: '#ffd23a', trim: '#5aa83c', grip: '#7ac24a', tape: '#5a3a1a', led: [.12, .16, .28], head: 'x', fw: ['#ffd23a', '#ffb81f', '#7ac24a', '#ffffff'], tag: 'Sunflower wheels · bees' },
+  { name: 'Boba Bliss', vibe: 'Yummy', x: 'boba', desc: 'Milk tea brown with a bubble tea cup and fat straw on the handlebar, and chewy boba pearls that bounce along the deck.', body: '#c9a27e', trim: '#f6efe4', grip: '#3a2418', tape: '#5a3a28', led: 'pastel', head: 'x', fw: ['#c9a27e', '#ff7eb6', '#fff6c8', '#ffffff'], tag: 'Bouncing boba pearls' },
+  { name: 'Watermelon Splash', vibe: 'Juicy', x: 'melon', desc: 'A juicy watermelon with seedy pink grip tape, watermelon slice wheels and a slice wobbling on the light.', body: '#3fae5a', trim: '#e8f8d8', grip: '#ff6f86', tape: '#ffffff', led: [0, .95, .33], head: 'x', fw: ['#ff6f86', '#3fae5a', '#ffffff', '#ffd1e6'], tag: 'Slice wheels' },
+  { name: 'Rainbow Unicorn', vibe: 'Magical', x: 'unicorn', desc: 'Pearly white with a golden horn, a flowing rainbow mane and a rainbow tail that streams out behind you as you speed up.', body: '#ffffff', trim: '#ffd84a', trimMetal: true, grip: '#ffc2dc', tape: '#6a4a8a', led: 'rainbow', head: 'kitty', fw: ['#ff5c8a', '#ffe24a', '#5cc8ff', '#b07aff', '#ffffff'], tag: 'Golden horn · rainbow tail' },
+  { name: 'Panda Bamboo', vibe: 'Chill', x: 'panda', desc: 'Black and white like a panda, with a panda face on the light, panda ears, and a leafy bamboo stem.', body: '#ffffff', trim: '#2a2730', grip: '#5aa83c', tape: '#2a2730', led: [.28, .36], head: 'x', fw: ['#ffffff', '#5aa83c', '#2a2730', '#c2f5d4'], tag: 'Panda face · bamboo stem' },
+  { name: 'Ice Cream Dream', vibe: 'Sweet', x: 'icecream', desc: 'Mint and strawberry with a double scoop on a waffle cone, sprinkles and a cherry on top, and ice cream drips along the deck.', body: '#bff0e0', trim: '#ffb6d0', grip: '#d9a061', tape: '#ffe6f0', led: 'pastel', head: 'x', fw: ['#ffb6d0', '#bff0e0', '#fff6c8', '#ff5c8a'], tag: 'Double scoop · sprinkles' },
+  { name: 'Merlion Fountain', vibe: 'Singapore', x: 'merlion', desc: 'A Singapore lion head with a curly golden mane that sprays a fountain of water as you ride, with shiny fish scales and a swishing fish tail.', body: '#f4f1ea', trim: '#4aa8e0', grip: '#e8c87a', tape: '#2a4a6a', led: [.52, .58, .14], head: 'x', fw: ['#8fe0ff', '#4aa8e0', '#e8c87a', '#ffffff'], tag: 'Water fountain · fish tail' },
+  { name: 'Robo Kitty', vibe: 'Tech', x: 'robo', desc: 'Shiny chrome with a blinking robot screen face, kitty ears, a flashing antenna and golden gears that spin faster the quicker you go.', body: '#b8c2d2', metal: .8, rough: .22, trim: '#ff5ca8', trimGlow: true, grip: '#2a2730', tape: '#1a1e2e', led: [.92, .5], head: 'x', fw: ['#ff5ca8', '#38f0ff', '#ffd84a', '#ffffff'], tag: 'Screen face · spinning gears' },
+  { name: 'Jellyfish Glow', vibe: 'Dreamy', x: 'jelly', desc: 'A glowing jellyfish that hovers with no wheels, with a pulsing see-through dome, wavy glowing tentacles and bubbles floating up around you.', body: '#d8c2ff', rough: .2, trim: '#7af0ff', trimGlow: true, grip: '#f2b8ff', tape: '#3a2a5a', led: [.78, .52, .88], head: 'x', fw: ['#f2b8ff', '#7af0ff', '#c77aff', '#ffffff'], tag: 'Hovers · wavy tentacles' },
+  // Christmas only: sold in December, and says Merry Christmas when you hop on
+  { name: 'Christmas Sleigh', vibe: 'Christmas', x: 'sleigh', season: 'xmas', desc: 'Christmas special! A red sleigh that glides on curly golden runners, with a candy cane stem, reindeer antlers and a glowing red nose, jingle bells, holly, a present on the back and snowflakes swirling around. Merry Christmas!', body: '#d9262e', rough: .3, trim: '#f2c14e', trimMetal: true, grip: '#ffffff', tape: '#2a5a3a', led: [0, .33, .12], head: 'x', fw: ['#ff3a3a', '#3fd17a', '#ffd04a', '#ffffff'], tag: 'Glides on runners · jingle bells' },
 ];
 export const RIDE_FW = n => (DESIGNS[n - 1] || DESIGNS[0]).fw || ['#ff5c96', '#ffd84a', '#5ce08a', '#5cc8ff', '#b07aff', '#ffffff'];
 
@@ -94,7 +108,7 @@ export function makeScooter(n = 1) {
   const beam = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex(), color: '#fff2c0', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .9 })); beam.scale.set(.35, .35, 1); beam.position.set(0, .68, .1); stem.add(beam);
 
   // ---- the head: each design's own headlight and decoration ----
-  const roundLight = () => { const hl = add(new THREE.CylinderGeometry(.055, .05, .05, 16), D.head === 'kitty' || D.head === 'bunny' ? white : body, 0, .68, .04, stem); hl.rotation.x = PI / 2; const l = add(new THREE.CircleGeometry(.044, 16), glowM('#fff8d8'), 0, .68, .066, stem); l.castShadow = false; };
+  const roundLight = hc => { const hl = add(new THREE.CylinderGeometry(.055, .05, .05, 16), hc ? std(hc, { roughness: .4 }) : D.head === 'kitty' || D.head === 'bunny' ? white : body, 0, .68, .04, stem); hl.rotation.x = PI / 2; const l = add(new THREE.CircleGeometry(.044, 16), glowM('#fff8d8'), 0, .68, .066, stem); l.castShadow = false; };
   if (D.head === 'kitty') { roundLight(); for (const sx of [-1, 1]) { const e = add(new THREE.ConeGeometry(.024, .05, 4), body, sx * .034, .735, .04, stem); e.rotation.z = -sx * .35; } }
   if (D.head === 'bunny') { roundLight(); const pink = std('#ffc2dc', { roughness: .7 });
     for (const sx of [-1, 1]) { const e = add(new THREE.SphereGeometry(.022, 12, 10), white, sx * .028, .79, .04, stem); e.scale.set(.85, 3.4, .6); e.rotation.z = -sx * .22; const i = add(new THREE.SphereGeometry(.014, 10, 8), pink, sx * .029, .79, .052, stem); i.scale.set(.7, 3.6, .3); i.rotation.z = -sx * .22; } }
@@ -134,7 +148,7 @@ export function makeScooter(n = 1) {
     const cr = add(new THREE.TorusGeometry(.03, .006, 6, 20), glowM('#ffffff'), 0, .45, .05, stem); cr.castShadow = false;
     const cg = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex(), color: D.core, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .9 })); cg.scale.set(.3, .3, 1); cg.position.set(0, .45, .07); stem.add(cg);
     live.push((dt, t) => { const p = .75 + Math.sin(t * 5) * .2; cg.material.opacity = p; cg.scale.setScalar(.26 + p * .08); });
-  } else add(new THREE.BoxGeometry(.07, .16, .012), D.head === 'kitty' ? white : trim, 0, .45, .032, stem);
+  } else if (D.x !== 'panda') add(new THREE.BoxGeometry(.07, .16, .012), D.head === 'kitty' ? white : trim, 0, .45, .032, stem);
 
   // ---- extras ----
   if (D.plates) { // angled armour plates on both sides of the deck and twin thrusters at the back
@@ -167,6 +181,8 @@ export function makeScooter(n = 1) {
     for (let i = 0; i < 7; i++) { const tth = add(new THREE.ConeGeometry(.013, .028, 4), white, -.12 + i * .04, .13, .515); tth.rotation.x = PI; }
     const belly = add(new RoundedBoxGeometry(.3, .02, .9, 2, .008), white, 0, .102, 0); belly.castShadow = false;
     live.push((dt, t) => { f.rotation.y = PI / 2 + Math.sin(t * 4) * .15; }); }
+
+  if (D.x && XB[D.x]) XB[D.x]({ D, g, stem, add, body, trim, white, chrome, tape, live, wheels, fe, beam, std, glowM, dotTex, roundLight });
 
   // ---- Aurora Phoenix: hover rings instead of wheels, flapping phoenix wings, aurora streamers ----
   const extra = []; let tips = null;
@@ -263,7 +279,8 @@ export function scooterSvg(n = 1) {
   const st = Array.isArray(D.led) ? D.led.map(h => `hsl(${Math.round(h * 360)},100%,58%)`) : SVG_LED[D.led];
   const stops = st.map((c, i) => `<stop offset="${i / Math.max(1, st.length - 1)}" stop-color="${c}"/>`).join('');
   const b = D.map ? '#3a2478' : D.body, tr = D.trim, gr = D.grip;
-  const head = {
+  const X = D.x && SVGX[D.x] ? SVGX[D.x](D, b, tr) : null;
+  const head = X ? X.head : {
     kitty: `<circle cx="94" cy="26" r="5" fill="#fff"/><circle cx="94" cy="26" r="3" fill="#fff6c8"/><path d="M90 22l1-4 3 3M98 22l-1-4-3 3" fill="${b}"/>`,
     bunny: `<circle cx="94" cy="26" r="5" fill="#fff"/><circle cx="94" cy="26" r="3" fill="#fff6c8"/><ellipse cx="91" cy="14" rx="2.6" ry="8" fill="#fff" stroke="#e6dcff" transform="rotate(-12 91 14)"/><ellipse cx="98" cy="14" rx="2.6" ry="8" fill="#fff" stroke="#e6dcff" transform="rotate(12 98 14)"/><ellipse cx="91" cy="14" rx="1.2" ry="6" fill="#ffc2dc" transform="rotate(-12 91 14)"/><ellipse cx="98" cy="14" rx="1.2" ry="6" fill="#ffc2dc" transform="rotate(12 98 14)"/>`,
     visor: `<path d="M87 21h14l-2 10h-10z" fill="${b}" stroke="${tr}" stroke-width="1.5"/><path d="M89 25l4 1M99 25l-4 1" stroke="${D.eye}" stroke-width="2" stroke-linecap="round"/>`,
@@ -271,8 +288,8 @@ export function scooterSvg(n = 1) {
     star: `<circle cx="94" cy="26" r="5" fill="${b}"/><circle cx="94" cy="26" r="3" fill="#fff6c8"/><path d="M94 9l2 5 5 .5-4 3 1.5 5-4.5-3-4.5 3 1.5-5-4-3 5-.5z" fill="#ffe36a"/>`,
     phoenix: `<circle cx="94" cy="26" r="5" fill="#fff"/><circle cx="94" cy="26" r="3" fill="#fff6c8"/><path d="M90 21q0-6 2-9q0 5 2 6q1-7 4-10q-1 7 1 9q2-3 3-5q0 6-2 9z" fill="#ff9a3d"/>`,
     shark: `<circle cx="94" cy="26" r="5" fill="${b}"/><circle cx="94" cy="26" r="3" fill="#fff6c8"/><path d="M90 22q3-10 8-12q-2 6 0 12z" fill="${b}"/>`,
-  }[D.head];
-  const extra = (D.plates ? `<path d="M34 58h40l-4 6H38z" fill="${tr}"/><ellipse cx="24" cy="62" rx="6" ry="3" fill="${D.thrust}" opacity=".8"/>` : '')
+  }[D.head] || '';
+  const extra = (X ? X.extra : '') + (D.plates ? `<path d="M34 58h40l-4 6H38z" fill="${tr}"/><ellipse cx="24" cy="62" rx="6" ry="3" fill="${D.thrust}" opacity=".8"/>` : '')
     + (D.spoiler ? `<path d="M22 44h18M28 44v12" stroke="${b}" stroke-width="3" stroke-linecap="round"/><path d="M22 43h18" stroke="${tr}" stroke-width="1"/>` : '')
     + (D.clouds ? `<g fill="#fff" stroke="#e6dcff"><circle cx="38" cy="58" r="5"/><circle cx="46" cy="56" r="6"/><circle cx="56" cy="58" r="5"/><circle cx="68" cy="57" r="5.5"/></g>` : '')
     + (D.tail ? `<path d="M30 58q-12-6-8-18q8-4 6 6" stroke="${b}" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M26 44l-4-4 6 0z" fill="${tr}"/>` : '')
@@ -284,8 +301,8 @@ export function scooterSvg(n = 1) {
   const core = D.core ? `<circle cx="91" cy="40" r="4" fill="${D.core}" stroke="${tr}" stroke-width="1.5"/>` : '';
   return `<svg viewBox="0 0 120 90" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" x2="1">${stops}</linearGradient></defs>
 <ellipse cx="60" cy="80" rx="46" ry="6" fill="url(#${id})" opacity=".45"/>${extra}<path d="M28 66h52a6 6 0 0 0 0-12H34z" fill="${b}"/><rect x="30" y="66" width="50" height="3" rx="1.5" fill="url(#${id})"/>${nose}
-<path d="M84 60 96 16" stroke="${b}" stroke-width="6" stroke-linecap="round"/>${core}<path d="M86 15h20" stroke="#e8ecf2" stroke-width="5" stroke-linecap="round"/><circle cx="104" cy="15" r="3.5" fill="${gr}"/>${head}
-${D.phoenix ? `<g><ellipse cx="32" cy="72" rx="11" ry="4" fill="none" stroke="#ff7ad8" stroke-width="2"/><ellipse cx="88" cy="72" rx="11" ry="4" fill="none" stroke="#7af0ff" stroke-width="2"/><circle cx="32" cy="70" r="4" fill="#fff"/><circle cx="88" cy="70" r="4" fill="#fff"/></g>` : `<circle cx="32" cy="70" r="10" fill="#2a2730"/><circle cx="32" cy="70" r="4.5" fill="${D.rims ? tr : '#fff'}"/><circle cx="88" cy="70" r="10" fill="#2a2730"/><circle cx="88" cy="70" r="4.5" fill="${D.rims ? tr : '#fff'}"/>`}
+<path d="M84 60 96 16" stroke="${X && X.stem || b}" stroke-width="6" stroke-linecap="round"/>${X && X.candy ? '<path d="M84 60 96 16" stroke="#fff" stroke-width="6" stroke-dasharray="3 4"/>' : ''}${core}<path d="M86 15h20" stroke="#e8ecf2" stroke-width="5" stroke-linecap="round"/><circle cx="104" cy="15" r="3.5" fill="${gr}"/>${head}
+${X && X.hover ? '' : D.phoenix ? `<g><ellipse cx="32" cy="72" rx="11" ry="4" fill="none" stroke="#ff7ad8" stroke-width="2"/><ellipse cx="88" cy="72" rx="11" ry="4" fill="none" stroke="#7af0ff" stroke-width="2"/><circle cx="32" cy="70" r="4" fill="#fff"/><circle cx="88" cy="70" r="4" fill="#fff"/></g>` : `${[32, 88].map(x => `<circle cx="${x}" cy="70" r="10" fill="#2a2730"/>${X && X.rimc ? `<circle cx="${x}" cy="70" r="7" fill="${X.rimc}"/>` : ''}<circle cx="${x}" cy="70" r="4.5" fill="${X && X.hub || (D.rims ? tr : '#fff')}"/>`).join('')}`}
 <path d="M14 40l4-4M10 52h6M16 62l4 2" stroke="url(#${id})" stroke-width="3" stroke-linecap="round"/></svg>`;
 }
 export const SCOOTER_SVG = scooterSvg(1);

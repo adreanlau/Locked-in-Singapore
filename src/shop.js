@@ -3,7 +3,7 @@
 import { THREE, PI, dispose, esc } from './core.js';
 import { ICON } from './icons.js';
 import { makeAvatar, cleanLook } from './avatar.js';
-import { SLOTS, SLOT_KEYS, ITEMS, FX_NAMES, PRICE, itemId, itemOf } from './wardrobe.js';
+import { SLOTS, SLOT_KEYS, ITEMS, FX_NAMES, PRICE, itemId, itemOf, SEASONS, seasonOpen } from './wardrobe.js';
 import { Particles, trail, T } from './sparkle.js';
 import { makeScooter, SCOOTER_SVG, scooterSvg, DECK } from './scooter.js';
 
@@ -182,8 +182,8 @@ function setTab(t) {
   $('#wvGrid').innerHTML = ITEMS[t].map((it, i) => {
     const id = itemId(t, i + 1), own = V.ctx.owns(id), wear = cur === i + 1, price = it.fx ? PRICE.fx : PRICE.plain, th = V.thumbs.get(id);
     return `<button class="wvc${it.fx ? ' fx' : ''}" data-id="${id}" aria-pressed="${V.sel && V.sel.id === id}">
-      <span class="th"><img alt="" ${th ? `src="${th}" class="in"` : ''}>${it.fx ? `<i class="fxb" title="${esc(FX_NAMES[it.fx])}">${FX_EMOJI[it.fx]} Effect</i>` : ''}${wear ? '<i class="st wear">Wearing</i>' : own ? `<i class="st own">${tmpDays(id) ? 'Borrowed' : 'Owned'}</i>` : ''}</span>
-      <b>${esc(it.name)}</b>${own ? (tmpDays(id) ? `<small class="ok tmp">${tmpTxt(tmpDays(id))}</small>` : '<small class="ok">In your wardrobe</small>') : `<small class="pr">${fishSvg()}${price.toLocaleString()}</small>`}</button>`;
+      <span class="th"><img alt="" ${th ? `src="${th}" class="in"` : ''}>${it.fx ? `<i class="fxb" title="${esc(FX_NAMES[it.fx])}">${FX_EMOJI[it.fx]} Effect</i>` : ''}${ssB(it)}${wear ? '<i class="st wear">Wearing</i>' : own ? `<i class="st own">${tmpDays(id) ? 'Borrowed' : 'Owned'}</i>` : ''}</span>
+      <b>${esc(it.name)}</b>${own ? (tmpDays(id) ? `<small class="ok tmp">${tmpTxt(tmpDays(id))}</small>` : '<small class="ok">In your wardrobe</small>') : prOr(it, price)}</button>`;
   }).join('');
   $('#wvGrid').onclick = e => { const b = e.target.closest('[data-id]'); if (!b) return; select(b.dataset.id); };
   V.tq = ITEMS[t].map((_, i) => itemId(t, i + 1)).filter(id => !V.thumbs.has(id));
@@ -198,18 +198,20 @@ function rides() {
   // keep the scooter you were looking at; else the one you ride, else the first
   let cur = V.sel && V.sel.ride ? V.sel.id : (V.ctx.riding && V.ctx.riding()) || 'rs1'; if (!itemOf(cur) || itemOf(cur).gacha) cur = 'rs1'; // gacha-only rides aren't sold here
   V.sel = itemOf(cur); V.zoom = false; $('#wvGrid').className = 'wvgrid';
-  $('#wvGrid').innerHTML = ITEMS.rs.map((it, i) => { if (it.gacha) return ''; const id = itemId('rs', i + 1), own = V.ctx.owns(id); return `<button class="wvc fx ridec" data-id="${id}" aria-pressed="${id === cur}"><span class="th">${scooterSvg(i + 1)}<i class="fxb">${esc(it.vibe)}</i>${own ? `<i class="st own">${tmpDays(id) ? 'Borrowed' : 'Owned'}</i>` : ''}</span><b>${esc(it.name)}</b>${own ? (tmpDays(id) ? `<small class="ok tmp">${tmpTxt(tmpDays(id))}</small>` : '<small class="ok">In your garage</small>') : `<small class="pr">${fishSvg()}${it.price.toLocaleString()}</small>`}</button>`; }).join('');
+  $('#wvGrid').innerHTML = ITEMS.rs.map((it, i) => { if (it.gacha) return ''; const id = itemId('rs', i + 1), own = V.ctx.owns(id); return `<button class="wvc fx ridec" data-id="${id}" aria-pressed="${id === cur}"><span class="th">${scooterSvg(i + 1)}${it.season ? '' : `<i class="fxb">${esc(it.vibe)}</i>`}${ssB(it)}${own ? `<i class="st own">${tmpDays(id) ? 'Borrowed' : 'Owned'}</i>` : ''}</span><b>${esc(it.name)}</b>${own ? (tmpDays(id) ? `<small class="ok tmp">${tmpTxt(tmpDays(id))}</small>` : '<small class="ok">In your garage</small>') : prOr(it, it.price)}</button>`; }).join('');
   $('#wvGrid').onclick = e => { const b = e.target.closest('[data-id]'); if (!b) return; select(b.dataset.id); V.zoom = false; };
   V.tq = []; buildPreview(); detail();
 }
 function rideDetail(it) {
   const el = $('#wvDet'), own = V.ctx.owns(it.id), bal = V.ctx.tokens(), short = it.price - bal, riding = V.ctx.riding && V.ctx.riding(), td = tmpDays(it.id);
   let acts;
-  if (own) acts = (riding === it.id ? `<button class="ghost light" id="wvOff">Hop off</button>` : `<button class="pri" id="wvRide">${riding ? 'Switch to this one' : 'Ride it now'}</button>`) + (td ? keepB(it, short) : '');
+  const shut = !own && !seasonOpen(it);
+  if (shut) acts = offB(it);
+  else if (own) acts = (riding === it.id ? `<button class="ghost light" id="wvOff">Hop off</button>` : `<button class="pri" id="wvRide">${riding ? 'Switch to this one' : 'Ride it now'}</button>`) + (td ? keepB(it, short) : '');
   else if (short > 0) acts = `<button class="pri" disabled>${fishSvg()}${it.price.toLocaleString()}</button><button class="ghost light" id="wvMore">Need ${short.toLocaleString()} more fish</button>`;
   else acts = `<button class="pri" id="wvBuy">${V.arm ? `Spend ${it.price.toLocaleString()} fish?` : `Buy ${fishSvg()}${it.price.toLocaleString()}`}</button>${V.arm ? '<button class="ghost light" id="wvNo">Not yet</button>' : ''}`;
-  const giftB = V.arm || td ? '' : own ? `<button class="ghost light" id="wvGift">${ICON.gift}Give it away</button>` : short > 0 ? '' : `<button class="ghost light" id="wvGift">${ICON.gift}Buy as a gift</button>`;
-  el.innerHTML = `<div class="dh"><h3>${esc(it.name)}</h3><span class="fxtag">${esc(it.tag)} · RGB lights and fireworks</span></div><p>${esc(it.desc)}</p>
+  const giftB = V.arm || td || shut ? '' : own ? `<button class="ghost light" id="wvGift">${ICON.gift}Give it away</button>` : short > 0 || !seasonOpen(it) ? '' : `<button class="ghost light" id="wvGift">${ICON.gift}Buy as a gift</button>`;
+  el.innerHTML = `<div class="dh"><h3>${esc(it.name)}</h3><span class="fxtag">${esc(it.tag)} · RGB lights and fireworks</span></div><p>${esc(it.desc)}</p>${seasonNote(it)}
     <p class="wvnote">${td ? `${tmpNote(td)} ` : ''}${own ? 'Tap the scooter button (or press R) in the world to hop on and off. Ride to the edge of the map and follow the road signs to reach the next part of Singapore, or open the big map and pick where to drive.' : 'More than three times faster than walking. Everyone in the world sees which scooter you ride.'}</p>
     <div class="acts">${acts}${giftB}</div>`;
   const on = (id, f) => { const b = $(id); if (b) b.onclick = f; };
@@ -225,6 +227,11 @@ function rideDetail(it) {
     V.ctx.toast(td ? `<b>${esc(it.name)}</b> is yours forever now!` : `<b>${esc(it.name)}</b> is yours! Tap <b>Ride it now</b>, or the scooter button any time.`);
   });
 }
+// Christmas-only (seasonal) items: a badge on the card; out of season they can't be bought or gift-bought
+const ssB = it => it.season && SEASONS[it.season] ? `<i class="ssb">${esc(SEASONS[it.season].badge)}</i>` : '';
+const prOr = (it, price) => it.season && !seasonOpen(it) ? `<small class="pr off">${esc(SEASONS[it.season].back)}</small>` : `<small class="pr">${fishSvg()}${price.toLocaleString()}</small>`;
+const seasonNote = it => !it.season || !SEASONS[it.season] ? '' : seasonOpen(it) ? `<p class="wvnote ss">${esc(SEASONS[it.season].badge)}: on sale now, until the end of December. Grab it before it goes!</p>` : `<p class="wvnote ss">${esc(SEASONS[it.season].badge)}. ${esc(SEASONS[it.season].back)}!</p>`;
+const offB = it => `<button class="pri" disabled>${esc(SEASONS[it.season].back)}</button>`;
 // borrowed from the daily reward: buy it to keep it after the 30 days
 const tmpNote = d => `From the daily reward: it goes back in ${tmpTxt(d).replace(' left', '')}.`;
 const keepB = (it, short) => short > 0 ? `<button class="ghost light" disabled>Keep forever: ${fishSvg()}${it.price.toLocaleString()}</button>` : `<button class="ghost light" id="wvBuy">${V.arm ? `Spend ${it.price.toLocaleString()} fish?` : `Keep forever ${fishSvg()}${it.price.toLocaleString()}`}</button>${V.arm ? '<button class="ghost light" id="wvNo">Not yet</button>' : ''}`;
@@ -234,14 +241,16 @@ function detail() {
   if (!V.sel) { el.innerHTML = V.tab === 'fish' ? `<h3>Top up golden fish</h3><p>Fish from escape rooms and fish you buy here spend the same way. Your rank only counts fish you earned in missions.</p>` : ''; return; }
   const it = V.sel, own = V.ctx.owns(it.id), wear = (V.ctx.look()[it.k] | 0) === it.i, bal = V.ctx.tokens(), short = it.price - bal, td = tmpDays(it.id);
   if (V.gift) return giftPanel(it);
-  const giftB = td ? '' : own ? `<button class="ghost light" id="wvGift">${ICON.gift}Give it away</button>` : short > 0 ? '' : `<button class="ghost light" id="wvGift">${ICON.gift}Buy as a gift</button>`;
+  const shut = !own && !seasonOpen(it);
+  const giftB = td ? '' : own ? `<button class="ghost light" id="wvGift">${ICON.gift}Give it away</button>` : short > 0 || shut ? '' : `<button class="ghost light" id="wvGift">${ICON.gift}Buy as a gift</button>`;
   let acts;
-  if (wear) acts = `<button class="ghost light" id="wvOff">Take it off</button>` + (td ? keepB(it, short) : '');
+  if (shut) acts = offB(it);
+  else if (wear) acts = `<button class="ghost light" id="wvOff">Take it off</button>` + (td ? keepB(it, short) : '');
   else if (own) acts = `<button class="pri" id="wvWear">Wear it</button>` + (td ? keepB(it, short) : '');
   else if (short > 0) acts = `<button class="pri" disabled>${fishSvg()}${it.price.toLocaleString()}</button><button class="ghost light" id="wvMore">Need ${short.toLocaleString()} more fish</button>`;
   else acts = `<button class="pri" id="wvBuy">${V.arm ? `Spend ${it.price.toLocaleString()} fish?` : `Buy ${fishSvg()}${it.price.toLocaleString()}`}</button>${V.arm ? '<button class="ghost light" id="wvNo">Not yet</button>' : ''}`;
   el.innerHTML = `<div class="dh"><h3>${esc(it.name)}</h3>${it.fx ? `<span class="fxtag">${FX_EMOJI[it.fx]} ${esc(FX_NAMES[it.fx])} follow you</span>` : `<span class="fxtag plain">${esc(SLOTS.find(s => s.k === it.k).name)}</span>`}</div>
-    <p>${esc(it.desc)}</p><p class="wvnote">${td ? `${tmpNote(td)} ` : ''}${own ? (wear ? 'You are wearing this. Everyone in the world can see it.' : (td ? 'Put it on any time until then.' : 'You own this. Put it on any time.')) : `Try it on: the kitty here is wearing it. ${it.fx ? 'Effect items are ' + PRICE.fx : 'Clothes are ' + PRICE.plain} golden fish.`}</p>
+    <p>${esc(it.desc)}</p>${seasonNote(it)}<p class="wvnote">${td ? `${tmpNote(td)} ` : ''}${own ? (wear ? 'You are wearing this. Everyone in the world can see it.' : (td ? 'Put it on any time until then.' : 'You own this. Put it on any time.')) : `Try it on: the kitty here is wearing it. ${it.fx ? 'Effect items are ' + PRICE.fx : 'Clothes are ' + PRICE.plain} golden fish.`}</p>
     <div class="acts">${acts}${V.arm ? '' : giftB}</div>`;
   const on = (id, f) => { const b = $(id); if (b) b.onclick = f; };
   on('#wvGift', () => { if (!V.ctx.signedIn()) { V.ctx.toast('Sign in to send gifts to other players.'); return; } const G = V.gift = { buy: !own, to: null, busy: false, msg: '' }; detail(); if (V.ctx.refreshFriends) Promise.resolve(V.ctx.refreshFriends()).then(() => { if (V.gift === G && !G.to && !G.busy) detail(); }); });

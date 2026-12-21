@@ -11,7 +11,7 @@ import * as P from './tex.js';
 import { DIFF, MISSIONS, ITEMS, itemModel, buildMissionRoom, hintFor, roomsFor, removeIt, refreshCol, light, anim, morseAt } from './rooms.js';
 import { connectSupabase, cleanWorld } from './net.js';
 import { cleanLook, packLook, OPTS, TOP_COLS } from './avatar.js';
-import { SLOTS, SLOT_KEYS, itemId, itemOf, RIDE_IDS, ITEMS as WITEMS } from './wardrobe.js';
+import { SLOTS, SLOT_KEYS, itemId, itemOf, RIDE_IDS, ITEMS as WITEMS, SEASONS, seasonOpen } from './wardrobe.js';
 import { Particles, trail, T as PT_ } from './sparkle.js';
 import { makeScooter, DECK, RIDE_FW, DESIGNS, scooterSvg } from './scooter.js';
 import { openVault, closeVault, vaultOpen, itemThumb, thumbFree, faceThumb, packsHtml, packsClick, ADFREE_PRICE } from './shop.js';
@@ -21,7 +21,7 @@ import { Show, COOLDOWN, holidayAt } from './fireworks.js';
 import { ICON } from './icons.js';
 import { GACHA_PRICE, TEN, TEN_PRICE, PITY, RANK, TIERS, tierOf, itemPct, sellOf, fmtPct, roll } from './gacha.js';
 import { joinLobby, joinParty, newPartyId, PARTY_MAX, loadFriends, findPlayer, sendRequest, acceptRequest, removeFriendship, giftsFor, sendGiftRow, openGifts, sentTo, ownedBy, namesOf, isTester, topPlayers, aheadOf, LB_TOP, startCheckout, myPurchases, collectPurchase, guardAccount } from './social.js';
-import { sb, initSupa, pwChecks, pwOK, emailOK, IGN_RE, signUp, signIn, signOut, signOutHere, sendReset, setPassword, currentSession, getProfile, ignTaken, createProfile, updateProfile } from './supa.js';
+import { sb, initSupa, pwChecks, pwOK, emailOK, IGN_RE, signUp, signIn, signOut, signOutHere, sendFeedback, sendReset, setPassword, currentSession, getProfile, ignTaken, createProfile, updateProfile } from './supa.js';
 import { ZONES, buildZone, blockedW, makeAvatar, SHIRTS, randomLook, updateNPCs, npcTalk, ROADS, routeTo } from './world.js';
 import * as WORLD from './world.js';
 
@@ -278,7 +278,7 @@ function showHud() {
   renderTok(); updLockMsg(); pocketBtn();
 }
 function jump() { if (MODE !== 'world') return; if (WP.sit) return standUp(); if (WP.y <= 0.001) { WP.vy = 6; if (RIDE.on) { miniBurst(WP.pos.x, WP.y + 1, WP.pos.z, 34); sfx.miniPop(); } } }
-const camRay = new THREE.Raycaster();
+const camRay = new THREE.Raycaster(); const CAMR = { r: new V3(), o: new V3(), offs: [0, .32, -.32] };
 function updateWorld(dt, t) {
   const Z = WORLD.Z; if (!Z) return;
   Z.px = WP.pos.x; Z.pz = WP.pos.z;
@@ -335,7 +335,12 @@ function updateWorld(dt, t) {
   const dir = new V3(Math.sin(WP.yaw) * Math.cos(WP.pitch), Math.sin(WP.pitch), Math.cos(WP.yaw) * Math.cos(WP.pitch));
   let dist = WP.dist;
   if (dir.y < -.05) dist = Math.min(dist, Math.max(1.4, (tgt.y - .35) / -dir.y)); // looking up: come in closer instead of sinking into the ground
-  camRay.set(tgt, dir); camRay.far = dist; const hit = camRay.intersectObjects(Z.camBlock, false)[0]; if (hit) dist = Math.max(.8, hit.distance - .3);
+  // walls between the kitty and the camera: three side-by-side rays (so grazing a corner doesn't flick it in and out),
+  // then glide there instead of jumping: in quickly, back out gently
+  let cw = dist; const crt = CAMR.r.set(dir.z, 0, -dir.x).normalize();
+  for (const off of CAMR.offs) { CAMR.o.copy(tgt).addScaledVector(crt, off); camRay.set(CAMR.o, dir); camRay.far = dist; const hit = camRay.intersectObjects(Z.camBlock, false)[0]; if (hit) cw = Math.min(cw, Math.max(.8, hit.distance - .3)); }
+  if (!(WP.camD > 0) || WP.camZ !== Z) { WP.camD = cw; WP.camZ = Z; }
+  WP.camD += (cw - WP.camD) * Math.min(1, dt * (cw < WP.camD ? 20 : 2.5)); dist = WP.camD;
   camera.position.copy(tgt).addScaledVector(dir, dist); if (camera.position.y < .3) camera.position.y = .3;
   camera.lookAt(tgt.x, tgt.y + .1 + Math.max(0, -dir.y - .1) * 4, tgt.z); // looking up: aim above the head so the sky is clear
   if (Z.sun) { Z.sun.position.copy(WP.pos).addScaledVector(Z.sunDir, 120); Z.sun.target.position.copy(WP.pos); }
@@ -518,9 +523,18 @@ function setRide(on, pick) {
   if (on === RIDE.on) return; if (on && WP.sit) standUp();
   RIDE.on = on; if (!swap) RIDE.v = 0;
   if (on) { if (RIDE.sc && RIDE.sc.design !== n) { RIDE.sc.dispose(); RIDE.sc = null; } if (!RIDE.sc) RIDE.sc = makeScooter(n); scene.add(RIDE.sc.g); sfx.scootOn(); miniBurst(WP.pos.x, WP.y + 1.2, WP.pos.z, 46, RIDE_FW(n));
+    RIDE.xmT = DESIGNS[n - 1] && DESIGNS[n - 1].season === 'xmas' ? 40 : 0; if (RIDE.xmT) xmasPop();
     if (!RIDE.said) { RIDE.said = 1; chatSys(TOUCH ? 'Wheee! Ride to the glowing gates at the edge of the map to reach the next place, or open the big map to plan a route.' : 'Wheee! Hold Shift for a boost. Ride to the glowing gates at the edge of the map to reach the next place, or open the big map to plan a route.'); } }
   else { if (RIDE.sc) scene.remove(RIDE.sc.g); sfx.scootOff(); }
   rideBtn(); mpPush(true);
+}
+// the Christmas Sleigh: a big 'Merry Christmas!' pops up when you hop on, and again now and then while you ride
+function xmasPop() {
+  const el = document.createElement('div'); el.className = 'xmasPop'; el.setAttribute('aria-hidden', 'true');
+  el.innerHTML = `<b>Merry Christmas!</b><span>${'❄️🎄🎁⭐🔔'.match(/\p{Extended_Pictographic}\uFE0F?/gu).map((e, i) => `<i style="--i:${i}">${e}</i>`).join('')}</span>`;
+  document.body.appendChild(el); setTimeout(() => el.remove(), 3600);
+  if (sfx.chime) sfx.chime(); else if (sfx.pop) sfx.pop();
+  miniBurst(WP.pos.x, WP.y + 1.6, WP.pos.z, 40, ['#ff3a3a', '#3fd17a', '#ffd04a', '#ffffff']);
 }
 function rideBtn() {
   const b = $('#rideB'), has = ownsRide(), show = has && MODE === 'world' && playing && !overlayOpen(); if (b.hidden === show) b.hidden = !show;
@@ -564,6 +578,7 @@ function updateRide(dt, t, moved, turn) {
   const g = RIDE.sc.g; RIDE.lean += (clamp(-turn * .18, -.28, .28) - RIDE.lean) * Math.min(1, dt * 6);
   g.position.set(WP.pos.x, WP.y, WP.pos.z); g.rotation.set(0, WP.ry, RIDE.lean, 'YXZ');
   const col = RIDE.sc.update(dt, t, moved); phoenixEmbers(RIDE.sc, dt, moved);
+  if (RIDE.xmT) { RIDE.xmT -= dt; if (RIDE.xmT <= 0) { RIDE.xmT = 45; xmasPop(); } }
   if (moved > 2.5 && PS.add && !RM) { const n = Math.random() < dt * (8 + moved * 2) ? 2 : 0, bx = WP.pos.x - Math.sin(WP.ry) * .6, bz = WP.pos.z - Math.cos(WP.ry) * .6;
     for (let i = 0; i < n; i++) PS.add.emit({ x: bx + (Math.random() - .5) * .2, y: WP.y + .1, z: bz + (Math.random() - .5) * .2, vx: -Math.sin(WP.ry) * 1.5 + (Math.random() - .5) * 1.5, vy: .8 + Math.random() * 1.2, vz: -Math.cos(WP.ry) * 1.5 + (Math.random() - .5) * 1.5, g: 5, drag: .8, life: .45 + Math.random() * .3, size: .05 + Math.random() * .04, color: col.clone().offsetHSL(Math.random() * .2, 0, 0), tile: PT_.sparkle, spin: 4, flicker: .5 }); }
   // the odd little firework, only while zooming along (never when parked), and a soft pop
@@ -687,7 +702,7 @@ function openPocket() {
   const trows = bagItems().map(it => { const on = it.ride ? rid === it.id : (look[it.k] | 0) === it.i;
     return `<li><span class="pi svg">${slotIcon(it)}</span><span class="pn"><b>${esc(it.name)}</b><small>${esc(slotName(it))} · <span class="left">${daysTxt(it.id)}</span></small></span><button class="${on ? 'ghost' : 'pri'}" data-tm="${it.id}">${it.ride ? (on ? 'Hop off' : 'Ride') : (on ? 'Take off' : 'Wear')}</button></li>`; }).join('');
   const srows = spareItems().map(it => { const t = tierOf(it), n = S.dup[it.id] + 1;
-    return `<li class="spare"><span class="pi svg">${slotIcon(it)}</span><span class="pn"><b>${esc(it.name)} <i class="xn">×${n}</i></b><small><span class="gt" style="--tc:${t.col}">${t.name}</span> · 1 in your ${it.ride ? 'garage' : 'wardrobe'} + ${n - 1} spare${n > 2 ? 's' : ''}</small></span><span class="sbtn"><button class="ghost" data-sell="${it.id}">Sell +${sellOf(it)}</button><button class="pri" data-give="${it.id}">Give</button></span></li>`; }).join('');
+    return `<li class="spare"><span class="pi svg">${slotIcon(it)}</span><span class="pn"><b>${esc(it.name)} <i class="xn">×${n}</i></b><small><span class="gt" style="--tc:${t.col}">${t.name}</span> · 1 in your ${it.ride ? 'garage' : 'wardrobe'} + ${n - 1} spare${n > 2 ? 's' : ''}</small></span><span class="sbtn"><button class="ghost" data-sell="${it.id}">Sell…</button><button class="pri" data-give="${it.id}">Give</button></span></li>`; }).join('');
   modal(`<div class="bag"><h3 class="bagh">${ICON.bag}<span>My bag</span></h3>
   <h4>Quest items</h4>${qrows ? `<ul class="pocket">${qrows}</ul>` : '<p class="bage">Nothing here yet. Things you find for the snowman go in your bag, and leave it when you give them to him.</p>'}
   ${q ? `<p class="clue">☃️ Snowman's riddle: find the <b>${esc(qi.n.toLowerCase())}</b> in <b>${esc(MISSIONS[qi.m].name)}</b>.${S.pocket.includes(q.k) ? ' You have it! Take it out and give it to a snowman (they appear in winter).' : ''}</p>` : ''}
@@ -696,7 +711,7 @@ function openPocket() {
   <div class="acts">${q ? '<button class="ghost" id="pkPoem">Read the riddle</button>' : ''}<button class="ghost" id="pkDay">${ICON.daily}Daily reward</button><button class="pri" data-close>Close</button></div></div>`);
   $('#mdBody').onclick = e => {
     const b = e.target.closest('[data-pk]'); if (b) { const k = b.dataset.pk; if (WP.hold === k) putAway(); else holdItem(k); sfx.click(); closeModal(); return; }
-    const sl = e.target.closest('[data-sell]'); if (sl) { const it = itemOf(sl.dataset.sell); if (!sl.dataset.arm) { sl.dataset.arm = 1; sl.textContent = `Sure? +${sellOf(it)}`; sl.className = 'pri sure'; return; } sellSpare(it); openPocket(); return; }
+    const sl = e.target.closest('[data-sell]'); if (sl) { sellPick([itemOf(sl.dataset.sell)], () => openPocket()); return; }
     const gv = e.target.closest('[data-give]'); if (gv) { const it = itemOf(gv.dataset.give); giftPick(it, () => openPocket()); return; }
     const t = e.target.closest('[data-tm]'); if (!t) return; const it = itemOf(t.dataset.tm); if (!it || !owns(it.id)) return;
     if (it.ride) { const on = RIDE.on && RIDE.sc && 'rs' + RIDE.sc.design === it.id; closeModal(); setRide(!on, it.id); return; }
@@ -725,7 +740,7 @@ const dailyNext = () => S.daily.n >= 7 ? 1 : S.daily.n + 1;
 function untilMidnight() { const n = new Date(), m = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1), mins = Math.max(1, Math.ceil((m - n) / 6e4)); return mins >= 60 ? `${Math.floor(mins / 60)} h ${mins % 60} min` : `${mins} min`; }
 // a random hat / bolster / scooter you don't have yet (else one you're borrowing gets 30 more days)
 // (gacha-only rides are never handed out by the daily reward)
-function pickTemp(k) { const ids = WITEMS[k].map((_, i) => itemId(k, i + 1)).filter(id => !itemOf(id).gacha); let pool = ids.filter(id => !owns(id)); if (!pool.length) pool = ids.filter(id => !forever(id)); return pool.length ? pool[Math.floor(Math.random() * pool.length)] : null; }
+function pickTemp(k) { const ids = WITEMS[k].map((_, i) => itemId(k, i + 1)).filter(id => !itemOf(id).gacha && !itemOf(id).season); let pool = ids.filter(id => !owns(id)); if (!pool.length) pool = ids.filter(id => !forever(id)); return pool.length ? pool[Math.floor(Math.random() * pool.length)] : null; }
 function claimDaily() {
   if (!canClaim()) return null; const day = dailyNext(), D = DAILY[day - 1]; let got;
   if (D.fish) { addFish(D.fish); got = { fish: D.fish }; }
@@ -882,12 +897,12 @@ function gachaDraw(n = 1) {
     G.panel.innerHTML = `<h3>${esc(it.name)}</h3><p class="gd">${esc(it.desc)}</p>
       ${dup ? `<p class="gq">You already have this one! Now you have <b>×${cnt}</b>. What do you want to do with the extra?</p>` : `<p class="gq">${it.gacha ? '<b>Gacha exclusive!</b> ' : ''}It's yours forever: it's in your ${it.ride ? 'garage' : 'wardrobe'} now.</p>`}
       <div class="acts">${dup
-        ? `<button class="ghost" id="gSell">Sell for ${coinSvg()}${sellOf(it)}</button><button class="pri" id="gKeep">Keep (×${cnt} in bag)</button><button class="ghost" id="gGive">${ICON.gift}Give</button>`
+        ? `<button class="ghost" id="gSell">Sell…</button><button class="pri" id="gKeep">Keep (×${cnt} in bag)</button><button class="ghost" id="gGive">${ICON.gift}Give</button>`
         : `<button class="pri" id="gUse">${it.ride ? 'Ride it now' : 'Wear it now'}</button>`}</div>
       <div class="acts" style="margin-top:10px">${again}</div>${pity}<button class="gdone" id="gClose">Done</button>`;
     on('#gUse', () => { G.close(); if (it.ride) { if (MODE === 'world' && playing) setRide(true, it.id); } else wearItem(it.k, it.i); });
     on('#gKeep', () => { sfx.pop && sfx.pop(); G.close(); toast(`${ICON.bag} <b>${esc(it.name)}</b> ×${cnt} is in your bag. Sell or give the spare any time.`, [], 5000); });
-    on('#gSell', () => { const f = sellSpare(it); G.close(); if (f !== false) toast(`${coinSvg()} Sold the spare <b>${esc(it.name)}</b> for <b>${f} golden fish</b>.`, [], 5000); });
+    on('#gSell', () => { G.close(); sellPick([it], null); });
     on('#gGive', () => { G.close(); giftPick(it, () => gachaReveal(it, t, true, true)); });
   } else {
     const fresh = res.filter(r => !r.dup), spares = res.filter(r => r.dup), worth = spares.reduce((a, r) => a + sellOf(r.it), 0);
@@ -896,10 +911,10 @@ function gachaDraw(n = 1) {
     G.panel.innerHTML = `<h3>Your 10 prizes</h3>
       <div class="gsum"><span>${fresh.length} new</span>${spares.length ? `<span>${spares.length} spare${spares.length > 1 ? 's' : ''}</span>` : ''}${tops.map(([t, c]) => `<span style="background:${t.col}">${c} ${t.name}</span>`).join('')}</div>
       <p class="gd">New items are in your ${fresh.some(r => r.it.ride) ? 'wardrobe and garage' : 'wardrobe'}. Spares wait in your bag to sell or give.</p>
-      <div class="acts">${wear ? `<button class="pri" id="gUse">${wear.it.ride ? 'Ride' : 'Wear'} ${esc(wear.it.name)}</button>` : ''}${spares.length ? `<button class="ghost" id="gSellAll">Sell ${spares.length} spare${spares.length > 1 ? 's' : ''} · +${worth}</button>` : ''}</div>
+      <div class="acts">${wear ? `<button class="pri" id="gUse">${wear.it.ride ? 'Ride' : 'Wear'} ${esc(wear.it.name)}</button>` : ''}${spares.length ? `<button class="ghost" id="gSellAll">Sell spares…</button>` : ''}</div>
       <div class="acts" style="margin-top:10px">${again}</div>${pity}<button class="gdone" id="gClose">Done</button>`;
     on('#gUse', () => { G.close(); const it = wear.it; if (it.ride) { if (MODE === 'world' && playing) setRide(true, it.id); } else wearItem(it.k, it.i); });
-    on('#gSellAll', () => { let f = 0; for (const r of spares) { const x = sellSpare(r.it); if (x !== false) f += x; } const b = G.panel.querySelector('#gSellAll'); b.disabled = true; b.textContent = `Sold! +${f} fish`; });
+    on('#gSellAll', () => { G.close(); sellPick([...new Set(spares.map(r => r.it))], null); });
   }
   on('#gAgain', () => gachaDraw(1)); on('#gAgain10', () => gachaDraw(TEN));
   on('#gClose', () => G.close());
@@ -911,18 +926,44 @@ function gachaReveal(it, t, dup, again) {
   <div class="grev"><span class="gt" style="--tc:${t.col}">${t.name}</span>
   <h3>${esc(it.name)}</h3><p class="dsub">${esc(it.desc)}</p>
   ${dup ? `<p class="gdup">You have <b>×${n}</b>. What do you want to do with the extra?</p>` : ''}
-  <div class="acts">${dup && S.dup[it.id] > 0 ? `<button class="ghost" id="gSell">Sell for ${coinSvg()}${sellOf(it)}</button><button class="pri" id="gKeep">Keep (×${n} in bag)</button><button class="ghost" id="gGive">${ICON.gift}Give</button>` : ''}<button class="ghost" data-close>Close</button></div></div></div>`);
+  <div class="acts">${dup && S.dup[it.id] > 0 ? `<button class="ghost" id="gSell">Sell…</button><button class="pri" id="gKeep">Keep (×${n} in bag)</button><button class="ghost" id="gGive">${ICON.gift}Give</button>` : ''}<button class="ghost" data-close>Close</button></div></div></div>`);
   const on = (id, f) => { const b = $(id); if (b) b.onclick = f; };
   on('#gKeep', () => { sfx.pop && sfx.pop(); closeModal(); });
-  on('#gSell', () => { const f = sellSpare(it); closeModal(); if (f !== false) toast(`${coinSvg()} Sold the spare <b>${esc(it.name)}</b> for <b>${f} golden fish</b>.`, [], 5000); });
+  on('#gSell', () => sellPick([it], null));
   on('#gGive', () => giftPick(it, () => gachaReveal(it, t, true, true)));
 }
+// choose how many spares to sell: a stepper per item (1 / 5 / 10 / all), the total fish shows live
+function sellPick(list, back) {
+  list = list.filter(it => S.dup[it.id] > 0); if (!list.length) { back && back(); return; }
+  const Q = {}; for (const it of list) Q[it.id] = list.length === 1 ? 1 : 0;
+  const tot = () => list.reduce((a, it) => a + Q[it.id] * sellOf(it), 0), cnt = () => list.reduce((a, it) => a + Q[it.id], 0);
+  const row = it => { const n = S.dup[it.id], q = Q[it.id], t = tierOf(it);
+    return `<li data-id="${it.id}"><span class="pi svg">${slotIcon(it)}</span><span class="pn"><b>${esc(it.name)}</b><small><span class="gt" style="--tc:${t.col}">${t.name}</span> · ${n} spare${n > 1 ? 's' : ''} · ${coinSvg()}${sellOf(it)} each</small></span>
+      <span class="qty"><button class="ghost" data-q="-1" ${q <= 0 ? 'disabled' : ''} aria-label="One less">−</button><b>${q}</b><button class="ghost" data-q="1" ${q >= n ? 'disabled' : ''} aria-label="One more">+</button></span>
+      <span class="qchips">${[5, 10].filter(x => x < n).map(x => `<button class="${q === x ? 'pri' : 'ghost'}" data-set="${x}">${x}</button>`).join('')}<button class="${q === n ? 'pri' : 'ghost'}" data-set="${n}">All ${n}</button></span></li>`; };
+  const draw = () => { const f = tot(), c = cnt();
+    modal(`<div class="gacha sellp"><h3 class="bagh">${coinSvg()}<span>Sell spares</span></h3><p>Pick how many you want to sell. You always keep your own one.</p>
+    <ul class="pocket sellq">${list.map(row).join('')}</ul>
+    ${list.length > 1 ? `<div class="acts qall"><button class="ghost" id="spNone">None</button><button class="ghost" id="spAll">Select all</button></div>` : ''}
+    <div class="acts"><button class="pri" id="spGo" ${c ? '' : 'disabled'}>${c ? `Sell ${c} · +${f.toLocaleString()} fish` : 'Pick an amount'}</button><button class="ghost" id="spBack">Back</button></div></div>`);
+    $('#mdBody').onclick = e => {
+      const b = e.target.closest('[data-q],[data-set]'); if (!b) return; const id = b.closest('li').dataset.id, n = S.dup[id] | 0;
+      Q[id] = Math.max(0, Math.min(n, b.dataset.set ? +b.dataset.set : Q[id] + +b.dataset.q)); sfx.click && sfx.click(); draw();
+    };
+    const a = $('#spAll'), z = $('#spNone'); if (a) a.onclick = () => { for (const it of list) Q[it.id] = S.dup[it.id] | 0; draw(); }; if (z) z.onclick = () => { for (const it of list) Q[it.id] = 0; draw(); };
+    $('#spBack').onclick = () => back ? back() : closeModal();
+    $('#spGo').onclick = () => { let got = 0, k = 0; for (const it of list) for (let i = 0; i < Q[it.id]; i++) { const x = sellSpare(it, true); if (x === false) break; got += x; k++; }
+      sfx.coin && sfx.coin(); save(); pushProgress(); renderTok(); pocketBtn();
+      if (back) back(); else closeModal(); if (k) toast(`${coinSvg()} Sold <b>${k}</b> spare${k > 1 ? 's' : ''} for <b>${got.toLocaleString()} golden fish</b>.`, [], 5000); };
+  };
+  draw();
+}
 // sell one spare back to the machine (fish don't count towards your rank: you already earned them once)
-function sellSpare(it) {
+function sellSpare(it, quiet) {
   if (!(S.dup[it.id] > 0)) return false; const f = sellOf(it);
   if (!--S.dup[it.id]) delete S.dup[it.id];
   if (!TESTER.on) S.tokens += f;
-  sfx.coin && sfx.coin(); save(); pushProgress(); renderTok(); pocketBtn(); return f;
+  if (!quiet) { sfx.coin && sfx.coin(); save(); pushProgress(); renderTok(); pocketBtn(); } return f;
 }
 // pick a friend (or type a name) and send them a spare
 function giftPick(it, back) {
@@ -962,6 +1003,7 @@ function openShop() {
     signedIn: online, uid: () => AUTH.user ? AUTH.user.id : '', packsBought: () => packsBought(), buyPack: pack => buyPack(pack), adsOn, adFree: () => adFree(), buyAdFree: () => buyAdFree(),
     buy(it) {
       if (forever(it.id)) return { ok: true };
+      if (!seasonOpen(it)) return { ok: false, msg: `${it.name} is ${SEASONS[it.season].badge.replace(/^\S+ /, '').toLowerCase()}. ${SEASONS[it.season].back}!` };
       if (!TESTER.on && S.tokens < it.price) return { ok: false, msg: 'Not enough golden fish yet.' };
       if (!TESTER.on) { S.earned = lifetime(); S.tokens -= it.price; }
       S.own.push(it.id); delete S.temp[it.id]; save(); pushProgress(); renderTok(); pocketBtn(); return { ok: true };
@@ -980,6 +1022,7 @@ function openShop() {
 async function sendGift(it, to, buy) {
   if (!online()) return { ok: false, msg: 'Sign in to send gifts.' };
   if (!to || to.uid === AUTH.user.id) return { ok: false, msg: "You can't send a gift to yourself." };
+  if (buy && !seasonOpen(it)) return { ok: false, msg: `${it.name} can only be bought at ${SEASONS[it.season].name}.` };
   if (buy && !TESTER.on && S.tokens < it.price) return { ok: false, msg: 'Not enough golden fish yet.' };
   if (!buy && !forever(it.id)) return { ok: false, msg: tempLeft(it.id) ? 'Daily-reward items are only borrowed for 30 days, so they can\'t be given away.' : it.ride ? "That scooter isn't in your garage." : "That isn't in your wardrobe." };
   if ((await ownedBy(to.uid)).includes(it.id)) return { ok: false, msg: `${to.ign} already has ${it.name}.` };
@@ -1534,8 +1577,8 @@ function diffTable() {
 function openHow() { modal(`<h3>How missions work</h3>${diffTable()}<div class="acts"><button class="pri" data-close>Got it</button></div>`); }
 function openProfile() {
   const byZone = Object.keys(ZONES).map(z => `<div><b>${ZONES[z].name}</b></div>` + Object.entries(MISSIONS).filter(([, m]) => m.zone === z).map(([id, m]) => { const st = S.ms[id], d = DIFF[m.diff]; return `<div><span><span class="dtag" style="--dc:${d.color}">${d.name}</span> ${esc(m.name)}</span><span>${st ? `${starRow(starsOf(id, st))} ×${st.clears} · best ${fmt(st.best)}` : starRow(0)}</span></div>`; }).join('')).join('');
-  modal(`<h3>${esc(myName())}</h3><div class="prof"><div class="rankp">${rankPanel()}</div><b>Missions</b><div class="mlog">${byZone}</div><b>Ranks</b><div class="badges sm">${RANKS.slice(1).map(([n, name], i) => `<div class="bd${lifetime() >= n ? '' : ' lock'}">${badge(i + 1)}<b>${name}</b><span>${n} golden fish</span></div>`).join('')}</div><b>Levels</b>${diffTable()}</div><div class="acts"><button class="ghost" id="editLook">Dress up my kitty</button>${online() ? '<button class="ghost" id="profOut">Sign out</button>' : ''}<button class="pri" data-close>Close</button></div>`);
-  $('#editLook').onclick = () => { closeModal(); freeLock(); openCreator(); }; const po = $('#profOut'); if (po) po.onclick = async () => { closeModal(); await flushProgress(); await signOut(); onSignedOut(); };
+  modal(`<h3>${esc(myName())}</h3><div class="prof"><div class="rankp">${rankPanel()}</div><b>Missions</b><div class="mlog">${byZone}</div><b>Ranks</b><div class="badges sm">${RANKS.slice(1).map(([n, name], i) => `<div class="bd${lifetime() >= n ? '' : ' lock'}">${badge(i + 1)}<b>${name}</b><span>${n} golden fish</span></div>`).join('')}</div><b>Levels</b>${diffTable()}</div><div class="acts"><button class="ghost" id="editLook">Dress up my kitty</button><button class="pri" data-close>Close</button></div>`);
+  $('#editLook').onclick = () => { closeModal(); freeLock(); openCreator(); };
 }
 const MAP = { gardens: [66, 54], punggol: [84, 20], amk: [57, 29], ecp: [88, 46], changi: [107, 32] };
 function openTravel() {
@@ -1568,7 +1611,7 @@ function showStart() {
     $('#helloSub').textContent = online() ? 'Signed in as' : NETCFG ? 'Playing as a guest' : 'Welcome';
     $('#guestRow').hidden = online(); $('#pname').value = S.name;
     $('#toAuth').closest('.wnote').hidden = !NETCFG;
-    $('#wrow').hidden = !online(); $('#wcode').value = S.world; $('#outB').hidden = !online();
+    $('#wrow').hidden = !online(); $('#wcode').value = S.world; 
   }
   $('#rankp').innerHTML = rankPanel();
   updLockMsg();
@@ -1608,7 +1651,8 @@ $('#aForgot').onclick = async () => {
 };
 $('#guestB').onclick = () => { AUTH.guest = true; showStart(); };
 $('#toAuth').onclick = () => { AUTH.guest = false; showStart(); };
-$('#outB').onclick = async () => { await flushProgress(); await signOut(); onSignedOut(); };
+$('#setOut').onclick = async () => { const b = $('#setOut'); if (!b.dataset.arm) { b.dataset.arm = 1; b.textContent = 'Tap again to sign out'; b.className = 'pri sure'; return; }
+  if ($('#setp').hidden === false) setToggle(); closeModal(); await flushProgress(); await signOut(); onSignedOut(); };
 $('#pname').oninput = e => { S.name = e.target.value.replace(BADCH, '').slice(0, 16); save(); $('#helloName').textContent = S.name || 'Guest'; };
 $('#wcode').onchange = e => { e.target.value = cleanWorld(e.target.value); };
 $('#lookB').onclick = () => openCreator();
@@ -1872,7 +1916,8 @@ for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEve
 fsUpd();
 const updMute = () => { for (const id of ['#mute', '#wmute']) $(id).setAttribute('aria-pressed', !S.muted); $('#mute').textContent = S.muted ? 'Muted' : 'Music'; hudBtn('#wmute', S.muted ? ICON.muted : ICON.music, S.muted ? 'Muted' : 'Music'); };
 $('#mute').onclick = toggleMute; $('#wmute').onclick = toggleMute; updMute();
-const setToggle = () => { const h = $('#setp').hidden = !$('#setp').hidden; $('#setb').setAttribute('aria-expanded', !h); $('#wset').setAttribute('aria-expanded', !h); };
+const setToggle = () => { const h = $('#setp').hidden = !$('#setp').hidden;
+  if (!h) { const on = online(), b = $('#setOut'); $('#setAcct').hidden = !on; if (on) $('#setWho').textContent = `Signed in as ${myName()}`; delete b.dataset.arm; b.textContent = 'Sign out'; b.className = 'ghost'; } $('#setb').setAttribute('aria-expanded', !h); $('#wset').setAttribute('aria-expanded', !h); };
 // any tap outside the settings panel (or its own Done button) closes it
 document.addEventListener('pointerdown', e => { if ($('#setp').hidden) return; if (e.target.closest('#setp,#setb,#wset')) return; setToggle(); }, { capture: true });
 $('#help').addEventListener('click', e => { if (e.target === $('#help')) $('#helpOk').click(); });
@@ -1886,6 +1931,40 @@ function unstuck() {
   if (!$('#setp').hidden) setToggle(); toast('Back on your paws! Moved you to a safe spot.'); mpPush(true);
 }
 $('#unstuckB').onclick = unstuck;
+// feedback / report a problem: saved for the team and sent by email to support, with the version and device attached
+const SUPPORT = 'support@lockedinsg.com';
+function openFeedback() {
+  if (!$('#setp').hidden) setToggle(); freeLock();
+  const F = { kind: 'bug', busy: false };
+  const KINDS = [['bug', 'Something is broken'], ['idea', 'An idea'], ['payment', 'Payment or fish'], ['other', 'Something else']];
+  const ver = (document.querySelector('.ver[data-ver]') || {}).textContent || '', dev = navigator.userAgent.slice(0, 280), place = MODE === 'room' && MS ? 'Room: ' + MISSIONS[MS.mid].name : (ZONES[S.zone] || {}).name || '';
+  modal(`<div class="fb"><h3 class="bagh">${ICON.settings}<span>Feedback / Report a problem</span></h3>
+    <p>Tell us what happened or what you'd love to see. It goes to <b>${SUPPORT}</b>, and we read every one.</p>
+    <div class="seg fbk" id="fbK">${KINDS.map(([k, n]) => `<button type="button" data-k="${k}" aria-pressed="${k === F.kind}">${n}</button>`).join('')}</div>
+    <textarea id="fbMsg" maxlength="2000" rows="5" placeholder="What happened? Where were you, and what did you press? The more detail, the faster we can fix it."></textarea>
+    <input id="fbMail" type="email" maxlength="120" autocomplete="email" placeholder="Your email, if you want a reply (optional)">
+    <p class="wnote">We also send: ${esc(ver || 'game version')}, your device type${online() ? ', your player name' : ''} and where you are in the game.</p>
+    <p class="wvmsg" id="fbNote" hidden></p>
+    <div class="acts"><button class="pri" id="fbGo">Send</button><button class="ghost" data-close>Cancel</button></div></div>`);
+  $('#fbK').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; F.kind = b.dataset.k; $('#fbK').querySelectorAll('[data-k]').forEach(x => x.setAttribute('aria-pressed', x === b)); };
+  $('#fbGo').onclick = async () => {
+    const msg = $('#fbMsg').value.trim(), mail = $('#fbMail').value.trim(), note = $('#fbNote');
+    if (msg.length < 3) { note.hidden = false; note.textContent = 'Write a few words first, so we know what happened.'; $('#fbMsg').focus(); return; }
+    if (mail && !emailOK(mail)) { note.hidden = false; note.textContent = 'That email looks unfinished. Fix it, or leave it empty.'; return; }
+    if (F.busy) return; F.busy = true; $('#fbGo').disabled = true; $('#fbGo').textContent = 'Sending…';
+    const who = online() ? AUTH.profile.ign : '', kindName = KINDS.find(k => k[0] === F.kind)[1];
+    const saved = await sendFeedback({ user_id: online() ? AUTH.user.id : null, ign: who || null, kind: F.kind, message: msg, contact: mail || null, version: ver.slice(0, 40), device: dev, place: place.slice(0, 80) }).catch(() => ({ error: 'x' }));
+    const body = `${msg}\n\n---\nType: ${kindName}\nPlayer: ${who || 'guest'}\nReply to: ${mail || '-'}\nWhere: ${place || '-'}\nVersion: ${ver}\nDevice: ${dev}`;
+    const href = `mailto:${SUPPORT}?subject=${encodeURIComponent(`[Locked In] ${kindName}${who ? ' from ' + who : ''}`)}&body=${encodeURIComponent(body)}`;
+    modal(`<div class="fb"><h3 class="bagh">${ICON.gift}<span>Thank you!</span></h3>
+      <p>${saved && !saved.error ? 'We got your message.' : 'Almost there!'} Your email app should open with everything filled in: just press <b>Send</b> there${saved && !saved.error ? ' if you want a reply by email' : ''}.</p>
+      <p class="wnote">If nothing opened, email <b>${SUPPORT}</b> yourself. You can copy the message below.</p>
+      <div class="acts"><a class="btn pri" id="fbMailA" href="${esc(href)}">Open email</a><button class="ghost" id="fbCopy">Copy message</button><button class="ghost" data-close>Done</button></div></div>`);
+    $('#fbCopy').onclick = async () => { try { await navigator.clipboard.writeText(`To: ${SUPPORT}\n\n${body}`); $('#fbCopy').textContent = 'Copied!'; } catch (e) { toast(`Email us at <b>${SUPPORT}</b>`, [], 6000); } };
+    try { location.href = href; } catch (e) { }
+  };
+}
+$('#fbB').onclick = () => { sfx.click && sfx.click(); openFeedback(); };
 $('#setDone').onclick = () => { if (!$('#setp').hidden) setToggle(); };
 $('#setb').onclick = setToggle; $('#wset').onclick = setToggle; $('#adsB').onclick = () => { sfx.click(); openAdFree(); }; $('#wtok').onclick = () => { sfx.click(); openFishShop(); }; adsWarmUp();
 $('#vMus').value = S.vol.music; $('#vFx').value = S.vol.sfx; $('#vSens').value = S.sens;
@@ -2073,13 +2152,53 @@ async function shareGame(text, btn) {
   try { await navigator.clipboard.writeText(`${text} ${url}`); if (btn) btn.textContent = 'Link copied!'; toast('Link copied. Paste it to your friends!', [], 4000); }
   catch (e) { toast(`Share this link: <b>${esc(url)}</b>`, [], 8000); }
 }
+// ---------- profile card: a picture of a kitty's leaderboard profile, to share with the link ----------
+const svgImg = svg => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')); });
+const urlImg = u => new Promise(ok => { if (!u) return ok(null); const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = u; });
+async function profileCard(p, place) {
+  const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+  const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#ffd6e7'); bg.addColorStop(.5, '#ffe9d1'); bg.addColorStop(1, '#d9e8ff'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  g.globalAlpha = .5; for (let i = 0; i < 26; i++) { const x = (i * 397) % W, y = (i * 613) % H, r = 10 + (i * 37) % 34; g.fillStyle = ['#fff', '#ffc2da', '#c9dcff', '#fff1b8'][i % 4]; g.beginPath(); g.arc(x, y, r, 0, PI * 2); g.fill(); } g.globalAlpha = 1;
+  const font = (w, sz) => `${w} ${sz}px "Baloo 2","Nunito","Arial Rounded MT Bold",system-ui,sans-serif`;
+  g.textAlign = 'center'; g.fillStyle = '#c0507e'; g.font = font(900, 62); g.fillText('Locked In: Singapore', W / 2, 120);
+  g.fillStyle = '#8a6a7c'; g.font = font(700, 34); g.fillText('Leaderboard profile', W / 2, 172);
+  g.save(); g.shadowColor = 'rgba(192,80,126,.25)'; g.shadowBlur = 40; g.shadowOffsetY = 12; rr(90, 220, W - 180, 1000, 60); g.fillStyle = '#fff'; g.fill(); g.restore();
+  const face = await urlImg(faceThumb(p.look || {}, 512)); thumbFree();
+  g.save(); g.beginPath(); g.arc(W / 2, 470, 210, 0, PI * 2); const fb = g.createRadialGradient(W / 2, 430, 20, W / 2, 470, 210); fb.addColorStop(0, '#fff6fb'); fb.addColorStop(1, '#ffd9ea'); g.fillStyle = fb; g.fill(); g.clip(); if (face) g.drawImage(face, W / 2 - 230, 250, 460, 460); g.restore();
+  g.lineWidth = 12; g.strokeStyle = '#ffb3d1'; g.beginPath(); g.arc(W / 2, 470, 214, 0, PI * 2); g.stroke();
+  if (typeof place === 'number') { const md = ['#ffc83a', '#c9d2e0', '#e8a062'][place - 1] || '#ff8fb8'; g.fillStyle = md; g.beginPath(); g.arc(W / 2 + 170, 300, 74, 0, PI * 2); g.fill(); g.lineWidth = 8; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = '#fff'; g.font = font(900, place > 99 ? 44 : 60); g.fillText('#' + place, W / 2 + 170, 300 + (place > 99 ? 15 : 21)); }
+  g.fillStyle = '#4a3346'; g.font = font(900, 84); let nm = p.ign; while (g.measureText(nm).width > W - 260 && nm.length > 2) nm = nm.slice(0, -1); g.fillText(nm === p.ign ? nm : nm + '…', W / 2, 790);
+  const r = rankOf(p.fish | 0), bdg = await svgImg(badge(r)); g.font = font(800, 42); const rt = RANKS[r][1], tw = g.measureText(rt).width, bx = W / 2 - (tw + 74) / 2;
+  if (bdg) g.drawImage(bdg, bx, 818, 58, 67); g.fillStyle = '#c0507e'; g.textAlign = 'left'; g.fillText(rt, bx + 74, 866); g.textAlign = 'center';
+  const stat = (x, big, small, col) => { rr(x - 140, 920, 280, 190, 36); g.fillStyle = '#fff4f8'; g.fill(); g.fillStyle = col; g.font = font(900, 70); g.fillText(big, x, 1020); g.fillStyle = '#8a6a7c'; g.font = font(700, 32); g.fillText(small, x, 1072); };
+  stat(W / 2 - 300, '★' + (p.st | 0), 'stars', '#f0a400'); stat(W / 2, String(p.sc | 0), (p.sc === 1 ? 'room' : 'rooms') + ' escaped', '#e2558e'); stat(W / 2 + 300, typeof place === 'number' ? '#' + place : '–', 'on the board', '#5a8de0');
+  g.fillStyle = '#8a6a7c'; g.font = font(800, 40); g.fillText('Can you catch me? 🐱🏆', W / 2, 1180);
+  g.fillStyle = '#c0507e'; g.font = font(900, 48); g.fillText(location.host || 'lockedinsg.com', W / 2, 1290);
+  return new Promise(ok => c.toBlob(b => ok(b), 'image/png'));
+}
+async function shareCard(p, place, me) {
+  modal(`<div class="pcard"><h3 class="bagh">${ICON.trophy}<span>${me ? 'Share my profile' : esc(p.ign)}</span></h3><div class="pcimg" id="pcImg"><p class="lbw">Drawing the card…</p></div><div class="acts"><button class="pri" id="pcShare" disabled>Share</button><button class="ghost" id="pcSave" disabled>Save picture</button><button class="ghost" id="pcBack">Back</button></div></div>`);
+  $('#pcBack').onclick = () => openLeaderboard();
+  const blob = await profileCard(p, place); if (!$('#pcImg')) return;
+  if (!blob) { $('#pcImg').innerHTML = '<p class="lbw">Couldn’t draw the card on this device.</p>'; return; }
+  const url = URL.createObjectURL(blob), name = `lockedin-${String(p.ign).replace(/[^\w-]+/g, '') || 'kitty'}.png`;
+  $('#pcImg').innerHTML = `<img src="${url}" alt="Profile card for ${esc(p.ign)}">`;
+  const text = me ? (typeof place === 'number' ? `I'm #${place} on the Locked In: Singapore leaderboard with ★${p.st}! Think you can catch me? 🐱🏆` : `Come escape rooms with me in Locked In: Singapore! 🐱🔐`) : `${p.ign} is #${place} on the Locked In: Singapore leaderboard with ★${p.st}! Can you beat them? 🐱🏆`;
+  const file = new File([blob], name, { type: 'image/png' }), sv = $('#pcSave'), sh = $('#pcShare'); sv.disabled = sh.disabled = false;
+  sv.onclick = () => { const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); toast('Saved the picture. Post it with the link lockedinsg.com!', [], 4000); };
+  sh.onclick = async e => {
+    try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Locked In: Singapore', text: `${text} ${gameUrl()}` }); return; } } catch (err) { if (err && err.name === 'AbortError') return; }
+    shareGame(text, e.currentTarget);
+  };
+}
 // ---------- leaderboard: every signed-in player, ranked by escape-room stars, then rooms cleared ----------
 const FACES = new Map(); // look -> picture, so each kitty face is drawn once
-const LB = { n: 0 };
+const LB = { n: 0, rows: [] };
 const MEDAL = ['#ffc83a', '#c9d2e0', '#e8a062'];
 function lbRow(p, pos, me) {
   const r = rankOf(p.fish), m = typeof pos === 'number' && pos <= 3 ? ` t${pos}` : '';
-  return `<div class="lbr${me ? ' me' : ''}${m}"><b class="lbn"${m ? ` style="--md:${MEDAL[pos - 1]}"` : ''}>${pos}</b><span class="lbf"><img alt="" data-look="${esc(JSON.stringify(p.look || {}))}"></span><span class="lbi"><b>${esc(p.ign)}${me ? ' <small>You</small>' : ''}</b><span class="lbt">${badge(r)}${RANKS[r][1]}</span></span><span class="lbs"><b><i>★</i>${p.st}</b><small>${p.sc} room${p.sc === 1 ? '' : 's'}</small></span></div>`;
+  return `<div class="lbr${me ? ' me' : ''}${m}" data-pi="${LB.rows.push({ p, pos, me }) - 1}" role="button" tabindex="0"><b class="lbn"${m ? ` style="--md:${MEDAL[pos - 1]}"` : ''}>${pos}</b><span class="lbf"><img alt="" data-look="${esc(JSON.stringify(p.look || {}))}"></span><span class="lbi"><b>${esc(p.ign)}${me ? ' <small>You</small>' : ''}</b><span class="lbt">${badge(r)}${RANKS[r][1]}</span></span><span class="lbs"><b><i>★</i>${p.st}</b><small>${p.sc} room${p.sc === 1 ? '' : 's'}</small></span></div>`;
 }
 // draw the kitty faces one per frame, so the list never freezes
 function lbFaces(n) {
@@ -2095,9 +2214,11 @@ function lbFaces(n) {
   requestAnimationFrame(step);
 }
 async function openLeaderboard() {
-  const n = ++LB.n;
+  const n = ++LB.n; LB.rows = [];
   modal(`<div class="lbd"><h3 class="bagh">${ICON.trophy}<span>Leaderboard</span></h3><p class="lbsub">Ranked by <b>stars</b> from the escape rooms, then by rooms cleared. Each room gives up to 3: <span class="stars">★</span> escape, <span class="stars">★</span> beat the expected time, <span class="stars">★</span> no hints. Spending golden fish never lowers your place.</p><div class="lblist" id="lbL">${online() ? '<p class="lbw">Loading the rankings…</p>' : '<p class="lbw">Sign in to join the leaderboard and see your place.</p>'}</div><div id="lbMe"></div><div class="acts"><button class="ghost" id="lbShare">Share</button><button class="pri" data-close>Close</button></div></div>`);
-  $('#lbShare').onclick = e => { const me = $('#lbL .lbr.me .lbn') || $('#lbMe .lbr.me .lbn'), pl = me ? me.textContent : '', st = starTotal(S.ms); shareGame(pl && pl !== '–' && st ? `I'm #${pl} on the Locked In: Singapore leaderboard with ★${st}! Think you can catch me? 🐱🏆` : 'Come escape rooms with me in Locked In: Singapore, a cosy kitty puzzle adventure across Singapore! 🐱🔐', e.currentTarget); };
+  $('#lbShare').onclick = e => { if (!online()) { shareGame('Come escape rooms with me in Locked In: Singapore, a cosy kitty puzzle adventure across Singapore! 🐱🔐', e.currentTarget); return; }
+    const r = LB.rows.find(x => x.me), p = r ? r.p : { ign: AUTH.profile.ign, look: myLook(), fish: lifetime(), st: starTotal(S.ms), sc: roomsCleared(S.ms) }; shareCard(p, r && typeof r.pos === 'number' ? r.pos : null, true); };
+  $('#mdBody').onclick = e => { const b = e.target.closest('.lbr[data-pi]'); if (!b) return; const r = LB.rows[+b.dataset.pi]; if (r) shareCard(r.p, typeof r.pos === 'number' ? r.pos : null, r.me); };
   if (!online()) return;
   const meId = AUTH.user.id, mine = { id: meId, ign: AUTH.profile.ign, look: myLook(), fish: lifetime(), st: starTotal(S.ms), sc: roomsCleared(S.ms) };
   const pp = AUTH.profile.progress || {}; if (pp.st !== mine.st || pp.sc !== mine.sc) pushProgress(); // older saves: put my stars on the board

@@ -63,3 +63,5 @@ export async function updateProfile(uid, patch) {
   if (r.error && /duplicate|unique|23505/i.test(r.error)) return { error: 'That name is taken. Try another one.' };
   return r;
 }
+// player feedback and problem reports (table from supabase/feedback.sql; a missing table just fails quietly)
+export const sendFeedback = row => sb ? wrap(sb.from('feedback').insert(row)) : Promise.resolve({ error: 'offline' });

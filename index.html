@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="74847bf4c4"><head><meta charset="utf-8">
+<html lang="en" data-build="a21d66cf7c"><head><meta charset="utf-8">
 <script>
 // moving house: the old address sends a player's saved progress along in the link (#carry=...), because each
 // web address keeps its own saves. Take it only if this address has no save yet, or a smaller one; keep a backup.
@@ -576,6 +576,14 @@ svg.fish{width:28px;height:28px;flex:none;vertical-align:middle}
 .fxb,.st{position:absolute;font-style:normal;font-weight:800;font-size:11px;border-radius:999px;padding:2px 7px}
 .fxb{top:6px;left:6px;background:#fff3c4;color:#a8602a;border:1.5px solid #ffd36a}
 .st{bottom:6px;right:6px;color:#fff}.st.own{background:#5cb884}.st.wear{background:var(--acc)}
+.ssb{position:absolute;bottom:6px;left:6px;font-style:normal;font-weight:800;font-size:11px;border-radius:999px;padding:2px 7px;background:#e8384f;color:#fff;border:1.5px solid #fff;box-shadow:0 2px 0 #2f8a46}
+.wvc small.pr.off{color:#2f8a46;font-size:12px}.wvnote.ss{color:#c0283a;font-weight:700}
+.xmasPop{position:fixed;left:50%;top:26%;z-index:60;pointer-events:none;display:grid;justify-items:center;gap:4px;transform:translate(-50%,0);animation:xmp 3.6s cubic-bezier(.2,.9,.3,1.2) forwards}
+.xmasPop b{font:700 clamp(34px,8vw,64px)/1 Fredoka,sans-serif;color:#fff;-webkit-text-stroke:2px #c0283a;paint-order:stroke;text-shadow:0 4px 0 #2f8a46,0 0 22px #ffd04a;letter-spacing:.5px}
+.xmasPop span{display:flex;gap:10px;font-size:clamp(22px,5vw,34px)}.xmasPop i{font-style:normal;animation:xmb .9s ease-in-out infinite alternate;animation-delay:calc(var(--i)*.12s)}
+@keyframes xmp{0%{opacity:0;transform:translate(-50%,30px) scale(.4)}12%{opacity:1;transform:translate(-50%,0) scale(1.08)}20%{transform:translate(-50%,0) scale(1)}80%{opacity:1;transform:translate(-50%,-8px) scale(1)}100%{opacity:0;transform:translate(-50%,-40px) scale(.9)}}
+@keyframes xmb{to{transform:translateY(-8px) rotate(8deg)}}
+@media (prefers-reduced-motion:reduce){.xmasPop,.xmasPop i{animation-duration:.01s;animation-iteration-count:1}.xmasPop{animation:none;opacity:1}}
 .packs{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
 .pack{position:relative;display:grid;gap:4px;justify-items:center;text-align:center;background:linear-gradient(#fff,#fff8e6);border:2px solid #ffd36a;border-radius:20px;padding:16px 14px 14px;box-shadow:0 4px 0 #f2c04a}
 .pack b{font:600 24px Fredoka,sans-serif;color:#8a5a10}.pack small{color:var(--mute);font-weight:700}
@@ -733,7 +741,7 @@ ul.pocket{list-style:none;padding:0;margin:8px 0}ul.pocket li{display:flex;align
 @keyframes gtop{to{transform:translate(-26px,-46px) rotate(-40deg);opacity:0}}@keyframes gbot{to{transform:translate(20px,46px) rotate(25deg);opacity:0}}
 @keyframes gpop{to{opacity:1;transform:scale(1)}}@keyframes gin{to{opacity:1;pointer-events:auto}}@keyframes gspin{to{transform:rotate(360deg)}}
 .xn{font-style:normal;display:inline-block;margin-left:4px;padding:0 7px;border-radius:999px;background:#6e3b55;color:#fff;font:900 13px/1.5 Nunito,sans-serif}
-ul.pocket .sbtn{display:flex;gap:6px;flex:none}ul.pocket button.sure{background:#e8384f}
+#mdBody .pcimg{display:grid;place-items:center;min-height:200px}#mdBody .pcimg img{width:min(100%,340px);border-radius:18px;box-shadow:0 8px 24px rgba(192,80,126,.2)}.lbr[data-pi]{cursor:pointer}.fb textarea,.fb input{width:100%;box-sizing:border-box;margin:8px 0 0;padding:12px;border-radius:14px;border:2px solid #f3d6e4;font:inherit;font-size:16px;background:#fffafc;resize:vertical}.fb .fbk{flex-wrap:wrap;gap:6px;margin-top:6px}.fb .fbk button{flex:1 1 40%;border-color:#f3d6e4;padding:8px}.fb a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}ul.pocket .sbtn{display:flex;gap:6px;flex:none}ul.sellq{max-height:52vh;overflow:auto}ul.sellq li{display:grid;grid-template-columns:40px 1fr auto;row-gap:8px}ul.sellq .qty{display:flex;align-items:center;gap:6px}ul.sellq .qty b{min-width:34px;text-align:center;font-size:18px}ul.sellq .qty button{width:38px;height:38px;padding:0;font-size:20px;border-radius:12px}ul.sellq .qchips{grid-column:1/-1;display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}ul.sellq .qchips button{padding:6px 14px;min-height:34px}.sellp .qall{justify-content:flex-end;margin-top:0}.sellp small svg{width:14px;height:14px;vertical-align:-2px}ul.pocket button.sure,#setOut.sure{background:#e8384f;color:#fff}
 @media(max-width:520px){.godds th:nth-child(2),.godds td:nth-child(2){display:none}ul.pocket li.spare{display:grid;grid-template-columns:40px 1fr;row-gap:8px}ul.pocket li.spare .sbtn{grid-column:1/-1;justify-content:flex-end}}
 @media(max-height:500px) and (min-width:500px){.gstage{width:96px;height:96px}.gprize svg{width:60px;height:60px}.godds td{padding:4px 6px}.gall ul{max-height:120px}}
 @media(prefers-reduced-motion:reduce){.gcap{display:none}.gprize,.grev,.gnew{animation-delay:0s!important;animation-duration:.01s!important}}
@@ -951,8 +959,10 @@ if (location.hostname === 'adreanlau.github.io' || /\.workers\.dev$/.test(locati
     <label>Mouse speed<input type="range" id="vSens" min="0.4" max="2" step="0.1"></label>
     <div><b style="font-size:14px">Graphics</b><div class="seg" id="qSeg"><button data-q="high">High</button><button data-q="low">Fast</button></div></div>
     <div><b style="font-size:14px">Stuck somewhere?</b><button class="ghost" id="unstuckB" type="button" style="width:100%;margin-top:4px">Unstuck me</button></div>
+    <div><b style="font-size:14px">Help us improve</b><button class="ghost" id="fbB" type="button" style="width:100%;margin-top:4px">Feedback / Report a problem</button></div>
+    <div id="setAcct" hidden><b style="font-size:14px">Account</b><p class="verl" id="setWho" style="margin:2px 0 0"></p><button class="ghost" id="setOut" type="button" style="width:100%;margin-top:4px">Sign out</button></div>
     <p class="verl"><a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a></p>
-    <p class="verl">Locked In: Singapore <span class="ver" data-ver="long">Version 3.9.7 · build 74847bf</span></p>
+    <p class="verl">Locked In: Singapore <span class="ver" data-ver="long">Version 3.10.0 · build a21d66c</span></p>
     <button class="pri" id="setDone">Done</button>
   </div>
   <div id="help" hidden><div class="glass"><h3>How to play</h3><ul id="helpList"></ul><button class="pri" id="helpOk">Let's go</button></div></div>
@@ -981,11 +991,11 @@ if (location.hostname === 'adreanlau.github.io' || /\.workers\.dev$/.test(locati
       <div class="hello"><div><small id="helloSub">Signed in</small><h2 id="helloName"></h2></div><button class="ghost light sm" id="lookB">Dress up my kitty</button></div>
       <div id="guestRow" class="col" hidden><label for="pname">Your name</label><input id="pname" maxlength="16" placeholder="Pick a name" autocomplete="nickname"><p class="wnote">Guests play solo. <button class="linkb" id="toAuth">Sign in or create an account</button> to play online with friends.</p></div>
       <div id="wrow" hidden><label for="wcode">World code</label><input id="wcode" maxlength="24" placeholder="public" autocomplete="off" autocapitalize="none" spellcheck="false"><p class="wnote">Pick the same code as your friends to play together, like <b>lau-family</b>. Leave it as <b>public</b> to meet everyone.</p></div>
-      <div class="row" style="margin-top:6px"><button class="pri go" id="playB">Play</button><button class="ghost light" id="howB">How missions work</button><button class="linkb" id="outB" hidden>Sign out</button></div>
+      <div class="row" style="margin-top:6px"><button class="pri go" id="playB">Play</button><button class="ghost light" id="howB">How missions work</button></div>
     </div>
   </div>
   <div class="rankp" id="rankp"></div>
-  <p class="copy">© 2026 ZYNTEX. All rights reserved. · <a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a> · <span class="ver" data-ver="short">v3.9.7</span></p>
+  <p class="copy">© 2026 ZYNTEX. All rights reserved. · <a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a> · <span class="ver" data-ver="short">v3.10.0</span></p>
 </div></section>
 
 <section id="wv" hidden role="dialog" aria-modal="true" aria-labelledby="wvT"><div class="wvw">

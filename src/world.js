@@ -7,6 +7,7 @@ import { initWeather } from './weather.js';
 import { dressTown, batchStatic } from './town.js';
 import { leafyTree, palmTree } from './trees.js';
 import { dressSea } from './seaside.js';
+import { dressChangi } from './changi.js';
 
 export const ZONES = {
   gardens: { name: 'Gardens by the Bay', sub: 'Marina South · starry evening', song: 'gardens', amb: 'night', map: [72, 64] },
@@ -416,37 +417,15 @@ const BUILD = {
     Z.bounds = [-85, 85, -60, 85]; Z.spawn = [0, 28, 0]; Z.night = true;
     sky([[0, '#5a4aa8'], [.36, '#b08ad8'], [.46, '#ffa8b8'], [.5, '#ffd8b0'], [.53, '#d8a8c8'], [1, '#7a6a9a']], true, { col: '#ffc8a0', size: 60, dir: [1, .08, .3] }, 12, '#ffe8f0');
     lights({ hemi: ['#f0d0ff', '#d8b0c8', .9], sun: { col: '#ffc0a0', int: 1.6, dir: [1, .35, .3] }, amb: .1 });
-    Z.fog = ['#d8b8d8', 80, 430];
+    Z.fog = ['#d8b8d8', 90, 460];
     ground(A.asphaltCanvas(false), 80, '#ffffff');
-    patch(PAVING('#b8b2a8', '#a8a298', 10), 0, -18, 200, 30, [20, 3], .02);
-    for (let i = 0; i < 40; i++) { const s = glowSprite(i % 2 ? '#7fd0ff' : '#ffd27a', .8, -100 + i * 5, .3, 70); }
-    patch(A.asphaltCanvas(true), 0, 70, 8, 260, [1, 20], .025, PI / 2);
-    // terminal
-    building({ x: 0, z: -45, w: 150, d: 22, h: 14, face: P.cuteFacade('#e8dcff', '#ffffff', '#c6e8ff', 12, 3, 41), rep: [6, 1], roof: '#c7a6ff' });
-    signBoard('TERMINAL 5', 0, 15.6, -33.9, 0, 18, 2.4, '#b08cf0', '#fff', 1.1);
+    patch(PAVING('#d8cfc4', '#c8bfb4', 10), 0, -13, 200, 26, [20, 3], .02);
+    patch(A.asphaltCanvas(true), 0, -22.6, 170, 6, [17, 1], .025);
+    dressChangi({ Z, RND, addBox, addCirc, signBoard, lamp, palm });
     missionDoor('baggage', -30, -34.1, 0, '#7a8a96');
-    // glass dome with indoor waterfall
-    const dx = -45, dz = 8; const gm = new THREE.MeshStandardMaterial({ color: '#cfefff', transparent: true, opacity: .2, roughness: .05, metalness: .4, side: THREE.DoubleSide, depthWrite: false });
-    const dm = mesh(new THREE.SphereGeometry(18, 36, 18, 0, PI * 2, 0, PI / 2), gm, dx, 0, dz); dm.scale.y = .62;
-    const wfm = new THREE.MeshBasicMaterial({ color: '#bfe8ff', transparent: true, opacity: .55, side: THREE.DoubleSide }); const wfall = mesh(new THREE.CylinderGeometry(1.6, .8, 11, 20, 1, true), wfm, dx, 0, dz); fx(wfall);
-    const wpool = mesh(new THREE.CircleGeometry(5, 30), M('#2f8fb0', { roughness: .1, metalness: .6 }), dx, .05, dz); wpool.rotation.x = -PI / 2;
-    for (let i = 0; i < 14; i++) { const a = i / 14 * PI * 2; const s = sph(2, M('#2f6e3a', { roughness: .9, emissive: '#0a3a1a', emissiveIntensity: .4 }), dx + Math.cos(a) * 10, 2 + (i % 3) * 2, dz + Math.sin(a) * 10, null, 8, 6); s.scale.y = 1.3; }
-    const wl = new THREE.PointLight('#a8e0ff', 50, 30, 1.4); wl.position.set(dx, 8, dz); Z.group.add(wl); glowSprite('#bfe8ff', 14, dx, 11, dz);
-    addCirc(dx, dz, 18);
-    // control tower
-    const ct = grp(48, 0, 6); cyl(2.2, 3, 42, M('#e8e8e8', { roughness: .5 }), 0, 0, 0, ct, 20); cyl(7, 4, 4, M('#2a3a4a', { roughness: .15, metalness: .6, emissive: '#3a8aff', emissiveIntensity: .6 }), 0, 42, 0, ct, 24); cyl(7.5, 7.5, .8, M('#e8e8e8'), 0, 46, 0, ct, 24);
-    const beacon = sph(.6, new THREE.MeshBasicMaterial({ color: '#ff3030' }), 0, 48, 0, ct); const bg = glowSprite('#ff4040', 8, 0, 48, 0, ct);
-    Z.upd.push((dt, t) => { const on = (t % 1.4) < .2; beacon.visible = bg.visible = on; });
-    box(14, 5, 10, M('#d8dce0', { roughness: .6 }), 0, 0, 0, ct); Z.camBlock.push(ct.children[ct.children.length - 1]); addBox(48, 6, 14.4, 10.4);
     missionDoor('control', 48, 11.2, 0, '#5a6a7a');
-    // planes
-    const plane3 = (x, z, ry, s = 1) => { const p = grp(x, 0, z, ry); const wm = M('#f4f4f4', { roughness: .4, metalness: .2 }); const f = cyl(2 * s, 2 * s, 36 * s, wm, 0, 3.4 * s, 0, p, 20); f.rotation.x = PI / 2; f.position.set(0, 3.4 * s, 0); const nose = sph(2 * s, wm, 0, 3.4 * s, 18 * s, p, 16, 10); nose.scale.z = 1.6; box(36 * s, .5 * s, 6 * s, wm, 0, 2.6 * s, 1 * s, p); box(.6 * s, 7 * s, 5 * s, M('#5a2a6a'), 0, 4 * s, -16 * s, p); box(12 * s, .4 * s, 3 * s, wm, 0, 5 * s, -16 * s, p); for (const xx of [-7, 7]) { const e = cyl(1 * s, 1 * s, 4 * s, M('#bbb', { metalness: .6 }), xx * s, 1.3 * s, 3 * s, p, 14); e.rotation.x = PI / 2; e.position.y = 1.6 * s; } return p; };
-    plane3(-20, 40, .3); addBox(-20, 40, 14, 34, .3); addBox(-20, 40, 36, 6, .3); plane3(25, 45, -.4); addBox(25, 45, 14, 34, -.4); addBox(25, 45, 36, 6, -.4);
-    const fly = plane3(-300, 120, PI / 2, .9); Z.upd.push((dt, t) => { const k = (t * .02) % 1; fly.position.set(-260 + k * 600, Math.max(0, (k - .45) * 200), 78); fly.rotation.z = 0; fly.rotation.x = -Math.min(.25, Math.max(0, (k - .45) * 1.5)); });
-    for (let i = 0; i < 10; i++) lamp(-60 + i * 13, -22, '#ffe0b0', 6);
-    for (let i = 0; i < 8; i++) palm(-70 + i * 18, -26 + (i % 2) * 2, 1);
-    for (let i = 0; i < 6; i++) flowers(-60 + i * 22, -20, 2.5, 16);
-    pawPath(0, 22, 0, -28, 18, '#ffb3cf');
+    for (const fx0 of [-62, -38, 46, 66]) flowers(fx0, -14, 2.2, 14);
+    pawPath(0, 22, 0, -20, 14, '#ffb3cf');
   }
 };
 
