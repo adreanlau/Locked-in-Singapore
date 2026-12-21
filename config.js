@@ -6,5 +6,7 @@
 // The game stays in guest (solo) mode until both are filled in.
 window.LOCKEDIN_CONFIG = {
   supabaseUrl: 'https://zjiqqipdbbgsyyctvhmu.supabase.co',
-  supabaseKey: 'sb_publishable_0V276ukL02ivGO0iskG2Gw_9z11Qn-4'
+  supabaseKey: 'sb_publishable_0V276ukL02ivGO0iskG2Gw_9z11Qn-4',
+  // fish packs through Stripe (needs the create-checkout and stripe-webhook Edge Functions)
+  payments: true
 };
