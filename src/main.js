@@ -292,6 +292,7 @@ function updateWorld(dt, t) {
   // movement
   let [f, s] = overlayOpen() || document.activeElement === $('#chatIn') ? [0, 0] : moveInput();
   if (WP.sit && (f || s)) standUp(); // walking gets you up off the bench
+  if (WP.slideA) { f = s = 0; }
   const run = keys.ShiftLeft || keys.ShiftRight || Math.hypot(JOY.x, JOY.y) > .95;
   // on the scooter you speed up and slow down smoothly instead of starting at full speed
   const want = RIDE.on ? (f || s ? (run ? 21 : 15) * Math.min(1, Math.hypot(f, s)) : 0) : 0; RIDE.v += (want - RIDE.v) * Math.min(1, dt * (want > RIDE.v ? 2.4 : 3));
@@ -310,7 +311,8 @@ function updateWorld(dt, t) {
   WP.vy -= 16 * dt; WP.y = Math.max(0, WP.y + WP.vy * dt); if (WP.y === 0) WP.vy = 0;
   // sitting down and getting up glide over a moment instead of snapping (with a little hop)
   let seatY = 0, tilt = 0;
-  if (WP.sit) {
+  if (WP.slideA) { const r = slideTick(dt); seatY = r.y; tilt = r.tilt; }
+  else if (WP.sit) {
     const st = WP.sit, F = WP.sitFrom || { x: st.x, z: st.z, ry: st.ry }; WP.sitT = Math.min(1, (WP.sitT ?? 1) + dt / .45); const k = ease(WP.sitT);
     let sx = st.x, sz = st.z, sy = st.y ?? SEAT_Y; if (st.obj) { st.obj.getWorldPosition(SV); sx = SV.x; sz = SV.z; sy = SV.y - .1; tilt = st.tilt() * k; }
     WP.pos.set(F.x + (sx - F.x) * k, 0, F.z + (sz - F.z) * k); seatY = sy * k + Math.sin(k * PI) * (st.y != null ? .08 : .2);
@@ -321,7 +323,10 @@ function updateWorld(dt, t) {
   }
   if (WP.treat && (WP.treatT -= dt) <= 0) dropTreat();
   const av = WP.av; av.seated = !!WP.sit; av.ground = !!(WP.sit && WP.sit.y != null); av.g.position.set(WP.pos.x, WP.y + seatY + (RIDE.on ? DECK : -wadeY(Z, WP.pos.x, WP.pos.z)), WP.pos.z); av.g.rotation.set(tilt, WP.ry, RIDE.on ? RIDE.lean : 0, 'YXZ');
-  if (RIDE.on) { av.anim(0, dt, true); av.armL.rotation.x = av.armR.rotation.x = -1.35; av.legL.rotation.x = .12; av.legR.rotation.x = -.2; } else av.anim(WP.y > 0 ? 0 : moved, dt, WP.y > 0);
+  if (WP.slideA) { const A = WP.slideA; av.seated = av.ground = A.ph === 'sit' || A.ph === 'slide'; av.anim(A.ph === 'climb' || A.ph === 'walk' || A.ph === 'deck' ? 2.2 : 0, dt, A.ph === 'hop');
+    if (A.ph === 'climb') { const c = Math.sin(A.t * 9); av.armL.rotation.x = -2.5 + c * .35; av.armR.rotation.x = -2.5 - c * .35; av.legL.rotation.x = -.5 - c * .45; av.legR.rotation.x = -.5 + c * .45; }
+    if (A.ph === 'slide') { av.armL.rotation.x = av.armR.rotation.x = -2.7; av.armL.rotation.z = .5; av.armR.rotation.z = -.5; } }
+  else if (RIDE.on) { av.anim(0, dt, true); av.armL.rotation.x = av.armR.rotation.x = -1.35; av.legL.rotation.x = .12; av.legR.rotation.x = -.2; } else av.anim(WP.y > 0 ? 0 : moved, dt, WP.y > 0);
   updateRide(dt, t, moved, ((((WP.ry - ry0 + PI * 3) % (PI * 2)) - PI) / Math.max(dt, .001)) * .1); updateNav(dt, t);
   const snowy = SNOWU.uSnow.value > .3;
   const wet = !WP.sit && onWater(Z, WP.pos.x, WP.pos.z);
@@ -331,7 +336,7 @@ function updateWorld(dt, t) {
   wadeFx(Z, dt, wet, moved, run);
   updateSnowballs(Z, dt, t); rideBtn();
   // camera
-  const tgt = new V3(WP.pos.x, WP.y + 1.65, WP.pos.z);
+  const tgt = new V3(WP.pos.x, WP.y + (WP.slideY || 0) + 1.65, WP.pos.z);
   const dir = new V3(Math.sin(WP.yaw) * Math.cos(WP.pitch), Math.sin(WP.pitch), Math.cos(WP.yaw) * Math.cos(WP.pitch));
   let dist = WP.dist;
   if (dir.y < -.05) dist = Math.min(dist, Math.max(1.4, (tgt.y - .35) / -dir.y)); // looking up: come in closer instead of sinking into the ground
@@ -350,14 +355,15 @@ function updateWorld(dt, t) {
   let near = null, nd = 3.4;
   for (const m of Z.missions) { const d = Math.hypot(m.x - WP.pos.x, m.z - WP.pos.z); if (d < nd) { nd = d; near = { kind: 'mission', m }; } }
   for (const sp of Z.spots) { if (sp.off) continue; const d = Math.hypot(sp.x - WP.pos.x, sp.z - WP.pos.z) - (sp.rad || 0); if (d < nd) { nd = d; near = { kind: sp.kind, sp }; } }
-  if (WP.sit) near = { kind: 'stand' };
+  if (WP.slideA) near = null;
+  else if (WP.sit) near = { kind: 'stand' };
   else for (const st of Z.seats) { const d = Math.hypot(st.x + st.fx * .5 - WP.pos.x, st.z + st.fz * .5 - WP.pos.z); if (d < Math.min(nd, 1.5)) { nd = d; near = { kind: 'seat', st }; } }
   if (!near) { nd = 2.8; for (const n of Z.npcs) { const p = n.av.g.position, d = Math.hypot(p.x - WP.pos.x, p.z - WP.pos.z); if (d < nd) { nd = d; near = { kind: 'npc', n }; } } }
   WP.near = near; setPrompt(near);
 }
 let promptKey = '';
 function setPrompt(n) {
-  const k = n ? (n.kind === 'mission' ? 'm' + n.m.id : n.kind === 'vault' ? 'vault' : n.kind === 'fw' ? 'fw' + Math.ceil(fwCool()) : n.kind === 'seat' ? 'seat' + (n.st.label || (n.st.swing ? 'sw' : '')) : n.kind === 'stand' ? n.kind : n.kind === 'snowman' ? 'sm' + smState() + (S.quest ? S.quest.k : '') : n.kind === 'wish' ? 'wish' : n.kind === 'treat' ? 't' + n.sp.item : n.kind === 'cat' ? 'c' + n.sp.name : n.kind === 'gacha' ? 'gacha' : 'n' + n.n.name) : '';
+  const k = n ? (n.kind === 'mission' ? 'm' + n.m.id : n.kind === 'vault' ? 'vault' : n.kind === 'fw' ? 'fw' + Math.ceil(fwCool()) : n.kind === 'seat' ? 'seat' + (n.st.label || (n.st.swing ? 'sw' : '')) : n.kind === 'stand' ? n.kind : n.kind === 'snowman' ? 'sm' + smState() + (S.quest ? S.quest.k : '') : n.kind === 'wish' ? 'wish' : n.kind === 'treat' ? 't' + n.sp.item : n.kind === 'cat' ? 'c' + n.sp.name : n.kind === 'gacha' ? 'gacha' : n.kind === 'slide' ? 'slide' : 'n' + n.n.name) : '';
   if (k === promptKey) return; promptKey = k; const p = $('#prompt');
   const ab = $('#actB'), word = n ? { mission: 'Enter', vault: 'Shop', fw: 'Launch', npc: 'Talk', seat: 'Sit', stand: 'Stand', wish: 'Wish', treat: 'Get', cat: 'Pet', gacha: 'Gacha', snowman: { give: 'Give', take: 'Take out' }[smState()] || 'Talk' }[n.kind] : ''; ab.textContent = word || 'E'; ab.classList.toggle('word', !!word); ab.setAttribute('aria-label', word || 'Interact');
   if (!n || overlayOpen()) { p.hidden = true; return; }
@@ -368,6 +374,7 @@ function setPrompt(n) {
   else if (n.kind === 'seat') { $('#pTxt').textContent = n.st.label || (n.st.swing ? 'Sit on the swing' : 'Sit on the bench'); $('#pSub').textContent = ''; }
   else if (n.kind === 'wish') { $('#pTxt').textContent = 'Make a wish'; $('#pSub').textContent = 'Toss a coin into the fountain'; }
   else if (n.kind === 'treat') { $('#pTxt').textContent = `Get a ${TREAT[n.sp.item][0]}`; $('#pSub').textContent = 'Free for kitties!'; }
+  else if (n.kind === 'slide') { $('#pTxt').textContent = 'Climb up the slide'; $('#pSub').textContent = 'Up the ladder, then wheee all the way down!'; }
   else if (n.kind === 'gacha') { $('#pTxt').textContent = 'Kitty Gacha'; $('#pSub').textContent = `${GACHA_PRICE} golden fish for a surprise Wonder Vault item`; }
   else if (n.kind === 'cat') { $('#pTxt').textContent = `Pet ${n.sp.name}`; $('#pSub').textContent = 'A community cat having a nap'; }
   else if (n.kind === 'stand') { $('#pTxt').textContent = 'Stand up'; $('#pSub').textContent = 'or just walk away'; }
@@ -389,10 +396,31 @@ function worldAct() {
   else if (n.kind === 'treat') getTreat(n.sp.item);
   else if (n.kind === 'cat') petCat(n.sp);
   else if (n.kind === 'gacha') openGacha();
+  else if (n.kind === 'slide') slideGo();
   else { const line = npcTalk(n.n, performance.now() / 1000); sfx.talk(); chatLine(n.n.name, line, 'npc'); }
 }
 /* ================= benches ================= */
 const SEAT_Y = .41, SV = new V3();
+/* ---------- the playground slide: climb the ladder, sit at the top, slide down the chute ----------
+   Everything follows the slide's own shape (Z.slide.h), so the kitty never goes through it. */
+function slideGo() {
+  const Z = WORLD.Z, SL = Z && Z.slide; if (!SL || WP.slideA || WP.y > .01) return; if (RIDE.on) setRide(false); if (WP.sit) standUp();
+  WP.slideA = { t: 0, ph: 'walk', x0: WP.pos.x, z0: WP.pos.z, ry0: WP.ry, step: 0 }; sfx.click();
+}
+function slideTick(dt) {
+  const A = WP.slideA, SL = WORLD.Z && WORLD.Z.slide; if (!SL) { WP.slideA = null; WP.slideY = 0; return { y: 0, tilt: 0 }; }
+  A.t += dt; const H = SL.H, ladZ = y => -1.45 + .18 * y - .4, sm = k => k * k * (3 - 2 * k), turn = (a, b, k) => a + (((b - a + PI * 3) % (PI * 2)) - PI) * k;
+  const T1 = .45, T2 = T1 + 2.2, T3 = T2 + .55, T4 = T3 + .55, T5 = T4 + 1.45, T6 = T5 + .45;
+  let lx = 0, lz = 0, y = 0, tilt = 0, t = A.t;
+  if (t < T1) { A.ph = 'walk'; const k = sm(t / T1), [bx, bz] = SL.W(0, ladZ(0)); WP.pos.set(A.x0 + (bx - A.x0) * k, 0, A.z0 + (bz - A.z0) * k); WP.ry = turn(A.ry0, SL.ry, k); WP.slideY = 0; return { y: 0, tilt: 0 }; }
+  if (t < T2) { A.ph = 'climb'; const k = (t - T1) / (T2 - T1); y = H * k; lz = ladZ(y); const st = Math.floor(k * 7); if (st > A.step) { A.step = st; sfx.step(); } }
+  else if (t < T3) { A.ph = 'deck'; const k = sm((t - T2) / (T3 - T2)); y = H + Math.sin(k * PI) * .12; lz = ladZ(H) + (-.35 - ladZ(H)) * k; }
+  else if (t < T4) { A.ph = 'sit'; const k = sm((t - T3) / (T4 - T3)); y = H; lz = -.35 + (SL.Z0 + .2 + .35) * k; if (!A.sat) { A.sat = 1; sfx.pop && sfx.pop(); } }
+  else if (t < T5) { A.ph = 'slide'; const k = (t - T4) / (T5 - T4), u = k * k * (1.6 - .6 * k); lz = SL.Z0 + .2 + (SL.Z1 - .35 - SL.Z0 - .2) * u; y = SL.h(lz); tilt = Math.atan2(SL.h(lz - .05) - SL.h(lz + .05), .1); if (!A.wh) { A.wh = 1; sfx.whoosh ? sfx.whoosh() : sfx.miniPop && sfx.miniPop(); } }
+  else if (t < T6) { A.ph = 'hop'; const k = sm((t - T5) / (T6 - T5)); lz = SL.Z1 - .35 + .95 * k; y = SL.h(SL.Z1) * (1 - k) + Math.sin(k * PI) * .35; }
+  else { A.ph = 'done'; const [ex, ez] = SL.W(0, SL.Z1 + .6); WP.pos.set(ex, 0, ez); WP.slideA = null; WP.slideY = 0; WP.vy = 0; WP.y = 0; sfx.drop && sfx.drop(); return { y: 0, tilt: 0 }; }
+  const [wx, wz] = SL.W(lx, lz); WP.pos.set(wx, 0, wz); WP.ry = SL.ry; WP.slideY = y; return { y, tilt };
+}
 function sitOn(st) { if (WP.y > .01) return; if (RIDE.on) setRide(false); WP.unsit = null; WP.sitFrom = { x: WP.pos.x, z: WP.pos.z, ry: WP.ry }; WP.sitT = 0; WP.sit = st; st.who = 'me'; WP.vy = 0; sfx.click(); mpPush(true); }
 function standUp() { const st = WP.sit; if (!st) return; WP.sit = null; st.who = null; const d = st.y != null ? .55 : .85, x = st.x + st.fx * d, z = st.z + st.fz * d, ok = !blockedW(x, z); WP.unsit = { x0: WP.pos.x, z0: WP.pos.z, x1: ok ? x : WP.pos.x, z1: ok ? z : WP.pos.z, y0: (WP.seatY ?? SEAT_Y) * ease(WP.sitT ?? 1), t: 0 }; mpPush(true); }
 
@@ -2036,7 +2064,7 @@ function sendChat() {
 function mpPush(force) {
   if (!ROOM) return; const now = performance.now(); if (!force && now - lastPush < 120) return;
   const inRoom = MODE === 'room' && MS;
-  const st = { v: 4, u: AUTH.user ? AUTH.user.id : '', n: myName().slice(0, 16), L: packLook(myLook()), z: playing ? S.zone : '', m: inRoom ? MISSIONS[MS.mid].name : null, p: [Math.round(WP.pos.x * 10) / 10, Math.round(WP.pos.z * 10) / 10, Math.round(WP.ry * 100) / 100], mv: WP.speed > .3 ? 1 : 0, si: WP.sit ? (WP.sit.y != null ? 2 : 1) : 0, s: chatMine ? chatMine.text : null, st: chatMine ? chatMine.at : 0, fw: FW.mine && FW.mine.z === S.zone && Date.now() - FW.mine.at < 20000 ? [FW.mine.id, FW.mine.at] : 0, sb: SB.out.length && Date.now() - SB.out[SB.out.length - 1][7] < 2500 ? SB.out : 0, rd: RIDE.on && MODE === 'world' && RIDE.sc ? RIDE.sc.design : 0 };
+  const st = { v: 4, u: AUTH.user ? AUTH.user.id : '', n: myName().slice(0, 16), L: packLook(myLook()), z: playing ? S.zone : '', m: inRoom ? MISSIONS[MS.mid].name : null, p: [Math.round(WP.pos.x * 10) / 10, Math.round(WP.pos.z * 10) / 10, Math.round(WP.ry * 100) / 100], mv: WP.speed > .3 ? 1 : 0, si: WP.sit ? (WP.sit.y != null ? 2 : 1) : WP.slideA && (WP.slideA.ph === 'sit' || WP.slideA.ph === 'slide') ? 2 : 0, sy: WP.slideA ? Math.round((WP.slideY || 0) * 10) / 10 : 0, s: chatMine ? chatMine.text : null, st: chatMine ? chatMine.at : 0, fw: FW.mine && FW.mine.z === S.zone && Date.now() - FW.mine.at < 20000 ? [FW.mine.id, FW.mine.at] : 0, sb: SB.out.length && Date.now() - SB.out[SB.out.length - 1][7] < 2500 ? SB.out : 0, rd: RIDE.on && MODE === 'world' && RIDE.sc ? RIDE.sc.design : 0 };
   const sig = JSON.stringify(st); if (sig === lastSig) return; lastSig = sig; lastPush = now;
   ROOM.presence(st).catch(() => { });
 }
@@ -2054,7 +2082,7 @@ function peersChanged(list) {
     if (!o) { o = { name, look, lk, av: null, tgt: new V3(), ry: 0, mv: 0, say: null, sayUntil: 0, st: 0, z: '', m: null, guest: !!p.guest }; PEERS.set(p.peer, o); }
     if (o.av && o.lk !== lk) { scene.remove(o.av.g); dispose(o.av.g); o.av = null; }
     o.name = name; o.look = look; o.lk = lk; o.u = safeStr(pr.u, 64); o.z = safeStr(pr.z, 12); o.m = pr.m ? safeStr(pr.m, 60) : null;
-    const pp = Array.isArray(pr.p) ? pr.p : [0, 0, 0]; o.tgt.set(fin(pp[0], -500, 500), 0, fin(pp[1], -500, 500)); o.ry = fin(pp[2], -100, 100); o.mv = pr.mv ? 1 : 0; o.si = pr.si === 2 ? 2 : pr.si ? 1 : 0; if (o.si) o.tgt.y = o.si === 2 ? .09 : SEAT_Y; o.rd = Number.isInteger(pr.rd) && pr.rd >= 1 && pr.rd <= DESIGNS.length && !o.si ? pr.rd : 0;
+    const pp = Array.isArray(pr.p) ? pr.p : [0, 0, 0]; o.tgt.set(fin(pp[0], -500, 500), 0, fin(pp[1], -500, 500)); o.ry = fin(pp[2], -100, 100); o.mv = pr.mv ? 1 : 0; o.si = pr.si === 2 ? 2 : pr.si ? 1 : 0; if (o.si) o.tgt.y = o.si === 2 ? .09 : SEAT_Y; o.tgt.y += fin(pr.sy || 0, 0, 6); o.rd = Number.isInteger(pr.rd) && pr.rd >= 1 && pr.rd <= DESIGNS.length && !o.si ? pr.rd : 0;
     if (Array.isArray(pr.fw) && o.z === S.zone && !o.m) { const id = safeStr(pr.fw[0], 24), at = fin(pr.fw[1], 0, 1e15); if (id && !FW.seen.has(id) && Math.abs(Date.now() - at) < 25000 && startShow(id, at)) { const hol = holidayAt(at); chatSys(`${o.name} launched ${hol ? hol.name + " " : ""}fireworks!`); } }
     if (Array.isArray(pr.sb) && o.z === S.zone && !o.m) for (const e of pr.sb.slice(0, 4)) remoteSnowball(o, e);
     const st = fin(pr.st, 0, 1e15); if (pr.s && st !== o.st) { o.st = st; o.say = safeStr(pr.s, 80); o.sayUntil = performance.now() / 1000 + 7; if (o.z === S.zone && o.say) chatLine(o.name, o.say); }

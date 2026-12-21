@@ -100,12 +100,35 @@ export function dressTown(H) {
       (Z.discs = Z.discs || []).push({ x, z, r: 6.2, y: .07 });
       const mat0 = mesh(new THREE.CircleGeometry(6.2, 40), mm, 0, .045, 0, g); mat0.rotation.x = -PI / 2; mat0.castShadow = false; mat0.renderOrder = 40;
       const post = mat('#8fd0ff'), plat = mat('#fff1a8'), red = mat('#ff8fa8'), yel = mat('#ffd84a', { roughness: .4 });
-      // slide tower on the left
-      const sl = grp(-3, 0, -1.2, 0, g); for (const [a, b] of [[-.6, -.6], [.6, -.6], [-.6, .6], [.6, .6]]) cyl(.07, .07, 2.6, post, a, 0, b, sl, 8);
-      box(1.4, .12, 1.4, plat, 0, 1.5, 0, sl); const rf = mesh(new THREE.ConeGeometry(1.15, .8, 4), red, 0, 3.0, 0, sl); rf.rotation.y = PI / 4;
-      for (let i = 0; i < 5; i++) box(1.0, .06, .06, post, 0, .3 + i * .28, -.66, sl);
-      const ch = box(.8, .06, 2.8, yel, 0, 0, 0, sl); ch.position.set(0, .85, 1.85); ch.rotation.x = .55; for (const s of [-1, 1]) { const rl = box(.06, .22, 2.8, yel, 0, 0, 0, sl); rl.position.set(s * .43, .95, 1.85); rl.rotation.x = .55; }
-      const [ax, az] = rot(x, z, ry, -3, -1.2); addBox(ax, az, 1.6, 1.6, ry); const [bx, bz] = rot(x, z, ry, -3, .75); addBox(bx, bz, 1, 2.7, ry);
+      // a big slide on the left: a tower with a ladder at the back, a railed deck, and a deep curved chute.
+      // Press E at the ladder: the kitty climbs up, sits and slides down (main.js follows Z.slide.h exactly).
+      const TX = -3.2, TZ = -2.2, H = 2.3, sl = grp(TX, 0, TZ, 0, g), Z0 = 1.0, Z1 = 5.6, HE = .3;
+      const sh = zl => { if (zl <= Z0 + .25) return H; if (zl >= Z1 - .7) return HE; const u = (zl - Z0 - .25) / (Z1 - .7 - Z0 - .25), e = u * u * (3 - 2 * u); return H + (HE - H) * e; };
+      for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) cyl(.09, .09, 4.0, post, a * .95, 0, b * .95, sl, 10);
+      box(2.1, .14, 2.1, plat, 0, H - .14, 0, sl); const rf = mesh(new THREE.ConeGeometry(1.75, 1.1, 4), red, 0, 4.5, 0, sl); rf.rotation.y = PI / 4;
+      // guard rails round the deck (gaps for the ladder at the back and the chute at the front)
+      for (const sx of [-1, 1]) { for (const hy of [.45, .9]) box(.06, .06, 1.9, post, sx * .95, H + hy, 0, sl); for (const pz of [-.5, 0, .5]) cyl(.03, .03, .9, post, sx * .95, H, pz, sl, 6); }
+      for (const sz of [-1, 1]) for (const sx of [-1, 1]) for (const hy of [.45, .9]) box(.3, .06, .06, post, sx * .8, H + hy, sz * .95, sl);
+      // ladder up the back, leaning a little
+      const lad = new THREE.Group(); lad.position.set(0, 0, -1.45); lad.rotation.x = .18; sl.add(lad);
+      for (const sx of [-1, 1]) cyl(.05, .05, H + .9, yel, sx * .42, 0, 0, lad, 8);
+      for (let i = 1; i <= 7; i++) { const r = mesh(new THREE.CylinderGeometry(.04, .04, .84, 8), post, 0, i * H / 7.4, 0, lad); r.rotation.z = PI / 2; }
+      // the chute: a U-shaped trough swept along the slide's profile, with rolled top edges
+      { const N = 48, M = 14, pos = [], idx = []; for (let i = 0; i <= N; i++) { const zl = Z0 + (Z1 - Z0) * i / N, y = sh(zl); for (let j = 0; j <= M; j++) { const a = j / M * PI; pos.push(.66 * Math.cos(a), y + .42 - .42 * Math.sin(a), zl); } }
+        for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const q = i * (M + 1) + j; idx.push(q, q + M + 1, q + 1, q + 1, q + M + 1, q + M + 2); }
+        const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); cg.setIndex(idx); cg.computeVertexNormals();
+        const cm = mat('#ffd84a', { roughness: .3, side: THREE.DoubleSide }); mesh(cg, cm, 0, 0, 0, sl);
+        // underside skin a touch lower so the chute has some thickness
+        const cg2 = cg.clone(); cg2.translate(0, -.05, 0); mesh(cg2, mat('#f0b830', { roughness: .5, side: THREE.DoubleSide }), 0, 0, 0, sl);
+        for (const sx of [-1, 1]) { const pts = []; for (let i = 0; i <= 24; i++) { const zl = Z0 + (Z1 - Z0) * i / 24; pts.push(new THREE.Vector3(sx * .68, sh(zl) + .43, zl)); } mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, .06, 8), mat('#ff8fa8', { roughness: .4 }), 0, 0, 0, sl); }
+        // legs holding up the chute
+        for (const zl of [2.6, 4.0]) for (const sx of [-1, 1]) cyl(.05, .05, sh(zl), post, sx * .55, 0, zl, sl, 8);
+      }
+      const W = (lx, lz) => rot(x, z, ry, TX + lx, TZ + lz);
+      { const [ax, az] = W(0, 0); addBox(ax, az, 2.1, 2.1, ry); const [cx, cz] = W(0, (Z0 + Z1) / 2 + .1); addBox(cx, cz, 1.5, Z1 - Z0 - .4, ry); }
+      const [lx0, lz0] = W(0, -1.75);
+      Z.slide = { W, ry, H, Z0, Z1, h: sh, lad: W(0, -1.55), top: W(0, -.5) };
+      spots.push({ kind: 'slide', x: lx0, z: lz0, cx: lx0, cz: lz0, r: 1.2, rad: .2 });
       // swing set on the right: a proper A-frame, chains of little links and curved rubber seats
       const sw = grp(2.4, 0, -1, 0, g), fr = mat('#b99af0', { roughness: .35, metalness: .25 }), cap = mat('#ffffff', { roughness: .3 });
       for (const sx2 of [-1.9, 1.9]) {

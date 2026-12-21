@@ -145,10 +145,15 @@ export function dressChangi(H) {
     g.fillStyle = '#ff8fae'; g.beginPath(); g.ellipse(256, 300, 30, 18, 0, 0, 7); g.fill();
     g.strokeStyle = '#3a2433'; g.lineWidth = 8; g.beginPath(); g.moveTo(256, 238); g.lineTo(256, 252); g.stroke();
     g.lineWidth = 5; for (const s of [-1, 1]) for (const [dy, ey] of [[-10, -26], [6, 4], [22, 34]]) { g.beginPath(); g.moveTo(256 + s * 150, 262 + dy); g.lineTo(256 + s * 246, 262 + ey); g.stroke(); } });
-  const pawT = tex(pawC), faceT = tex(faceC);
-  const jet = (x, z, ry, liv, s = 1, p = st) => {
+  // door texture: canvas x runs from the top of the door (0) to the sill (256), canvas y runs across it
+  const doorC = canvas(256, 128, (c) => { c.clearRect(0, 0, 256, 128); const rr = (x, y, w, h, r) => { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); };
+    c.fillStyle = '#fdfbff'; rr(8, 4, 240, 120, 26); c.fill(); const gr = c.createLinearGradient(0, 0, 256, 0); gr.addColorStop(0, '#3a2a4a'); gr.addColorStop(1, '#5a3a5a'); c.fillStyle = gr; rr(20, 16, 216, 96, 18); c.fill();
+    c.fillStyle = 'rgba(255,200,230,.55)'; c.beginPath(); c.ellipse(70, 64, 20, 26, 0, 0, 7); c.fill(); c.fillStyle = '#ff8fb8'; c.fillRect(220, 16, 16, 96); });
+  const pawT = tex(pawC), faceT = tex(faceC), doorT = tex(doorC), DZ = 4.1;
+  const stepM = K(M('#d6dae4', { metalness: .55, roughness: .35 })), cabM = K(M("#6a90c8", { roughness: .1, metalness: .4 }));
+  const jet = (x, z, ry, liv, s = 1, p = st, stairs = false) => {
     const g = grp(x, 0, z, ry, p); g.scale.setScalar(s); const Y = 4.4;
-    const col = K(M(liv, { roughness: .28, metalness: .12 })), white = K(M('#fdfbff', { roughness: .3 })), dark = K(M('#2e3550', { roughness: .2, metalness: .4 })), silver = K(M('#e2e6ee', { metalness: .75, roughness: .22 }));
+    const col = K(M(liv, { roughness: .28, metalness: .12 })), colD = K(M(liv, { roughness: .28, metalness: .12, side: THREE.DoubleSide })), white = K(M('#fdfbff', { roughness: .3 })), dark = K(M('#2e3550', { roughness: .2, metalness: .4 })), silver = K(M('#e2e6ee', { metalness: .75, roughness: .22 }));
     const glassW = K(M('#5a7ab8', { roughness: .08, metalness: .5, emissive: '#bfe0ff', emissiveIntensity: .25 })), inner = K(M('#ff9fbe', { roughness: .85 }));
     const pawM = K(new THREE.MeshBasicMaterial({ map: pawT, transparent: true, depthWrite: false })), faceM = K(new THREE.MeshStandardMaterial({ map: faceT, transparent: true, roughness: .35, depthWrite: false }));
     // chubby body (lathe along y, laid along +z), white belly, and the big round head
@@ -167,9 +172,9 @@ export function dressChangi(H) {
     // stubby rounded wings, low on the body, each with a chubby engine (paw on the cowling)
     const wing = sx => { const sh = new THREE.Shape(), P2 = (a, b) => [sx * a, b]; sh.moveTo(...P2(1.8, 2.2)); sh.lineTo(...P2(9.6, -1.1)); sh.quadraticCurveTo(...P2(11.8, -1.8), ...P2(10.9, -3.4)); sh.lineTo(...P2(1.8, -3.8)); sh.closePath();
       const w = mesh(new THREE.ExtrudeGeometry(sh, { depth: .7, bevelEnabled: true, bevelSize: .35, bevelThickness: .35, bevelSegments: 4, curveSegments: 10 }), col, 0, Y - .9, 0, g); w.rotation.x = PI / 2;
-      const ex = sx * 6, ey = Y - 2.65, ez = .4; const cw = mesh(new THREE.CylinderGeometry(1.3, 1.1, 3.6, 22), col, ex, ey, ez, g); cw.rotation.x = PI / 2;
+      const ex = sx * 6, ey = Y - 2.65, ez = .4; const cw = mesh(new THREE.CylinderGeometry(1.3, 1.1, 3.6, 22, 1, true), colD, ex, ey, ez, g); cw.rotation.x = PI / 2; const cin = mesh(new THREE.CylinderGeometry(1.14, 1, 3.5, 22, 1, true), dark, ex, ey, ez, g); cin.rotation.x = PI / 2; cin.material.side = THREE.BackSide; const exh = mesh(new THREE.ConeGeometry(.75, 1, 18), silver, ex, ey, ez - 2.2, g); exh.rotation.x = -PI / 2;
       const lip = mesh(new THREE.TorusGeometry(1.2, .2, 8, 22), silver, ex, ey, ez + 1.8, g); lip.castShadow = false;
-      const fan = mesh(new THREE.CircleGeometry(1.08, 22), dark, ex, ey, ez + 1.7, g); fan.castShadow = false; const cone = mesh(new THREE.ConeGeometry(.35, .6, 12), silver, ex, ey, ez + 1.95, g); cone.rotation.x = PI / 2;
+      const fan = mesh(new THREE.CircleGeometry(1.12, 22), dark, ex, ey, ez + 1.2, g); for (let k = 0; k < 8; k++) { const bl = box(.12, .95, .05, silver, 0, 0, 0, g); bl.position.set(ex + Math.sin(k / 8 * PI * 2) * .55, ey + Math.cos(k / 8 * PI * 2) * .55, ez + 1.25); bl.rotation.set(0, .5, -k / 8 * PI * 2); } fan.castShadow = false; const cone = mesh(new THREE.ConeGeometry(.35, .6, 12), silver, ex, ey, ez + 1.5, g); cone.rotation.x = PI / 2;
       box(.4, 1, 1.6, col, ex, ey + .7, ez - .2, g);
       const ep = mesh(new THREE.PlaneGeometry(1.3, 1.3), pawM, ex + sx * 1.24, ey, ez - .4, g); ep.rotation.y = sx * PI / 2; ep.castShadow = false; };
     wing(-1); wing(1);
@@ -181,19 +186,31 @@ export function dressChangi(H) {
         const t2 = mesh(new THREE.ExtrudeGeometry(tp, { depth: .3, bevelEnabled: true, bevelSize: .12, bevelThickness: .1, bevelSegments: 2, curveSegments: 8 }), col, 0, Y + .3, -9.6, g); t2.rotation.x = PI / 2; }
       const curl = new THREE.CatmullRomCurve3([[0, .4, -12.4], [0, 1.2, -14.4], [0, 3.2, -15.6], [0, 5.4, -15.2], [0, 6.4, -13.8], [0, 5.8, -12.9]].map(([a, b, c]) => new THREE.Vector3(a, Y + b, c)));
       mesh(new THREE.TubeGeometry(curl, 40, .62, 12), col, 0, 0, 0, g); sph(.62, col, 0, Y + 5.8, -12.9, g, 14, 10); }
+    // an open front door on the left, and (parked jets only) proper air stairs right up against it
+    { const dm = K(new THREE.MeshStandardMaterial({ map: doorT, transparent: true, roughness: .4, depthWrite: false, side: THREE.DoubleSide })), d = mesh(new THREE.CylinderGeometry(3.07, 3.07, 1.3, 12, 1, true, 4.25, .74), dm, 0, Y, DZ, g); d.rotation.x = PI / 2; d.castShadow = false; d.renderOrder = 2; }
+    if (stairs) {
+      const sg = grp(0, 0, DZ, 0, g), sill = Y - .78, X0 = -Math.sqrt(3.05 * 3.05 - .78 * .78) - .02, N = 12, rise = sill / N, run = .42, X1 = X0 - 1.2, XE = X1 - N * run;
+      box(1.3, .1, 1.7, stepM, X0 - .62, sill - .1, 0, sg); // top landing, touching the body under the door
+      for (let i = 1; i < N; i++) box(run + .04, .08, 1.5, stepM, X1 - (i - .5) * run, sill - i * rise - .08, 0, sg);
+      const L = Math.hypot(XE - X1, sill), ang = Math.atan2(sill, X1 - XE);
+      for (const zz of [-.8, .8]) { const sr = box(L + .3, .32, .09, yM, 0, 0, 0, sg); sr.position.set((X1 + XE) / 2, sill / 2 - .05, zz); sr.rotation.z = ang;
+        const hr = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[XE + .1, 1.05, zz], [X1, sill + 1.05, zz], [X0 - .05, sill + 1.05, zz]].map(q => new THREE.Vector3(...q))), 24, .055, 6); mesh(hr, wM, 0, 0, 0, sg);
+        for (let k = 0; k <= 4; k++) { const px = XE + .1 + (X1 - XE - .1) * k / 4, py = (px - XE) * Math.tan(ang); cyl(.035, .035, 1.05, wM, px, py, zz, sg, 6); }
+        cyl(.035, .035, 1.05, wM, X0 - .6, sill, zz, sg, 6); }
+      // the stair truck underneath: chassis, wheels, and legs holding up the landing
+      const c0 = XE + 1.7, c1 = X0 - .5; box(c1 - c0, .45, 1.9, wM, (c0 + c1) / 2, .35, 0, sg); box(1.5, 1.2, 1.9, yM, X0 - 1.4, .35, 0, sg); box(1.3, .5, 1.92, cabM, X0 - 1.4, 1.05, 0, sg);
+      for (const wx of [c0 + .5, X0 - 2.6]) for (const zz of [-.95, .95]) { const w = mesh(new THREE.CylinderGeometry(.38, .38, .25, 14), dark, wx, .38, zz, sg); w.rotation.x = PI / 2; }
+      for (const zz of [-.7, .7]) box(.18, sill - 1.6, .18, yM, X0 - .9, 1.5, zz, sg);
+    }
     // landing gear
     for (const [gx, gz] of [[0, 7.2], [-2.3, -1], [2.3, -1]]) { cyl(.14, .14, 2.2, silver, gx, 0, gz, g, 8); for (const o of [-.28, .28]) { const w = mesh(new THREE.CylinderGeometry(.55, .55, .45, 16), dark, gx + o, .55, gz, g); w.rotation.z = PI / 2; } }
     return g;
   };
   const LIV = ['#ff7eb6', '#6fb0ff', '#9a2a45'], coneM = K(M('#ff7a3a', { roughness: .6 })), wM = K(M('#ffffff', { roughness: .5 })), yM = K(M('#ffd23a', { roughness: .6 }));
   const local = (x, z, ry, lx, lz) => [x + Math.cos(ry) * lx + Math.sin(ry) * lz, z - Math.sin(ry) * lx + Math.cos(ry) * lz];
-  for (const [x, z, ry, liv] of [[-18, 40, .3, LIV[0]], [25, 44, -.4, LIV[1]], [-60, 47, .5, LIV[2]]]) { jet(x, z, ry, liv);
+  for (const [x, z, ry, liv] of [[-18, 40, .3, LIV[0]], [25, 44, -.4, LIV[1]], [-60, 47, .5, LIV[2]]]) { jet(x, z, ry, liv, 1, st, true);
     addBox(...local(x, z, ry, 0, -2), 7, 27, ry); addBox(...local(x, z, ry, 0, -1), 24, 6, ry); addCirc(...local(x, z, ry, 0, -14), 2.2);
-    // air stairs by the front door, and a row of safety cones behind the tail
-    const [sx, sz] = local(x, z, ry, -5.6, 3.4), stg = grp(sx, 0, sz, ry);
-    box(2.2, 1, 4, wM, 0, .3, 0, stg); const ramp = box(1.6, .2, 5.4, yM, 0, 0, -.2, stg); ramp.rotation.x = -.5; ramp.position.y = 2.7;
-    for (const s2 of [-1, 1]) { const r = box(.08, 1, 5.4, wM, s2 * .8, 0, -.2, stg); r.rotation.x = -.5; r.position.y = 3.5; }
-    addBox(sx, sz, 2.4, 4.4, ry);
+    addBox(...local(x, z, ry, -6.8, DZ), 6.6, 2.1, ry); // the air stairs
     for (let k = 0; k < 4; k++) { const [cx, cz] = local(x, z, ry, 3.5, -17.5 + k * 1.4); cyl(.02, .28, .7, coneM, cx, 0, cz, null, 10); cyl(.18, .23, .12, wM, cx, .3, cz, null, 10); } }
   // a kitty jet takes off over the runway now and then
   { const fly = jet(0, 0, PI / 2, LIV[2], .9, live); batchStatic(fly);
