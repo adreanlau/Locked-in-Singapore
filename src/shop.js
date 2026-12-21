@@ -26,7 +26,7 @@ const $ = s => document.querySelector(s);
 const SLOT_ICON = ICON;
 // camera framing for thumbnails and the preview zoom: [look-at y, distance]
 const FRAME = { pc: [1.42, 2.3], pe: [1.32, 1.7], pm: [1.2, 1.7], pr: [1.2, 2.1], pn: [1.0, 2.3], pt: [.82, 3.1], pp: [.55, 3.1], pb: [.8, 3.2], ps: [.22, 2.1], rs: [.6, 3.6] };
-const FX_EMOJI = { hearts: '💗', sparkle: '✨', stars: '⭐', petals: '🌸', bubbles: '🫧', rainbow: '🌈', fish: '🐟', puffs: '☁️' };
+const FX_EMOJI = { hearts: '💗', sparkle: '✨', stars: '⭐', petals: '🌸', bubbles: '🫧', rainbow: '🌈', fish: '🐟', puffs: '☁️', snow: '❄️' };
 
 const V = { open: false, ctx: null, tab: 'pc', sel: null, arm: 0, gift: null, rend: null, scene: null, cam: null, av: null, ps: null, pa: null, yaw: .4, drag: null, raf: 0, last: 0, thumbs: new Map(), tq: [], trend: null, tscene: null, tcam: null, zoom: false, burstT: 0 };
 

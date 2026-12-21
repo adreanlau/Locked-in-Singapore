@@ -3,7 +3,7 @@
 import { THREE } from './core.js';
 
 // atlas tiles
-export const T = { dot: 0, heart: 1, star: 2, sparkle: 3, petal: 4, bubble: 5, fish: 6, puff: 7, ring: 8, note: 9, glow: 10 };
+export const T = { dot: 0, heart: 1, star: 2, sparkle: 3, petal: 4, bubble: 5, fish: 6, puff: 7, ring: 8, note: 9, glow: 10, snow: 11 };
 const N = 4, TS = 64; // 4x4 tiles of 64px
 let ATLAS = null;
 function atlas() {
@@ -33,6 +33,8 @@ function atlas() {
   tile(T.note, () => { g.fillStyle = '#fff'; g.beginPath(); g.ellipse(-6, 14, 10, 7, -.4, 0, Math.PI * 2); g.fill(); g.fillRect(2, -22, 4, 36); g.beginPath(); g.moveTo(6, -22); g.quadraticCurveTo(20, -14, 16, 0); g.quadraticCurveTo(14, -10, 6, -12); g.fill(); });
   // big glow for flashes
   tile(T.glow, () => { g.fillStyle = rad(32, [[0, 'rgba(255,255,255,1)'], [.2, 'rgba(255,255,255,.6)'], [1, 'rgba(255,255,255,0)']]); g.fillRect(-32, -32, 64, 64); });
+  // snowflake: six branched arms
+  tile(T.snow, () => { g.strokeStyle = '#fff'; g.lineCap = 'round'; g.lineWidth = 4.5; for (let k = 0; k < 6; k++) { g.save(); g.rotate(k * Math.PI / 3); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -26); g.moveTo(0, -12); g.lineTo(-8, -19); g.moveTo(0, -12); g.lineTo(8, -19); g.moveTo(0, -20); g.lineTo(-5, -25); g.moveTo(0, -20); g.lineTo(5, -25); g.stroke(); g.restore(); } g.fillStyle = '#fff'; g.beginPath(); g.arc(0, 0, 5, 0, Math.PI * 2); g.fill(); });
   ATLAS = new THREE.CanvasTexture(c); ATLAS.colorSpace = THREE.SRGBColorSpace; ATLAS.generateMipmaps = true; ATLAS.minFilter = THREE.LinearMipmapLinearFilter;
   return ATLAS;
 }
@@ -129,7 +131,7 @@ const pick = (a, r) => a[Math.floor(r * a.length) % a.length];
 // rates are particles per second [idle, moving]
 const KINDS = {
   hearts: { rate: [2.2, 5], soft: 1 }, sparkle: { rate: [5, 9], add: 1 }, stars: { rate: [2.5, 6], add: 1 }, petals: { rate: [2.5, 7], soft: 1 },
-  bubbles: { rate: [2, 4], soft: 1 }, rainbow: { rate: [1, 26], soft: 1 }, fish: { rate: [1.2, 3], soft: 1 }, puffs: { rate: [.6, 12], soft: 1 },
+  bubbles: { rate: [2, 4], soft: 1 }, rainbow: { rate: [1, 26], soft: 1 }, fish: { rate: [1.2, 3], soft: 1 }, puffs: { rate: [.6, 12], soft: 1 }, snow: { rate: [4, 9], soft: 1 },
 };
 // av: avatar {g, fx, speed}; soft / add: Particles; dt
 export function trail(av, soft, add, dt, scale = 1) {
@@ -150,6 +152,9 @@ export function trail(av, soft, add, dt, scale = 1) {
         case 'bubbles': soft.emit({ x: p.x + ox, y: p.y + (.8 + r() * 1) * s, z: p.z + oz, vy: .5 * s, life: 2.4, size: (.12 + r() * .16) * s, color: C(r() < .5 ? '#cfe9ff' : '#ffd6f0'), tile: T.bubble, sway: .4 * s, fadeIn: .2, alpha: .9 }); break;
         case 'rainbow': { const h = (performance.now() / 1000 * 1.4) % 1, col = new THREE.Color().setHSL(h, .85, .72); soft.emit({ x: p.x + bx * .35 * s + (r() - .5) * .25 * s, y: p.y + (.15 + r() * .25) * s, z: p.z + bz * .35 * s + (r() - .5) * .25 * s, vy: .05, life: 1.6, size: (.2 + r() * .1) * s, color: col, tile: T.dot, grow: .4, alpha: .95 }); break; }
         case 'fish': soft.emit({ x: p.x + ox * 1.6, y: p.y + (.7 + r() * 1.2) * s, z: p.z + oz * 1.6, vx: (r() - .5) * .6, vy: .35 * s, life: 2.4, size: (.2 + r() * .1) * s, color: pick(GOLD, r()), tile: T.fish, spin: (r() - .5) * 1.2, sway: .5 * s, fadeIn: .25 }); break;
+        case 'snow': soft.emit({ x: p.x + ox * 1.5, y: p.y + (1.7 + r() * .7) * s, z: p.z + oz * 1.5, vx: bx * .15, vy: -.32 * s, vz: bz * .15, life: 2.8, size: (.12 + r() * .1) * s, color: C(r() < .7 ? '#ffffff' : '#cfeaff'), tile: T.snow, spin: (r() - .5) * 2, sway: .3 * s, fadeIn: .3 });
+          if (r() < .3) add.emit({ x: p.x + ox * 1.3, y: p.y + (.3 + r() * 1.6) * s, z: p.z + oz * 1.3, vy: .12 * s, life: .8 + r() * .5, size: (.1 + r() * .1) * s, color: C(pick(['#ff4a5a', '#4ade80', '#ffd84a'], r())), tile: T.sparkle, spin: 2, fadeIn: .1, flicker: .4, grow: .3 });
+          break;
         case 'puffs': soft.emit({ x: p.x + ox * .7 + bx * .2, y: p.y + .1 * s, z: p.z + oz * .7 + bz * .2, vx: (r() - .5) * .5, vy: .25, vz: (r() - .5) * .5, life: 1.2, size: (.28 + r() * .15) * s, color: C('#ffffff'), tile: T.puff, grow: 1.8, alpha: .9, drag: 1.5 }); break;
       }
     }

@@ -19,7 +19,7 @@ import { rewardedAd, adsWarmUp } from './ads.js';
 import { gachaShow } from './gachafx.js';
 import { Show, COOLDOWN, holidayAt } from './fireworks.js';
 import { ICON } from './icons.js';
-import { GACHA_PRICE, TEN, TEN_PRICE, PITY, RANK, TIERS, tierOf, itemPct, sellOf, fmtPct, roll } from './gacha.js';
+import { GACHA_PRICE, TEN, TEN_PRICE, PITY, RANK, TIERS, tierOf, itemPct, sellOf, fmtPct, roll, poolOf, featured, FEATURED } from './gacha.js';
 import { joinLobby, joinParty, newPartyId, PARTY_MAX, loadFriends, findPlayer, sendRequest, acceptRequest, removeFriendship, giftsFor, sendGiftRow, openGifts, sentTo, ownedBy, namesOf, isTester, topPlayers, aheadOf, LB_TOP, startCheckout, myPurchases, collectPurchase, guardAccount } from './social.js';
 import { sb, initSupa, pwChecks, pwOK, emailOK, IGN_RE, signUp, signIn, signOut, signOutHere, sendFeedback, sendReset, setPassword, currentSession, getProfile, ignTaken, createProfile, updateProfile } from './supa.js';
 import { ZONES, buildZone, blockedW, makeAvatar, SHIRTS, randomLook, updateNPCs, npcTalk, ROADS, routeTo } from './world.js';
@@ -578,7 +578,10 @@ function updateRide(dt, t, moved, turn) {
   const g = RIDE.sc.g; RIDE.lean += (clamp(-turn * .18, -.28, .28) - RIDE.lean) * Math.min(1, dt * 6);
   g.position.set(WP.pos.x, WP.y, WP.pos.z); g.rotation.set(0, WP.ry, RIDE.lean, 'YXZ');
   const col = RIDE.sc.update(dt, t, moved); phoenixEmbers(RIDE.sc, dt, moved);
-  if (RIDE.xmT) { RIDE.xmT -= dt; if (RIDE.xmT <= 0) { RIDE.xmT = 45; xmasPop(); } }
+  if (RIDE.xmT) { RIDE.xmT -= dt; if (RIDE.xmT <= 0) { RIDE.xmT = 45; xmasPop(); }
+    // the sleigh leaves a trail of snowflakes and little red, green and gold sparkles
+    if (PS.soft && !RM) { RIDE.snow = (RIDE.snow || 0) + dt * (5 + Math.min(14, moved * 1.5)); const sy = { g: { position: g.position, rotation: { y: WP.ry }, visible: true }, fx: ['snow'], speed: moved, fxAcc: { snow: 0 } };
+      while (RIDE.snow >= 1) { RIDE.snow -= 1; sy.fxAcc.snow = 1; sy.speed = 0; trail(sy, PS.soft, PS.add, 0, 1.1); } } }
   if (moved > 2.5 && PS.add && !RM) { const n = Math.random() < dt * (8 + moved * 2) ? 2 : 0, bx = WP.pos.x - Math.sin(WP.ry) * .6, bz = WP.pos.z - Math.cos(WP.ry) * .6;
     for (let i = 0; i < n; i++) PS.add.emit({ x: bx + (Math.random() - .5) * .2, y: WP.y + .1, z: bz + (Math.random() - .5) * .2, vx: -Math.sin(WP.ry) * 1.5 + (Math.random() - .5) * 1.5, vy: .8 + Math.random() * 1.2, vz: -Math.cos(WP.ry) * 1.5 + (Math.random() - .5) * 1.5, g: 5, drag: .8, life: .45 + Math.random() * .3, size: .05 + Math.random() * .04, color: col.clone().offsetHSL(Math.random() * .2, 0, 0), tile: PT_.sparkle, spin: 4, flicker: .5 }); }
   // the odd little firework, only while zooming along (never when parked), and a soft pop
@@ -842,10 +845,10 @@ function updateFireworks(dt) {
 /* ================= Kitty Gacha: the vending machines ================= */
 const spareItems = () => Object.keys(S.dup).filter(id => S.dup[id] > 0).map(itemOf).filter(Boolean).sort((a, b) => TIERS.indexOf(tierOf(b)) - TIERS.indexOf(tierOf(a)) || a.name.localeCompare(b.name));
 function gachaOdds() {
-  const rows = TIERS.slice().reverse().map(t => `<tr${t.k === 'm' ? ' class="gm"' : ''}><td><span class="gt" style="--tc:${t.col}">${t.name}</span></td><td>${t.k === 'm' ? 'Aurora Phoenix (gacha only)' : `${t.items.length} ${t.k === 'l' ? 'scooters' : t.k === 'r' ? 'items with effects' : 'items'}`}</td><td class="gp">${t.pct}%</td><td>${fmtPct(t.pct / t.items.length)} each</td></tr>`).join('');
-  const every = TIERS.slice().reverse().map(t => `<li class="gh" style="--tc:${t.col}">${t.name} · ${fmtPct(t.pct / t.items.length)} each</li>${t.items.map(it => `<li><span>${esc(it.name)}</span><small>${esc(slotName(it))}</small><b>${fmtPct(itemPct(it))}</b></li>`).join('')}`).join('');
+  const rows = TIERS.slice().reverse().map(t => `<tr${t.k === 'm' ? ' class="gm"' : ''}><td><span class="gt" style="--tc:${t.col}">${t.name}</span></td><td>${t.k === 'm' ? 'Aurora Phoenix (gacha only)' : `${poolOf(t).length} ${t.k === 'l' ? 'scooters' : t.k === 'r' ? 'items with effects' : 'items'}${poolOf(t).some(x => x.season) ? ` (incl. ${poolOf(t).filter(x => x.season).map(x => esc(x.name)).join(', ')} at ${FEATURED}%)` : ''}`}</td><td class="gp">${t.pct}%</td><td>${fmtPct(itemPct(poolOf(t).find(x => !x.season)))} each</td></tr>`).join('');
+  const every = TIERS.slice().reverse().map(t => `<li class="gh" style="--tc:${t.col}">${t.name} · ${t.pct}%</li>${poolOf(t).map(it => `<li><span>${esc(it.name)}</span><small>${esc(slotName(it))}</small><b>${fmtPct(itemPct(it))}</b></li>`).join('')}`).join('');
   return `<table class="godds"><thead><tr><th>Rarity</th><th>What's inside</th><th>Chance</th><th>One item</th></tr></thead><tbody>${rows}</tbody></table>
-  <details class="gall"><summary>See the odds for all ${TIERS.reduce((n, t) => n + t.items.length, 0)} items</summary><ul>${every}</ul></details>`;
+  <details class="gall"><summary>See the odds for all ${TIERS.reduce((n, t) => n + poolOf(t).length, 0)} items</summary><ul>${every}</ul></details>`;
 }
 const pityLeft = () => PITY - S.pity; // spins until the Mythic ride is certain (this spin counts)
 const pityTxt = () => `Mythic ride guaranteed within <b>${pityLeft()}</b> more spin${pityLeft() > 1 ? 's' : ''}`;
@@ -854,6 +857,7 @@ function openGacha() {
   const can1 = TESTER.on || S.tokens >= GACHA_PRICE, can10 = TESTER.on || S.tokens >= TEN_PRICE, my = itemOf(MYTHIC_RIDE);
   modal(`<div class="gacha"><h3 class="bagh"><span class="gball" aria-hidden="true"></span><span>Kitty Gacha</span></h3>
   <div class="gmyth"><span class="gms">${scooterSvg(my.i)}</span><span><b>${esc(my.name)}</b><small>Gacha-only Mythic ride: hover rings, phoenix wings and an aurora trail. Not sold in the Wonder Vault!</small></span></div>
+  ${featured().map(it => `<div class="gmyth gxmas"><span class="gms">${scooterSvg(it.i)}</span><span><b>🎄 ${esc(it.name)}</b><small>Christmas special, only in the machines in December: ${FEATURED}% every spin. Says Merry Christmas and leaves a trail of snow when you ride it.${owns(it.id) ? ' You have it!' : ''}</small></span></div>`).join('')}
   <div class="gpit"><div class="gbar"><i style="width:${(S.pity / PITY * 100).toFixed(1)}%"></i></div><p>${pityTxt()}${owns(MYTHIC_RIDE) ? ' (you have it: another one becomes a spare)' : ''}.</p></div>
   <p class="dsub">One spin is <b>${coinSvg()}${GACHA_PRICE}</b>. A <b>10× draw</b> is <b>${coinSvg()}${TEN_PRICE.toLocaleString()}</b> and always has at least one Rare or better. Every spin is random. These are the odds:</p>
   ${gachaOdds()}
@@ -895,7 +899,7 @@ function gachaDraw(n = 1) {
   if (n === 1) {
     const { it, t, dup } = best, cnt = best.n;
     G.panel.innerHTML = `<h3>${esc(it.name)}</h3><p class="gd">${esc(it.desc)}</p>
-      ${dup ? `<p class="gq">You already have this one! Now you have <b>×${cnt}</b>. What do you want to do with the extra?</p>` : `<p class="gq">${it.gacha ? '<b>Gacha exclusive!</b> ' : ''}It's yours forever: it's in your ${it.ride ? 'garage' : 'wardrobe'} now.</p>`}
+      ${dup ? `<p class="gq">You already have this one! Now you have <b>×${cnt}</b>. What do you want to do with the extra?</p>` : `<p class="gq">${it.season ? '<b>🎄 Christmas special!</b> ' : it.gacha ? '<b>Gacha exclusive!</b> ' : ''}It's yours forever: it's in your ${it.ride ? 'garage' : 'wardrobe'} now.</p>`}
       <div class="acts">${dup
         ? `<button class="ghost" id="gSell">Sell…</button><button class="pri" id="gKeep">Keep (×${cnt} in bag)</button><button class="ghost" id="gGive">${ICON.gift}Give</button>`
         : `<button class="pri" id="gUse">${it.ride ? 'Ride it now' : 'Wear it now'}</button>`}</div>
