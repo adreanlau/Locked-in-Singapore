@@ -10,6 +10,9 @@ const PACKS: Record<string, { fish: number; cents: number; first: number }> = {
   f1350: { fish: 1350, cents: 498, first: 20 },
   f2800: { fish: 2800, cents: 998, first: 30 },
   f5800: { fish: 5800, cents: 1998, first: 50 },
+  f12000: { fish: 12000, cents: 3498, first: 10 },
+  f25000: { fish: 25000, cents: 5998, first: 10 },
+  f50000: { fish: 50000, cents: 9998, first: 10 },
   noads: { fish: 0, cents: 200, first: 0 }, // going ad-free (no fish)
 };
 const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY') ?? '');

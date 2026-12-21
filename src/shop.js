@@ -16,7 +16,10 @@ export const PACKS = [
   { id: 'f500', fish: 500, price: 'S$1.98', art: 1, first: 10 },
   { id: 'f1350', fish: 1350, price: 'S$4.98', art: 2, tag: '+7% bonus', first: 20 },
   { id: 'f2800', fish: 2800, price: 'S$9.98', art: 3, tag: 'Popular', first: 30 },
-  { id: 'f5800', fish: 5800, price: 'S$19.98', art: 4, tag: 'Best value', first: 50 },
+  { id: 'f5800', fish: 5800, price: 'S$19.98', art: 4, first: 50 },
+  { id: 'f12000', fish: 12000, price: 'S$34.98', art: 5, tag: 'Mega', first: 10 },
+  { id: 'f25000', fish: 25000, price: 'S$59.98', art: 6, tag: 'Super', first: 10 },
+  { id: 'f50000', fish: 50000, price: 'S$99.98', art: 7, tag: 'Best value', first: 10 },
 ];
 export const firstFish = p => Math.round(p.fish * p.first / 100);
 const $ = s => document.querySelector(s);
@@ -294,7 +297,7 @@ function refresh() { balance(); if (V.tab === 'rs') { rides(); return; } const k
 export function packsHtml(ctx) {
   const cfg = !!(window.LOCKEDIN_CONFIG && window.LOCKEDIN_CONFIG.payments), signed = ctx.signedIn();
   const had = (ctx.packsBought && ctx.packsBought()) || [], fish = () => ctx.coin('#ffd76a', 'fish'), free = ctx.adFree && ctx.adFree();
-  return PACKS.map(p => { const fb = !had.includes(p.id) ? firstFish(p) : 0; return `<div class="pack${fb ? ' fb' : ''}">${p.tag ? `<i class="ptag">${esc(p.tag)}</i>` : ''}${fb ? `<i class="pfirst">First buy +${p.first}%</i>` : ''}<div class="pile">${Array.from({ length: 1 + p.art * 2 }, (_, i) => `<span style="--i:${i}">${fish()}</span>`).join('')}</div>
+  return PACKS.map(p => { const fb = !had.includes(p.id) ? firstFish(p) : 0; return `<div class="pack${fb ? ' fb' : ''}">${p.tag ? `<i class="ptag">${esc(p.tag)}</i>` : ''}${fb ? `<i class="pfirst">First buy +${p.first}%</i>` : ''}<div class="pile">${Array.from({ length: Math.min(9, 1 + p.art * 2) }, (_, i) => `<span style="--i:${i}">${fish()}</span>`).join('')}</div>
     <b>${(p.fish + fb).toLocaleString()} fish</b>${fb ? `<em class="pbonus"><s>${p.fish.toLocaleString()}</s> + ${fb.toLocaleString()} bonus</em>` : ''}<small>${(n => n ? `enough for ${n} outfit piece${n === 1 ? '' : 's'}` : 'a head start on your next outfit')(Math.floor((p.fish + fb) / PRICE.plain))}</small><button class="pri" data-pack="${p.id}">${esc(p.price)}</button></div>`; }).join('') +
     `<div class="pack adfree${free ? ' own' : ''}"><div class="pile">${ICON.noads}</div><b>Ad-free</b><small>No ads, and ×2 fish after every escape is instant. Forever.</small><button class="pri" data-adfree ${free ? 'disabled' : ''}>${free ? 'You have it ✓' : ADFREE_PRICE}</button></div>` +
     `<p class="wvnote full">${!cfg ? 'Cash top-ups are coming soon. Until then, escape rooms are the way to earn golden fish!' : signed ? 'Payments open in a secure Stripe checkout page. Fish arrive in your account once the payment goes through. By buying you agree to our <a href="legal.html#terms" target="_blank" rel="noopener">Terms</a> and <a href="legal.html#refunds" target="_blank" rel="noopener">Refund Policy</a>. Under 18? Ask a parent first.' : 'Sign in to buy fish with cash, so they are saved to your account.'}</p>`;
