@@ -26,7 +26,7 @@ const $ = s => document.querySelector(s);
 const SLOT_ICON = ICON;
 // camera framing for thumbnails and the preview zoom: [look-at y, distance]
 const FRAME = { pc: [1.42, 2.3], pe: [1.32, 1.7], pm: [1.2, 1.7], pr: [1.2, 2.1], pn: [1.0, 2.3], pt: [.82, 3.1], pp: [.55, 3.1], pb: [.8, 3.2], ps: [.22, 2.1], rs: [.6, 3.6] };
-const FX_EMOJI = { hearts: '💗', sparkle: '✨', stars: '⭐', petals: '🌸', bubbles: '🫧', rainbow: '🌈', fish: '🐟', puffs: '☁️', snow: '❄️' };
+const FX_EMOJI = { hearts: '💗', sparkle: '✨', stars: '⭐', petals: '🌸', bubbles: '🫧', rainbow: '🌈', fish: '🐟', puffs: '☁️', snow: '❄️', sakura: '🌸', sunflower: '🌻', ufo: '🛸' };
 
 const V = { open: false, ctx: null, tab: 'pc', sel: null, arm: 0, gift: null, rend: null, scene: null, cam: null, av: null, ps: null, pa: null, yaw: .4, drag: null, raf: 0, last: 0, thumbs: new Map(), tq: [], trend: null, tscene: null, tcam: null, zoom: false, burstT: 0 };
 
@@ -180,9 +180,9 @@ function setTab(t) {
   const cur = look[t] | 0; V.sel = itemOf(itemId(t, cur || 1));
   $('#wvGrid').className = 'wvgrid';
   $('#wvGrid').innerHTML = ITEMS[t].map((it, i) => {
-    const id = itemId(t, i + 1), own = V.ctx.owns(id), wear = cur === i + 1, price = it.fx ? PRICE.fx : PRICE.plain, th = V.thumbs.get(id);
-    return `<button class="wvc${it.fx ? ' fx' : ''}" data-id="${id}" aria-pressed="${V.sel && V.sel.id === id}">
-      <span class="th"><img alt="" ${th ? `src="${th}" class="in"` : ''}>${it.fx ? `<i class="fxb" title="${esc(FX_NAMES[it.fx])}">${FX_EMOJI[it.fx]} Effect</i>` : ''}${ssB(it)}${wear ? '<i class="st wear">Wearing</i>' : own ? `<i class="st own">${tmpDays(id) ? 'Borrowed' : 'Owned'}</i>` : ''}</span>
+    const id = itemId(t, i + 1), own = V.ctx.owns(id), wear = cur === i + 1, price = itemOf(id).price, pm = itemOf(id).premium, th = V.thumbs.get(id);
+    return `<button class="wvc${it.fx ? ' fx' : ''}${pm ? ' prem' : ''}" data-id="${id}" aria-pressed="${V.sel && V.sel.id === id}">
+      <span class="th"><img alt="" ${th ? `src="${th}" class="in"` : ''}>${it.fx ? `<i class="fxb${pm ? ' prem' : ''}" title="${esc(FX_NAMES[it.fx])}">${FX_EMOJI[it.fx]} ${pm ? 'Premium' : 'Effect'}</i>` : ''}${ssB(it)}${wear ? '<i class="st wear">Wearing</i>' : own ? `<i class="st own">${tmpDays(id) ? 'Borrowed' : 'Owned'}</i>` : ''}</span>
       <b>${esc(it.name)}</b>${own ? (tmpDays(id) ? `<small class="ok tmp">${tmpTxt(tmpDays(id))}</small>` : '<small class="ok">In your wardrobe</small>') : prOr(it, price)}</button>`;
   }).join('');
   $('#wvGrid').onclick = e => { const b = e.target.closest('[data-id]'); if (!b) return; select(b.dataset.id); };
@@ -198,7 +198,7 @@ function rides() {
   // keep the scooter you were looking at; else the one you ride, else the first
   let cur = V.sel && V.sel.ride ? V.sel.id : (V.ctx.riding && V.ctx.riding()) || 'rs1'; if (!itemOf(cur) || itemOf(cur).gacha) cur = 'rs1'; // gacha-only rides aren't sold here
   V.sel = itemOf(cur); V.zoom = false; $('#wvGrid').className = 'wvgrid';
-  $('#wvGrid').innerHTML = ITEMS.rs.map((it, i) => { if (it.gacha) return ''; const id = itemId('rs', i + 1), own = V.ctx.owns(id); return `<button class="wvc fx ridec" data-id="${id}" aria-pressed="${id === cur}"><span class="th">${scooterSvg(i + 1)}${it.season ? '' : `<i class="fxb">${esc(it.vibe)}</i>`}${ssB(it)}${own ? `<i class="st own">${tmpDays(id) ? 'Borrowed' : 'Owned'}</i>` : ''}</span><b>${esc(it.name)}</b>${own ? (tmpDays(id) ? `<small class="ok tmp">${tmpTxt(tmpDays(id))}</small>` : '<small class="ok">In your garage</small>') : prOr(it, it.price)}</button>`; }).join('');
+  $('#wvGrid').innerHTML = ITEMS.rs.map((it, i) => { if (it.gacha) return ''; const id = itemId('rs', i + 1), own = V.ctx.owns(id); return `<button class="wvc fx ridec${it.premium ? ' prem' : ''}" data-id="${id}" aria-pressed="${id === cur}"><span class="th">${scooterSvg(i + 1)}${it.season ? '' : `<i class="fxb${it.premium ? ' prem' : ''}">${it.premium ? '✨ ' : ''}${esc(it.vibe)}</i>`}${ssB(it)}${own ? `<i class="st own">${tmpDays(id) ? 'Borrowed' : 'Owned'}</i>` : ''}</span><b>${esc(it.name)}</b>${own ? (tmpDays(id) ? `<small class="ok tmp">${tmpTxt(tmpDays(id))}</small>` : '<small class="ok">In your garage</small>') : prOr(it, it.price)}</button>`; }).join('');
   $('#wvGrid').onclick = e => { const b = e.target.closest('[data-id]'); if (!b) return; select(b.dataset.id); V.zoom = false; };
   V.tq = []; buildPreview(); detail();
 }
@@ -250,7 +250,7 @@ function detail() {
   else if (short > 0) acts = `<button class="pri" disabled>${fishSvg()}${it.price.toLocaleString()}</button><button class="ghost light" id="wvMore">Need ${short.toLocaleString()} more fish</button>`;
   else acts = `<button class="pri" id="wvBuy">${V.arm ? `Spend ${it.price.toLocaleString()} fish?` : `Buy ${fishSvg()}${it.price.toLocaleString()}`}</button>${V.arm ? '<button class="ghost light" id="wvNo">Not yet</button>' : ''}`;
   el.innerHTML = `<div class="dh"><h3>${esc(it.name)}</h3>${it.fx ? `<span class="fxtag">${FX_EMOJI[it.fx]} ${esc(FX_NAMES[it.fx])} follow you</span>` : `<span class="fxtag plain">${esc(SLOTS.find(s => s.k === it.k).name)}</span>`}</div>
-    <p>${esc(it.desc)}</p>${seasonNote(it)}<p class="wvnote">${td ? `${tmpNote(td)} ` : ''}${own ? (wear ? 'You are wearing this. Everyone in the world can see it.' : (td ? 'Put it on any time until then.' : 'You own this. Put it on any time.')) : `Try it on: the kitty here is wearing it. ${it.fx ? 'Effect items are ' + PRICE.fx : 'Clothes are ' + PRICE.plain} golden fish.`}</p>
+    <p>${esc(it.desc)}</p>${seasonNote(it)}<p class="wvnote">${td ? `${tmpNote(td)} ` : ''}${own ? (wear ? 'You are wearing this. Everyone in the world can see it.' : (td ? 'Put it on any time until then.' : 'You own this. Put it on any time.')) : `Try it on: the kitty here is wearing it. ${it.premium ? 'Premium items have their own big effect and are ' + PRICE.premium : it.fx ? 'Effect items are ' + PRICE.fx : 'Clothes are ' + PRICE.plain} golden fish.`}</p>
     <div class="acts">${acts}${V.arm ? '' : giftB}</div>`;
   const on = (id, f) => { const b = $(id); if (b) b.onclick = f; };
   on('#wvGift', () => { if (!V.ctx.signedIn()) { V.ctx.toast('Sign in to send gifts to other players.'); return; } const G = V.gift = { buy: !own, to: null, busy: false, msg: '' }; detail(); if (V.ctx.refreshFriends) Promise.resolve(V.ctx.refreshFriends()).then(() => { if (V.gift === G && !G.to && !G.busy) detail(); }); });

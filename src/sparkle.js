@@ -3,7 +3,7 @@
 import { THREE } from './core.js';
 
 // atlas tiles
-export const T = { dot: 0, heart: 1, star: 2, sparkle: 3, petal: 4, bubble: 5, fish: 6, puff: 7, ring: 8, note: 9, glow: 10, snow: 11 };
+export const T = { dot: 0, heart: 1, star: 2, sparkle: 3, petal: 4, bubble: 5, fish: 6, puff: 7, ring: 8, note: 9, glow: 10, snow: 11, sakura: 12, blossom: 13, sunflower: 14, ufo: 15 };
 const N = 4, TS = 64; // 4x4 tiles of 64px
 let ATLAS = null;
 function atlas() {
@@ -35,6 +35,15 @@ function atlas() {
   tile(T.glow, () => { g.fillStyle = rad(32, [[0, 'rgba(255,255,255,1)'], [.2, 'rgba(255,255,255,.6)'], [1, 'rgba(255,255,255,0)']]); g.fillRect(-32, -32, 64, 64); });
   // snowflake: six branched arms
   tile(T.snow, () => { g.strokeStyle = '#fff'; g.lineCap = 'round'; g.lineWidth = 4.5; for (let k = 0; k < 6; k++) { g.save(); g.rotate(k * Math.PI / 3); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -26); g.moveTo(0, -12); g.lineTo(-8, -19); g.moveTo(0, -12); g.lineTo(8, -19); g.moveTo(0, -20); g.lineTo(-5, -25); g.moveTo(0, -20); g.lineTo(5, -25); g.stroke(); g.restore(); } g.fillStyle = '#fff'; g.beginPath(); g.arc(0, 0, 5, 0, Math.PI * 2); g.fill(); });
+  // one sakura petal with the little notch at its tip (tinted by colour)
+  const sakP = (s2, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(0, 22 * s2); g.bezierCurveTo(-22 * s2, 8 * s2, -18 * s2, -18 * s2, -7 * s2, -24 * s2); g.lineTo(0, -17 * s2); g.lineTo(7 * s2, -24 * s2); g.bezierCurveTo(18 * s2, -18 * s2, 22 * s2, 8 * s2, 0, 22 * s2); g.fill(); };
+  tile(T.sakura, () => { sakP(1.1, '#fff'); g.fillStyle = 'rgba(0,0,0,.08)'; g.fillRect(-1, -14, 2, 30); });
+  // a whole cherry blossom, painted pink
+  tile(T.blossom, () => { for (let k = 0; k < 5; k++) { g.save(); g.rotate(k * Math.PI * 2 / 5); g.translate(0, -13); g.scale(.62, .62); sakP(1, k % 2 ? '#ffc2dc' : '#ffd1e6'); g.restore(); } g.fillStyle = '#ff6fa5'; g.beginPath(); g.arc(0, 0, 6, 0, Math.PI * 2); g.fill(); g.fillStyle = '#ffe36a'; for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2 + .6; g.beginPath(); g.arc(Math.cos(a) * 8, Math.sin(a) * 8, 2, 0, Math.PI * 2); g.fill(); } });
+  // a little sunflower, painted
+  tile(T.sunflower, () => { for (let k = 0; k < 14; k++) { g.save(); g.rotate(k / 14 * Math.PI * 2); g.fillStyle = k % 2 ? '#ffc21a' : '#ffe14a'; g.beginPath(); g.ellipse(0, -18, 5.5, 11, 0, 0, Math.PI * 2); g.fill(); g.restore(); } g.fillStyle = '#6a3a1a'; g.beginPath(); g.arc(0, 0, 11, 0, Math.PI * 2); g.fill(); g.fillStyle = '#3a1e0c'; for (let k = 0; k < 12; k++) { const a = k * 2.4, r = Math.sqrt(k) * 2.8; g.beginPath(); g.arc(Math.cos(a) * r, Math.sin(a) * r, 1.4, 0, Math.PI * 2); g.fill(); } });
+  // a tiny flying saucer, painted
+  tile(T.ufo, () => { g.fillStyle = 'rgba(122,240,192,.35)'; g.beginPath(); g.moveTo(-8, 6); g.lineTo(8, 6); g.lineTo(18, 30); g.lineTo(-18, 30); g.fill(); g.fillStyle = '#bfffe8'; g.beginPath(); g.ellipse(0, -4, 11, 10, 0, Math.PI, 0); g.fill(); g.fillStyle = '#d8deea'; g.beginPath(); g.ellipse(0, 2, 28, 9, 0, 0, Math.PI * 2); g.fill(); g.fillStyle = '#9aa6bc'; g.fillRect(-28, 2, 56, 2); for (const x of [-18, -6, 6, 18]) { g.fillStyle = '#7af0c0'; g.beginPath(); g.arc(x, 3, 2.6, 0, Math.PI * 2); g.fill(); } });
   ATLAS = new THREE.CanvasTexture(c); ATLAS.colorSpace = THREE.SRGBColorSpace; ATLAS.generateMipmaps = true; ATLAS.minFilter = THREE.LinearMipmapLinearFilter;
   return ATLAS;
 }
@@ -132,7 +141,10 @@ const pick = (a, r) => a[Math.floor(r * a.length) % a.length];
 const KINDS = {
   hearts: { rate: [2.2, 5], soft: 1 }, sparkle: { rate: [5, 9], add: 1 }, stars: { rate: [2.5, 6], add: 1 }, petals: { rate: [2.5, 7], soft: 1 },
   bubbles: { rate: [2, 4], soft: 1 }, rainbow: { rate: [1, 26], soft: 1 }, fish: { rate: [1.2, 3], soft: 1 }, puffs: { rate: [.6, 12], soft: 1 }, snow: { rate: [4, 9], soft: 1 },
+  // premium sets: big, busy and easy to see
+  sakura: { rate: [12, 22], soft: 1 }, sunflower: { rate: [10, 18], soft: 1 }, ufo: { rate: [4, 8], soft: 1 },
 };
+const SAKP = ['#ffb3d1', '#ff8fbc', '#ffd6e8', '#ff6fa5'].map(C), WHITE = C('#ffffff'), SUNP = ['#ffd21a', '#ffe680', '#ffb31a'].map(C), UFOG = ['#7af0c0', '#9ff0ff', '#c8ff7a', '#ffffff'].map(C);
 // av: avatar {g, fx, speed}; soft / add: Particles; dt
 export function trail(av, soft, add, dt, scale = 1) {
   if (!av.fx || !av.fx.length || !av.g.visible) return;
@@ -155,6 +167,15 @@ export function trail(av, soft, add, dt, scale = 1) {
         case 'snow': soft.emit({ x: p.x + ox * 1.5, y: p.y + (1.7 + r() * .7) * s, z: p.z + oz * 1.5, vx: bx * .15, vy: -.32 * s, vz: bz * .15, life: 2.8, size: (.12 + r() * .1) * s, color: C(r() < .7 ? '#ffffff' : '#cfeaff'), tile: T.snow, spin: (r() - .5) * 2, sway: .3 * s, fadeIn: .3 });
           if (r() < .3) add.emit({ x: p.x + ox * 1.3, y: p.y + (.3 + r() * 1.6) * s, z: p.z + oz * 1.3, vy: .12 * s, life: .8 + r() * .5, size: (.1 + r() * .1) * s, color: C(pick(['#ff4a5a', '#4ade80', '#ffd84a'], r())), tile: T.sparkle, spin: 2, fadeIn: .1, flicker: .4, grow: .3 });
           break;
+        case 'sakura': { const big = r() < .3; soft.emit({ x: p.x + ox * 1.7, y: p.y + (1.6 + r() * 1) * s, z: p.z + oz * 1.7, vx: bx * .25 + (r() - .5) * .2, vy: -.3 * s, vz: bz * .25, life: 3.2, size: (big ? .26 + r() * .1 : .15 + r() * .08) * s, color: big ? WHITE : pick(SAKP, r()), tile: big ? T.blossom : T.sakura, spin: (r() - .5) * 3, rot: r() * 6, sway: .7 * s, fadeIn: .25 });
+          if (r() < .25) add.emit({ x: p.x + ox * 1.2, y: p.y + (.3 + r() * 1.6) * s, z: p.z + oz * 1.2, vy: .12 * s, life: .8, size: (.1 + r() * .08) * s, color: pick(PINKS, r()), tile: T.sparkle, spin: 2, fadeIn: .1, flicker: .4, grow: .3 });
+          break; }
+        case 'sunflower': { const big = r() < .3; soft.emit({ x: p.x + ox * 1.7, y: p.y + (1.6 + r() * 1) * s, z: p.z + oz * 1.7, vx: bx * .25 + (r() - .5) * .2, vy: -.3 * s, vz: bz * .25, life: 3, size: (big ? .28 + r() * .1 : .15 + r() * .08) * s, color: big ? WHITE : pick(SUNP, r()), tile: big ? T.sunflower : T.petal, spin: (r() - .5) * 3, rot: r() * 6, sway: .6 * s, fadeIn: .25 });
+          if (r() < .3) add.emit({ x: p.x + ox * 1.2, y: p.y + (.3 + r() * 1.6) * s, z: p.z + oz * 1.2, vy: .12 * s, life: .8, size: (.1 + r() * .1) * s, color: pick(GOLD, r()), tile: T.sparkle, spin: 2, fadeIn: .1, flicker: .4, grow: .3 });
+          break; }
+        case 'ufo': { const a = r() * Math.PI * 2, R0 = .7 + r() * .4; soft.emit({ x: p.x + Math.cos(a) * R0 * s, y: p.y + (.9 + r() * 1.1) * s, z: p.z + Math.sin(a) * R0 * s, vx: -Math.sin(a) * .5, vy: .18 * s, vz: Math.cos(a) * .5, life: 2.4, size: (.24 + r() * .1) * s, color: WHITE, tile: T.ufo, sway: .3 * s, fadeIn: .25, grow: .2 });
+          for (let q = 0; q < 2; q++) add.emit({ x: p.x + ox * 1.3, y: p.y + (.2 + r() * 1.8) * s, z: p.z + oz * 1.3, vy: .2 * s, life: .9, size: (.1 + r() * .1) * s, color: pick(UFOG, r()), tile: T.sparkle, spin: 2, fadeIn: .1, flicker: .5, grow: .3 });
+          break; }
         case 'puffs': soft.emit({ x: p.x + ox * .7 + bx * .2, y: p.y + .1 * s, z: p.z + oz * .7 + bz * .2, vx: (r() - .5) * .5, vy: .25, vz: (r() - .5) * .5, life: 1.2, size: (.28 + r() * .15) * s, color: C('#ffffff'), tile: T.puff, grow: 1.8, alpha: .9, drag: 1.5 }); break;
       }
     }

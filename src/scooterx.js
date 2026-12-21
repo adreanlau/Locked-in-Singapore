@@ -234,3 +234,150 @@ export const SVGX = {
   sleigh: (D, b) => ({ hover: true, head: lightSvg('#8a5a3a') + `<path d="M90 22q-4-6-2-11M89 16l-4-2M98 22q4-6 2-11M99 16l4-2" stroke="#8a5a3a" stroke-width="1.6" fill="none" stroke-linecap="round"/><circle cx="94" cy="28" r="2" fill="#ff2a3a"/>`,
     extra: `<path d="M22 72h64q12 0 12-8q0-5-5-4" stroke="#f2c14e" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M36 66v6M56 66v6M76 66v6" stroke="#f2c14e" stroke-width="2"/><rect x="30" y="42" width="14" height="12" rx="2" fill="#2f8a46"/><path d="M37 42v12M30 48h14" stroke="#f2c14e" stroke-width="2"/><path d="M33 41q4-5 4 1q0-6 4-1" stroke="#f2c14e" stroke-width="1.5" fill="none"/><circle cx="100" cy="20" r="2.4" fill="#f2c14e"/><circle cx="108" cy="20" r="2.4" fill="#f2c14e"/>`, candy: true }),
 };
+
+// ---------- premium kit (like the Aurora Phoenix): petal wings that open as you speed up, glowing streamers in the
+// design's own colours, and a shower of themed particles from the wing tips (main.js reads sc.embers) ----------
+const petTex = (key, cols, vein) => ctex('pet' + key, 64, 256, (g, w, h) => {
+  const gr = g.createLinearGradient(0, h, 0, 0); cols.forEach((col, i) => gr.addColorStop(i / (cols.length - 1), col)); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  if (vein) { g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(32, h); g.lineTo(32, 24); g.stroke(); g.lineWidth = 1.5; for (let y = 70; y < h; y += 42) { g.beginPath(); g.moveTo(32, y); g.quadraticCurveTo(20, y - 20, 10, y - 36); g.moveTo(32, y); g.quadraticCurveTo(44, y - 20, 54, y - 36); g.stroke(); } }
+  const sh = g.createLinearGradient(0, 0, w, 0); sh.addColorStop(.4, 'rgba(255,255,255,0)'); sh.addColorStop(.5, 'rgba(255,255,255,.35)'); sh.addColorStop(.6, 'rgba(255,255,255,0)'); g.fillStyle = sh; g.fillRect(0, 0, w, h);
+});
+function wingGeo(L, w, notch) {
+  const s = new THREE.Shape(); s.moveTo(0, 0);
+  if (notch) { s.bezierCurveTo(w * 1.2, L * .25, w * 1.1, L * .8, w * .42, L); s.lineTo(0, L * .87); s.lineTo(-w * .42, L); s.bezierCurveTo(-w * 1.1, L * .8, -w * 1.2, L * .25, 0, 0); }
+  else { s.quadraticCurveTo(w, L * .42, 0, L); s.quadraticCurveTo(-w, L * .42, 0, 0); }
+  const geo = new THREE.ShapeGeometry(s, 10), p = geo.attributes.position, uv = geo.attributes.uv;
+  for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / (2.4 * w) + .5, p.getY(i) / L); return geo;
+}
+const cols = a => a.map(x => new THREE.Color(x));
+export function premium(c, P) {
+  const { g, live } = c, W = P.wing, wings = [], tipObjs = [];
+  if (W) {
+    const tex = petTex(W.key, W.cols, W.vein !== false);
+    const fm = new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, depthWrite: false, opacity: W.op ?? .95 });
+    const fa = new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, opacity: W.aura ?? .35 });
+    for (const sx of [-1, 1]) {
+      const wg = new THREE.Group(); wg.position.set(sx * (W.x ?? .2), W.y ?? .58, W.z ?? -.32); wg.rotation.x = -.3; wg.scale.setScalar(W.scale ?? 2.6); g.add(wg);
+      const ps = [];
+      for (let i = 0; i < W.n; i++) {
+        const L = W.len(i), geo = wingGeo(L, W.w, W.notch), f = new THREE.Mesh(geo, fm); f.renderOrder = 7; wg.add(f);
+        const a = new THREE.Mesh(geo, fa); a.scale.setScalar(1.1); a.renderOrder = 8; f.add(a);
+        if (i === (W.tip ?? Math.floor(W.n * .6))) { const tip = new THREE.Object3D(); tip.position.set(0, L, 0); f.add(tip); tipObjs.push(tip); }
+        ps.push(f);
+      }
+      wings.push({ wg, sx, ps });
+    }
+  }
+  if (P.tips) tipObjs.push(...P.tips);
+  // streamers from each tip and a wide glowing band low behind the deck, in world space
+  const R = P.ribbons, pal = R.cols === 'rainbow' ? null : cols(R.cols), TN = 46, LIFE = R.life ?? 1.3;
+  const colAt = (u, out) => { u = (u % 1 + 1) % 1; if (!pal) return out.setHSL(u, 1, .6); const k = u * pal.length, i = Math.floor(k), f = k - i; return out.copy(pal[i]).lerp(pal[(i + 1) % pal.length], f); };
+  const ribbons = tipObjs.map((src, i) => ({ src, hw: R.hw ?? .09, off: i * .33, wave: R.wave ?? .06 }));
+  if (R.band !== false) ribbons.push({ src: null, local: new THREE.Vector3(0, .06, -.55), hw: R.bandW ?? .34, off: .6, wave: 0 });
+  for (const rb of ribbons) {
+    const pos = new Float32Array(TN * 6), col = new Float32Array(TN * 6), idx = [];
+    for (let i = 0; i < TN - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3).setUsage(THREE.DynamicDrawUsage)); geo.setIndex(idx); geo.setDrawRange(0, 0);
+    rb.mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+    rb.mesh.frustumCulled = false; rb.mesh.renderOrder = 9; rb.mesh.userData.noSnow = true; rb.hist = []; c.extra.push(rb.mesh);
+  }
+  const wp = new THREE.Vector3(), side = new THREE.Vector3(), hc = new THREE.Color();
+  live.push((dt, t, sp) => {
+    if (W) { // the petals fan open as you go faster, and the wings flap
+      const open = Math.min(1, (W.rest ?? .3) + sp / 8), fl = (W.flap ?? 1.8) + Math.min(12, sp) * .3, amp = (W.amp ?? .1) + Math.min(.18, sp * .015);
+      for (const { wg, sx, ps } of wings) { ps.forEach((f, i) => f.rotation.z = -sx * ((W.a0 ?? .3) + i * W.da * open)); wg.rotation.z = -sx * (Math.sin(t * fl * PI) * amp - .05 + open * .12); wg.rotation.x = -.3 - Math.min(.28, sp * .022); }
+    }
+    if (!g.parent) return; // a picture, not the world
+    g.updateWorldMatrix(true, true); side.set(1, 0, 0).transformDirection(g.matrixWorld);
+    for (const rb of ribbons) {
+      if (rb.mesh.parent !== g.parent) g.parent.add(rb.mesh); rb.mesh.visible = g.visible;
+      if (rb.src) rb.src.getWorldPosition(wp); else wp.copy(rb.local).applyMatrix4(g.matrixWorld);
+      const H = rb.hist; if (!H.length || wp.distanceTo(H[0].p) > .1) H.unshift({ p: wp.clone(), s: side.clone(), age: 0 });
+      for (const h of H) h.age += dt; while (H.length > TN || (H.length && H[H.length - 1].age > LIFE)) H.pop();
+      const pos = rb.mesh.geometry.attributes.position, col = rb.mesh.geometry.attributes.color, n = H.length;
+      for (let i = 0; i < n; i++) {
+        const h = H[i], k = Math.pow(Math.max(0, 1 - h.age / LIFE), 1.4) * (1 - i / TN) * Math.min(1, i / 2 + .3), w = rb.hw * (1 - i / TN * .5);
+        const y = h.p.y + (rb.wave ? Math.sin(h.age * 7 + i * .45) * rb.wave : 0);
+        pos.setXYZ(i * 2, h.p.x - h.s.x * w, y, h.p.z - h.s.z * w); pos.setXYZ(i * 2 + 1, h.p.x + h.s.x * w, y + (rb.wave ? .03 : 0), h.p.z + h.s.z * w);
+        colAt(.35 + t * .1 + i * .022 + rb.off, hc).multiplyScalar(k * (rb.wave ? 1 : .7));
+        col.setXYZ(i * 2, hc.r, hc.g, hc.b); col.setXYZ(i * 2 + 1, hc.r * (rb.wave ? 1 : .6), hc.g * (rb.wave ? 1 : .6), hc.b);
+      }
+      pos.needsUpdate = col.needsUpdate = true; rb.mesh.geometry.setDrawRange(0, Math.max(0, n - 1) * 6);
+    }
+  });
+  c.setTips(() => tipObjs.map(o => o.getWorldPosition(new THREE.Vector3())));
+  c.setEmbers(P.embers.map(e => Object.assign({}, e, { cols: cols(e.cols) })));
+}
+// a cherry blossom facing +z: five notched petals and a pink heart (r = radius)
+function blossom(c, parent, r, m1, m2) {
+  const s = new THREE.Shape(); s.moveTo(0, 0); s.bezierCurveTo(r * .62, r * .22, r * .62, r * .82, r * .22, r); s.lineTo(0, r * .85); s.lineTo(-r * .22, r); s.bezierCurveTo(-r * .62, r * .82, -r * .62, r * .22, 0, 0);
+  const geo = new THREE.ExtrudeGeometry(s, { depth: r * .08, bevelEnabled: true, bevelThickness: r * .04, bevelSize: r * .04, bevelSegments: 1, curveSegments: 6 });
+  const f = new THREE.Group(); parent.add(f);
+  for (let i = 0; i < 5; i++) { const p = new THREE.Mesh(geo, m1); p.rotation.z = i / 5 * PI * 2; p.castShadow = true; f.add(p); }
+  const mid = new THREE.Mesh(new THREE.SphereGeometry(r * .2, 10, 8), m2); mid.position.z = r * .1; mid.scale.z = .5; f.add(mid);
+  return f;
+}
+// the six premium scooters: their wings, streamer colours and particle showers
+const PREM = {
+  sakura: { wing: { key: 'sak', cols: ['#ffd6e8', '#ffa3c9', '#ff6fa5', '#ff3d8a'], n: 9, w: .085, notch: true, len: i => .3 + Math.sin(i / 8 * PI) * .09, a0: .2, da: .19, scale: 2.5, aura: .22 },
+    ribbons: { cols: ['#ffd1e6', '#ff8fb8', '#ffffff', '#ff6fa5'] },
+    embers: [{ tiles: ['sakura', 'blossom'], cols: ['#ffffff'], soft: true, rate: 10, size: .14, g: .35 }, { tiles: ['sparkle'], cols: ['#ffd1e6', '#ffffff'], rate: 4, size: .07 }] },
+  sunflower: { wing: { key: 'sun', cols: ['#ffe680', '#ffd21a', '#ffb31a', '#ff8a1a'], n: 11, w: .07, len: i => .28 + Math.sin(i / 10 * PI) * .1, a0: .12, da: .16, scale: 2.5 },
+    ribbons: { cols: ['#ffe36a', '#ffb020', '#fff6c8', '#ffd23a'] },
+    embers: [{ tiles: ['petal'], cols: ['#ffd23a', '#ffc21a', '#ffe680'], soft: true, rate: 9, size: .13, g: .35 }, { tiles: ['sunflower'], cols: ['#ffffff'], soft: true, rate: 3, size: .2, g: .3 }] },
+  unicorn: { wing: { key: 'uni', cols: ['#ffffff', '#ffd6f2', '#d8b8ff', '#9a7aff'], n: 7, w: .05, len: i => .32 + i * .055 - (i > 4 ? (i - 4) * .07 : 0), a0: .42, da: .17, scale: 2.7, aura: .25 },
+    ribbons: { cols: 'rainbow' },
+    embers: [{ tiles: ['star', 'sparkle'], cols: ['#ff8fa3', '#ffe57a', '#9be58a', '#8fd0ff', '#b9a0ff'], rate: 10, size: .08, up: .5, g: -.2 }] },
+  jelly: { wing: { key: 'jel', cols: ['#9ff0ff', '#5ad8ff', '#a57aff', '#e07aff'], n: 6, w: .1, vein: false, len: i => .34 + Math.sin(i / 5 * PI) * .12, a0: .35, da: .24, scale: 2.4, op: .72, aura: .3, flap: .9, amp: .16 },
+    ribbons: { cols: ['#7af0ff', '#c77aff', '#f2b8ff', '#aef3ff'], life: 1.8, wave: .1 },
+    embers: [{ tiles: ['bubble'], cols: ['#e0fbff', '#f2d8ff'], soft: true, rate: 8, size: .12, up: .45, g: -.25 }] },
+  merlion: { wing: { key: 'mer', cols: ['#bff0ff', '#6cc8f5', '#3a90e0', '#1f5fc0'], n: 7, w: .065, len: i => .3 + Math.sin(i / 6 * PI) * .1, a0: .3, da: .19, scale: 2.5, op: .85 },
+    ribbons: { cols: ['#8fe0ff', '#ffffff', '#4aa8e0', '#bff0ff'] },
+    embers: [{ tiles: ['dot', 'bubble'], cols: ['#bff0ff', '#8fe0ff', '#ffffff'], soft: true, rate: 10, size: .08, up: .9, g: 1.4 }] },
+  ufo: { ribbons: { cols: ['#7af0c0', '#b07aff', '#38f0ff', '#b6ff7a'], hw: .07 },
+    embers: [{ tiles: ['ufo'], cols: ['#ffffff'], soft: true, rate: 2.5, size: .22, up: .6, g: -.3 }, { tiles: ['sparkle', 'star'], cols: ['#7af0c0', '#b6ff7a', '#b07aff'], rate: 9, size: .07, up: .2, g: .3 }] },
+};
+for (const k of ['sunflower', 'unicorn', 'jelly', 'merlion']) { const base = XB[k]; XB[k] = c => { base(c); premium(c, PREM[k]); }; }
+// the UFO: the hull stays still (only the lights chase round) so LOCKEDIN and SINGAPORE can be read on its sides,
+// two mini saucers circle overhead and green streamers fly from the rim
+const ufoBase = XB.ufo;
+XB.ufo = c => {
+  ufoBase(c);
+  const sau = c.g.children.find(o => o.isGroup && o.position.y === .1 && o.children.length > 10);
+  const spinner = new THREE.Group(); sau.add(spinner); [...sau.children].forEach(o => { if (o !== spinner && o.geometry && o.geometry.type === 'SphereGeometry' && o.geometry.parameters.radius < .05) spinner.add(o); });
+  c.live.push(dt => { sau.rotation.y = 0; spinner.rotation.y += dt * 1.6; });
+  const band = (txt, th) => {
+    const tex = ctex('ufo' + txt, 512, 64, (g2, w, h) => { g2.clearRect(0, 0, w, h); g2.fillStyle = '#232843'; g2.beginPath(); g2.roundRect(4, 6, w - 8, h - 12, 26); g2.fill(); g2.strokeStyle = '#7af0c0'; g2.lineWidth = 3; g2.stroke(); g2.font = '800 46px Fredoka, "Arial Rounded MT Bold", sans-serif'; g2.textAlign = 'center'; g2.textBaseline = 'middle'; g2.shadowColor = '#7af0c0'; g2.shadowBlur = 14; g2.fillStyle = '#eafff6'; g2.fillText(txt, w / 2, h / 2 + 2); g2.shadowBlur = 0; g2.lineWidth = 2; g2.strokeStyle = '#38c890'; g2.strokeText(txt, w / 2, h / 2 + 2); });
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const o = new THREE.Mesh(new THREE.CylinderGeometry(.67, .67, .09, 36, 1, true, th - .95, 1.9), new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+    o.scale.z = 1.08; o.renderOrder = 6; sau.add(o);
+  };
+  band('LOCKEDIN', PI / 2); band('SINGAPORE', PI * 1.5); // the rider's left (+x) and right (-x)
+  const minis = [];
+  for (let i = 0; i < 2; i++) { const m = new THREE.Group(); c.g.add(m); const h = new THREE.Mesh(new THREE.SphereGeometry(.11, 20, 10), c.body); h.scale.y = .3; m.add(h);
+    const d = new THREE.Mesh(new THREE.SphereGeometry(.05, 14, 8, 0, PI * 2, 0, PI / 2), new THREE.MeshPhysicalMaterial({ color: '#c8fff0', transparent: true, opacity: .6, roughness: .05 })); d.position.y = .02; m.add(d);
+    const l = new THREE.Mesh(new THREE.TorusGeometry(.105, .012, 6, 20), c.glowM('#7af0c0')); l.rotation.x = PI / 2; m.add(l); minis.push(m); }
+  c.live.push((dt, t) => minis.forEach((m, i) => { const a = t * 1.3 + i * PI; m.position.set(Math.cos(a) * .75, 1.55 + Math.sin(t * 2.5 + i) * .1, Math.sin(a) * .75); m.rotation.y = t * 4; m.rotation.z = Math.sin(t * 3 + i) * .2; }));
+  const tips = [1, -1].map(sx => { const o = new THREE.Object3D(); o.position.set(sx * .64, .02, -.1); sau.add(o); return o; });
+  premium(c, Object.assign({ tips }, PREM.ufo));
+};
+// Sakura: pink pearl with a big cherry blossom on the light, a blossoming branch up the stem and pink petal wings
+XB.sakura = c => {
+  const { add, stem, std, g } = c; c.roundLight('#ffd1e6');
+  const pk = std('#ffc2dc', { roughness: .5 }), pk2 = std('#ff6fa5', { roughness: .5 }), wt = std('#fff0f6', { roughness: .5 }), br = std('#7a4a3a', { roughness: .8 });
+  const big = blossom(c, stem, .12, pk, pk2); big.position.set(0, .68, .04);
+  stem.add(tube([[.03, .2, .02], [.07, .34, .05], [.05, .5, .06], [.09, .6, .03]], .009, br, 16));
+  for (const [x, y, z, r] of [[.07, .34, .06, .035], [.05, .5, .07, .03], [.09, .6, .05, .028], [.03, .22, .04, .03]]) { const b = blossom(c, stem, r, wt, pk2); b.position.set(x, y, z); b.rotation.z = x * 20; }
+  for (const w of c.wheels) for (const sx of [-1, 1]) { const b = blossom(c, w, .06, pk, pk2); b.position.x = sx * .04; b.rotation.y = sx * PI / 2; }
+  for (const sx of [-1, 1]) for (const z of [.3, 0, -.3]) { const b = blossom(c, g, .045, wt, pk2); b.position.set(sx * .19, .15, z); b.rotation.y = sx * PI / 2; }
+  premium(c, PREM.sakura);
+};
+// the vault pictures get the wings too
+const fan = (cols, notch, n = 6) => { const id = 'fan' + cols[1].slice(1); return `<defs><linearGradient id="${id}" x1="0" y1="1" x2="0" y2="0">${cols.map((col, i) => `<stop offset="${i / (cols.length - 1)}" stop-color="${col}"/>`).join('')}</linearGradient></defs><g fill="url(#${id})" opacity=".95">${Array.from({ length: n }, (_, i) => `<path d="M0 0q${notch ? '-9 -14 -4 -30l4 4 4 -4q5 16 -4 30' : '-8 -16 0 -32q8 16 0 32'}z" transform="translate(52 52) rotate(${-75 + i * 22})" />`).join('')}</g>`; };
+const withFan = (k, cols, notch, n) => { const base = SVGX[k]; SVGX[k] = (D, b, tr) => { const x = base(D, b, tr); return Object.assign({}, x, { extra: fan(cols, notch, n) + x.extra }); }; };
+withFan('sunflower', ['#fff6c0', '#ffd23a', '#ff9f1a'], false, 7); withFan('unicorn', ['#ffffff', '#ffd1f0', '#c9b2ff'], false, 6);
+withFan('jelly', ['#f2fdff', '#aef3ff', '#c9b2ff'], false, 5); withFan('merlion', ['#e8fbff', '#9fe4ff', '#2a7ad0'], false, 6);
+SVGX.sakura = () => ({ head: Array.from({ length: 5 }, (_, i) => `<ellipse cx="94" cy="19" rx="3.6" ry="6" fill="#ffc2dc" transform="rotate(${i * 72} 94 26)"/>`).join('') + `<circle cx="94" cy="26" r="3.4" fill="#ff6fa5"/><circle cx="94" cy="26" r="2" fill="#fff6c8"/>`,
+  extra: fan(['#ffffff', '#ff9cc4', '#ff6fa5'], true, 7) + [[86, 48], [89, 38], [40, 56], [60, 56]].map(([x, y]) => `<g transform="translate(${x} ${y})">${Array.from({ length: 5 }, (_, i) => `<ellipse cy="-2.4" rx="1.6" ry="2.6" fill="#fff0f6" transform="rotate(${i * 72})"/>`).join('')}<circle r="1.2" fill="#ff6fa5"/></g>`).join(''), hub: '#ff8fb8', rimc: '#ffc2dc' });
+const ufoSvg = SVGX.ufo;
+SVGX.ufo = (D, b, tr) => { const x = ufoSvg(D, b, tr); return Object.assign({}, x, { extra: x.extra + `<text x="58" y="68.5" font-size="6.4" font-weight="800" text-anchor="middle" fill="#eafff6" font-family="Fredoka,sans-serif" letter-spacing=".5">LOCKEDIN · SINGAPORE</text><g transform="translate(22 18)"><ellipse rx="8" ry="2.6" fill="${b}"/><path d="M-3.5-1a3.5 3.5 0 0 1 7 0z" fill="#c8fff0"/></g>` }); };

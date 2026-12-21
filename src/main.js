@@ -569,7 +569,14 @@ function miniBurst(x, y, z, n = 28, cols = RIDE_FW(1)) {
 // the Aurora Phoenix sheds glowing embers from its wing tips (more when it goes fast)
 const EMBER = ['#ffd24a', '#ff8a3d', '#ff4fa0', '#b07aff'].map(c => new THREE.Color(c));
 function phoenixEmbers(sc, dt, sp) {
-  if (!sc.tips || !PS.add || RM || !sc.g.visible) return; if (Math.random() > dt * (5 + Math.min(14, sp) * 1.6)) return;
+  if (!sc.tips || !PS.add || RM || !sc.g.visible) return;
+  if (sc.embers) { // premium scooters: their own shower (sakura petals, sunflowers, bubbles, little UFOs...)
+    const r = Math.random; let pts = null;
+    for (const E of sc.embers) { if (r() > dt * (E.rate + Math.min(14, sp) * .9)) continue; pts = pts || sc.tips();
+      for (const p of pts) (E.soft ? PS.soft : PS.add).emit({ x: p.x + (r() - .5) * .3, y: p.y, z: p.z + (r() - .5) * .3, vx: (r() - .5) * .8, vy: E.up ?? -.1, vz: (r() - .5) * .8, g: E.g ?? .35, drag: 1, life: 1.6 + r() * .9, size: E.size * (.7 + r() * .6), color: E.cols[Math.floor(r() * E.cols.length)], tile: PT_[E.tiles[Math.floor(r() * E.tiles.length)]], spin: (r() - .5) * 4, sway: .3, fadeIn: .12, flicker: E.soft ? 0 : .5 }); }
+    return;
+  }
+  if (Math.random() > dt * (5 + Math.min(14, sp) * 1.6)) return;
   for (const p of sc.tips()) PS.add.emit({ x: p.x, y: p.y, z: p.z, vx: (Math.random() - .5) * .7, vy: .3 + Math.random() * .7, vz: (Math.random() - .5) * .7, g: -.4, drag: 1.4, life: .7 + Math.random() * .6, size: .05 + Math.random() * .06, color: EMBER[Math.floor(Math.random() * 4)], tile: Math.random() < .5 ? PT_.sparkle : PT_.star, spin: 3, flicker: .6 });
 }
 // after moving: put the scooter under the kitty, light it up, trail sparks, pop the odd firework
