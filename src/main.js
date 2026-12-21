@@ -1619,7 +1619,7 @@ function useProfile(p) {
   S.tokens = Math.max(0, p.tokens | 0); S.ms = (pr.ms && typeof pr.ms === 'object') ? pr.ms : {}; S.own = cleanOwn(pr.own); S.earned = pr.earned > 0 ? pr.earned | 0 : S.tokens; S.rank = Math.max(pr.rank | 0, rankOf(S.earned)); S.quest = cleanQuest(pr.sq); S.pocket = cleanPocket(pr.pk); S.daily = cleanDaily(pr.dl); const mended = claimMend(); S.temp = cleanTemp(pr.tmp); S.dup = cleanDup(pr.dp); fixDup(); S.pity = cleanPity(pr.gp); putAway(); save(); dayBtn(); pocketBtn(); if (mended) pushProgress();
   rebuildMe(); mpConnect(); socialStart(); afterCheckout();
   TESTER.on = OWNER_IGNS.includes(String(p.ign || '').toLowerCase()); renderTok(); if (!TESTER.on) isTester(p.id).then(v => { if (AUTH.profile === p || (AUTH.profile && AUTH.profile.id === p.id)) { TESTER.on = TESTER.on || v; renderTok(); } }); setTimeout(openMyGifts, 1500);
-  if ($('#start').hidden) { mpPush(true); } else showStart();
+  if ($('#start').hidden) { mpPush(true); } else { showStart(); resumeAfterPay(); }
   if (needsMakeover() && !CC.open) openCreator('makeover');
 }
 function onSignedOut() {
@@ -1651,7 +1651,17 @@ async function buyPack(pack) {
   saveNow(); clearTimeout(progT); await updateProfile(AUTH.user.id, progressRow()); // nothing is lost while the player is on the payment page
   const r = await startCheckout(pack);
   if (r.error) { toast(esc(r.error), [], 6000); return; }
+  // remember where the kitty stands, so coming back from the payment page drops the player right back here
+  try { sessionStorage.setItem('lis-resume', JSON.stringify({ zone: S.zone, x: WP.pos.x, z: WP.pos.z, yaw: WP.yaw, ry: WP.ry, at: Date.now() })); } catch (e) { }
   location.assign(r.url);
+}
+// back from Stripe: skip the start screen and put the player where they were (the intro is skipped in index.html)
+const CAME_BACK = PURCH.back !== null;
+function resumeAfterPay() {
+  if (!CAME_BACK) return; let r = null; try { r = JSON.parse(sessionStorage.getItem('lis-resume')); sessionStorage.removeItem('lis-resume'); } catch (e) { }
+  if (!r || Date.now() - r.at > 2 * 3600e3 || $('#start').hidden || needsMakeover() || !ZONES[r.zone]) return;
+  S.zone = r.zone; $('#playB').click();
+  if (MODE === 'world' && WORLD.Z && S.zone === r.zone && [r.x, r.z, r.yaw, r.ry].every(Number.isFinite) && !blockedW(r.x, r.z)) { WP.pos.set(r.x, 0, r.z); WP.yaw = r.yaw; WP.ry = r.ry; }
 }
 async function collectFish() {
   if (!online() || PURCH.busy) return 0; PURCH.busy = true; let got = 0;
