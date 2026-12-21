@@ -39,6 +39,8 @@ const wrap = async p => { try { const r = await p; if (r.error) return { error: 
 export const signUp = (email, password) => wrap(sb.auth.signUp({ email, password, options: { emailRedirectTo: here() } }));
 export const signIn = (email, password) => wrap(sb.auth.signInWithPassword({ email, password }));
 export const signOut = () => wrap(sb.auth.signOut());
+// sign out on this device only (signOut() above ends the account's sessions everywhere)
+export const signOutHere = () => wrap(sb.auth.signOut({ scope: 'local' }));
 export const sendReset = email => wrap(sb.auth.resetPasswordForEmail(email, { redirectTo: here() }));
 export const setPassword = password => wrap(sb.auth.updateUser({ password }));
 export const currentSession = async () => { const r = await wrap(sb.auth.getSession()); return r.data ? r.data.session : null; };

@@ -33,6 +33,28 @@ export function joinLobby(me, tab, on) {
   };
 }
 
+// ---------- one device per account: the newest sign-in wins ----------
+// Every signed-in game joins a channel only this account knows the name of (a hash of its id and email, so other
+// players can't join it to kick someone). When another copy of the game joins it later, this copy gives way:
+// onKicked(sameBrowser) is called. A copy that comes back after losing its connection and finds another copy there
+// also gives way, because that one signed in while it was away.
+export async function guardAccount(user, tab, dev, onKicked) {
+  let name = String(user.id);
+  try { const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('lockedin-acct|' + user.id + '|' + (user.email || ''))); name = [...new Uint8Array(h)].slice(0, 16).map(b => b.toString(16).padStart(2, '0')).join(''); } catch (e) { }
+  let closed = false, gone = false, epoch = 0, mine = false;
+  const ch = sb.channel('lockedin-acct-' + name, { config: { presence: { key: tab } } });
+  const give = d => { if (gone || closed) return; gone = true; onKicked(d === dev); };
+  ch.on('presence', { event: 'join' }, ({ key, newPresences }) => {
+    if (closed || gone) return;
+    if (key === tab) { mine = true; return; }
+    const m = newPresences && newPresences[newPresences.length - 1], d = m && typeof m.d === 'string' ? m.d : '';
+    if (!mine) { if (epoch > 1) give(d); return; } // already here when we came (first time: we are the newest)
+    give(d); // joined after us: the newer one wins
+  });
+  ch.subscribe(st => { if (closed) return; if (st === 'SUBSCRIBED') { epoch++; mine = false; ch.track({ d: dev }).catch(() => { }); } });
+  return { close() { closed = true; try { ch.untrack(); } catch (e) { } sb.removeChannel(ch); } };
+}
+
 // ---------- party: up to 4 players who enter missions together ----------
 export const PARTY_MAX = 4;
 export function joinParty(pid, me, tab, on) {

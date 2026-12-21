@@ -20,8 +20,8 @@ import { gachaShow } from './gachafx.js';
 import { Show, COOLDOWN, holidayAt } from './fireworks.js';
 import { ICON } from './icons.js';
 import { GACHA_PRICE, TEN, TEN_PRICE, PITY, RANK, TIERS, tierOf, itemPct, sellOf, fmtPct, roll } from './gacha.js';
-import { joinLobby, joinParty, newPartyId, PARTY_MAX, loadFriends, findPlayer, sendRequest, acceptRequest, removeFriendship, giftsFor, sendGiftRow, openGifts, sentTo, ownedBy, namesOf, isTester, topPlayers, aheadOf, LB_TOP, startCheckout, myPurchases, collectPurchase } from './social.js';
-import { sb, initSupa, pwChecks, pwOK, emailOK, IGN_RE, signUp, signIn, signOut, sendReset, setPassword, currentSession, getProfile, ignTaken, createProfile, updateProfile } from './supa.js';
+import { joinLobby, joinParty, newPartyId, PARTY_MAX, loadFriends, findPlayer, sendRequest, acceptRequest, removeFriendship, giftsFor, sendGiftRow, openGifts, sentTo, ownedBy, namesOf, isTester, topPlayers, aheadOf, LB_TOP, startCheckout, myPurchases, collectPurchase, guardAccount } from './social.js';
+import { sb, initSupa, pwChecks, pwOK, emailOK, IGN_RE, signUp, signIn, signOut, signOutHere, sendReset, setPassword, currentSession, getProfile, ignTaken, createProfile, updateProfile } from './supa.js';
 import { ZONES, buildZone, blockedW, makeAvatar, SHIRTS, randomLook, updateNPCs, npcTalk, ROADS, routeTo } from './world.js';
 import * as WORLD from './world.js';
 
@@ -2013,6 +2013,27 @@ function attachRoom() {
   mpPush(true);
 }
 const TAB = Math.random().toString(36).slice(2, 8);
+// one device per account: signing in somewhere else signs this copy out (another tab in this browser just goes quiet)
+const DEV = (() => { try { let d = localStorage.getItem('lockedin.dev'); if (!d || !/^[a-z0-9]{6,16}$/.test(d)) { d = Math.random().toString(36).slice(2, 12); localStorage.setItem('lockedin.dev', d); } return d; } catch (e) { return 'x' + TAB; } })();
+const GUARD = { g: null, n: 0 };
+function stopGuard() { GUARD.n++; if (GUARD.g) GUARD.g.close(); GUARD.g = null; }
+function startGuard() {
+  stopGuard(); if (!online() || !sb) return;
+  const n = GUARD.n, user = AUTH.user;
+  guardAccount(user, TAB, DEV, same => { if (GUARD.n === n && AUTH.user === user) bumped(same); }).then(g => { if (GUARD.n === n) GUARD.g = g; else g.close(); }).catch(() => { });
+}
+async function bumped(same) {
+  stopGuard(); await flushProgress();
+  if (MODE === 'room' && R) backToWorld(); // a mission can't go on signed out
+  if (same) { // another tab of this browser: keep the sign-in (it's shared), just stop here
+    socialStop(); if (ROOM && ROOM.close) ROOM.close(); ROOM = null; clearPeers(); PEERS.clear(); $('#onlTxt').textContent = 'Offline'; $('#onl').classList.add('off'); freeLock();
+    modal(`<h3>Open in another tab</h3><p>Locked In is now open in another tab, so this one has stopped. Your progress is saved.</p><div class="acts"><button class="pri" id="bumpHere">Play here instead</button></div>`);
+    $('#bumpHere').onclick = () => location.reload();
+    return;
+  }
+  freeLock(); await signOutHere(); if (AUTH.user) onSignedOut();
+  modal(`<h3>Signed in somewhere else</h3><p>Your account was just opened on another device, so you've been signed out here. Only one device can play on an account at a time.</p><p>Your progress is saved. Sign in again here to keep playing on this device (the other one will be signed out).</p><div class="acts"><button class="pri" data-close>OK</button></div>`);
+}
 function mpConnect() {
   if (ROOM && ROOM.close) ROOM.close(); ROOM = null;
   clearPeers(); PEERS.clear(); lastSig = '';
@@ -2038,7 +2059,7 @@ const onlineOf = uid => SOC.online.find(o => o.u === uid);
 const leaderOf = () => SOC.members[0] || null;
 const iLead = () => !SOC.party || (leaderOf() && leaderOf().u === AUTH.user.id);
 function socialStart() {
-  socialStop();
+  socialStop(); startGuard();
   SOC.lobby = joinLobby(meRef(), TAB, { change: l => { SOC.online = l; friendsBadge(); if (!$('#md').hidden && $('#mdBody .fr')) renderFriends(); }, dm: onDM });
   SOC.lastLobby = ''; lobbyPush(); refreshFriends(true);
 }
@@ -2099,7 +2120,7 @@ async function openLeaderboard() {
   lbFaces(n);
 }
 $('#chatIn').addEventListener('blur', () => { if (TOUCH) setTimeout(() => window.scrollTo(0, 0), 50); });
-function socialStop() { if (SOC.party) leaveParty(true); if (SOC.lobby) SOC.lobby.close(); SOC.lobby = null; SOC.online = []; SOC.friends = []; friendsBadge(); $('#friB').hidden = true; }
+function socialStop() { stopGuard(); if (SOC.party) leaveParty(true); if (SOC.lobby) SOC.lobby.close(); SOC.lobby = null; SOC.online = []; SOC.friends = []; friendsBadge(); $('#friB').hidden = true; }
 function lobbyPush() {
   if (!SOC.lobby) return;
   const st = { n: AUTH.profile.ign, w: S.world, z: playing ? S.zone : '', m: MODE === 'room' && MS ? MISSIONS[MS.mid].name : null, pt: SOC.party ? SOC.party.pid : null, ps: SOC.members.length };
