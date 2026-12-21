@@ -21,6 +21,8 @@ create index if not exists purchases_user on public.purchases (user_id, claimed)
 alter table public.purchases enable row level security;
 grant select on public.purchases to authenticated;
 grant update (claimed) on public.purchases to authenticated;
+-- the payment webhook (server only) records purchases. Newer Supabase projects give tables no default permissions.
+grant select, insert on public.purchases to service_role;
 
 drop policy if exists "purchases: see own" on public.purchases;
 create policy "purchases: see own" on public.purchases for select to authenticated
