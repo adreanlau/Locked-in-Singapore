@@ -959,7 +959,7 @@ function openShop() {
   for (const k in keys) keys[k] = false; JOY.x = JOY.y = 0; freeLock(); $('#prompt').hidden = true; promptKey = '-';
   openVault({
     look: () => myLook(), tokens: () => TESTER.on ? Infinity : S.tokens, tester: () => TESTER.on, owns, temp: id => Math.ceil(tempLeft(id) / DAY_MS), coin: coinSvg, sfx: k => sfx[k] && sfx[k](), toast: h => toast(h, [], 6000),
-    signedIn: online, uid: () => AUTH.user ? AUTH.user.id : '', packsBought: () => packsBought(), buyPack: pack => buyPack(pack), adFree: () => adFree(), buyAdFree: () => buyAdFree(),
+    signedIn: online, uid: () => AUTH.user ? AUTH.user.id : '', packsBought: () => packsBought(), buyPack: pack => buyPack(pack), adsOn, adFree: () => adFree(), buyAdFree: () => buyAdFree(),
     buy(it) {
       if (forever(it.id)) return { ok: true };
       if (!TESTER.on && S.tokens < it.price) return { ok: false, msg: 'Not enough golden fish yet.' };
@@ -1455,13 +1455,13 @@ function finishMission() {
   <div class="winst">${starRow(newStars, 'stars big')}<span>${newStars > oldStars ? `${newStars - oldStars} new star${newStars - oldStars > 1 ? 's' : ''}!` : newStars === STAR_MAX ? 'All 3 stars!' : starHelp(mid)}${newBest && prev ? ' · New best time!' : ''}</span></div>
   <div class="stats"><div><b>${MS.n}</b><span>rooms</span></div><div><b>${fmt(total)}</b><span>time${MS.pen ? ` (incl. +${MS.pen}s)` : ''}</span></div><div><b>${MS.hints}</b><span>hints</span></div></div>
   <ul class="earn">${lines.map(([a, b]) => `<li><span>${a}</span><b>+${b}</b></li>`).join('')}<li class="tot"><span>Golden fish earned</span><b>+${earned}</b></li></ul>
-  <button class="x2" id="x2" type="button"><span class="x2t">${coinSvg()}×2 fish: +${earned} more</span><small>${adFree() || TESTER.on ? 'Ad-free: instant' : '▶ Watch a short ad'}</small></button>
+  ${adsOn() ? `<button class="x2" id="x2" type="button"><span class="x2t">${coinSvg()}×2 fish: +${earned} more</span><small>${adFree() || TESTER.on ? 'Ad-free: instant' : '▶ Watch a short ad'}</small></button>` : ''}
   <p>You now have <strong id="winTok">${S.tokens}</strong> golden fish.</p>
   ${after > before ? `<div class="newrank">${badge(after)}<div><small>New rank unlocked</small><h3 style="margin:0;font-size:24px">${RANKS[after][1]}</h3><span>${RANKS[after][0]} golden fish</span></div></div>` : nextRankLine()}
   <div class="acts" style="justify-content:center"><button class="ghost" id="shareWin">Share</button><button class="ghost" id="again">Play again</button><button class="pri" id="back">Back to ${esc(ZONES[MS.returnZone || S.zone].name)}</button></div></div>`);
   mpPush(true);
   partyAgain(mid); $('#back').onclick = () => { closeModal(); backToWorld(); };
-  $('#x2').onclick = async () => { const b = $('#x2'); if (!b || b.disabled) return; b.disabled = true;
+  if ($('#x2')) $('#x2').onclick = async () => { const b = $('#x2'); if (!b || b.disabled) return; b.disabled = true;
     let ok = adFree() || TESTER.on;
     if (!ok) { b.querySelector('small').textContent = 'Loading the ad…'; ok = await rewardedAd('x2fish', { start: () => { A.muted = true; setVol(); }, end: () => { A.muted = S.muted; setVol(); }, buyAdFree: () => { closeModal(); openAdFree(); } }); }
     const b2 = $('#x2'); if (!ok) { if (b2) { b2.disabled = false; b2.querySelector('small').textContent = '▶ Watch the whole ad to double'; } return; }
@@ -1687,13 +1687,16 @@ async function collectFish() {
 }
 // ---- going ad-free (S$2, bought like a fish pack): no ads, and ×2 fish after an escape is instant ----
 const adFree = () => packsBought().includes('noads');
+// ads (×2 fish with an ad, the Go ad-free button and card) stay hidden until real Google ads are set up in config.js (LOCKEDIN_CONFIG.ads.adsense)
+const adsOn = () => !!(window.LOCKEDIN_CONFIG && window.LOCKEDIN_CONFIG.ads && /^ca-pub-\d{10,20}$/.test(String(window.LOCKEDIN_CONFIG.ads.adsense || '')));
 function buyAdFree() {
+  if (!adsOn()) return;
   if (adFree()) { toast("You're already ad-free. Thank you!"); return; }
   if (!(window.LOCKEDIN_CONFIG && window.LOCKEDIN_CONFIG.payments)) { toast('Going ad-free is coming soon!'); return; }
   if (!online()) { toast('Sign in first, so ad-free stays with your account on every device.'); return; }
   closeModal(); buyPack('noads');
 }
-function adsBtn() { const b = $('#adsB'); if (!b) return; const show = !adFree() && MODE === 'world' && playing; if (b.hidden === show) { b.hidden = !show; requestAnimationFrame(layoutHud); } }
+function adsBtn() { const b = $('#adsB'); if (!b) return; const show = adsOn() && !adFree() && MODE === 'world' && playing; if (b.hidden === show) { b.hidden = !show; requestAnimationFrame(layoutHud); } }
 function openAdFree() {
   modal(`<div class="adfreem" style="text-align:center"><div style="font-size:0">${ICON.noads.replace('width="24" height="24"', 'width="72" height="72"')}</div><h3>Go ad-free</h3>
   <p>One payment of <b>${ADFREE_PRICE}</b>, kept on your account forever:</p><ul class="earn" style="text-align:left"><li><span>No more ads</span><b>✓</b></li><li><span>×2 fish after every escape, instantly</span><b>✓</b></li><li><span>Works on every device you sign in on</span><b>✓</b></li></ul>
@@ -1704,7 +1707,7 @@ function openAdFree() {
 // the fish counter opens a quick shop: how many fish you have, and the packs to buy right there
 function openFishShop() {
   if (MODE !== 'world' && MODE !== 'room') return; freeLock();
-  const ctx = { coin: coinSvg, signedIn: online, packsBought: () => packsBought(), buyPack: pack => buyPack(pack), adFree: () => adFree(), buyAdFree: () => buyAdFree(), toast: h => toast(h, [], 6000) };
+  const ctx = { coin: coinSvg, signedIn: online, packsBought: () => packsBought(), buyPack: pack => buyPack(pack), adsOn, adFree: () => adFree(), buyAdFree: () => buyAdFree(), toast: h => toast(h, [], 6000) };
   const r = rankOf(lifetime());
   modal(`<div class="fshop"><h3 class="bagh">${coinSvg()}<span>Golden fish</span></h3><div class="fbal">${coinSvg()}<div><b>${TESTER.on ? '∞' : S.tokens.toLocaleString()}</b><small>${RANKS[r][1]} · escape rooms earn more</small></div></div>
   <div class="wvgrid packs" id="fsGrid">${packsHtml(ctx)}</div>
