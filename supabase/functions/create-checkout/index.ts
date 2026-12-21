@@ -10,6 +10,7 @@ const PACKS: Record<string, { fish: number; cents: number; first: number }> = {
   f1350: { fish: 1350, cents: 498, first: 20 },
   f2800: { fish: 2800, cents: 998, first: 30 },
   f5800: { fish: 5800, cents: 1998, first: 50 },
+  noads: { fish: 0, cents: 200, first: 0 }, // going ad-free (no fish)
 };
 const GAME_URL = Deno.env.get('GAME_URL') || 'https://locked-in-singapore.topaziq-zyntext-qervyn.workers.dev/';
 const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY') ?? '');
@@ -30,12 +31,13 @@ Deno.serve(async (req) => {
     if (!p) return json({ error: 'Unknown fish pack.' }, 400);
     // first time buying this pack: show the bonus on the checkout page (the webhook adds it)
     const { count } = await admin.from('purchases').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('pack', pack);
+    if (pack === 'noads' && count) return json({ error: "You're already ad-free. Thank you!" }, 400);
     const bonus = count ? 0 : Math.round(p.fish * p.first / 100);
     const session = await stripe.checkout.sessions.create({
       mode: 'payment',
       line_items: [{ quantity: 1, price_data: { currency: 'sgd', unit_amount: p.cents, product_data: {
-        name: `${p.fish.toLocaleString('en-SG')} golden fish${bonus ? ` + ${bonus.toLocaleString('en-SG')} first-buy bonus` : ''}`,
-        description: 'Locked In: Singapore in-game golden fish',
+        name: pack === 'noads' ? 'Ad-free play' : `${p.fish.toLocaleString('en-SG')} golden fish${bonus ? ` + ${bonus.toLocaleString('en-SG')} first-buy bonus` : ''}`,
+        description: pack === 'noads' ? 'Locked In: Singapore: no ads, and ×2 fish after every escape is instant. Forever, on your account.' : 'Locked In: Singapore in-game golden fish',
       } } }],
       client_reference_id: user.id,
       metadata: { uid: user.id, pack },

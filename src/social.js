@@ -109,4 +109,4 @@ export async function startCheckout(pack) {
 }
 export const myPurchases = () => rr(sb.from('purchases').select('id,pack,fish,claimed').order('created_at').limit(200));
 // mark one paid row collected; only succeeds once, so fish can't be collected twice
-export async function collectPurchase(id) { const x = await r(sb.from('purchases').update({ claimed: true }).eq('id', id).eq('claimed', false).select('id,fish')); return x.data && x.data[0] ? x.data[0].fish | 0 : 0; }
+export async function collectPurchase(id) { const x = await r(sb.from('purchases').update({ claimed: true }).eq('id', id).eq('claimed', false).select('id,fish')); return x.data && x.data[0] ? x.data[0].fish | 0 : -1; } // -1: not collected (already, or failed)

@@ -10,6 +10,7 @@ const PACKS: Record<string, { fish: number; cents: number; first: number }> = {
   f1350: { fish: 1350, cents: 498, first: 20 },
   f2800: { fish: 2800, cents: 998, first: 30 },
   f5800: { fish: 5800, cents: 1998, first: 50 },
+  noads: { fish: 0, cents: 200, first: 0 }, // going ad-free (no fish)
 };
 const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY') ?? '');
 const WHSEC = Deno.env.get('STRIPE_WEBHOOK_SECRET') ?? '';

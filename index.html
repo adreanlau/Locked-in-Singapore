@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="2016782ca8"><head><meta charset="utf-8">
+<html lang="en" data-build="86955640ee"><head><meta charset="utf-8">
 <script>
 // moving house: the old address sends a player's saved progress along in the link (#carry=...), because each
 // web address keeps its own saves. Take it only if this address has no save yet, or a smaller one; keep a backup.
@@ -477,6 +477,24 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline-color:#f
 #load h1{color:var(--acc)}
 #fade{background:#ffeef6;color:var(--ink)}
 @media(max-width:720px){#start{background:#fff3f9e6}}
+button.tk{border:0;font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}button.tk:active{transform:scale(.96)}
+/* quick fish shop (tap the fish counter) */
+.fshop{max-width:560px}.fshop .fbal{display:flex;align-items:center;justify-content:center;gap:10px;margin:2px 0 10px}.fshop .fbal .coin{width:40px;height:40px}.fshop .fbal b{font:700 34px Fredoka,sans-serif;color:var(--ink)}.fshop .fbal small{display:block;font-weight:800;color:var(--mute);font-size:12px}
+.fshop .wvgrid.packs{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;max-height:min(58vh,520px);overflow:auto;padding:12px 4px 4px}
+.fshop .pack{padding:14px 8px 10px;border-radius:16px}.fshop .pack b{font-size:19px}.fshop .pack small{font-size:11.5px;line-height:1.3}.fshop .pack .pri{min-width:0;width:100%;padding:9px 6px}.fshop .pack .pile{transform:scale(.8);margin:-4px 0}.fshop .pack .ptag,.fshop .pack .pfirst{font-size:10.5px}
+.pack.adfree .pile{display:grid;place-items:center}.pack.adfree .pile .icn{width:54px;height:54px}.pack.adfree.own .pri{background:#e9fbe9;color:#2f7a3a;box-shadow:none}
+/* ×2 fish on the win screen */
+.x2{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin:6px 0 2px;padding:13px 16px;border:0;border-radius:18px;font:700 18px Fredoka,sans-serif;color:#5a2d00;background:linear-gradient(180deg,#ffe58a,#ffc23a);box-shadow:0 6px 0 #e0a21a,0 12px 20px -10px #e0a21a;cursor:pointer}
+.x2{flex-direction:column;gap:2px}.x2 .x2t{display:flex;align-items:center;justify-content:center;gap:8px}.x2 .coin{width:24px;height:24px}.x2 small{flex-basis:100%;font:800 12px Nunito,sans-serif;opacity:.85}.x2:disabled{opacity:.7;cursor:default;box-shadow:none;transform:translateY(4px)}.x2.done{background:#e9fbe9;color:#2f7a3a;box-shadow:none;transform:none;opacity:1}
+/* the game's own ad (when no ad network is set up, or it has no ad ready) */
+#houseAd{position:fixed;inset:0;z-index:300;display:grid;place-items:center;padding:20px;background:#2a1830cc}
+#houseAd .ha{position:relative;max-width:340px;width:100%;text-align:center;background:linear-gradient(160deg,#fff,#ffeef6);border-radius:26px;padding:26px 20px 18px;box-shadow:0 24px 50px -18px #000a}
+#houseAd .hatag{position:absolute;left:14px;top:12px;font:800 11px Nunito,sans-serif;background:#ffd76a;color:#5a2d00;border-radius:6px;padding:2px 7px}
+#houseAd .hax{position:absolute;right:10px;top:8px;border:0;background:none;font-size:18px;color:#a0577e;padding:6px;cursor:pointer}
+#houseAd .haart{font-size:56px;line-height:1.1}#houseAd .haart span{font-size:28px;vertical-align:top}
+#houseAd h3{margin:6px 0;font:700 24px Fredoka,sans-serif;color:var(--acc)}#houseAd p{margin:0 0 12px;color:var(--mute)}
+#houseAd .habar{height:6px;border-radius:9px;background:#ffd6e6;overflow:hidden;margin:12px 0}#houseAd .habar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff86b3,#ff5c96)}
+#houseAd .hago{width:100%}#houseAd .hab{width:100%;margin-bottom:4px}
 /* start screen: one soft pastel backdrop on every screen size (the city behind it isn't drawn yet, which showed as
    a black half on wide screens), with the sign-in box in the middle */
 #start{justify-items:center;background:radial-gradient(120% 90% at 15% 10%,#ffe3ef 0,#0000 60%),radial-gradient(110% 90% at 90% 90%,#e6defe 0,#0000 60%),#fff3f9}
@@ -896,7 +914,7 @@ if (location.hostname === 'adreanlau.github.io') (function () {
   <!-- world HUD -->
   <div id="whud">
     <div class="hud-l"><div class="glass zone"><h2 id="zname"></h2><p id="zsub"></p></div><button class="glass online off" id="onl"><i></i><span id="onlTxt">Offline</span></button><button class="glass wxb" id="wxB" aria-label="Weather"><span id="wxIc">☀️</span><span id="wxTxt"></span></button></div>
-    <div class="hud-r"><div class="glass tk" id="wtok"></div><button class="glass hb" id="friB" hidden>Friends<span class="badge" id="friN" hidden></span></button><button class="glass hb" id="lbB">Leaderboard</button><button class="glass hb" id="travelB">Travel</button><button class="glass hb" id="garB" hidden aria-expanded="false" aria-controls="garP">My rides</button><button class="glass hb" id="pockB" hidden aria-label="Bag">Bag<span class="badge" id="pockN" hidden>0</span></button><button class="glass hb" id="dayB" aria-label="Daily reward">Daily<span class="badge" id="dayN" hidden>1</span></button><button class="glass hb" id="profB">Profile</button><button class="glass hb" id="wmute" aria-pressed="true">Music</button><button class="glass hb" id="wset" aria-expanded="false">Settings</button><button class="glass hb" id="fsB">Full screen</button></div>
+    <div class="hud-r"><button class="glass tk" id="wtok" type="button" aria-label="Golden fish: top up"></button><button class="glass hb" id="friB" hidden>Friends<span class="badge" id="friN" hidden></span></button><button class="glass hb" id="lbB">Leaderboard</button><button class="glass hb" id="travelB">Travel</button><button class="glass hb" id="garB" hidden aria-expanded="false" aria-controls="garP">My rides</button><button class="glass hb" id="pockB" hidden aria-label="Bag">Bag<span class="badge" id="pockN" hidden>0</span></button><button class="glass hb" id="dayB" aria-label="Daily reward">Daily<span class="badge" id="dayN" hidden>1</span></button><button class="glass hb" id="profB">Profile</button><button class="glass hb" id="wmute" aria-pressed="true">Music</button><button class="glass hb" id="wset" aria-expanded="false">Settings</button><button class="glass hb" id="adsB" hidden></button><button class="glass hb" id="fsB">Full screen</button></div>
     <canvas id="mini" width="300" height="300" role="button" tabindex="0" aria-label="Mini map. Tap or press M to open the big map"></canvas><span id="miniTip" aria-hidden="true">Tap for big map</span>
     <button class="glass" id="prompt" hidden><kbd id="pKey">E</kbd><span><span id="pTxt"></span><small id="pSub"></small></span></button>
     <div id="chat"><div id="chatLog" aria-live="polite"></div><input id="chatIn" maxlength="80" placeholder="Press Enter to chat" autocomplete="off" aria-label="Chat message"></div>
@@ -931,7 +949,7 @@ if (location.hostname === 'adreanlau.github.io') (function () {
     <label>Mouse speed<input type="range" id="vSens" min="0.4" max="2" step="0.1"></label>
     <div><b style="font-size:14px">Graphics</b><div class="seg" id="qSeg"><button data-q="high">High</button><button data-q="low">Fast</button></div></div>
     <p class="verl"><a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a></p>
-    <p class="verl">Locked In: Singapore <span class="ver" data-ver="long">Version 3.8.7 · build 2016782</span></p>
+    <p class="verl">Locked In: Singapore <span class="ver" data-ver="long">Version 3.9.0 · build 8695564</span></p>
     <button class="pri" id="setDone">Done</button>
   </div>
   <div id="help" hidden><div class="glass"><h3>How to play</h3><ul id="helpList"></ul><button class="pri" id="helpOk">Let's go</button></div></div>
@@ -964,7 +982,7 @@ if (location.hostname === 'adreanlau.github.io') (function () {
     </div>
   </div>
   <div class="rankp" id="rankp"></div>
-  <p class="copy">© 2026 ZYNTEX. All rights reserved. · <a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a> · <span class="ver" data-ver="short">v3.8.7</span></p>
+  <p class="copy">© 2026 ZYNTEX. All rights reserved. · <a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a> · <span class="ver" data-ver="short">v3.9.0</span></p>
 </div></section>
 
 <section id="wv" hidden role="dialog" aria-modal="true" aria-labelledby="wvT"><div class="wvw">

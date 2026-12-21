@@ -8,8 +8,8 @@
 create table if not exists public.purchases (
   id              uuid primary key default gen_random_uuid(),
   user_id         uuid not null references auth.users (id) on delete cascade,
-  pack            text not null check (pack ~ '^f[0-9]{3,5}$'),
-  fish            integer not null check (fish between 1 and 100000),
+  pack            text not null check (pack ~ '^(f[0-9]{3,5}|noads)$'),
+  fish            integer not null check (fish between 0 and 100000),
   amount_cents    integer not null check (amount_cents >= 0),
   currency        text not null default 'sgd',
   stripe_session  text not null unique,           -- the same payment can never be counted twice

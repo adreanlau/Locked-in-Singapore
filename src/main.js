@@ -18,7 +18,8 @@ import { cleanLook, packLook, OPTS, TOP_COLS } from './avatar.js';
 import { SLOTS, SLOT_KEYS, itemId, itemOf, RIDE_IDS, ITEMS as WITEMS } from './wardrobe.js';
 import { Particles, trail, T as PT_ } from './sparkle.js';
 import { makeScooter, DECK, RIDE_FW, DESIGNS, scooterSvg } from './scooter.js';
-import { openVault, closeVault, vaultOpen, itemThumb, thumbFree, faceThumb } from './shop.js';
+import { openVault, closeVault, vaultOpen, itemThumb, thumbFree, faceThumb, packsHtml, packsClick, ADFREE_PRICE } from './shop.js';
+import { rewardedAd, adsWarmUp } from './ads.js';
 import { gachaShow } from './gachafx.js';
 import { Show, COOLDOWN, holidayAt } from './fireworks.js';
 import { ICON } from './icons.js';
@@ -673,7 +674,7 @@ function burstAt(x, y, z) { const cols = [[1, .85, .3], [1, .6, .8], [.7, .9, 1]
 function holdItem(k) { putAway(); WP.hold = k; attachHeld(); pocketBtn(); }
 function attachHeld() { if (!WP.hold || !WP.av) return; const m = questModel(WP.hold); m.scale.setScalar(2.2); m.position.set(0, .62, .5); WP.av.g.add(m); WP.holdM = m; }
 function putAway() { if (WP.holdM) { WP.holdM.parent && WP.holdM.parent.remove(WP.holdM); dispose(WP.holdM); } WP.holdM = null; WP.hold = null; pocketBtn(); promptKey = ''; }
-function pocketBtn() { const b = $('#pockB'); if (!b) return; const n = S.pocket.length + bagItems().length + spareItems().length; b.hidden = MODE !== 'world' || !playing; $('#pockN').hidden = !n; $('#pockN').textContent = n; b.classList.toggle('held', !!WP.hold); requestAnimationFrame(layoutHud); }
+function pocketBtn() { const b = $('#pockB'); if (!b) return; const n = S.pocket.length + bagItems().length + spareItems().length; b.hidden = MODE !== 'world' || !playing; $('#pockN').hidden = !n; $('#pockN').textContent = n; b.classList.toggle('held', !!WP.hold); requestAnimationFrame(layoutHud); adsBtn(); }
 /* ================= the bag: snowman finds + daily-reward items ================= */
 const bagItems = () => Object.keys(S.temp).filter(id => tempLeft(id) > 0).map(itemOf).sort((a, b) => S.temp[a.id] - S.temp[b.id]);
 const daysTxt = id => { const ms = tempLeft(id), d = Math.ceil(ms / DAY_MS), h = Math.max(1, Math.ceil(ms / 36e5)); return ms >= DAY_MS ? `${d} day${d > 1 ? 's' : ''} left` : `${h} hour${h > 1 ? 's' : ''} left`; };
@@ -957,7 +958,7 @@ function openShop() {
   for (const k in keys) keys[k] = false; JOY.x = JOY.y = 0; freeLock(); $('#prompt').hidden = true; promptKey = '-';
   openVault({
     look: () => myLook(), tokens: () => TESTER.on ? Infinity : S.tokens, tester: () => TESTER.on, owns, temp: id => Math.ceil(tempLeft(id) / DAY_MS), coin: coinSvg, sfx: k => sfx[k] && sfx[k](), toast: h => toast(h, [], 6000),
-    signedIn: online, uid: () => AUTH.user ? AUTH.user.id : '', packsBought: () => packsBought(), buyPack: pack => buyPack(pack),
+    signedIn: online, uid: () => AUTH.user ? AUTH.user.id : '', packsBought: () => packsBought(), buyPack: pack => buyPack(pack), adFree: () => adFree(), buyAdFree: () => buyAdFree(),
     buy(it) {
       if (forever(it.id)) return { ok: true };
       if (!TESTER.on && S.tokens < it.price) return { ok: false, msg: 'Not enough golden fish yet.' };
@@ -1453,11 +1454,18 @@ function finishMission() {
   <div class="winst">${starRow(newStars, 'stars big')}<span>${newStars > oldStars ? `${newStars - oldStars} new star${newStars - oldStars > 1 ? 's' : ''}!` : newStars === STAR_MAX ? 'All 3 stars!' : starHelp(mid)}${newBest && prev ? ' · New best time!' : ''}</span></div>
   <div class="stats"><div><b>${MS.n}</b><span>rooms</span></div><div><b>${fmt(total)}</b><span>time${MS.pen ? ` (incl. +${MS.pen}s)` : ''}</span></div><div><b>${MS.hints}</b><span>hints</span></div></div>
   <ul class="earn">${lines.map(([a, b]) => `<li><span>${a}</span><b>+${b}</b></li>`).join('')}<li class="tot"><span>Golden fish earned</span><b>+${earned}</b></li></ul>
-  <p>You now have <strong>${S.tokens}</strong> golden fish.</p>
+  <button class="x2" id="x2" type="button"><span class="x2t">${coinSvg()}×2 fish: +${earned} more</span><small>${adFree() || TESTER.on ? 'Ad-free: instant' : '▶ Watch a short ad'}</small></button>
+  <p>You now have <strong id="winTok">${S.tokens}</strong> golden fish.</p>
   ${after > before ? `<div class="newrank">${badge(after)}<div><small>New rank unlocked</small><h3 style="margin:0;font-size:24px">${RANKS[after][1]}</h3><span>${RANKS[after][0]} golden fish</span></div></div>` : nextRankLine()}
   <div class="acts" style="justify-content:center"><button class="ghost" id="shareWin">Share</button><button class="ghost" id="again">Play again</button><button class="pri" id="back">Back to ${esc(ZONES[MS.returnZone || S.zone].name)}</button></div></div>`);
   mpPush(true);
   partyAgain(mid); $('#back').onclick = () => { closeModal(); backToWorld(); };
+  $('#x2').onclick = async () => { const b = $('#x2'); if (!b || b.disabled) return; b.disabled = true;
+    let ok = adFree() || TESTER.on;
+    if (!ok) { b.querySelector('small').textContent = 'Loading the ad…'; ok = await rewardedAd('x2fish', { start: () => { A.muted = true; setVol(); }, end: () => { A.muted = S.muted; setVol(); }, buyAdFree: () => { closeModal(); openAdFree(); } }); }
+    const b2 = $('#x2'); if (!ok) { if (b2) { b2.disabled = false; b2.querySelector('small').textContent = '▶ Watch the whole ad to double'; } return; }
+    addFish(earned); sfx.coin && sfx.coin(); const t = $('#winTok'); if (t) t.textContent = S.tokens;
+    if (b2) { b2.classList.add('done'); b2.innerHTML = `<span class="x2t">${coinSvg()}Doubled! +${earned} fish</span>`; } };
   $('#shareWin').onclick = e => shareGame(`I escaped ${m.name} (${d.name}) in ${fmt(total)} and got ${'★'.repeat(newStars)}${'☆'.repeat(STAR_MAX - newStars)} in Locked In: Singapore 🐱🔐 Can you beat my time?`, e.currentTarget);
 }
 function failMission() {
@@ -1664,15 +1672,44 @@ function resumeAfterPay() {
   if (MODE === 'world' && WORLD.Z && S.zone === r.zone && [r.x, r.z, r.yaw, r.ry].every(Number.isFinite) && !blockedW(r.x, r.z)) { WP.pos.set(r.x, 0, r.z); WP.yaw = r.yaw; WP.ry = r.ry; }
 }
 async function collectFish() {
-  if (!online() || PURCH.busy) return 0; PURCH.busy = true; let got = 0;
+  if (!online() || PURCH.busy) return 0; PURCH.busy = true; let got = 0, items = 0;
   try {
     const r = await myPurchases(); if (r.error) return 0;
-    PURCH.packs = [...new Set((r.data || []).map(x => x.pack))];
-    for (const x of r.data || []) if (!x.claimed) { const f = await collectPurchase(x.id); if (f > 0) { S.tokens += f; got += f; } }
+    PURCH.packs = [...new Set((r.data || []).map(x => x.pack))]; adsBtn();
+    let freed = false;
+    for (const x of r.data || []) if (!x.claimed) { const f = await collectPurchase(x.id); if (x.pack === 'noads') { if (f >= 0) { freed = true; items++; } } else if (f > 0) { S.tokens += f; got += f; items++; } }
+    if (freed) { adsBtn(); sfx.coin && sfx.coin(); toast(`${ICON.noads} <b>You're ad-free!</b> No more ads, and ×2 fish after an escape is instant now. Thank you!`, [], 9000); if (!got) { saveNow(); pushProgress(); } }
     // paid fish are saved to the account at once, so closing the game right away can't lose them
     if (got) { saveNow(); clearTimeout(progT); const u = await updateProfile(AUTH.user.id, progressRow()); if (u.data) AUTH.profile = u.data; else pushProgress(); renderTok(); sfx.coin && sfx.coin(); toast(`${coinSvg()} <b>+${got.toLocaleString()} golden fish</b> arrived. Thank you for supporting the game!`, [], 9000); }
   } finally { PURCH.busy = false; }
-  return got;
+  return items; // purchases collected now (fish packs and ad-free)
+}
+// ---- going ad-free (S$2, bought like a fish pack): no ads, and ×2 fish after an escape is instant ----
+const adFree = () => packsBought().includes('noads');
+function buyAdFree() {
+  if (adFree()) { toast("You're already ad-free. Thank you!"); return; }
+  if (!(window.LOCKEDIN_CONFIG && window.LOCKEDIN_CONFIG.payments)) { toast('Going ad-free is coming soon!'); return; }
+  if (!online()) { toast('Sign in first, so ad-free stays with your account on every device.'); return; }
+  closeModal(); buyPack('noads');
+}
+function adsBtn() { const b = $('#adsB'); if (!b) return; const show = !adFree() && MODE === 'world' && playing; if (b.hidden === show) { b.hidden = !show; requestAnimationFrame(layoutHud); } }
+function openAdFree() {
+  modal(`<div class="adfreem" style="text-align:center"><div style="font-size:0">${ICON.noads.replace('width="24" height="24"', 'width="72" height="72"')}</div><h3>Go ad-free</h3>
+  <p>One payment of <b>${ADFREE_PRICE}</b>, kept on your account forever:</p><ul class="earn" style="text-align:left"><li><span>No more ads</span><b>✓</b></li><li><span>×2 fish after every escape, instantly</span><b>✓</b></li><li><span>Works on every device you sign in on</span><b>✓</b></li></ul>
+  <p class="wnote">Opens a secure Stripe checkout page. By buying you agree to our <a href="legal.html#terms" target="_blank" rel="noopener">Terms</a> and <a href="legal.html#refunds" target="_blank" rel="noopener">Refund Policy</a>.</p>
+  <div class="acts" style="justify-content:center"><button class="ghost" data-close>Not now</button><button class="pri" id="afBuy">${ADFREE_PRICE}</button></div></div>`);
+  $('#afBuy').onclick = () => buyAdFree();
+}
+// the fish counter opens a quick shop: how many fish you have, and the packs to buy right there
+function openFishShop() {
+  if (MODE !== 'world' && MODE !== 'room') return; freeLock();
+  const ctx = { coin: coinSvg, signedIn: online, packsBought: () => packsBought(), buyPack: pack => buyPack(pack), adFree: () => adFree(), buyAdFree: () => buyAdFree(), toast: h => toast(h, [], 6000) };
+  const r = rankOf(lifetime());
+  modal(`<div class="fshop"><h3 class="bagh">${coinSvg()}<span>Golden fish</span></h3><div class="fbal">${coinSvg()}<div><b>${TESTER.on ? '∞' : S.tokens.toLocaleString()}</b><small>${RANKS[r][1]} · escape rooms earn more</small></div></div>
+  <div class="wvgrid packs" id="fsGrid">${packsHtml(ctx)}</div>
+  <div class="acts">${MODE === 'world' ? '<button class="ghost" id="fsVault">Wonder Vault</button>' : ''}<button class="pri" data-close>Close</button></div></div>`);
+  $('#fsGrid').onclick = e => packsClick(ctx, e);
+  const v = $('#fsVault'); if (v) v.onclick = () => { closeModal(); openShop(); };
 }
 // just back from a successful checkout: the payment can take a few seconds to reach us, so look a few times
 async function afterCheckout() {
@@ -1806,7 +1843,7 @@ const toggleMute = () => { audioInit(); S.muted = A.muted = !S.muted; setVol(); 
 // world HUD buttons: a drawn icon plus a label (the label hides on phones)
 function hudBtn(id, ic, label) { const b = $(id), badge = b.querySelector('.badge'); b.innerHTML = `${ic}<span class="lb">${label}</span>`; if (badge) b.append(badge); b.setAttribute('aria-label', label); b.title = label; }
 $('#wxB').onclick = () => { sfx.click(); wxInfo(); }; $('#pockB').onclick = () => { sfx.click(); openPocket(); }; $('#dayB').onclick = () => { sfx.click(); openDaily(); };
-hudBtn('#friB', ICON.friends, 'Friends'); hudBtn('#lbB', ICON.trophy, 'Leaderboard'); hudBtn('#travelB', ICON.travel, 'Travel'); hudBtn('#garB', ICON.ride, 'My rides'); hudBtn('#pockB', ICON.bag, 'Bag'); hudBtn('#dayB', ICON.daily, 'Daily reward'); hudBtn('#profB', ICON.profile, 'Profile'); hudBtn('#wset', ICON.settings, 'Settings'); hudBtn('#wvClose', ICON.close, 'Close');
+hudBtn('#friB', ICON.friends, 'Friends'); hudBtn('#lbB', ICON.trophy, 'Leaderboard'); hudBtn('#travelB', ICON.travel, 'Travel'); hudBtn('#garB', ICON.ride, 'My rides'); hudBtn('#pockB', ICON.bag, 'Bag'); hudBtn('#dayB', ICON.daily, 'Daily reward'); hudBtn('#profB', ICON.profile, 'Profile'); hudBtn('#wset', ICON.settings, 'Settings'); hudBtn('#adsB', ICON.noads, 'Go ad-free'); hudBtn('#wvClose', ICON.close, 'Close');
 /* ---------- full screen: the Fullscreen API where there is one; iPhone Safari has none, so explain Add to Home Screen ---------- */
 const FS = {
   el: () => document.fullscreenElement || document.webkitFullscreenElement,
@@ -1836,7 +1873,7 @@ const setToggle = () => { const h = $('#setp').hidden = !$('#setp').hidden; $('#
 document.addEventListener('pointerdown', e => { if ($('#setp').hidden) return; if (e.target.closest('#setp,#setb,#wset')) return; setToggle(); }, { capture: true });
 $('#help').addEventListener('click', e => { if (e.target === $('#help')) $('#helpOk').click(); });
 $('#setDone').onclick = () => { if (!$('#setp').hidden) setToggle(); };
-$('#setb').onclick = setToggle; $('#wset').onclick = setToggle;
+$('#setb').onclick = setToggle; $('#wset').onclick = setToggle; $('#adsB').onclick = () => { sfx.click(); openAdFree(); }; $('#wtok').onclick = () => { sfx.click(); openFishShop(); }; adsWarmUp();
 $('#vMus').value = S.vol.music; $('#vFx').value = S.vol.sfx; $('#vSens').value = S.sens;
 $('#vMus').oninput = e => { S.vol.music = +e.target.value; setVol(); save(); };
 $('#vFx').oninput = e => { S.vol.sfx = +e.target.value; setVol(); save(); sfx.click(); };

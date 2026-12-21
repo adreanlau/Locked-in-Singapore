@@ -26,6 +26,7 @@ const note = (fill, bar = fill) => `<path d="M9.6 17 V5.6 L19.6 3 V15" fill="non
 
 export const ICON = {
   // a golden trophy with a heart: the leaderboard
+  noads: svg(`<rect x="2.6" y="5" width="18.8" height="13" rx="3.2" fill="#c9f0ff" ${O}/><path d="M6.4 14.6 L8.2 9 L10 14.6 M6.9 13 H9.5 M12.2 9 V14.6 H13.6 Q16 14.6 16 11.8 Q16 9 13.6 9 Z" fill="none" ${O}/><path d="M4 20 L20 3.6" stroke="#ff5c96" stroke-width="2.4" stroke-linecap="round"/>`),
   trophy: svg(`<path d="M7 4.4 H4 Q2.4 4.4 2.6 6.4 Q3 10 7.6 11 M17 4.4 H20 Q21.6 4.4 21.4 6.4 Q21 10 16.4 11" fill="none" ${O}/><path d="M6.6 3 H17.4 V7.6 Q17.4 13.4 12 13.4 Q6.6 13.4 6.6 7.6 Z" fill="#ffd76a" ${O}/><path d="M8.4 4.6 V7.4 Q8.4 9.6 9.8 10.8" fill="none" stroke="#fff" stroke-width="1.3" stroke-linecap="round" opacity=".8"/><path d="M10.4 13.2 H13.6 L14.2 17 H9.8 Z" fill="#ffc23a" ${O}/><rect x="6.8" y="17" width="10.4" height="4" rx="1.4" fill="#ff9cc4" ${O}/>${heart(12, 8, .62, '#ff8fb8', false)}`),
   // a little pastel kick scooter: My rides
   ride: svg(`<rect x="14.6" y="3.6" width="2.2" height="13" rx="1.1" transform="rotate(14 15.7 10)" fill="#ff8fb8" ${O}/>
