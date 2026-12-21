@@ -128,14 +128,14 @@ footer{text-align:center;color:var(--mute);font-size:14px}
 <section id="contact">
 <h2>Contact</h2>
 <p>Questions, help with a purchase, a privacy request, or reporting a player? Email our support and data protection contact:</p>
-<p class="mail" id="mail">Support email coming soon</p>
+<p class="mail" id="mail"><a href="mailto:support@lockedinsg.com">support@lockedinsg.com</a></p>
 <p class="meta">ZYNTEX · Singapore</p>
 </section>
 <footer><p>© 2026 ZYNTEX. All rights reserved. · <a href="./">Play Locked In: Singapore</a></p></footer>
 </main>
 <script>
 // the one place to set the public support email (also used as the PDPA data protection contact)
-const SUPPORT_EMAIL = '';
+const SUPPORT_EMAIL = 'support@lockedinsg.com';
 if (SUPPORT_EMAIL) { const a = document.createElement('a'); a.href = 'mailto:' + SUPPORT_EMAIL; a.textContent = SUPPORT_EMAIL; document.getElementById('mail').replaceChildren(a); }
 </script>
 </body></html>
