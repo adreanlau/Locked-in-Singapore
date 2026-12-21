@@ -1,7 +1,3 @@
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { preloadArt, loadSkies, skyEnv } from './art.js';
 import { drawLayers, drawRoute, findRoute, MC } from './mapdraw.js';
@@ -126,7 +122,7 @@ A.vol = S.vol; A.muted = S.muted; CTX.q = S.q;
 
 /* ================= renderer ================= */
 const cvEl = $('#cv');
-let renderer, composer, bloom, ENV, scene, camera, glOK = true;
+let renderer, ENV, scene, camera, glOK = true;
 const TESTER = { on: false }; // unlimited Wonder Vault fish: the owner's account, plus anyone in the supabase testers table
 const OWNER_IGNS = ['adrex']; // in-game names are unique (ignoring capitals), so only that account matches
 const PS = { soft: null, add: null }; // world particles: effect trails + fireworks
@@ -153,9 +149,7 @@ function initGL() {
   scene = new THREE.Scene(); scene.add(camera);
   PS.soft = new Particles(9000, false); PS.add = new Particles(6000, true); scene.add(PS.soft.points, PS.add.points);
   FW.light = new THREE.PointLight('#ffffff', 0, 220, 1.3); scene.add(FW.light);
-  bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), .45, .4, .92);
-  composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 })); // MSAA keeps fur and edges smooth
-  composer.addPass(new RenderPass(scene, camera)); composer.addPass(bloom); composer.addPass(new OutputPass());
+  // no bloom post-effect: it flickered black boxes on Mac Chrome (half-float targets) and phones never used it; the lamps have their own glow sprites
   applyQuality();
 }
 function applyQuality() {
@@ -166,9 +160,9 @@ function applyQuality() {
   if (WORLD.Z && WORLD.Z.sun) WORLD.Z.sun.castShadow = hi;
   resize();
 }
-function resize() { if (!renderer) return; const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+function resize() { if (!renderer) return; const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize);
-const render = () => { if (S.q === 'high') composer.render(); else renderer.render(scene, camera); };
+const render = () => renderer.render(scene, camera);
 
 /* ================= modes ================= */
 let MODE = 'none'; // 'world' | 'room'
@@ -178,18 +172,24 @@ const Zr = () => WORLD.Z;
 
 /* ================= input: pointer lock + mouse look ================= */
 const keys = {};
-let lockOK = !TOUCH && 'requestPointerLock' in cvEl, lockBroken = false;
+let lockOK = !TOUCH && 'requestPointerLock' in cvEl, lockBroken = false, lockFails = 0, lockAt = 0, lockTry = 0, lockFailed = -1;
 const locked = () => document.pointerLockElement === cvEl;
-function wantLock() { if (!lockOK || lockBroken || locked() || overlayOpen()) return; try { const p = cvEl.requestPointerLock(); if (p && p.catch) p.catch(() => { lockBroken = true; updLockMsg(); }); } catch (e) { lockBroken = true; } }
+// Chrome refuses a grab that comes within ~1s of pressing Esc: that's not "broken", just try again on the next click
+function lockFail() { if (lockFailed === lockTry) return; lockFailed = lockTry; if (++lockFails >= 3) lockBroken = true; updLockMsg(); } // the promise and the event both report one refusal: count it once
+function wantLock() {
+  if (!lockOK || lockBroken || locked() || overlayOpen() || !document.hasFocus()) return;
+  const now = performance.now(); if (now - lockAt < 250) return; lockAt = now; lockTry++;
+  try { const p = cvEl.requestPointerLock(); if (p && p.catch) p.catch(lockFail); } catch (e) { lockFail(); }
+}
 function freeLock() { if (locked()) document.exitPointerLock(); }
-document.addEventListener('pointerlockchange', updLockMsg);
-document.addEventListener('pointerlockerror', () => { lockBroken = true; updLockMsg(); });
+document.addEventListener('pointerlockchange', () => { if (locked()) lockFails = 0; updLockMsg(); });
+document.addEventListener('pointerlockerror', lockFail);
 function updLockMsg() { $('#lockMsg').hidden = !(playing && lockOK && !lockBroken && !locked() && !overlayOpen() && !TOUCH); $('#lockMsg').textContent = MODE === 'room' ? 'Click to look around · Esc frees the mouse' : 'Click to look around · Esc frees the mouse'; }
 const look = { yaw: 0, pitch: 0 };
 function turn(dx, dy, k) { const s = k * S.sens; if (MODE === 'world') { WP.yaw -= dx * s; WP.pitch = clamp(WP.pitch + dy * s, -.55, 1.25); } else if (MODE === 'room') { PL.yaw -= dx * s; PL.pitch = clamp(PL.pitch - dy * s, -1.35, 1.35); } }
 document.addEventListener('mousemove', e => {
   if (!playing || overlayOpen()) return;
-  if (locked()) turn(e.movementX, e.movementY, .0024);
+  if (locked()) { if (Math.abs(e.movementX) < 400 && Math.abs(e.movementY) < 400) turn(e.movementX, e.movementY, .0024); }
   else if (lockBroken && e.target === cvEl) turn(e.movementX, e.movementY, .004); // fallback: plain mouse movement turns
   if (e.target === cvEl) { ptr.mx = e.clientX; ptr.my = e.clientY; ptr.mouse = true; }
 });
@@ -260,7 +260,7 @@ function enterZone(id, at) {
   const Z = buildZone(id); S.zone = id; save();
   scene.add(Z.group); scene.background = null; scene.environment = skyEnv(Z.night ? 'night' : 'day') || ENV; scene.environmentIntensity = Z.night ? .3 : .4;
   scene.fog = new THREE.Fog(Z.fog[0], Z.fog[1], Z.fog[2]); Z.fogObj = scene.fog; WP.sit = null; WP.unsit = null; wxKey = '';
-  renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = Z.night ? .95 : .85; bloom.threshold = 1.05; // neutral keeps the pastel colours
+  renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = Z.night ? .95 : .85; // neutral keeps the pastel colours
   camera.near = .25; camera.far = 1000; camera.fov = 65; camera.updateProjectionMatrix();
   if (typeof at === 'string') { const g = (Z.gates || []).find(q => 'from:' + q.to === at); at = g ? [g.inX, g.inZ, g.yawIn] : null; NAV.armed = false; }
   const sp = at || Z.spawn; WP.pos.set(sp[0], 0, sp[1]); WP.yaw = sp[2]; WP.ry = sp[2] + PI; WP.vy = 0; WP.y = 0; WP.pitch = .3;
@@ -1390,7 +1390,7 @@ function enterRoom(idx) {
   wxSnd = ''; setWeather(R.cond === 'rain' ? .7 : 0, R.cond === 'snow' ? .5 : 0);
   scene.add(R.group); scene.environment = ENV; scene.environmentIntensity = R.cond === 'night' ? .12 : .35;
   scene.background = new THREE.Color(R.bg); scene.fog = new THREE.FogExp2(scene.background.getHex(), .03);
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; bloom.threshold = .92;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   camera.near = .05; camera.far = 60; camera.fov = 70; camera.updateProjectionMatrix();
   PL.pos.set(R.spawn.x, 0, R.spawn.z); PL.yaw = R.spawn.yaw; PL.pitch = -.05; PL.goto = null; PL.phase = 0;
   if (MS.party && SOC.party) { const i = Math.max(0, SOC.members.findIndex(m => m.u === AUTH.user.id)), off = [0, .9, -.9, 1.8][i] || 0; PL.pos.x += Math.cos(PL.yaw) * off; PL.pos.z -= Math.sin(PL.yaw) * off; } // party members stand side by side
@@ -1510,7 +1510,7 @@ function updateRoom(dt, t) {
 /* ================= help ================= */
 function showHelp(which) {
   const desk = which === 'world'
-    ? ['<kbd>W A S D</kbd> walk · <kbd>Shift</kbd> run · <kbd>Space</kbd> jump', 'Move the mouse to look around (click once to grab the mouse, <kbd>Esc</kbd> to let go)', '<kbd>E</kbd> or click: enter a room, talk to people', 'Follow the glowing coins: each one is an escape mission', '<kbd>T</kbd> travel · <kbd>P</kbd> profile · <kbd>N</kbd> notebook · <kbd>Enter</kbd> chat']
+    ? ['<kbd>W A S D</kbd> walk · <kbd>Shift</kbd> run · <kbd>Space</kbd> jump', 'Move the mouse to look around (click once to grab the mouse, <kbd>Esc</kbd> to let go)', '<kbd>E</kbd> or click: enter a room, talk to people', 'Follow the glowing coins: each one is an escape mission', '<kbd>M</kbd> map · <kbd>T</kbd> travel · <kbd>P</kbd> profile · <kbd>N</kbd> notebook · <kbd>Enter</kbd> chat']
     : ['<kbd>W A S D</kbd> walk · move the mouse to look', '<kbd>E</kbd> or click: look at, open, pick up or drag what\'s in the middle of the screen', '<kbd>1</kbd>–<kbd>4</kbd> hold an item from your pockets', '<kbd>H</kbd> hint · <kbd>N</kbd> notebook · <kbd>Esc</kbd> frees the mouse', 'Each mission is several rooms in a row. Codes change every run.'];
   const touch = which === 'world'
     ? ['Left stick: walk (push all the way to run)', 'Drag anywhere else: look around', 'Tap the E button near a door or a person', 'Tap a floating coin label to see its mission', 'Travel button: go to another part of Singapore']
@@ -1873,6 +1873,16 @@ const setToggle = () => { const h = $('#setp').hidden = !$('#setp').hidden; $('#
 // any tap outside the settings panel (or its own Done button) closes it
 document.addEventListener('pointerdown', e => { if ($('#setp').hidden) return; if (e.target.closest('#setp,#setb,#wset')) return; setToggle(); }, { capture: true });
 $('#help').addEventListener('click', e => { if (e.target === $('#help')) $('#helpOk').click(); });
+// Settings → Unstuck: stand up, park the scooter and pop back to this place's start (or the room's door)
+function unstuck() {
+  if (MODE === 'world' && WORLD.Z) {
+    if (WP.sit) standUp(); WP.sit = null; WP.unsit = null; if (RIDE.on) setRide(false);
+    const sp = WORLD.Z.spawn; WP.pos.set(sp[0], 0, sp[1]); WP.yaw = sp[2]; WP.ry = sp[2] + PI; WP.vy = 0; WP.y = 0; WP.pitch = .3; AVOID.dirty = true;
+  } else if (MODE === 'room' && R) { PL.pos.set(R.spawn.x, 0, R.spawn.z); PL.yaw = R.spawn.yaw; PL.pitch = -.05; PL.goto = null; }
+  else return;
+  if (!$('#setp').hidden) setToggle(); toast('Back on your paws! Moved you to a safe spot.'); mpPush(true);
+}
+$('#unstuckB').onclick = unstuck;
 $('#setDone').onclick = () => { if (!$('#setp').hidden) setToggle(); };
 $('#setb').onclick = setToggle; $('#wset').onclick = setToggle; $('#adsB').onclick = () => { sfx.click(); openAdFree(); }; $('#wtok').onclick = () => { sfx.click(); openFishShop(); }; adsWarmUp();
 $('#vMus').value = S.vol.music; $('#vFx').value = S.vol.sfx; $('#vSens').value = S.sens;
@@ -1897,11 +1907,12 @@ document.addEventListener('keydown', e => {
     else if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') { tryLock(); e.preventDefault(); }
     return;
   }
+  if (e.code === 'KeyM' && !$('#bigmap').hidden) { closeMap(); return; }
   if (!playing || overlayOpen()) return;
   if (e.code === 'KeyN') { nbOpen(); e.preventDefault(); return; }
   if (e.code === 'Tab' && MODE === 'world') { e.preventDefault(); if ($('#bigmap').hidden) openMap(); else closeMap(); return; }
   if (e.code === 'KeyF' && online()) { e.preventDefault(); openFriends(); return; }
-  if (e.code === 'KeyM') { toggleMute(); return; }
+  if (e.code === 'KeyM') { if (MODE === 'world') { e.preventDefault(); if ($('#bigmap').hidden) openMap(); else closeMap(); } return; }
   if (MODE === 'world') {
     if (e.code === 'KeyT') { openTravel(); return; }
     if (e.code === 'KeyP') { openProfile(); return; }
