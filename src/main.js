@@ -154,7 +154,8 @@ function initGL() {
   PS.soft = new Particles(9000, false); PS.add = new Particles(6000, true); scene.add(PS.soft.points, PS.add.points);
   FW.light = new THREE.PointLight('#ffffff', 0, 220, 1.3); scene.add(FW.light);
   bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), .45, .4, .92);
-  composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 })); // MSAA keeps fur and edges smooth composer.addPass(new RenderPass(scene, camera)); composer.addPass(bloom); composer.addPass(new OutputPass());
+  composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 })); // MSAA keeps fur and edges smooth
+  composer.addPass(new RenderPass(scene, camera)); composer.addPass(bloom); composer.addPass(new OutputPass());
   applyQuality();
 }
 function applyQuality() {
@@ -2218,7 +2219,10 @@ function onMembers(list) {
 // place the party bar and the mini map under the HUD buttons, however many rows they wrap into
 function layoutHud() {
   if (MODE !== 'world' || $('#whud').hidden) { $('#partyBar').style.top = ''; AVOID.dirty = true; return; }
-  const small = innerWidth <= 720 || innerHeight <= 500, hr = $('#whud .hud-r').getBoundingClientRect(), hl = $('#whud .hud-l').getBoundingClientRect();
+  const small = innerWidth <= 720 || innerHeight <= 500, hrEl = $('#whud .hud-r');
+  // wide screens show a word on each button; when they don't all fit (signed in, scooter, ad-free button...), use round icon buttons instead of squashing the words
+  hrEl.classList.remove('ico'); if (!small && [...hrEl.children].some(b => !b.hidden && b.scrollWidth > b.clientWidth + 1)) hrEl.classList.add('ico');
+  const hr = hrEl.getBoundingClientRect(), hl = $('#whud .hud-l').getBoundingClientRect();
   const pb = $('#partyBar'), mini = $('#mini'), tip = $('#miniTip');
   if (small) { const top = Math.round(hr.bottom + 8); mini.style.top = top + 'px'; tip.style.top = (top + mini.offsetHeight + 4) + 'px'; pb.style.top = top + 'px'; $('#prompt').style.top = top + 'px'; $('#prompt').style.bottom = 'auto'; }
   else { mini.style.top = tip.style.top = ''; pb.style.top = Math.round(hl.bottom + 8) + 'px'; $('#prompt').style.top = $('#prompt').style.bottom = ''; }
