@@ -49,13 +49,14 @@ export function gachaShow(o) {
   const T1 = M ? 950 : o.tier === 'l' ? 1000 : R ? 1150 : Infinity, T2 = M ? 1650 : L ? 1750 : Infinity, T3 = M ? 2400 : Infinity, RV = M ? 3300 : L ? 2550 : 1850, ENTER = 480;
   const DEAL = RV + 120, FLIP0 = RV + 650, FLIPD = 170, PANEL = multi ? FLIP0 + cards.length * FLIPD + 500 : RV + 850;
   const sfx = (k, ...a) => { try { o.sfx && o.sfx(k, ...a); } catch (e) { } };
-  const el = document.createElement('div'); el.id = 'gfx'; el.className = 'gfx g-t' + o.tier;
+  const el = document.createElement('div'); el.id = 'gfx'; el.className = 'gfx g-t' + o.tier + (multi ? ' g-multi' : '');
+  const nBest = cards.filter(c => c.tier === o.tier).length; // 10x: say how many of the best tier, so one Legendary never looks like ten
   el.innerHTML = `<div class="gfx-stage"><canvas></canvas><div class="gfx-card"><div class="gfx-in">
     <div class="gfx-face gfx-back"><span class="gfx-q">?</span><b>KITTY GACHA${multi ? ' ×10' : ''}</b></div>
     <div class="gfx-face gfx-front"><span class="gfx-tier">${T.name}</span><div class="gfx-img">${cards[0].img ? `<img src="${cards[0].img}" alt="">` : cards[0].icon || ''}</div>
       <span class="gfx-stars">${'<i>★</i>'.repeat(T.stars)}</span>${cards[0].badge ? `<span class="gfx-badge">${cards[0].badge}</span>` : ''}</div></div></div>
-    ${multi ? `<div class="gfx-grid">${cards.map(c => { const ct = TIER[c.tier] || TIER.c; return `<div class="gfx-mc g-t${c.tier}" style="--tc:${ct.col}"><div class="gfx-in"><div class="gfx-face gfx-back"><span class="gfx-q">?</span></div><div class="gfx-face gfx-front"><div class="gfx-img">${c.img ? `<img src="${c.img}" alt="">` : c.icon || ''}</div><span class="gfx-stars">${'<i>★</i>'.repeat(ct.stars)}</span>${c.badge ? `<span class="gfx-badge">${c.badge}</span>` : ''}</div></div><small class="gfx-mn">${c.name || ''}</small></div>`; }).join('')}</div>` : ''}</div>
-    <div class="gfx-stamp">${M ? 'MYTHIC!' : L ? 'LEGENDARY!' : R ? 'RARE!' : ''}</div><div class="gfx-panel" role="dialog" aria-label="Your prize"></div><button class="gfx-x" aria-label="Close">×</button><p class="gfx-skip">Tap to skip</p>`;
+    ${multi ? `<div class="gfx-grid">${cards.map(c => { const ct = TIER[c.tier] || TIER.c; return `<div class="gfx-mc g-t${c.tier}" style="--tc:${ct.col}"><div class="gfx-in"><div class="gfx-face gfx-back"><span class="gfx-q">?</span></div><div class="gfx-face gfx-front">${c.tier !== 'c' ? `<span class="gfx-rib">${ct.name}</span>` : ''}<div class="gfx-img">${c.img ? `<img src="${c.img}" alt="">` : c.icon || ''}</div><span class="gfx-stars">${'<i>★</i>'.repeat(ct.stars)}</span>${c.badge ? `<span class="gfx-badge">${c.badge}</span>` : ''}</div></div><small class="gfx-mn">${c.name || ''}</small></div>`; }).join('')}</div>` : ''}</div>
+    <div class="gfx-stamp">${(multi && (M || L || R) ? nBest + ' ' : '') + (M ? 'MYTHIC!' : L ? 'LEGENDARY!' : R ? 'RARE!' : '')}</div><div class="gfx-panel" role="dialog" aria-label="Your prize"></div><button class="gfx-x" aria-label="Close">×</button><p class="gfx-skip">Tap to skip</p>`;
   document.body.appendChild(el);
   const cv = el.querySelector('canvas'), x = cv.getContext('2d'), stage = el.querySelector('.gfx-stage'), card = el.querySelector('.gfx-card'), inner = el.querySelector('.gfx-in'), panel = el.querySelector('.gfx-panel');
   const mcs = [...el.querySelectorAll('.gfx-mc')].map((e, i) => ({ e, c: cards[i], x: 0, y: 0, ft: FLIP0 + i * FLIPD, done: false }));
@@ -67,7 +68,8 @@ export function gachaShow(o) {
     if (multi) { // 5 x 2 grid of small cards (with a name under each)
       const gap = 8, cap = 18, aw = land ? W * .54 : W;
       MW = Math.min((aw - 28 - gap * 4) / 5, land ? ((H - 60) / 2 - cap - gap) / 1.4 : 96); MH = MW * 1.4;
-      const gw = MW * 5 + gap * 4, gh = (MH + cap) * 2 + gap; GX = (aw - gw) / 2; GY = land ? Math.max(48, (H - gh) / 2 + 10) : Math.max(70, Math.min(H * .12, 96));
+      const gw = MW * 5 + gap * 4, gh = (MH + cap) * 2 + gap; GX = (aw - gw) / 2; GY = land ? Math.max(52, (H - gh) / 2 + 14) : Math.max(92, Math.min(H * .12, 96) + 24);
+      el.querySelector('.gfx-stamp').style.top = Math.max(4, GY - 40) + 'px'; // small title just above the grid, never over the cards
       mcs.forEach((m, i) => { const c = i % 5, r = Math.floor(i / 5); m.x = GX + c * (MW + gap); m.y = GY + r * (MH + cap + gap); Object.assign(m.e.style, { left: m.x + 'px', top: m.y + 'px', width: MW + 'px', height: MH + 'px', fontSize: (MW / 10) + 'px' });
         m.e.style.setProperty('--dx', (W / 2 - m.x - MW / 2) + 'px'); m.e.style.setProperty('--dy', ((land ? H * .5 : H * .44) - m.y - MH / 2) + 'px'); });
       GX += gw / 2; GY += gh / 2; // grid centre (light rays come from here)
