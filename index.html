@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="a048e998d6"><head><meta charset="utf-8">
+<html lang="en" data-build="eb057fda9c"><head><meta charset="utf-8">
 <script>
 // moving house: the old address sends a player's saved progress along in the link (#carry=...), because each
 // web address keeps its own saves. Take it only if this address has no save yet, or a smaller one; keep a backup.
@@ -239,6 +239,15 @@ body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,
 .tk{display:flex;align-items:center;gap:8px;padding:6px 12px;font-weight:800;min-height:44px}
 .tk small{color:#a9c1b8;font-weight:700}
 #mini{position:absolute;right:max(10px,env(safe-area-inset-right));top:calc(max(10px,env(safe-area-inset-top)) + 60px);width:180px;height:180px;border-radius:50%;border:2px solid #ffffff33;background:#0b1714b0}
+#ssw{position:absolute;left:50%;top:calc(max(12px,env(safe-area-inset-top)) + 200px);transform:translateX(-50%);width:min(88vw,420px);padding:12px 16px 12px;border-radius:22px;background:rgba(255,246,251,.94);border:3px solid #ffb3cf;box-shadow:0 8px 24px rgba(160,60,110,.25);pointer-events:auto;text-align:center;color:#7a3358;font-family:inherit;z-index:30;touch-action:manipulation;-webkit-user-select:none;user-select:none;cursor:pointer}
+#ssw .ssTop{display:flex;flex-direction:column;align-items:center;gap:2px;font-weight:900}
+#ssTitle{font-size:22px;color:#e2558f}#ssScore{font-size:13px;font-weight:800;color:#a0577c}
+#ssBar{position:relative;height:38px;margin:10px 0 6px;border-radius:19px;background:linear-gradient(#ffd6e6,#ffc2da);border:2px solid #ff9cc2;overflow:hidden}
+#ssGreen{position:absolute;top:0;bottom:0;background:linear-gradient(#8ff0b4,#4fd88a);border-left:2px solid #2fb86c;border-right:2px solid #2fb86c}
+#ssPaw{position:absolute;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:#fff;border:3px solid #e2558f;display:grid;place-items:center;font-size:18px;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+#ssw:not(.live) #ssBar{opacity:.55}#ssw.hit{border-color:#4fd88a}#ssw.miss{border-color:#ff5a7a;animation:ssShake .25s}
+#ssHint{font-size:13px;font-weight:800;color:#b0688d;min-height:16px}
+@keyframes ssShake{0%,100%{transform:translateX(-50%)}25%{transform:translateX(calc(-50% - 6px))}75%{transform:translateX(calc(-50% + 6px))}}
 #prompt{position:absolute;left:50%;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 40px);transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:8px 16px 8px 8px;font-weight:800;font-size:17px;border-radius:14px;pointer-events:auto;min-height:52px;border:1px solid #ffffff2a}
 #prompt kbd{font-size:16px;min-width:34px;text-align:center;padding:4px 8px;background:#ffd76a;color:#1a1408;border-color:#b8922a}
 #prompt small{display:block;font-size:12px;color:#a9c1b8;font-weight:700}
@@ -928,6 +937,7 @@ if (location.hostname === 'adreanlau.github.io' || /\.workers\.dev$/.test(locati
     <div class="hud-l"><div class="glass zone"><h2 id="zname"></h2><p id="zsub"></p></div><button class="glass online off" id="onl"><i></i><span id="onlTxt">Offline</span></button><button class="glass wxb" id="wxB" aria-label="Weather"><span id="wxIc">☀️</span><span id="wxTxt"></span></button></div>
     <div class="hud-r"><button class="glass tk" id="wtok" type="button" aria-label="Golden fish: top up"></button><button class="glass hb" id="friB" hidden>Friends<span class="badge" id="friN" hidden></span></button><button class="glass hb" id="lbB">Leaderboard</button><button class="glass hb" id="travelB">Travel</button><button class="glass hb" id="garB" hidden aria-expanded="false" aria-controls="garP">My rides</button><button class="glass hb" id="pockB" hidden aria-label="Bag">Bag<span class="badge" id="pockN" hidden>0</span></button><button class="glass hb" id="dayB" aria-label="Daily reward">Daily<span class="badge" id="dayN" hidden>1</span></button><button class="glass hb" id="profB">Profile</button><button class="glass hb" id="wmute" aria-pressed="true">Music</button><button class="glass hb" id="wset" aria-expanded="false">Settings</button><button class="glass hb" id="adsB" hidden></button><button class="glass hb" id="fsB">Full screen</button></div>
     <canvas id="mini" width="300" height="300" role="button" tabindex="0" aria-label="Mini map. Tap or press M to open the big map"></canvas><span id="miniTip" aria-hidden="true">Tap for big map</span>
+    <div id="ssw" hidden><div class="ssTop"><span id="ssTitle"></span><span id="ssScore"></span></div><div id="ssBar"><div id="ssGreen"></div><div id="ssPaw">🐾</div></div><div id="ssHint"></div></div>
     <button class="glass" id="prompt" hidden><kbd id="pKey">E</kbd><span><span id="pTxt"></span><small id="pSub"></small></span></button>
     <div id="chat"><div id="chatLog" aria-live="polite"></div><input id="chatIn" maxlength="80" placeholder="Press Enter to chat" autocomplete="off" aria-label="Chat message"></div>
   </div>
@@ -964,7 +974,7 @@ if (location.hostname === 'adreanlau.github.io' || /\.workers\.dev$/.test(locati
     <div><b style="font-size:14px">Help us improve</b><button class="ghost" id="fbB" type="button" style="width:100%;margin-top:4px">Feedback / Report a problem</button></div>
     <div id="setAcct" hidden><b style="font-size:14px">Account</b><p class="verl" id="setWho" style="margin:2px 0 0"></p><button class="ghost" id="setOut" type="button" style="width:100%;margin-top:4px">Sign out</button></div>
     <p class="verl"><a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a></p>
-    <p class="verl">Locked In: Singapore <span class="ver" data-ver="long">Version 3.11.2 · build a048e99</span></p>
+    <p class="verl">Locked In: Singapore <span class="ver" data-ver="long">Version 3.11.3 · build eb057fd</span></p>
     <button class="pri" id="setDone">Done</button>
   </div>
   <div id="help" hidden><div class="glass"><h3>How to play</h3><ul id="helpList"></ul><button class="pri" id="helpOk">Let's go</button></div></div>
@@ -997,7 +1007,7 @@ if (location.hostname === 'adreanlau.github.io' || /\.workers\.dev$/.test(locati
     </div>
   </div>
   <div class="rankp" id="rankp"></div>
-  <p class="copy">© 2026 ZYNTEX. All rights reserved. · <a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a> · <span class="ver" data-ver="short">v3.11.2</span></p>
+  <p class="copy">© 2026 ZYNTEX. All rights reserved. · <a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a> · <span class="ver" data-ver="short">v3.11.3</span></p>
 </div></section>
 
 <section id="wv" hidden role="dialog" aria-modal="true" aria-labelledby="wvT"><div class="wvw">

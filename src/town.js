@@ -100,35 +100,78 @@ export function dressTown(H) {
       (Z.discs = Z.discs || []).push({ x, z, r: 6.2, y: .07 });
       const mat0 = mesh(new THREE.CircleGeometry(6.2, 40), mm, 0, .045, 0, g); mat0.rotation.x = -PI / 2; mat0.castShadow = false; mat0.renderOrder = 40;
       const post = mat('#8fd0ff'), plat = mat('#fff1a8'), red = mat('#ff8fa8'), yel = mat('#ffd84a', { roughness: .4 });
-      // a big slide on the left: a tower with a ladder at the back, a railed deck, and a deep curved chute.
-      // Press E at the ladder: the kitty climbs up, sits and slides down (main.js follows Z.slide.h exactly).
-      const TX = -3.2, TZ = -2.4, H = 2.3, D = 1.3, sl = grp(TX, 0, TZ, 0, g), Z0 = D, Z1 = D + 4.6, HE = .3;
+      // a big slide on the left: a chunky play tower with real stairs at the back, solid railings with round windows,
+      // a striped roof, and a deep curved chute whose LED strips light up and chase the kitty all the way down.
+      // Press E at the foot of the stairs: the kitty walks up, sits and slides down (main.js follows Z.slide.h exactly).
+      const TX = -3.2, TZ = -2.0, H = 1.7, D = 1.3, RB = H + 2.5, sl = grp(TX, 0, TZ, 0, g), Z0 = D, Z1 = D + 4.2, HE = .3;
+      const NS = 6, rise = H / (NS + 1), tread = .38, run = NS * tread, zb = -D - run, SW = 1.24;
       const sh = zl => { if (zl <= Z0 + .25) return H; if (zl >= Z1 - .7) return HE; const u = (zl - Z0 - .25) / (Z1 - .7 - Z0 - .25), e = u * u * (3 - 2 * u); return H + (HE - H) * e; };
-      for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) cyl(.1, .1, 5.2, post, a * (D - .05), 0, b * (D - .05), sl, 10);
-      box(D * 2 + .1, .14, D * 2 + .1, plat, 0, H - .14, 0, sl); const rf = mesh(new THREE.ConeGeometry(D * 1.75, 1.2, 4), red, 0, 5.2 + .6, 0, sl); rf.rotation.y = PI / 4;
-      const rc = mesh(new THREE.CylinderGeometry(D * 1.24, D * 1.24, .12, 4, 1, true), red, 0, 5.2, 0, sl); rc.rotation.y = PI / 4; rc.material.side = THREE.DoubleSide;
-      // guard rails round the deck (gaps for the ladder at the back and the chute at the front)
-      for (const sx of [-1, 1]) { for (const hy of [.45, .9]) box(.06, .06, D * 2 - .1, post, sx * (D - .05), H + hy, 0, sl); for (const pz of [-.7, -.23, .23, .7]) cyl(.03, .03, .9, post, sx * (D - .05), H, pz, sl, 6); }
-      for (const sz of [-1, 1]) for (const sx of [-1, 1]) for (const hy of [.45, .9]) box(D - .72, .06, .06, post, sx * (D + .72) / 2, H + hy, sz * (D - .05), sl);
-      // ladder up the back, leaning a little
-      const lad = new THREE.Group(); lad.position.set(0, 0, -D - .45); lad.rotation.x = .18; sl.add(lad);
-      for (const sx of [-1, 1]) cyl(.05, .05, H + .9, yel, sx * .42, 0, 0, lad, 8);
-      for (let i = 1; i <= 7; i++) { const r = mesh(new THREE.CylinderGeometry(.04, .04, .84, 8), post, 0, i * H / 7.4, 0, lad); r.rotation.z = PI / 2; }
-      // the chute: a U-shaped trough swept along the slide's profile, with rolled top edges
-      { const N = 48, M = 14, pos = [], idx = []; for (let i = 0; i <= N; i++) { const zl = Z0 + (Z1 - Z0) * i / N, y = sh(zl); for (let j = 0; j <= M; j++) { const a = j / M * PI; pos.push(.66 * Math.cos(a), y + .42 - .42 * Math.sin(a), zl); } }
-        for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const q = i * (M + 1) + j; idx.push(q, q + M + 1, q + 1, q + 1, q + M + 1, q + M + 2); }
-        const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); cg.setIndex(idx); cg.computeVertexNormals();
-        const cm = mat('#ffd84a', { roughness: .3, side: THREE.DoubleSide }); mesh(cg, cm, 0, 0, 0, sl);
-        // underside skin a touch lower so the chute has some thickness
-        const cg2 = cg.clone(); cg2.translate(0, -.05, 0); mesh(cg2, mat('#f0b830', { roughness: .5, side: THREE.DoubleSide }), 0, 0, 0, sl);
-        for (const sx of [-1, 1]) { const pts = []; for (let i = 0; i <= 24; i++) { const zl = Z0 + (Z1 - Z0) * i / 24; pts.push(new THREE.Vector3(sx * .68, sh(zl) + .43, zl)); } mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, .06, 8), mat('#ff8fa8', { roughness: .4 }), 0, 0, 0, sl); }
-        // legs holding up the chute
-        for (const zl of [2.6, 4.0]) for (const sx of [-1, 1]) cyl(.05, .05, sh(zl), post, sx * .55, 0, zl, sl, 8);
+      const mint = mat('#9fe3c8', { roughness: .5 }), pinkP = mat('#ffb3cf', { roughness: .5 }), wht = mat('#fff8fb', { roughness: .45 }), rail = mat('#ffd84a', { roughness: .35, metalness: .1 });
+      // a rounded panel with a round window, standing up (w along local x, h up), centred on x
+      const panel = (w, h, m, x, y, z, ry2, hole = true) => {
+        const r = Math.min(.12, w / 4, h / 4), s = new THREE.Shape(); s.moveTo(-w / 2 + r, 0); s.lineTo(w / 2 - r, 0); s.quadraticCurveTo(w / 2, 0, w / 2, r); s.lineTo(w / 2, h - r); s.quadraticCurveTo(w / 2, h, w / 2 - r, h); s.lineTo(-w / 2 + r, h); s.quadraticCurveTo(-w / 2, h, -w / 2, h - r); s.lineTo(-w / 2, r); s.quadraticCurveTo(-w / 2, 0, -w / 2 + r, 0);
+        if (hole && w > .5) { const hr = Math.min(w, h) * .3, hp = new THREE.Path(); hp.absarc(0, h / 2, hr, 0, PI * 2, true); s.holes.push(hp); }
+        const ge = new THREE.ExtrudeGeometry(s, { depth: .07, bevelEnabled: true, bevelSize: .02, bevelThickness: .02, bevelSegments: 2, curveSegments: 16 }); ge.translate(0, 0, -.035);
+        const me = mesh(ge, m, x, y, z, sl); me.rotation.y = ry2; return me;
+      };
+      // four chunky posts with white feet, and the deck
+      for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { cyl(.12, .12, RB, post, a * (D - .1), 0, b * (D - .1), sl, 14); sph(.17, wht, a * (D - .1), .02, b * (D - .1), sl, 14, 8).scale.y = .45; }
+      rbox(D * 2 + .2, .2, D * 2 + .2, .06, plat, 0, H - .2, 0, sl);
+      // under the deck: panels with portholes on the left and right so it looks like a little play house
+      for (const sx of [-1, 1]) panel(D * 2 - .3, H - .45, sx < 0 ? mint : pinkP, sx * (D - .1), .2, 0, PI / 2);
+      // railings round the deck: solid panels with round windows and a yellow top rail (openings for the stairs and the chute)
+      const RH = .82;
+      for (const sx of [-1, 1]) { panel(D * 2 - .3, RH, sx < 0 ? pinkP : mint, sx * (D - .1), H, 0, PI / 2); const tr = mesh(new THREE.CylinderGeometry(.05, .05, D * 2 - .2, 10), rail, sx * (D - .1), H + RH + .03, 0, sl); tr.rotation.x = PI / 2; }
+      const pw = D - .1 - SW / 2 - .02;
+      for (const sz of [-1, 1]) for (const sx of [-1, 1]) { const cx = sx * (SW / 2 + .02 + pw / 2); panel(pw, RH, sz < 0 ? mint : pinkP, cx, H, sz * (D - .1), 0, false); const tr = mesh(new THREE.CylinderGeometry(.05, .05, pw, 10), rail, cx, H + RH + .03, sz * (D - .1), sl); tr.rotation.z = PI / 2; }
+      // grab handles either side of the chute entrance
+      for (const sx of [-1, 1]) { const hd = mesh(new THREE.TorusGeometry(.26, .045, 8, 18, PI), rail, sx * (SW / 2 + .03), H + .2, D - .1, sl); hd.rotation.y = PI / 2; }
+      // striped roof with a white rim and a yellow ball on top
+      const rt = new THREE.CanvasTexture(P.stripes('#ff8fb8', '#ffffff', 8)); rt.colorSpace = THREE.SRGBColorSpace;
+      const roofM = K(new THREE.MeshStandardMaterial({ map: rt, roughness: .55 }));
+      const rf = mesh(new THREE.ConeGeometry(D * 1.78, 1.25, 4, 1), roofM, 0, RB + .16 + .625, 0, sl); rf.rotation.y = PI / 4;
+      const rim = mesh(new THREE.CylinderGeometry(D * 1.8, D * 1.8, .16, 4, 1), wht, 0, RB + .08, 0, sl); rim.rotation.y = PI / 4;
+      sph(.16, yel, 0, RB + 1.5, 0, sl, 16, 12);
+      // stairs up the back: solid steps (pink and white), side boards, and handrails on both sides
+      for (let k = 0; k < NS; k++) { const z0 = zb + k * tread, dep = -D - z0; rbox(SW, (k + 1) * rise, dep, .04, k % 2 ? wht : pinkP, 0, 0, z0 + dep / 2, sl); }
+      { const s = new THREE.Shape(); s.moveTo(zb - .06, 0); s.lineTo(-D, 0); s.lineTo(-D, H); s.lineTo(zb + tread - .06, rise + .12); s.lineTo(zb - .06, rise + .12); s.closePath();
+        const ge = new THREE.ExtrudeGeometry(s, { depth: .08, bevelEnabled: false }); for (const sx of [-1, 1]) { const me = mesh(ge, post, sx > 0 ? SW / 2 + .08 : -SW / 2, 0, 0, sl); me.rotation.y = -PI / 2; } }
+      const slope = z => rise + (H - rise) * (z - zb - tread) / (-D - zb - tread);
+      for (const sx of [-1, 1]) {
+        const x = sx * (SW / 2 + .04), pts = [[zb - .02, rise + .15], [zb + .1, rise + .85], ...[.3, .55, .8].map(f => { const z = zb + tread + (-D - zb - tread) * f; return [z, slope(z) + .85]; }), [-D, H + .85], [-D + .3, H + RH + .03]];
+        mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(([z, y]) => new THREE.Vector3(x, y, z))), 40, .05, 8), rail, 0, 0, 0, sl);
+        for (const f of [.15, .55]) { const z = zb + tread + (-D - zb - tread) * f, y0 = slope(z); cyl(.035, .035, .85, rail, x, y0, z, sl, 8); }
       }
+      // the chute: a deep U-shaped trough swept along the slide's profile, with rolled top edges
+      const CW = .7, CD = .5;
+      { const N = 56, Mn = 16, pos = [], idx = []; for (let i = 0; i <= N; i++) { const zl = Z0 + (Z1 - Z0) * i / N, y = sh(zl); for (let j = 0; j <= Mn; j++) { const a = j / Mn * PI; pos.push(CW * Math.cos(a), y + CD - CD * Math.sin(a), zl); } }
+        for (let i = 0; i < N; i++) for (let j = 0; j < Mn; j++) { const q = i * (Mn + 1) + j; idx.push(q, q + Mn + 1, q + 1, q + 1, q + Mn + 1, q + Mn + 2); }
+        const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); cg.setIndex(idx); cg.computeVertexNormals();
+        mesh(cg, mat('#ffd84a', { roughness: .28, side: THREE.DoubleSide }), 0, 0, 0, sl);
+        const cg2 = cg.clone(); cg2.translate(0, -.06, 0); mesh(cg2, mat('#f0b830', { roughness: .5, side: THREE.DoubleSide }), 0, 0, 0, sl);
+        for (const sx of [-1, 1]) { const pts = []; for (let i = 0; i <= 30; i++) { const zl = Z0 + (Z1 - Z0) * i / 30; pts.push(new THREE.Vector3(sx * (CW + .02), sh(zl) + CD + .02, zl)); } mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, .07, 10), mat('#ff8fa8', { roughness: .4 }), 0, 0, 0, sl); }
+        // sturdy legs with a cross bar under the chute
+        for (const zl of [D + 1.4, D + 2.7]) { for (const sx of [-1, 1]) cyl(.07, .07, sh(zl), post, sx * .5, 0, zl, sl, 10); const cb = mesh(new THREE.CylinderGeometry(.05, .05, 1.0, 8), post, 0, sh(zl) * .45, zl, sl); cb.rotation.z = PI / 2; }
+      }
+      // LED strips along both rolled edges: soft rainbow twinkle, and a bright chase that follows anyone sliding down
+      const LN = 30, ledG = new THREE.SphereGeometry(.05, 10, 8), ledM = K(new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }));
+      const leds = new THREE.InstancedMesh(ledG, ledM, LN * 2); leds.userData.live = true; leds.castShadow = false; leds.frustumCulled = false; sl.add(leds);
+      const LZ = [], o3 = new THREE.Object3D(), lc = new THREE.Color();
+      for (let i = 0; i < LN; i++) { const zl = Z0 + .15 + (Z1 - Z0 - .3) * i / (LN - 1); LZ.push(zl); for (const s of [0, 1]) { o3.position.set((s ? 1 : -1) * (CW + .03), sh(zl) + CD + .1, zl); o3.updateMatrix(); leds.setMatrixAt(i * 2 + s, o3.matrix); leds.setColorAt(i * 2 + s, lc.set('#ffffff')); } }
+      const glows = [-1, 1].map(s => { const sp = new THREE.Sprite(K(new THREE.SpriteMaterial({ map: CTX.DOT, color: '#ff7ad0', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }))); sp.scale.setScalar(1.1); sp.userData.live = true; sp.userData.s = s; sl.add(sp); return sp; });
+      const riders = [];
+      Z.upd.push((dt, t) => {
+        for (let i = 0; i < LN; i++) { let k = 0; for (const r of riders) { const d = LZ[i] - r; if (d > -1.8 && d < .5) k = Math.max(k, d > 0 ? 1 - d / .5 : 1 + d / 1.8); }
+          const hue = (i / LN * .9 + t * (k > 0 ? .6 : .08)) % 1, tw = .28 + .14 * Math.sin(t * 3 + i * 1.7);
+          lc.setHSL(hue, .85, .55); lc.multiplyScalar(tw + (1.6 - tw) * k); leds.setColorAt(i * 2, lc); leds.setColorAt(i * 2 + 1, lc); }
+        leds.instanceColor.needsUpdate = true;
+        const r = riders[0]; for (const sp of glows) { sp.material.opacity += ((r != null ? .9 : 0) - sp.material.opacity) * Math.min(1, dt * 8); if (r != null) { const zl = clamp(r, Z0, Z1); sp.position.set(sp.userData.s * (CW + .03), sh(zl) + CD + .1, zl); sp.material.color.setHSL((t * .6) % 1, .9, .6); } }
+      });
       const W = (lx, lz) => rot(x, z, ry, TX + lx, TZ + lz);
-      { const [ax, az] = W(0, 0); addBox(ax, az, D * 2 + .1, D * 2 + .1, ry); const [cx, cz] = W(0, (Z0 + Z1) / 2 + .1); addBox(cx, cz, 1.5, Z1 - Z0 - .4, ry); }
-      const [lx0, lz0] = W(0, -D - .75);
-      Z.slide = { W, ry, H, D, Z0, Z1, h: sh };
+      const L = (wx, wz) => { const dx = wx - x, dz = wz - z, gx = dx * Math.cos(ry) - dz * Math.sin(ry), gz = dx * Math.sin(ry) + dz * Math.cos(ry); return [gx - TX, gz - TZ]; };
+      { const [ax, az] = W(0, 0); addBox(ax, az, D * 2 + .25, D * 2 + .25, ry); const [cx, cz] = W(0, (Z0 + Z1) / 2 + .1); addBox(cx, cz, CW * 2 + .2, Z1 - Z0 - .4, ry); const [sx2, sz2] = W(0, zb / 2 - D / 2); addBox(sx2, sz2, SW + .3, run, ry); }
+      const [lx0, lz0] = W(0, zb - .7);
+      Z.slide = { W, L, ry, H, D, Z0, Z1, h: sh, zb, tread, rise, NS, riders, CW };
       spots.push({ kind: 'slide', x: lx0, z: lz0, cx: lx0, cz: lz0, r: 1.2, rad: .2 });
       // swing set on the right: a proper A-frame, chains of little links and curved rubber seats
       const sw = grp(2.4, 0, -1, 0, g), fr = mat('#b99af0', { roughness: .35, metalness: .25 }), cap = mat('#ffffff', { roughness: .3 });
@@ -153,22 +196,35 @@ export function dressTown(H) {
         seat.tilt = () => pv.rotation.x; Z.seats.push(seat);
         Z.upd.push((dt, t) => { const want = seat.who ? .55 : .05; seat.amp += (want - seat.amp) * Math.min(1, dt * .8); pv.rotation.x = Math.sin(t * 2.3 + seat.ph) * seat.amp; });
       }
-      // see-saw in front: a sturdy stand with an axle, a plank with padded seats and T-handles, rocking gently
-      const ss = grp(0, 0, 2.6, PI / 2, g), stand = mat('#ffc94a', { roughness: .4, metalness: .15 });
-      rbox(.7, .08, .5, .03, stand, 0, 0, 0, ss);
-      for (const s of [-1, 1]) { const pl2 = mesh(new THREE.CylinderGeometry(.3, .3, .06, 3), stand, 0, .27, s * .13, ss); pl2.rotation.x = -PI / 2; }   // triangle side plates
-      const axle = mesh(new THREE.CylinderGeometry(.045, .045, .36, 12), mat('#c8ccd6', { metalness: .8, roughness: .3 }), 0, .55, 0, ss); axle.rotation.x = PI / 2;
-      const pl = new THREE.Group(); pl.position.y = .6; pl.userData.live = true; ss.add(pl);
-      rbox(3.4, .07, .3, .03, mat('#ff8fb8', { roughness: .5 }), 0, 0, 0, pl);
-      for (const s of [-1, 1]) {
-        rbox(.42, .06, .32, .03, mat('#ffffff', { roughness: .8 }), s * 1.35, .07, 0, pl);                                  // padded seat
-        const post = mesh(new THREE.CylinderGeometry(.025, .025, .34, 8), mat('#7fc4f2', { metalness: .3, roughness: .35 }), s * 1.05, .24, 0, pl);
-        const hb = mesh(new THREE.CylinderGeometry(.022, .022, .3, 8), mat('#7fc4f2', { metalness: .3, roughness: .35 }), s * 1.05, .41, 0, pl); hb.rotation.x = PI / 2;
-        for (const e of [-1, 1]) sph(.03, mat('#ffffff'), s * 1.05, .41, e * .15, pl, 8, 6);
-        const bump = sph(.09, mat('#555060', { roughness: .9 }), s * 1.6, -.05, 0, pl, 10, 6); bump.scale.y = .5;            // rubber stopper
+      // see-saw in front, big enough for two kitties: a sturdy stand, a long plank with padded seats and handles.
+      // Two players sit facing each other and play the tap game (main.js); when nobody's on it, it rocks gently.
+      const ss = grp(0, 0, 2.6, PI / 2, g), stand = mat('#ffc94a', { roughness: .4, metalness: .15 }), SL2 = 2.25, AX = .62;
+      rbox(.9, .1, .7, .04, stand, 0, 0, 0, ss);
+      for (const s of [-1, 1]) { const pl2 = mesh(new THREE.CylinderGeometry(.42, .42, .08, 3), stand, 0, .34, s * .2, ss); pl2.rotation.x = -PI / 2; }
+      const axle = mesh(new THREE.CylinderGeometry(.06, .06, .52, 12), mat('#c8ccd6', { metalness: .8, roughness: .3 }), 0, AX, 0, ss); axle.rotation.x = PI / 2;
+      const pl = new THREE.Group(); pl.position.y = AX; pl.userData.live = true; ss.add(pl);
+      rbox(SL2 * 2, .09, .42, .04, mat('#ff8fb8', { roughness: .5 }), 0, -.02, 0, pl);
+      const hm2 = mat('#7fc4f2', { metalness: .3, roughness: .35 }), seatM = mat('#ffffff', { roughness: .8 });
+      const sObjs = [];
+      for (const s of [1, -1]) {
+        rbox(.62, .1, .5, .05, seatM, s * 1.85, .07, 0, pl);                                                                  // padded seat
+        rbox(.1, .4, .46, .05, seatM, s * 2.2, .07, 0, pl);                                                                    // little back rest
+        mesh(new THREE.CylinderGeometry(.03, .03, .5, 8), hm2, s * 1.3, .32, 0, pl);
+        const hb = mesh(new THREE.CylinderGeometry(.028, .028, .46, 8), hm2, s * 1.3, .57, 0, pl); hb.rotation.x = PI / 2;
+        for (const e of [-1, 1]) sph(.045, mat('#ffffff'), s * 1.3, .57, e * .23, pl, 8, 6);
+        const bump = sph(.11, mat('#555060', { roughness: .9 }), s * (SL2 - .15), -.1, 0, pl, 10, 6); bump.scale.y = .5;       // rubber stopper
+        const so = new THREE.Object3D(); so.position.set(s * 1.85, .27, 0); pl.add(so); sObjs.push(so);
       }
-      Z.upd.push((dt, t) => { pl.rotation.z = Math.sin(t * 1.3) * .2; });
-      const [qx, qz] = rot(x, z, ry, 0, 2.6); addBox(qx, qz, .6, 3.6, ry);
+      const SS = { pl, ang: 0, tgt: 0, ctl: null, AMP: .23, seats: [] };
+      const [scx, scz] = rot(x, z, ry, 0, 2.6);
+      sObjs.forEach((so, i) => {
+        const [sx3, sz3] = rot(x, z, ry, 0, 2.6 - (i ? -1.85 : 1.85)), sry = Math.atan2(scx - sx3, scz - sz3), sg = i ? -1 : 1;
+        const seat = { x: sx3, z: sz3, ry: sry, fx: Math.cos(ry), fz: -Math.sin(ry), who: null, obj: so, seesaw: SS, idx: i, label: 'Sit on the see-saw', tilt: () => sg * pl.rotation.z };
+        SS.seats.push(seat); Z.seats.push(seat);
+      });
+      Z.seesaw = SS;
+      Z.upd.push((dt, t) => { pl.rotation.z = SS.ctl != null ? SS.ctl : Math.sin(t * 1.3) * .12; });
+      const [qx, qz] = rot(x, z, ry, 0, 2.6); addBox(qx, qz, .6, SL2 * 2 + .1, ry);
       // spring duck
       const dk = new THREE.Group(); dk.userData.live = true; const dp = rot(x, z, ry, 2.0, 2.6); dk.position.set(2.0, 0, 2.6); g.add(dk);
       for (let i = 0; i < 4; i++) mesh(new THREE.TorusGeometry(.12, .025, 6, 14), mat('#9aa0b0', { metalness: .5, roughness: .4 }), 0, .1 + i * .09, 0, dk).rotation.x = PI / 2;
