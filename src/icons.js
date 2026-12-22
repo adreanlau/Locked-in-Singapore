@@ -47,6 +47,8 @@ export const ICON = {
   close: svg(`<path d="M7 7 L17 17 M17 7 L7 17" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>`),
   gift: svg(`<rect x="4" y="10.5" width="16" height="10" rx="1.6" fill="#ffc4dc" ${O}/><rect x="3" y="7.4" width="18" height="4" rx="1.3" fill="#ff9cc4" ${O}/>
     <rect x="10.7" y="7.4" width="2.6" height="13.1" fill="#ffe08a" ${O}/><path d="M12 7.4 C9 3 5.6 4.6 7.6 7.4 Z M12 7.4 C15 3 18.4 4.6 16.4 7.4 Z" fill="#ffe08a" ${O}/>`),
+  // a little golden bell with a pink bow: the notifications inbox
+  bell: svg(`<path d="M12 3.4 C7.8 3.4 6.4 6.8 6.4 10 V13.6 L4.4 16.6 C4.1 17.1 4.4 17.6 5 17.6 H19 C19.6 17.6 19.9 17.1 19.6 16.6 L17.6 13.6 V10 C17.6 6.8 16.2 3.4 12 3.4 Z" fill="#ffe08a" ${O}/><path d="M9.6 17.8 Q12 21.8 14.4 17.8" fill="#ff9cc4" ${O}/><path d="M8.6 8.6 Q9.2 6.4 11 5.8" fill="none" stroke="#fff6c8" stroke-width="1.4" stroke-linecap="round"/><circle cx="12" cy="3" r="1.3" fill="#ff9cc4" ${O}/>`),
   // a pink backpack with a paw on the flap: quest finds and daily-reward items live in here
   bag: svg(`<path d="M8.6 6.4 V5.2 Q8.6 2.6 12 2.6 Q15.4 2.6 15.4 5.2 V6.4" fill="none" ${O}/><rect x="4.4" y="6" width="15.2" height="15" rx="4.2" fill="#ffc4dc" ${O}/>
     <path d="M4.4 11.4 Q4.4 6 9 6 H15 Q19.6 6 19.6 11.4 Q12 14.4 4.4 11.4 Z" fill="#ff9cc4" ${O}/><rect x="8" y="15" width="8" height="4.2" rx="1.6" fill="#ffe08a" ${O}/>

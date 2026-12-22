@@ -1153,6 +1153,7 @@ async function sendGift(it, to, buy) {
   }
   save(); pushProgress(); renderTok();
   if (SOC.lobby) SOC.lobby.dm(to.uid, { k: 'gift', n: AUTH.profile.ign }); // if they are online, they open it right away
+  notify(`You sent <b>${esc(it.name)}</b> to <b>${esc(to.ign)}</b>. They will see it in their notifications.`, { ic: 'item:' + it.id, quiet: true });
   return { ok: true };
 }
 // open any gifts waiting for me: add them to my wardrobe, save, then remove them from the table
@@ -1168,7 +1169,7 @@ async function openMyGifts() {
     const names = await namesOf([...new Set(rows.map(g => g.sender))]);
     for (const g of rows) {
       const it = itemOf(g.item), who = esc(names[g.sender] || 'A friend'), got = fresh.includes(g);
-      toast(got ? `${ICON.gift} <b>${who}</b> sent you <b>${esc(it.name)}</b>!` : `${ICON.gift} <b>${who}</b> sent you <b>${esc(it.name)}</b>, but you already had it.`, got ? [it.ride ? ['Ride it', () => { if (MODE === 'world' && playing) setRide(true, it.id); else toast('Hop on from the scooter button when you are back in the world.'); }, 'pri'] : ['Wear it', () => wearItem(it.k, it.i), 'pri'], ['Later', () => { }]] : [], 20000, 'friend');
+      notify(got ? `🎁 <b>${who}</b> sent you a gift: <b>${esc(it.name)}</b>!` : `🎁 <b>${who}</b> sent you <b>${esc(it.name)}</b>, but you already had it.`, { ic: 'item:' + it.id, act: got ? { k: it.ride ? 'ride' : 'wear', id: it.id } : null, ttl: 20000 });
     }
     if (fresh.length) sfx.buy();
   } finally { giftBusy = false; }
@@ -1776,7 +1777,7 @@ async function afterSignIn(user) {
   useProfile(r.data);
 }
 function useProfile(p) {
-  AUTH.profile = p;
+  AUTH.profile = p; ntLoad();
   // keep guest progress aside, then load the account's
   if (!S.guestSave) S.guestSave = { tokens: S.tokens, ms: S.ms, rank: S.rank || 0, own: S.own, earned: S.earned, quest: S.quest, pocket: S.pocket, daily: S.daily, temp: S.temp, dup: S.dup, pity: S.pity, shared: S.shared ? 1 : 0 };
   const pr = (p.progress && typeof p.progress === 'object') ? p.progress : {};
@@ -1788,7 +1789,7 @@ function useProfile(p) {
 }
 function onSignedOut() {
   socialStop(); TESTER.on = false;
-  AUTH.user = AUTH.profile = null; AUTH.guest = false;
+  AUTH.user = AUTH.profile = null; AUTH.guest = false; ntLoad();
   if (ROOM && ROOM.close) ROOM.close(); ROOM = null; clearPeers(); PEERS.clear(); $('#onlTxt').textContent = 'Offline'; $('#onl').classList.add('off');
   clearTimeout(progT); progT = 0; restoreGuest();
   rebuildMe(); showStart();
@@ -1836,7 +1837,7 @@ async function collectFish() {
     for (const x of r.data || []) if (!x.claimed) { const f = await collectPurchase(x.id); if (x.pack === 'noads') { if (f >= 0) { freed = true; items++; } } else if (f > 0) { S.tokens += f; got += f; items++; } }
     if (freed) { adsBtn(); sfx.coin && sfx.coin(); toast(`${ICON.noads} <b>You're ad-free!</b> No more ads, and ×2 fish after an escape is instant now. Thank you!`, [], 9000); if (!got) { saveNow(); pushProgress(); } }
     // paid fish are saved to the account at once, so closing the game right away can't lose them
-    if (got) { saveNow(); clearTimeout(progT); const u = await updateProfile(AUTH.user.id, progressRow()); if (u.data) AUTH.profile = u.data; else pushProgress(); renderTok(); sfx.coin && sfx.coin(); toast(`${coinSvg()} <b>+${got.toLocaleString()} golden fish</b> arrived. Thank you for supporting the game!`, [], 9000); }
+    if (got) { saveNow(); clearTimeout(progT); const u = await updateProfile(AUTH.user.id, progressRow()); if (u.data) AUTH.profile = u.data; else pushProgress(); renderTok(); sfx.coin && sfx.coin(); notify(`<b>+${got.toLocaleString()} golden fish</b> arrived. Thank you for supporting the game!`, { ic: 'fish' }); }
   } finally { PURCH.busy = false; }
   return items; // purchases collected now (fish packs and ad-free)
 }
@@ -2002,7 +2003,7 @@ const toggleMute = () => { audioInit(); S.muted = A.muted = !S.muted; setVol(); 
 // world HUD buttons: a drawn icon plus a label (the label hides on phones)
 function hudBtn(id, ic, label) { const b = $(id), badge = b.querySelector('.badge'); b.innerHTML = `${ic}<span class="lb">${label}</span>`; if (badge) b.append(badge); b.setAttribute('aria-label', label); b.title = label; }
 $('#wxB').onclick = () => { sfx.click(); wxInfo(); }; $('#pockB').onclick = () => { sfx.click(); openPocket(); }; $('#dayB').onclick = () => { sfx.click(); openDaily(); };
-hudBtn('#friB', ICON.friends, 'Friends'); hudBtn('#lbB', ICON.trophy, 'Leaderboard'); hudBtn('#travelB', ICON.travel, 'Travel'); hudBtn('#garB', ICON.ride, 'My rides'); hudBtn('#pockB', ICON.bag, 'Bag'); hudBtn('#dayB', ICON.daily, 'Daily reward'); hudBtn('#profB', ICON.profile, 'Profile'); hudBtn('#wset', ICON.settings, 'Settings'); hudBtn('#adsB', ICON.noads, 'Go ad-free'); hudBtn('#wvClose', ICON.close, 'Close');
+hudBtn('#ntB', ICON.bell, 'Notifications'); $('#ntB').onclick = () => { sfx.click(); openNotes(); }; hudBtn('#friB', ICON.friends, 'Friends'); hudBtn('#lbB', ICON.trophy, 'Leaderboard'); hudBtn('#travelB', ICON.travel, 'Travel'); hudBtn('#garB', ICON.ride, 'My rides'); hudBtn('#pockB', ICON.bag, 'Bag'); hudBtn('#dayB', ICON.daily, 'Daily reward'); hudBtn('#profB', ICON.profile, 'Profile'); hudBtn('#wset', ICON.settings, 'Settings'); hudBtn('#adsB', ICON.noads, 'Go ad-free'); hudBtn('#wvClose', ICON.close, 'Close');
 /* ---------- full screen: the Fullscreen API where there is one; iPhone Safari has none, so explain Add to Home Screen ---------- */
 const FS = {
   el: () => document.fullscreenElement || document.webkitFullscreenElement,
@@ -2271,7 +2272,7 @@ const SHARE_FISH = 10;
 const shareTxt = () => S.shared ? 'Share' : `Share · +${SHARE_FISH} ${coinSvg(undefined, 'coin shc')}`;
 function shareDone() {
   if (S.shared) return; S.shared = 1; addFish(SHARE_FISH); sfx.coin();
-  toast(`Thanks for sharing Locked In: Singapore! <b>+${SHARE_FISH} golden fish</b> ${coinSvg()}`, [], 5000);
+  notify(`Thanks for sharing Locked In: Singapore! <b>+${SHARE_FISH} golden fish</b>`, { ic: 'fish', ttl: 6000 });
   for (const id of ['#shareWin', '#lbShare', '#pcShare']) { const b = $(id); if (b && b.querySelector('.shc')) b.textContent = 'Share'; }
 }
 // ---------- profile card: a picture of a kitty's leaderboard profile, to share with the link ----------
@@ -2379,6 +2380,58 @@ function friendsBadge() {
   const was = +$('#friN').textContent || 0; $('#friN').hidden = !n; $('#friN').textContent = n;
   if (n > was) { const b = $('#friN'); b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); }
 }
+/* ---------- notifications inbox: the bell keeps everything that popped up, so a toast that went away can still be read ---------- */
+const NT_MAX = 40;
+let NT = [];
+const ntKey = () => 'lockedin.nt.' + (AUTH.user ? AUTH.user.id : 'guest');
+function ntLoad() { try { const a = JSON.parse(localStorage.getItem(ntKey()) || '[]'); NT = Array.isArray(a) ? a.filter(n => n && typeof n.h === 'string' && n.t > 0).slice(0, NT_MAX) : []; } catch { NT = []; } ntBadge(); }
+function ntSave() { try { localStorage.setItem(ntKey(), JSON.stringify(NT)); } catch { } }
+function ntBadge() {
+  const n = NT.filter(x => !x.r).length, b = $('#ntN'), B = $('#ntB'); if (!b || !B) return;
+  b.hidden = !n; b.textContent = n > 9 ? '9+' : String(n); B.classList.toggle('new', n > 0);
+}
+// show a toast and keep a copy in the inbox. act is a plain object so it still works after a reload:
+// { k: 'wear' | 'ride', id } · { k: 'friends' } · { k: 'world', w, z } · { k: 'vault' }
+function notify(h, { ic = 'bell', act = null, btns = [], ttl = 9000, kind = '', quiet = false } = {}) {
+  NT.unshift({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t: Date.now(), h, ic, act, r: 0 }); if (NT.length > NT_MAX) NT.length = NT_MAX;
+  ntSave(); ntBadge(); const B = $('#ntB'); if (B) { B.classList.remove('ring'); void B.offsetWidth; B.classList.add('ring'); }
+  if (!quiet) toast(`${ntIcon(ic, kind)}${h}`, btns.length ? btns : ntBtns(act, true), ttl, kind);
+}
+const ntIcon = (ic, kind) => kind ? '' : ic.startsWith('item:') ? (itemOf(ic.slice(5)) ? slotIcon(itemOf(ic.slice(5))) + ' ' : '') : ic === 'fish' ? coinSvg() + ' ' : ICON[ic] ? ICON[ic] + ' ' : '';
+const ntBig = ic => ic.startsWith('item:') && itemOf(ic.slice(5)) ? slotIcon(itemOf(ic.slice(5))) : TICON[ic] || (ic === 'fish' ? coinSvg() : ICON[ic] || ICON.bell);
+function ntRun(a) {
+  if (!a) return;
+  if (a.k === 'wear') { const it = itemOf(a.id); if (it && owns(it.id)) wearItem(it.k, it.i); else toast('That item is not in your wardrobe any more.'); }
+  else if (a.k === 'ride') { if (MODE === 'world' && playing) setRide(true, a.id); else toast('Hop on from the scooter button when you are back in the world.'); }
+  else if (a.k === 'friends') openFriends();
+  else if (a.k === 'world' && typeof a.w === 'string') joinWorld(cleanWorld(a.w), ZONES[a.z] ? a.z : null);
+  else if (a.k === 'vault') openShop();
+}
+const NT_LABEL = { wear: 'Wear it', ride: 'Ride it', friends: 'Open Friends', world: 'Go there', vault: 'Open the Vault' };
+const ntBtns = (a, later) => a && NT_LABEL[a.k] ? [[NT_LABEL[a.k], () => ntRun(a), 'pri'], ...(later ? [['Later', () => { }]] : [])] : [];
+function ntAgo(t) {
+  const s = Math.max(0, (Date.now() - t) / 1000);
+  if (s < 60) return 'just now'; if (s < 3600) return `${Math.floor(s / 60)} min ago`; if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+  const d = Math.floor(s / 86400); return d === 1 ? 'yesterday' : `${d} days ago`;
+}
+function openNotes() {
+  freeLock();
+  const draw = () => {
+    const list = NT.length ? `<ul class="ntl">${NT.map(n => `<li class="${n.r ? '' : 'unread'}" data-n="${esc(n.id)}"><span class="ntic">${ntBig(n.ic)}</span><div class="ntt"><p>${n.h}</p><small>${ntAgo(n.t)}</small>${n.act && NT_LABEL[n.act.k] ? `<button class="pri sm" data-go>${NT_LABEL[n.act.k]}</button>` : ''}</div><button class="ntx" data-del aria-label="Remove">${ICON.close}</button></li>`).join('')}</ul>`
+      : `<div class="ntempty">${ICON.bell}<p>No notifications yet.</p><small>Gifts, friend requests and rewards will show up here.</small></div>`;
+    modal(`<div class="ntp"><h3 class="bagh">${ICON.bell}<span>Notifications</span></h3>${list}<div class="acts">${NT.length ? '<button class="ghost" id="ntClr">Clear all</button>' : ''}<button class="pri" data-close>Close</button></div></div>`);
+    $('#mdBody').onclick = e => {
+      const li = e.target.closest('[data-n]'), n = li && NT.find(x => x.id === li.dataset.n);
+      if (e.target.closest('#ntClr')) { NT = []; ntSave(); ntBadge(); draw(); return; }
+      if (!n) return;
+      if (e.target.closest('[data-del]')) { NT = NT.filter(x => x !== n); ntSave(); ntBadge(); draw(); return; }
+      if (e.target.closest('[data-go]')) { closeModal(); ntRun(n.act); }
+    };
+  };
+  draw(); setTimeout(() => { if (NT.some(x => !x.r)) { NT.forEach(x => { x.r = 1; }); ntSave(); ntBadge(); } }, 600);
+}
+
+ntLoad();
 // --- toasts ---
 let toastN = 0;
 // little icons for the speech-bubble notifications
@@ -2389,9 +2442,16 @@ const TICON = {
 };
 function toast(html, btns = [], ttl = 8000, kind = '') {
   const id = 't' + (++toastN), el = document.createElement('div'); el.className = 'toast' + (kind ? ' ask' : ''); el.id = id; el.setAttribute('role', 'status');
-  el.innerHTML = `${kind ? TICON[kind] : ''}<div>${html}</div>${btns.length ? `<div class="tb">${btns.map((b, i) => `<button class="${b[2] || 'ghost'}" data-i="${i}">${b[0]}</button>`).join('')}</div>` : ''}`;
-  const kill = () => { el.classList.add('out'); setTimeout(() => el.remove(), 250); };
-  el.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (!b) return; kill(); btns[+b.dataset.i][1](); });
+  el.innerHTML = `${kind ? TICON[kind] : ''}<div>${html}</div><button class="tx" type="button" aria-label="Close">${ICON.close}</button>${btns.length ? `<div class="tb">${btns.map((b, i) => `<button class="${b[2] || 'ghost'}" data-i="${i}">${b[0]}</button>`).join('')}</div>` : ''}`;
+  const kill = () => { if (el.classList.contains('out')) return; el.classList.add('out'); setTimeout(() => el.remove(), 250); };
+  el.addEventListener('click', e => { if (e.target.closest('.tx')) { kill(); return; } const b = e.target.closest('[data-i]'); if (!b) return; kill(); btns[+b.dataset.i][1](); });
+  // swipe it up (or sideways) to put it away, like a phone notification
+  let sw = null;
+  el.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; sw = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 }; try { el.setPointerCapture(e.pointerId); } catch { } el.style.transition = 'none'; });
+  el.addEventListener('pointermove', e => { if (!sw || e.pointerId !== sw.id) return; sw.dx = e.clientX - sw.x; sw.dy = Math.min(0, e.clientY - sw.y); const far = Math.max(Math.abs(sw.dx), -sw.dy); el.style.transform = `translate(${sw.dx}px,${sw.dy}px)`; el.style.opacity = String(Math.max(.2, 1 - far / 160)); });
+  const swEnd = e => { if (!sw || e.pointerId !== sw.id) return; const gone = sw.dy < -36 || Math.abs(sw.dx) > 90; sw = null; el.style.transition = '';
+    if (gone) { el.style.transform += ' translateY(-30px)'; el.style.opacity = '0'; el.classList.add('out'); setTimeout(() => el.remove(), 250); } else { el.style.transform = ''; el.style.opacity = ''; } };
+  el.addEventListener('pointerup', swEnd); el.addEventListener('pointercancel', swEnd);
   $('#toasts').prepend(el); while ($('#toasts').children.length > 4) $('#toasts').lastChild.remove();
   sfx.pop(); if (ttl) setTimeout(kill, ttl); return kill;
 }
@@ -2400,14 +2460,14 @@ function onDM(p) {
   const n = safeStr(p.n, 16) || 'Someone';
   if (p.k === 'party_inv' && typeof p.pid === 'string' && /^[a-z0-9]{6,20}$/.test(p.pid)) {
     if (SOC.party && SOC.party.pid === p.pid) return;
-    toast(`<b>${esc(n)}</b> invited you to a party`, [['Join', () => acceptParty(p.pid, p.from, n, cleanWorld(p.w), ZONES[p.z] ? p.z : null), 'pri'], ['Decline', () => SOC.lobby && SOC.lobby.dm(p.from, { k: 'party_no', n: AUTH.profile.ign })]], 60000, 'party');
+    notify(`<b>${esc(n)}</b> invited you to a party`, { ic: 'party', kind: 'party', ttl: 60000, btns: [['Join', () => acceptParty(p.pid, p.from, n, cleanWorld(p.w), ZONES[p.z] ? p.z : null), 'pri'], ['Decline', () => SOC.lobby && SOC.lobby.dm(p.from, { k: 'party_no', n: AUTH.profile.ign })]] });
   } else if (p.k === 'party_no') toast(`${esc(n)} declined your party invite.`);
   else if (p.k === 'world_inv' && typeof p.w === 'string') {
     const w = cleanWorld(p.w), z = ZONES[p.z] ? p.z : null; if (w === S.world) return;
-    toast(`<b>${esc(n)}</b> invited you to their world <b>${esc(w)}</b>`, [['Go there', () => joinWorld(w, z), 'pri'], ['Not now', () => { }]], 60000, 'world');
+    notify(`<b>${esc(n)}</b> invited you to their world <b>${esc(w)}</b>`, { ic: 'world', kind: 'world', act: { k: 'world', w, z }, ttl: 60000, btns: [['Go there', () => joinWorld(w, z), 'pri'], ['Not now', () => { }]] });
   }
-  else if (p.k === 'friend_req') refreshFriends(true).then(() => { const f = SOC.friends.find(x => x.uid === p.from && x.incoming && x.status === 'pending'); if (f) toast(`<b>${esc(n)}</b> wants to be your friend`, [['Accept', () => acceptFriend(f), 'pri'], ['Decline', () => declineFriend(f)]], 60000, 'friend'); });
-  else if (p.k === 'friend_ok') { refreshFriends(true); toast(`<b>${esc(n)}</b> accepted your friend request!`, [], 8000, 'friend'); }
+  else if (p.k === 'friend_req') refreshFriends(true).then(() => { const f = SOC.friends.find(x => x.uid === p.from && x.incoming && x.status === 'pending'); if (f) notify(`<b>${esc(n)}</b> wants to be your friend`, { ic: 'friend', kind: 'friend', act: { k: 'friends' }, ttl: 60000, btns: [['Accept', () => acceptFriend(f), 'pri'], ['Decline', () => declineFriend(f)]] }); });
+  else if (p.k === 'friend_ok') { refreshFriends(true); notify(`<b>${esc(n)}</b> accepted your friend request!`, { ic: 'friend', kind: 'friend', act: { k: 'friends' }, ttl: 8000, btns: [] }); }
   else if (p.k === 'friend_ref') refreshFriends(true);
   else if (p.k === 'gift') openMyGifts();
 }

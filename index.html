@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="98219f6435"><head><meta charset="utf-8">
+<html lang="en" data-build="0be44537c6"><head><meta charset="utf-8">
 <script>
 // moving house: the old address sends a player's saved progress along in the link (#carry=...), because each
 // web address keeps its own saves. Take it only if this address has no save yet, or a smaller one; keep a backup.
@@ -731,6 +731,27 @@ ul.pocket .pi.svg{width:40px;height:40px;display:grid;place-items:center;flex:no
 ul.pocket{list-style:none;padding:0;margin:8px 0}ul.pocket li{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:#fff4f8;margin-bottom:8px}ul.pocket .pi{font-size:28px}ul.pocket .pn{display:flex;flex-direction:column;margin-right:auto;line-height:1.25}ul.pocket small{color:var(--mute);font-size:13px}ul.pocket button{white-space:nowrap}
 /* Kitty Gacha (vending machines) */
 .gacha .dsub{color:var(--mute);margin:4px 0 10px}.coin.shc,.win .coin.shc{display:inline-block;width:24px;height:24px;margin:-4px 0 -4px 2px;vertical-align:middle;animation:none}
+/* toast close + swipe, notifications inbox */
+.toast{position:relative;padding-right:40px;touch-action:none;user-select:none;-webkit-user-select:none}
+.toast .tx{position:absolute;top:6px;right:6px;width:30px;height:30px;min-height:0;padding:0;border:0;border-radius:50%;background:#ffe6f0;display:grid;place-items:center;cursor:pointer}
+.toast .tx .icn{width:16px;height:16px}.toast .tx:hover{background:#ffd0e2}
+.toast .icn,.toast .coin{width:26px;height:26px;vertical-align:-7px;margin-right:2px}
+#whud #ntB.ring .icn{animation:ntring .9s ease-in-out 2;transform-origin:50% 12%}
+@keyframes ntring{0%,100%{transform:rotate(0)}15%{transform:rotate(18deg)}30%{transform:rotate(-16deg)}45%{transform:rotate(12deg)}60%{transform:rotate(-8deg)}75%{transform:rotate(4deg)}}
+#whud #ntB.new{box-shadow:0 0 0 3px #ff9cc4aa}
+@media(prefers-reduced-motion:reduce){#whud #ntB.ring .icn{animation:none}}
+.ntp{width:min(440px,84vw)}
+.ntl{list-style:none;margin:8px 0 4px;padding:0;display:grid;gap:8px;max-height:min(56vh,460px);overflow:auto;-webkit-overflow-scrolling:touch}
+.ntl li{display:grid;grid-template-columns:44px 1fr 30px;gap:10px;align-items:start;background:#fff6fa;border:2px solid #ffe0ec;border-radius:16px;padding:10px}
+.ntl li.unread{background:#fff0f6;border-color:#ffb3d0}
+.ntl li.unread .ntt p::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:#ff5a8a;margin-right:6px;vertical-align:2px}
+.ntic{width:44px;height:44px;border-radius:50%;background:#ffe6f0;display:grid;place-items:center;overflow:hidden}
+.ntic svg{width:30px;height:30px}.ntic svg.ic{width:44px;height:44px}
+.ntt p{margin:0;font-size:15px;line-height:1.35}.ntt p b{color:var(--acc)}.ntt small{display:block;color:#a07890;font-size:12px;margin-top:3px}
+.ntt .sm{margin-top:8px;min-height:34px;padding:4px 14px;font-size:14px}
+.ntx{width:30px;height:30px;min-height:0;padding:0;border:0;border-radius:50%;background:transparent;display:grid;place-items:center;cursor:pointer}
+.ntx .icn{width:15px;height:15px;opacity:.6}.ntx:hover{background:#ffe0ec}
+.ntempty{text-align:center;padding:18px 8px 10px;color:#a07890}.ntempty .icn{width:54px;height:54px}.ntempty p{margin:8px 0 2px;font-weight:800;color:var(--ink)}
 .gacha .coin{width:18px;height:18px;vertical-align:-3px;margin-right:2px}
 .gball{width:30px;height:30px;border-radius:50%;background:linear-gradient(#ff5fa2 0 50%,#fff 50%);box-shadow:inset 0 0 0 2.5px #6e3b55;position:relative;flex:none}.gball:after{content:'';position:absolute;inset:11px;border-radius:50%;background:#fff;box-shadow:0 0 0 2.5px #6e3b55}
 .gt{display:inline-block;padding:2px 9px;border-radius:999px;background:var(--tc);color:#fff;font:900 12.5px/1.5 Nunito,sans-serif;letter-spacing:.3px;text-shadow:0 1px 1px #0003;white-space:nowrap}
@@ -936,7 +957,7 @@ if (location.hostname === 'adreanlau.github.io' || /\.workers\.dev$/.test(locati
   <!-- world HUD -->
   <div id="whud">
     <div class="hud-l"><div class="glass zone"><h2 id="zname"></h2><p id="zsub"></p></div><button class="glass online off" id="onl"><i></i><span id="onlTxt">Offline</span></button><button class="glass wxb" id="wxB" aria-label="Weather"><span id="wxIc">☀️</span><span id="wxTxt"></span></button></div>
-    <div class="hud-r"><button class="glass tk" id="wtok" type="button" aria-label="Golden fish: top up"></button><button class="glass hb" id="friB" hidden>Friends<span class="badge" id="friN" hidden></span></button><button class="glass hb" id="lbB">Leaderboard</button><button class="glass hb" id="travelB">Travel</button><button class="glass hb" id="garB" hidden aria-expanded="false" aria-controls="garP">My rides</button><button class="glass hb" id="pockB" hidden aria-label="Bag">Bag<span class="badge" id="pockN" hidden>0</span></button><button class="glass hb" id="dayB" aria-label="Daily reward">Daily<span class="badge" id="dayN" hidden>1</span></button><button class="glass hb" id="profB">Profile</button><button class="glass hb" id="wmute" aria-pressed="true">Music</button><button class="glass hb" id="wset" aria-expanded="false">Settings</button><button class="glass hb" id="adsB" hidden></button><button class="glass hb" id="fsB">Full screen</button></div>
+    <div class="hud-r"><button class="glass tk" id="wtok" type="button" aria-label="Golden fish: top up"></button><button class="glass hb" id="ntB" aria-label="Notifications">Alerts<span class="badge" id="ntN" hidden>0</span></button><button class="glass hb" id="friB" hidden>Friends<span class="badge" id="friN" hidden></span></button><button class="glass hb" id="lbB">Leaderboard</button><button class="glass hb" id="travelB">Travel</button><button class="glass hb" id="garB" hidden aria-expanded="false" aria-controls="garP">My rides</button><button class="glass hb" id="pockB" hidden aria-label="Bag">Bag<span class="badge" id="pockN" hidden>0</span></button><button class="glass hb" id="dayB" aria-label="Daily reward">Daily<span class="badge" id="dayN" hidden>1</span></button><button class="glass hb" id="profB">Profile</button><button class="glass hb" id="wmute" aria-pressed="true">Music</button><button class="glass hb" id="wset" aria-expanded="false">Settings</button><button class="glass hb" id="adsB" hidden></button><button class="glass hb" id="fsB">Full screen</button></div>
     <canvas id="mini" width="300" height="300" role="button" tabindex="0" aria-label="Mini map. Tap or press M to open the big map"></canvas><span id="miniTip" aria-hidden="true">Tap for big map</span>
     <div id="ssw" hidden><div class="ssTop"><span id="ssTitle"></span><span id="ssScore"></span></div><div id="ssBar"><div id="ssGreen"></div><div id="ssPaw">🐾</div></div><div id="ssHint"></div></div>
     <button class="glass" id="prompt" hidden><kbd id="pKey">E</kbd><span><span id="pTxt"></span><small id="pSub"></small></span></button>
@@ -975,7 +996,7 @@ if (location.hostname === 'adreanlau.github.io' || /\.workers\.dev$/.test(locati
     <div><b style="font-size:14px">Help us improve</b><button class="ghost" id="fbB" type="button" style="width:100%;margin-top:4px">Feedback / Report a problem</button></div>
     <div id="setAcct" hidden><b style="font-size:14px">Account</b><p class="verl" id="setWho" style="margin:2px 0 0"></p><button class="ghost" id="setOut" type="button" style="width:100%;margin-top:4px">Sign out</button></div>
     <p class="verl"><a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a></p>
-    <p class="verl">Locked In: Singapore <span class="ver" data-ver="long">Version 3.11.7 · build 98219f6</span></p>
+    <p class="verl">Locked In: Singapore <span class="ver" data-ver="long">Version 3.12.0 · build 0be4453</span></p>
     <button class="pri" id="setDone">Done</button>
   </div>
   <div id="help" hidden><div class="glass"><h3>How to play</h3><ul id="helpList"></ul><button class="pri" id="helpOk">Let's go</button></div></div>
@@ -1008,7 +1029,7 @@ if (location.hostname === 'adreanlau.github.io' || /\.workers\.dev$/.test(locati
     </div>
   </div>
   <div class="rankp" id="rankp"></div>
-  <p class="copy">© 2026 ZYNTEX. All rights reserved. · <a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a> · <span class="ver" data-ver="short">v3.11.7</span></p>
+  <p class="copy">© 2026 ZYNTEX. All rights reserved. · <a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a> · <span class="ver" data-ver="short">v3.12.0</span></p>
 </div></section>
 
 <section id="wv" hidden role="dialog" aria-modal="true" aria-labelledby="wvT"><div class="wvw">

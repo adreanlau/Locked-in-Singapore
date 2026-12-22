@@ -1,6 +1,6 @@
 {
   "name": "locked-in-singapore",
-  "version": "3.11.7",
+  "version": "3.12.0",
   "private": true,
   "description": "Open-world escape room game set in Singapore. three.js + Supabase Realtime multiplayer.",
   "scripts": {
