@@ -4,7 +4,7 @@ import { drawLayers, drawRoute, findRoute, MC } from './mapdraw.js';
 import { THREE, CTX, api, PI, V3, clamp, ease, esc, mkRng, fx, dispose } from './core.js';
 import { A, audioInit, unlockAudio, trackState, trackSeek, setVol, playSong, startAmb, stopAmb, sfx, setWeather } from './audio.js';
 import { condAt, updateWeather, condLabel } from './weather.js';
-import { SNOWU, trackFeet, onWater } from './snow.js';
+import { SNOWU, trackFeet, trackRide, onWater } from './snow.js';
 import { treatModel } from './town.js';
 import { POEMS, QITEM, QICON, QUEST_FISH, questModel } from './quest.js';
 import * as P from './tex.js';
@@ -340,6 +340,8 @@ function updateWorld(dt, t) {
   if (moved > .5 && WP.y === 0 && !RIDE.on) { WP.stepAcc += moved * dt; if (WP.stepAcc > (run ? 1.3 : .9)) { WP.stepAcc = 0; wet ? sfx.wade() : snowy ? sfx.crunch() : sfx.step(); } }
   const pr = trackFeet(Z, 'me', WP.pos.x, WP.pos.z, WP.ry, WP.y === 0 && !WP.sit && !RIDE.on && !wet);
   if (pr && PS.soft) (pr === 'sand' ? sandPuff : snowPuff)(WP.pos.x, WP.pos.z, run ? 4 : 2);
+  if (RIDE.on && RIDE.sc) { const tr = trackRide(Z, 'me', WP.pos.x, WP.pos.z, WP.ry, RIDE.sc.marks, WP.y < .05 && !wet); // tyre tracks + a little spray off the back wheel
+    if (tr && PS.soft && Math.random() < .45) (tr === 'sand' ? sandPuff : snowPuff)(WP.pos.x - Math.sin(WP.ry) * .5, WP.pos.z - Math.cos(WP.ry) * .5, 1); }
   wadeFx(Z, dt, wet, moved, run);
   updateSnowballs(Z, dt, t); rideBtn();
   // camera
@@ -1424,8 +1426,10 @@ function say(t) {
   const el = $('#say'); clearInterval(sayT); clearTimeout(dimT); $('#thought').classList.remove('dim');
   $('#whoName').textContent = myName(); $('#sayLive').textContent = t;
   if (RM) el.textContent = t; else { let i = 0; el.textContent = ''; sayT = setInterval(() => { el.textContent = t.slice(0, ++i); if (i >= t.length) clearInterval(sayT); }, 16); }
-  dimT = setTimeout(() => $('#thought').classList.add('dim'), 7000);
+  // gone after enough time to read it (or tap it away), so it never sits over the room
+  dimT = setTimeout(() => $('#thought').classList.add('dim'), Math.min(10000, 3500 + t.length * 45));
 }
+$('#thought').addEventListener('pointerdown', e => { e.stopPropagation(); clearTimeout(dimT); $('#thought').classList.add('dim'); });
 function hotbar() {
   if (!R) return;
   $('#hotbar').innerHTML = [0, 1, 2, 3].map(i => { const k = R.inv[i]; return k ? `<button class="hs${R.eq === k ? ' on' : ''}" data-item="${k}" aria-pressed="${R.eq === k}" aria-label="${ITEMS[k].n}${R.eq === k ? ', in hand' : ''}"><i>${i + 1}</i>${ITEMS[k].svg}</button>` : `<div class="hs" aria-hidden="true"><i>${i + 1}</i></div>`; }).join('');
@@ -2184,6 +2188,7 @@ function updatePeers(dt) {
     const pw = WORLD.Z && !o.si && g.position.y < .4 && onWater(WORLD.Z, g.position.x, g.position.z);
     const pr = WORLD.Z && trackFeet(WORLD.Z, o, g.position.x, g.position.z, g.rotation.y, !o.si && !o.rd && !pw && g.position.y < .05);
     if (pr && PS.soft) (pr === 'sand' ? sandPuff : snowPuff)(g.position.x, g.position.z, 2);
+    if (o.rd && o.sc && WORLD.Z) trackRide(WORLD.Z, o, g.position.x, g.position.z, g.rotation.y, o.sc.marks, !pw && g.position.y < .05);
     if (pw) { if (!o.rd) g.position.y = -wadeY(WORLD.Z, g.position.x, g.position.z); if ((o.mv || d > .15) && (o.spl = (o.spl || 0) + dt) > (o.rd ? .2 : .4)) { o.spl = 0; splash(g.position.x, g.position.z, o.rd ? 5 : 4); ripple(g.position.x, g.position.z); } }
   }
 }

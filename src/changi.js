@@ -273,7 +273,9 @@ export function dressChangi(H) {
         for (let f = 2; f <= 6; f++) { const p = pts[f]; const b = sph(.12, orch[(k + f) % 4], p.x, p.y - .08, p.z, null, 8, 6); b.scale.set(1.2, .7, 1.2); } } } }
 
   // lamps and palms along the plaza edges, a few flower beds
-  for (let i = 0; i < 8; i++) H.lamp(-63 + i * 18, -21, '#ffe0b0', 6);
+  // street lights stand on the kerb on both sides of the terminal road (z -25.6 to -19.6), never in the lanes
+  for (let i = 0; i < 8; i++) H.lamp(-63 + i * 18, -18.7, '#ffe0b0', 6);
+  for (let i = 0; i < 7; i++) H.lamp(-66 + i * 22, -26.5, '#ffe0b0', 6); // between the orchid planters
   for (let i = 0; i < 6; i++) H.palm(-68 + i * 27, -18.5 + (i % 2) * 1.5, 1);
 
   CTX.g = outer;

@@ -3,7 +3,7 @@
 // 35-minute winter (snow, a white ground, the snowman) followed by tropical spells of sun or rain.
 import { THREE, CTX, clamp } from './core.js';
 import * as P from './tex.js';
-import { SNOWU, snowify, makePrints, updatePrints } from './snow.js';
+import { SNOWU, snowify, makePrints, makeTracks, updatePrints } from './snow.js';
 
 const MIN = 60000, DAYLEN = 24 * MIN, CYCLE = 90 * MIN, WINTER = 35 * MIN, SLOT = 11 * MIN;
 const hash = n => { let x = Math.imul(n ^ 0x5bd1e995, 0x27d4eb2d); x ^= x >>> 15; x = Math.imul(x, 0x165667b1); return ((x ^ x >>> 13) >>> 0) / 4294967296; };
@@ -118,6 +118,7 @@ export function initWeather(Z) {
   // snow settles on the town's own surfaces (avatars, cats and the snowman are left alone)
   for (const n of Z.npcs) n.av.g.userData.noSnow = true; for (const a of Z.showroom || []) a.g.userData.noSnow = true; if (Z.snowman) Z.snowman.g.userData.noSnow = true;
   snowify(Z.group); Z.prints = makePrints(Z, hi ? 520 : 360); if (Z.sand) Z.sandPrints = makePrints(Z, hi ? 420 : 280, 'sand');
+  Z.tracks = makeTracks(Z, hi ? 2400 : 1500); if (Z.sand) Z.sandTracks = makeTracks(Z, hi ? 1500 : 1000, 'sand');
   const base = { hemi: Z.hemi ? Z.hemi.intensity : .8, sun: Z.sun ? Z.sun.intensity : 1.6 };
   Z.wx = { ov, bow, rain, snow, base, bowK: 0, t: 0, c: null, k: null, fogFar: Z.fog[2] };
   return Z.wx;

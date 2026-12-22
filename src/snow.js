@@ -167,7 +167,74 @@ export function trackFeet(Z, key, x, z, ry, grounded, size = .24) {
   P.i = (P.i + 1) % P.n;
   return P.kind;
 }
+/* ---------------- scooter tracks ---------------- */
+// one picture, two halves: left = a tyre groove with tread bars, right = the smooth thin groove of a sleigh runner.
+// It tiles along its length, so the strips laid end to end join up into one long unbroken track.
+function trackTex(kind = 'snow') {
+  const [cLip, , cFloor, cWall] = PAL[kind], W = 128, H = 128, cDip = kind === 'sand' ? 'rgba(160,118,70,.75)' : 'rgba(138,152,188,.72)';
+  const c = document.createElement('canvas'); c.width = W; c.height = H * 3; const g = c.getContext('2d');   // drawn 3 tall and the middle kept, so the blur wraps cleanly
+  const wob = (y, k) => Math.sin(y * .09 + k) * 1.2 + Math.sin(y * .23 + k * 2) * .7;                        // edges are never ruler-straight
+  const band = (cx, hw, col, k) => { g.beginPath(); for (let y = 0; y <= H * 3; y += 4) g.lineTo(cx - hw + wob(y, k), y); for (let y = H * 3; y >= 0; y -= 4) g.lineTo(cx + hw + wob(y, k + 3), y); g.closePath(); g.fillStyle = col; g.fill(); };
+  // tyre: pushed-up lips, the dip, a shadowed wall, then the tread blocks pressed into the floor
+  band(32, 25, cLip, 0); band(32, 17, cDip, 1);
+  g.save(); band(32, 17, '#0000', 1); g.clip(); g.fillStyle = cWall; g.fillRect(14, 0, 8, H * 3); g.restore();
+  g.fillStyle = cFloor; for (let y = 0; y < H * 3; y += 16) { g.beginPath(); g.moveTo(19, y); g.lineTo(32, y + 6); g.lineTo(45, y); g.lineTo(45, y + 5); g.lineTo(32, y + 11); g.lineTo(19, y + 5); g.closePath(); g.fill(); }
+  // runner: a narrow, smooth, polished groove with a thin bright line where the metal packed the snow
+  band(96, 15, cLip, 5); band(96, 9, cDip, 6);
+  g.save(); band(96, 9, '#0000', 6); g.clip(); g.fillStyle = cWall; g.fillRect(86, 0, 5, H * 3); g.restore();
+  g.fillStyle = cFloor; g.fillRect(96, 0, 3, H * 3);
+  const s2 = document.createElement('canvas'); s2.width = 52; s2.height = 156; const g2 = s2.getContext('2d'); g2.imageSmoothingQuality = 'high'; g2.drawImage(c, 0, 0, 52, 156);
+  const o = document.createElement('canvas'); o.width = W; o.height = H; const go = o.getContext('2d'); go.imageSmoothingQuality = 'high'; go.drawImage(s2, 0, 52, 52, 52, 0, 0, W, H);
+  const t = new THREE.CanvasTexture(o); t.colorSpace = THREE.SRGBColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; return t;
+}
+const TV = `attribute float aT, aK; uniform float uT, uSnow, uLife; varying vec2 vUv; varying float vA, vB;
+void main(){ float age = max(0., uT - aT), k = clamp(age / uLife, 0., 1.);
+  vA = (1. - smoothstep(.25, 1., k)) * smoothstep(0., .05, uT - aT) * smoothstep(.25, .6, uSnow); vB = k * 2.;
+  vUv = vec2(.5 + (uv.x - .5) * (1. + k * .3), uv.y) * vec2(.5, 1.) + vec2(aK * .5, 0.);
+  gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }`;
+const TF = `uniform sampler2D uMap; uniform float uL; varying vec2 vUv; varying float vA, vB;
+void main(){ vec4 t = texture2D(uMap, vUv, vB); float a = t.a * vA; if (a < .01) discard; gl_FragColor = vec4(t.rgb * uL, a); }`;
+export function makeTracks(Z, n = 1000, kind = 'snow') {
+  const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
+  const aT = new THREE.InstancedBufferAttribute(new Float32Array(n).fill(-999), 1), aK = new THREE.InstancedBufferAttribute(new Float32Array(n), 1);
+  aT.setUsage(THREE.DynamicDrawUsage); aK.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('aT', aT); geo.setAttribute('aK', aK);
+  const mat = new THREE.ShaderMaterial({ vertexShader: TV, fragmentShader: TF, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
+    uniforms: { uMap: { value: trackTex(kind) }, uT: { value: 0 }, uSnow: kind === 'sand' ? { value: 1 } : SNOWU.uSnow, uL: { value: 1 }, uLife: { value: 25 } } });
+  const im = new THREE.InstancedMesh(geo, mat, n); im.frustumCulled = false; im.renderOrder = 2; im.userData.noSnow = true;
+  const zero = new THREE.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < n; i++) im.setMatrixAt(i, zero);
+  Z.group.add(im);
+  return { kind, im, aT, aK, mat, n, i: 0, t: 0, who: new Map(), m4: new THREE.Matrix4(), q: new THREE.Quaternion(), v: new THREE.Vector3(), s: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0) };
+}
+// where each ride touches the ground, in its own space (x across, z forward): two wheels in a line
+// (the back wheel cuts inside the front one on a turn, like a real scooter), or a sleigh's two runners
+const CONTACT = { wheel: [[0, .5, 0, .15], [0, -.48, 0, .15]], runner: [[-.2, -.05, 1, .075], [.2, -.05, 1, .075]] };
+// call every frame for each rider. marks: 'wheel' | 'runner' | null (hover rides leave nothing).
+// Returns 'snow' or 'sand' when it lays a new piece of track (for a little spray), else false.
+export function trackRide(Z, key, x, z, ry, marks, grounded) {
+  const pts = CONTACT[marks]; if (!pts) return false;
+  const snowy = SNOWU.uSnow.value >= .3, sand = !snowy && onSand(Z, x, z);
+  const P = snowy ? Z.tracks : sand ? Z.sandTracks : null; if (!P) return false;
+  const fx = Math.sin(ry), fz = Math.cos(ry); let out = false;
+  let W = P.who.get(key); if (!W || W.marks !== marks) { W = { marks, at: pts.map(() => null) }; P.who.set(key, W); }
+  for (let j = 0; j < pts.length; j++) {
+    const [ox, oz, k, wd] = pts[j], px = x + fz * ox + fx * oz, pz = z - fx * ox + fz * oz, L = W.at[j];
+    if (!L) { W.at[j] = { x: px, z: pz }; continue; }
+    const dx = px - L.x, dz = pz - L.z, d = Math.hypot(dx, dz);
+    if (!grounded || d > 3 || onWater(Z, px, pz)) { L.x = px; L.z = pz; continue; }
+    if (d < .22) continue;
+    const cx = (px + L.x) / 2, cz = (pz + L.z) / 2; L.x = px; L.z = pz;
+    P.q.setFromAxisAngle(P.up, Math.atan2(dx, dz)); P.v.set(cx, groundY(Z, cx, cz) + .007, cz); P.s.set(wd * (sand ? 1.15 : 1), 1, d + .02);
+    P.im.setMatrixAt(P.i, P.m4.compose(P.v, P.q, P.s)); P.aK.array[P.i] = k;
+    P.aT.array[P.i] = P.t - (sand && sand[4] != null && cz > sand[4] ? P.mat.uniforms.uLife.value * .45 : 0);
+    P.im.instanceMatrix.addUpdateRange(P.i * 16, 16); P.aT.addUpdateRange(P.i, 1); P.aK.addUpdateRange(P.i, 1);
+    P.im.instanceMatrix.needsUpdate = true; P.aT.needsUpdate = true; P.aK.needsUpdate = true;
+    P.i = (P.i + 1) % P.n; out = P.kind;
+  }
+  return out;
+}
 export function updatePrints(Z, dt, light, snowing = 0) {
+  for (const [T, sn] of [[Z.tracks, 1], [Z.sandTracks, 0]]) if (T) { T.t += dt; T.mat.uniforms.uT.value = T.t; T.mat.uniforms.uLife.value = sn ? 30 - snowing * 12 : 32; T.mat.uniforms.uL.value = (sn ? .22 : .3) + (sn ? .78 : .7) * light;
+    if (sn) T.im.visible = SNOWU.uSnow.value > .25; else { T.mat.uniforms.uSnow.value = 1 - SNOWU.uSnow.value; T.im.visible = SNOWU.uSnow.value < .7; } }
   const P = Z.prints; if (P) { P.t += dt; P.mat.uniforms.uT.value = P.t; P.mat.uniforms.uLife.value = 28 - snowing * 12; P.mat.uniforms.uL.value = .22 + .78 * light;
   P.im.visible = SNOWU.uSnow.value > .25; }
   // beach prints last about half a minute, and disappear under settling snow
