@@ -7,6 +7,7 @@ import { THREE, CTX, PI, M, mesh, box, cyl, sph, grp, plane, clamp } from './cor
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as P from './tex.js';
 import { marketStall, picnicMat, setUpd, rbox } from './props.js';
+import { makeAvatar, randomLook } from './avatar.js';
 
 /* ---------- merge static meshes by material ---------- */
 export function batchStatic(root) {
@@ -395,16 +396,39 @@ export function dressTown(H) {
 
   /* ---------- extras per area ---------- */
   if (id === 'ecp') {
-    // kites over the beach
+    // kites over the beach, each flown by a kitty standing on the sand: the string runs from its raised paw up to the
+    // kite with a gentle sag, the kite faces its flyer and bobs on the breeze, and the kitty gives it a little tug now and then
     const kc = [['#ff6f9f', '#ffd84a'], ['#7fc8ff', '#ffffff'], ['#9be36a', '#ff9a3a'], ['#c7a6ff', '#ff8fb8']];
     kc.forEach(([a, b], i) => {
-      const x = -50 + i * 33 + RND() * 8, kz = 40 + RND() * 6, ky = 14 + RND() * 6, kg = live(x, kz, 0); kg.position.y = ky;
+      let fp = null; for (let k = 0; k < 300 && !fp; k++) { const fx = -50 + i * 33 + (RND() - .5) * 16, fz = 25 + RND() * 9; if (inB(fx, fz) && lotClear(fx, fz, 1.2) && !onPath(fx, fz, 1.2)) fp = [fx, fz]; }
+      if (!fp) return; const [fx, fz] = fp; addCirc(fx, fz, .45);
+      const x = fx + (RND() - .5) * 6, kz = fz + 13 + RND() * 4, ky = 13 + RND() * 5, kg = live(x, kz, 0); kg.position.y = ky;
       const sh = new THREE.Shape(); sh.moveTo(0, 1); sh.lineTo(.7, 0); sh.lineTo(0, -1.3); sh.lineTo(-.7, 0); sh.closePath();
       const km = mesh(new THREE.ShapeGeometry(sh), K(new THREE.MeshStandardMaterial({ color: a, side: THREE.DoubleSide, roughness: .5, emissive: a, emissiveIntensity: .15 })), 0, 0, 0, kg); km.castShadow = false;
       const cr = box(.04, 2.3, .02, mat(b), 0, -1.3, .01, kg); cr.castShadow = false; const cr2 = box(1.4, .04, .02, mat(b), 0, -.02, .01, kg); cr2.castShadow = false;
       for (let k = 0; k < 5; k++) { const bw = mesh(new THREE.ConeGeometry(.1, .2, 3), mat(k % 2 ? a : b), 0, -1.6 - k * .35, 0, kg); bw.rotation.z = PI / 2; bw.castShadow = false; }
-      const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute([0, -1.3, 0, -4 - i, -ky + .2, -18], 3)); kg.add(new THREE.Line(lg, new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: .6 })));
-      Z.upd.push((dt, t) => { kg.rotation.z = Math.sin(t * .8 + i) * .25; kg.position.y = ky + Math.sin(t * .6 + i * 2) * .8; kg.position.x = x + Math.sin(t * .35 + i) * 1.5; });
+      const bridle = new THREE.Object3D(); bridle.position.set(0, -.25, .02); kg.add(bridle);
+      // the string: 24 points, rebuilt every frame between the paw and the kite
+      const NP = 24, sp = new Float32Array(NP * 3), lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
+      const line = new THREE.Line(lg, K(new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: .75 }))); line.frustumCulled = false; line.userData.live = true;
+      const look = randomLook(RND); delete look.bag; let av = null, paw = null; const A = new THREE.Vector3(), Bv = new THREE.Vector3();
+      Z.upd.push((dt, t) => {
+        // made on the first frame, after the zone's static batching, like the walking kitties
+        if (!av) { av = makeAvatar(look, { shells: 12, lowShells: 8 }); av.g.position.set(fx, 0, fz); av.g.userData.live = true; Z.group.add(av.g); paw = new THREE.Object3D(); paw.position.set(0, -.3, .02); av.armR.add(paw); Z.group.add(line);
+          // a little kite reel in the paws: a spool with string wound on it and two grips
+          const reel = new THREE.Group(); reel.position.set(-.1, -.27, .06); reel.rotation.z = PI / 2; av.armR.add(reel);
+          const rm = new THREE.Mesh(new THREE.CylinderGeometry(.075, .075, .2, 16), mat(b)); reel.add(rm);
+          for (const e of [-1, 1]) { const d = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, .025, 18), mat(a)); d.position.y = e * .11; reel.add(d); }
+          const grip = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, .42, 8), mat('#ffffff')); reel.add(grip); }
+        const kx = x + Math.sin(t * .35 + i) * 1.5, kyy = ky + Math.sin(t * .6 + i * 2) * .8, tug = Math.max(0, Math.sin(t * .9 + i * 1.7)) ** 6;
+        kg.position.set(kx, kyy + tug * .6, kz); kg.rotation.set(-.3, Math.atan2(fx - kx, fz - kz), Math.sin(t * .8 + i) * .25, 'YXZ');
+        av.g.rotation.y = Math.atan2(kx - fx, kz - fz); av.anim(0, dt);
+        av.armR.rotation.set(-1.95 + tug * .3, 0, .32); av.armL.rotation.set(-1.95 + tug * .3, 0, -.32); if (av.head) av.head.rotation.x = -.3;
+        av.g.updateMatrixWorld(true); paw.getWorldPosition(A); bridle.getWorldPosition(Bv);
+        const len = A.distanceTo(Bv), sag = len * (.05 - tug * .03);
+        for (let k = 0; k < NP; k++) { const u = k / (NP - 1); sp[k * 3] = A.x + (Bv.x - A.x) * u; sp[k * 3 + 1] = A.y + (Bv.y - A.y) * u - 4 * u * (1 - u) * sag; sp[k * 3 + 2] = A.z + (Bv.z - A.z) * u; }
+        lg.attributes.position.needsUpdate = true;
+      });
     });
     for (let i = 0; i < 3; i++) { const p = lot(1.2, null, { zr: [22, 46] }); if (!p) continue; sandcastle(p[0], p[1]); }
     for (let i = 0; i < 4; i++) { const p = lot(1.2, null, { zr: [22, 46] }); if (!p) continue; const g = grp(p[0], 0, p[1], RND() * PI); const tt = new THREE.CanvasTexture(P.stripes(pick(['#ff8fb8', '#8fd0ff', '#ffd84a']), '#ffffff', 6)); tt.colorSpace = THREE.SRGBColorSpace; const tw = plane(1.0, 1.9, K(new THREE.MeshStandardMaterial({ map: tt, roughness: .9, polygonOffset: true, polygonOffsetFactor: -34, polygonOffsetUnits: -68 })), 0, .055, 0, 0, g); tw.rotation.x = -PI / 2; tw.userData.live = true; tw.renderOrder = 42; }
