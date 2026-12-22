@@ -1612,7 +1612,7 @@ function finishMission() {
   ${adsOn() ? `<button class="x2" id="x2" type="button"><span class="x2t">${coinSvg()}×2 fish: +${earned} more</span><small>${adFree() || TESTER.on ? 'Ad-free: instant' : '▶ Watch a short ad'}</small></button>` : ''}
   <p>You now have <strong id="winTok">${S.tokens}</strong> golden fish.</p>
   ${after > before ? `<div class="newrank">${badge(after)}<div><small>New rank unlocked</small><h3 style="margin:0;font-size:24px">${RANKS[after][1]}</h3><span>${RANKS[after][0]} golden fish</span></div></div>` : nextRankLine()}
-  <div class="acts" style="justify-content:center"><button class="ghost" id="shareWin">Share</button><button class="ghost" id="again">Play again</button><button class="pri" id="back">Back to ${esc(ZONES[MS.returnZone || S.zone].name)}</button></div></div>`);
+  <div class="acts" style="justify-content:center"><button class="ghost" id="shareWin">${shareTxt()}</button><button class="ghost" id="again">Play again</button><button class="pri" id="back">Back to ${esc(ZONES[MS.returnZone || S.zone].name)}</button></div></div>`);
   mpPush(true);
   partyAgain(mid); $('#back').onclick = () => { closeModal(); backToWorld(); };
   if ($('#x2')) $('#x2').onclick = async () => { const b = $('#x2'); if (!b || b.disabled) return; b.disabled = true;
@@ -1778,9 +1778,9 @@ async function afterSignIn(user) {
 function useProfile(p) {
   AUTH.profile = p;
   // keep guest progress aside, then load the account's
-  if (!S.guestSave) S.guestSave = { tokens: S.tokens, ms: S.ms, rank: S.rank || 0, own: S.own, earned: S.earned, quest: S.quest, pocket: S.pocket, daily: S.daily, temp: S.temp, dup: S.dup, pity: S.pity };
+  if (!S.guestSave) S.guestSave = { tokens: S.tokens, ms: S.ms, rank: S.rank || 0, own: S.own, earned: S.earned, quest: S.quest, pocket: S.pocket, daily: S.daily, temp: S.temp, dup: S.dup, pity: S.pity, shared: S.shared ? 1 : 0 };
   const pr = (p.progress && typeof p.progress === 'object') ? p.progress : {};
-  S.tokens = Math.max(0, p.tokens | 0); S.ms = (pr.ms && typeof pr.ms === 'object') ? pr.ms : {}; S.own = cleanOwn(pr.own); S.earned = pr.earned > 0 ? pr.earned | 0 : S.tokens; S.rank = Math.max(pr.rank | 0, rankOf(S.earned)); S.quest = cleanQuest(pr.sq); S.pocket = cleanPocket(pr.pk); S.daily = cleanDaily(pr.dl); const mended = claimMend(); S.temp = cleanTemp(pr.tmp); S.dup = cleanDup(pr.dp); fixDup(); S.pity = cleanPity(pr.gp); putAway(); save(); dayBtn(); pocketBtn(); if (mended) pushProgress();
+  S.tokens = Math.max(0, p.tokens | 0); S.ms = (pr.ms && typeof pr.ms === 'object') ? pr.ms : {}; S.own = cleanOwn(pr.own); S.earned = pr.earned > 0 ? pr.earned | 0 : S.tokens; S.rank = Math.max(pr.rank | 0, rankOf(S.earned)); S.quest = cleanQuest(pr.sq); S.pocket = cleanPocket(pr.pk); S.daily = cleanDaily(pr.dl); const mended = claimMend(); S.temp = cleanTemp(pr.tmp); S.dup = cleanDup(pr.dp); fixDup(); S.pity = cleanPity(pr.gp); S.shared = pr.sh ? 1 : 0; putAway(); save(); dayBtn(); pocketBtn(); if (mended) pushProgress();
   rebuildMe(); mpConnect(); socialStart(); afterCheckout();
   TESTER.on = OWNER_IGNS.includes(String(p.ign || '').toLowerCase()); renderTok(); if (!TESTER.on) isTester(p.id).then(v => { if (AUTH.profile === p || (AUTH.profile && AUTH.profile.id === p.id)) { TESTER.on = TESTER.on || v; renderTok(); } }); setTimeout(openMyGifts, 1500);
   if ($('#start').hidden) { mpPush(true); } else { showStart(); resumeAfterPay(); }
@@ -1795,7 +1795,7 @@ function onSignedOut() {
 }
 // back to the progress made without an account (kept aside while signed in)
 function restoreGuest() {
-  if (S.guestSave) { S.tokens = S.guestSave.tokens; S.ms = S.guestSave.ms; S.rank = S.guestSave.rank; S.own = cleanOwn(S.guestSave.own); S.earned = S.guestSave.earned > 0 ? S.guestSave.earned | 0 : S.tokens; S.quest = cleanQuest(S.guestSave.quest); S.pocket = cleanPocket(S.guestSave.pocket); S.daily = cleanDaily(S.guestSave.daily); S.temp = cleanTemp(S.guestSave.temp); S.dup = cleanDup(S.guestSave.dup); fixDup(); S.pity = cleanPity(S.guestSave.pity); putAway(); delete S.guestSave; }
+  if (S.guestSave) { S.tokens = S.guestSave.tokens; S.ms = S.guestSave.ms; S.rank = S.guestSave.rank; S.own = cleanOwn(S.guestSave.own); S.earned = S.guestSave.earned > 0 ? S.guestSave.earned | 0 : S.tokens; S.quest = cleanQuest(S.guestSave.quest); S.pocket = cleanPocket(S.guestSave.pocket); S.daily = cleanDaily(S.guestSave.daily); S.temp = cleanTemp(S.guestSave.temp); S.dup = cleanDup(S.guestSave.dup); fixDup(); S.pity = cleanPity(S.guestSave.pity); S.shared = S.guestSave.shared ? 1 : 0; putAway(); delete S.guestSave; }
   claimMend(); save(); dayBtn(); pocketBtn();
 }
 let progT;
@@ -1879,7 +1879,7 @@ async function afterCheckout() {
   toast('Your payment went through but the fish are taking longer than usual. They will appear the next time you open the game.', [], 12000);
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) collectFish(); });
-const progressRow = () => ({ tokens: S.tokens, progress: { ms: S.ms, rank: S.rank || 0, own: S.own, earned: lifetime(), sq: S.quest, pk: S.pocket, dl: S.daily, tmp: S.temp, dp: S.dup, gp: S.pity, fp: packsBought(), st: starTotal(S.ms), sc: roomsCleared(S.ms) } });
+const progressRow = () => ({ tokens: S.tokens, progress: { ms: S.ms, rank: S.rank || 0, own: S.own, earned: lifetime(), sq: S.quest, pk: S.pocket, dl: S.daily, tmp: S.temp, dp: S.dup, gp: S.pity, sh: S.shared ? 1 : 0, fp: packsBought(), st: starTotal(S.ms), sc: roomsCleared(S.ms) } });
 
 // --- creator ---
 const CC = { open: false, first: false, look: null, rend: null, scene: null, cam: null, av: null, yaw: .5, zoom: 0, drag: null, raf: 0 };
@@ -2260,9 +2260,19 @@ $('#lbB').onclick = () => openLeaderboard();
 const gameUrl = () => location.origin + location.pathname.replace(/index\.html$/, '');
 async function shareGame(text, btn) {
   const url = gameUrl();
-  try { if (navigator.share) { await navigator.share({ title: 'Locked In: Singapore', text, url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
-  try { await navigator.clipboard.writeText(`${text} ${url}`); if (btn) btn.textContent = 'Link copied!'; toast('Link copied. Paste it to your friends!', [], 4000); }
-  catch (e) { toast(`Share this link: <b>${esc(url)}</b>`, [], 8000); }
+  try { if (navigator.share) { await navigator.share({ title: 'Locked In: Singapore', text, url }); shareDone(); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  // no share sheet (some computers): copy the link, and offer WhatsApp straight away
+  const wa = ['Send on WhatsApp', () => { window.open('https://wa.me/?text=' + encodeURIComponent(`${text} ${url}`), '_blank', 'noopener'); shareDone(); }, 'pri'];
+  try { await navigator.clipboard.writeText(`${text} ${url}`); if (btn) btn.textContent = 'Link copied!'; toast(`Link copied. Paste it to your friends!${S.shared ? '' : ` Share it once to get <b>+${SHARE_FISH} golden fish</b>.`}`, [wa], 8000); }
+  catch (e) { toast(`Share this link: <b>${esc(url)}</b>`, [wa], 8000); }
+}
+// sharing the game pays once per player (saved with the account, so it can't be repeated for more fish)
+const SHARE_FISH = 10;
+const shareTxt = () => S.shared ? 'Share' : `Share · +${SHARE_FISH} 🐟`;
+function shareDone() {
+  if (S.shared) return; S.shared = 1; addFish(SHARE_FISH); sfx.coin();
+  toast(`Thanks for sharing Locked In: Singapore! <b>+${SHARE_FISH} golden fish</b> 🐟`, [], 5000);
+  for (const id of ['#shareWin', '#lbShare', '#pcShare']) { const b = $(id); if (b && /🐟/.test(b.textContent)) b.textContent = 'Share'; }
 }
 // ---------- profile card: a picture of a kitty's leaderboard profile, to share with the link ----------
 const svgImg = svg => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')); });
@@ -2290,7 +2300,7 @@ async function profileCard(p, place) {
   return new Promise(ok => c.toBlob(b => ok(b), 'image/png'));
 }
 async function shareCard(p, place, me) {
-  modal(`<div class="pcard"><h3 class="bagh">${ICON.trophy}<span>${me ? 'Share my profile' : esc(p.ign)}</span></h3><div class="pcimg" id="pcImg"><p class="lbw">Drawing the card…</p></div><div class="acts"><button class="pri" id="pcShare" disabled>Share</button><button class="ghost" id="pcSave" disabled>Save picture</button><button class="ghost" id="pcBack">Back</button></div></div>`);
+  modal(`<div class="pcard"><h3 class="bagh">${ICON.trophy}<span>${me ? 'Share my profile' : esc(p.ign)}</span></h3><div class="pcimg" id="pcImg"><p class="lbw">Drawing the card…</p></div><div class="acts"><button class="pri" id="pcShare" disabled>${shareTxt()}</button><button class="ghost" id="pcSave" disabled>Save picture</button><button class="ghost" id="pcBack">Back</button></div></div>`);
   $('#pcBack').onclick = () => openLeaderboard();
   const blob = await profileCard(p, place); if (!$('#pcImg')) return;
   if (!blob) { $('#pcImg').innerHTML = '<p class="lbw">Couldn’t draw the card on this device.</p>'; return; }
@@ -2300,7 +2310,7 @@ async function shareCard(p, place, me) {
   const file = new File([blob], name, { type: 'image/png' }), sv = $('#pcSave'), sh = $('#pcShare'); sv.disabled = sh.disabled = false;
   sv.onclick = () => { const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); toast('Saved the picture. Post it with the link lockedinsg.com!', [], 4000); };
   sh.onclick = async e => {
-    try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Locked In: Singapore', text: `${text} ${gameUrl()}` }); return; } } catch (err) { if (err && err.name === 'AbortError') return; }
+    try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Locked In: Singapore', text: `${text} ${gameUrl()}` }); shareDone(); return; } } catch (err) { if (err && err.name === 'AbortError') return; }
     shareGame(text, e.currentTarget);
   };
 }
@@ -2327,7 +2337,7 @@ function lbFaces(n) {
 }
 async function openLeaderboard() {
   const n = ++LB.n; LB.rows = [];
-  modal(`<div class="lbd"><h3 class="bagh">${ICON.trophy}<span>Leaderboard</span></h3><p class="lbsub">Ranked by <b>stars</b> from the escape rooms, then by rooms cleared. Each room gives up to 3: <span class="stars">★</span> escape, <span class="stars">★</span> beat the expected time, <span class="stars">★</span> no hints. Spending golden fish never lowers your place.</p><div class="lblist" id="lbL">${online() ? '<p class="lbw">Loading the rankings…</p>' : '<p class="lbw">Sign in to join the leaderboard and see your place.</p>'}</div><div id="lbMe"></div><div class="acts"><button class="ghost" id="lbShare">Share</button><button class="pri" data-close>Close</button></div></div>`);
+  modal(`<div class="lbd"><h3 class="bagh">${ICON.trophy}<span>Leaderboard</span></h3><p class="lbsub">Ranked by <b>stars</b> from the escape rooms, then by rooms cleared. Each room gives up to 3: <span class="stars">★</span> escape, <span class="stars">★</span> beat the expected time, <span class="stars">★</span> no hints. Spending golden fish never lowers your place.</p><div class="lblist" id="lbL">${online() ? '<p class="lbw">Loading the rankings…</p>' : '<p class="lbw">Sign in to join the leaderboard and see your place.</p>'}</div><div id="lbMe"></div><div class="acts"><button class="ghost" id="lbShare">${shareTxt()}</button><button class="pri" data-close>Close</button></div></div>`);
   $('#lbShare').onclick = e => { if (!online()) { shareGame('Come escape rooms with me in Locked In: Singapore, a cosy kitty puzzle adventure across Singapore! 🐱🔐', e.currentTarget); return; }
     const r = LB.rows.find(x => x.me), p = r ? r.p : { ign: AUTH.profile.ign, look: myLook(), fish: lifetime(), st: starTotal(S.ms), sc: roomsCleared(S.ms) }; shareCard(p, r && typeof r.pos === 'number' ? r.pos : null, true); };
   $('#mdBody').onclick = e => { const b = e.target.closest('.lbr[data-pi]'); if (!b) return; const r = LB.rows[+b.dataset.pi]; if (r) shareCard(r.p, typeof r.pos === 'number' ? r.pos : null, r.me); };
