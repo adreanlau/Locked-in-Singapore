@@ -50,7 +50,7 @@ function pat(kind, a, b, c) {
   if (kind === 'vstripes') for (let x = 0; x < W; x += 32) { g.fillStyle = b; g.fillRect(x, 0, 16, W); }
   if (kind === 'dots') for (let y = 16; y < W; y += 32) for (let x = (y / 32 % 2) * 16 + 8; x < W; x += 32) dot(x, y, 7, b);
   if (kind === 'check') for (let y = 0; y < W; y += 32) for (let x = 0; x < W; x += 32) { if ((x + y) / 32 % 2) { g.fillStyle = b; g.fillRect(x, y, 32, 32); } }
-  if (kind === 'plaid') { g.globalAlpha = .55; for (let i = 0; i < W; i += 64) { g.fillStyle = b; g.fillRect(i, 0, 22, W); g.fillRect(0, i, W, 22); g.fillStyle = c; g.fillRect(i + 40, 0, 4, W); g.fillRect(0, i + 40, W, 4); } g.globalAlpha = 1; }
+  if (kind === 'plaid') { g.globalAlpha = .55; for (let i = 0; i < W; i += 64) { g.fillStyle = b; g.fillRect(i, 0, 22, W); g.fillRect(0, i, W, 22); g.fillStyle = c; g.globalAlpha = .4; g.fillRect(i + 38, 0, 8, W); g.fillRect(0, i + 38, W, 8); g.globalAlpha = .55; } g.globalAlpha = 1; }
   if (kind === 'hearts') for (let y = 20; y < W; y += 42) for (let x = (y / 42 % 2) * 21 + 12; x < W; x += 42) heart(x, y, 10, b);
   if (kind === 'stars') for (let i = 0; i < 26; i++) star(R() * W, R() * W, 5 + R() * 9, i % 3 ? b : c || b);
   if (kind === 'flowers') for (let i = 0; i < 16; i++) flower(R() * W, R() * W, 14 + R() * 10, i % 2 ? b : c, '#ffe36a');
@@ -113,7 +113,8 @@ function earAnchors(P) {
   return out;
 }
 // clothing shells hugging the round body
-const shell = (P, m, t0, tl, r = .437) => { const s = P.add(new THREE.SphereGeometry(r, 36, 18, 0, PI * 2, t0, tl), m, 0, .62, 0, P.body); s.scale.set(1, 1.02, .93); m.side = THREE.DoubleSide; return s; };
+// tops sit a hair outside bottoms and win the depth test, so where a top overlaps shorts or a skirt they never flicker on phones
+const shell = (P, m, t0, tl, r = .437) => { const top = P.slot === 'pt'; if (top) { r *= 1.018; m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -2; } const s = P.add(new THREE.SphereGeometry(r, 36, 18, 0, PI * 2, t0, tl), m, 0, .62, 0, P.body); s.scale.set(1, 1.02, .93); m.side = THREE.DoubleSide; return s; };
 const lathe = (pts, seg = 36) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg);
 const skirt = (P, m, top = .64, bot = .27, rt = .43, rb = .56, wav = 0) => { const pts = []; for (let i = 0; i <= 6; i++) { const k = i / 6; pts.push([rt + (rb - rt) * Math.pow(k, .8), top - (top - bot) * k]); } const g = lathe(pts, 48); if (wav) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), y = p.getY(i), a = Math.atan2(z, x), k = (top - y) / (top - bot), f = 1 + wav * Math.sin(a * 16) * k; p.setX(i, x * f); p.setZ(i, z * f); } g.computeVertexNormals(); } m.side = THREE.DoubleSide; const s = P.add(g, m, 0, 0, 0, P.body); s.scale.z = .94; return s; };
 const legTubes = (P, m, h = .13, r = .135) => { for (const l of P.legs) P.add(Cyl(r, r * 1.04, h, 20, true), m, 0, -.03, .02, l).material.side = THREE.DoubleSide; };
@@ -414,6 +415,6 @@ export const fxOf = L => { const out = []; for (const k of SLOT_KEYS) { const i 
 // dress a kitty with every premium item in its look; returns animation updaters
 export function dress(P, L) {
   const ups = []; P.upd = f => ups.push(f);
-  for (const k of SLOT_KEYS) { const i = L[k] | 0; const item = i && ITEMS[k][i - 1]; if (!item) continue; try { item.build(P); } catch (e) { console.error('wardrobe', k, i, e); } }
-  return ups;
+  for (const k of SLOT_KEYS) { const i = L[k] | 0; const item = i && ITEMS[k][i - 1]; if (!item) continue; P.slot = k; try { item.build(P); } catch (e) { console.error('wardrobe', k, i, e); } }
+  P.slot = null; return ups;
 }

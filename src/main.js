@@ -364,7 +364,7 @@ function updateWorld(dt, t) {
   for (const sp of Z.spots) { if (sp.off) continue; const d = Math.hypot(sp.x - WP.pos.x, sp.z - WP.pos.z) - (sp.rad || 0); if (d < nd) { nd = d; near = { kind: sp.kind, sp }; } }
   if (WP.slideA) near = null;
   else if (WP.sit) near = SG && (SG.ph === 'play' || SG.ph === 'ready') ? { kind: 'ssTap' } : { kind: 'stand' };
-  else for (const st of Z.seats) { if (st.busy) continue; const d = Math.hypot(st.x + st.fx * .5 - WP.pos.x, st.z + st.fz * .5 - WP.pos.z); if (d < Math.min(nd, 1.5)) { nd = d; near = { kind: 'seat', st }; } }
+  else for (const st of Z.seats) { if (st.busy || seatTaken(st)) continue; const d = Math.hypot(st.x + st.fx * .5 - WP.pos.x, st.z + st.fz * .5 - WP.pos.z); if (d < Math.min(nd, 1.5)) { nd = d; near = { kind: 'seat', st }; } }
   if (!near) { nd = 2.8; for (const n of Z.npcs) { const p = n.av.g.position, d = Math.hypot(p.x - WP.pos.x, p.z - WP.pos.z); if (d < nd) { nd = d; near = { kind: 'npc', n }; } } }
   WP.near = near; setPrompt(near);
 }
@@ -492,7 +492,9 @@ function ssTick(dt, t) {
   // the plank: follows the pushes while anyone is playing, otherwise rocks by itself
   if (busy || mine) { SS.ang += (SS.tgt - SS.ang) * Math.min(1, dt * 7); SS.ctl = SS.ang; } else { SS.ctl = null; SS.tgt = SS.ang = 0; }
 }
-function sitOn(st) { if (WP.y > .01) return; if (RIDE.on) setRide(false); WP.unsit = null; WP.sitFrom = { x: WP.pos.x, z: WP.pos.z, ry: WP.ry }; WP.sitT = 0; WP.sit = st; st.who = 'me'; WP.vy = 0; sfx.click(); mpPush(true); }
+// another player already sits here (swings, benches): pick the next free seat instead of sitting on top of them
+function seatTaken(st) { for (const o of PEERS.values()) { if (!o.si || o.z !== S.zone || o.m || !o.av || !o.av.g.visible) continue; if (Math.hypot(o.tgt.x - st.x, o.tgt.z - st.z) < .55 || Math.hypot(o.av.g.position.x - st.x, o.av.g.position.z - st.z) < .55) return true; } return false; }
+function sitOn(st) { if (seatTaken(st)) return; if (WP.y > .01) return; if (RIDE.on) setRide(false); WP.unsit = null; WP.sitFrom = { x: WP.pos.x, z: WP.pos.z, ry: WP.ry }; WP.sitT = 0; WP.sit = st; st.who = 'me'; WP.vy = 0; sfx.click(); mpPush(true); }
 function standUp() { const st = WP.sit; if (!st) return; WP.sit = null; st.who = null; const d = st.y != null ? .55 : .85, x = st.x + st.fx * d, z = st.z + st.fz * d, ok = !blockedW(x, z); WP.unsit = { x0: WP.pos.x, z0: WP.pos.z, x1: ok ? x : WP.pos.x, z1: ok ? z : WP.pos.z, y0: (WP.seatY ?? SEAT_Y) * ease(WP.sitT ?? 1), t: 0 }; mpPush(true); }
 
 /* ================= day, night and weather ================= */
