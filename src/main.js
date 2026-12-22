@@ -1781,7 +1781,7 @@ function useProfile(p) {
   // keep guest progress aside, then load the account's
   if (!S.guestSave) S.guestSave = { tokens: S.tokens, ms: S.ms, rank: S.rank || 0, own: S.own, earned: S.earned, quest: S.quest, pocket: S.pocket, daily: S.daily, temp: S.temp, dup: S.dup, pity: S.pity, shared: S.shared ? 1 : 0 };
   const pr = (p.progress && typeof p.progress === 'object') ? p.progress : {};
-  S.tokens = Math.max(0, p.tokens | 0); S.ms = (pr.ms && typeof pr.ms === 'object') ? pr.ms : {}; S.own = cleanOwn(pr.own); S.earned = pr.earned > 0 ? pr.earned | 0 : S.tokens; S.rank = Math.max(pr.rank | 0, rankOf(S.earned)); S.quest = cleanQuest(pr.sq); S.pocket = cleanPocket(pr.pk); S.daily = cleanDaily(pr.dl); const mended = claimMend(); S.temp = cleanTemp(pr.tmp); S.dup = cleanDup(pr.dp); fixDup(); S.pity = cleanPity(pr.gp); S.shared = pr.sh ? 1 : 0; putAway(); save(); dayBtn(); pocketBtn(); if (mended) pushProgress();
+  S.tokens = Math.max(0, p.tokens | 0); S.ms = (pr.ms && typeof pr.ms === 'object') ? pr.ms : {}; S.own = cleanOwn(pr.own); S.earned = pr.earned > 0 ? pr.earned | 0 : S.tokens; S.rank = Math.max(pr.rank | 0, rankOf(S.earned)); S.quest = cleanQuest(pr.sq); S.pocket = cleanPocket(pr.pk); S.daily = cleanDaily(pr.dl); const mended = claimMend(); S.temp = cleanTemp(pr.tmp); S.dup = cleanDup(pr.dp); fixDup(); S.pity = cleanPity(pr.gp); S.shared = pr.sh ? 1 : 0; S.ng = pr.ng ? 1 : 0; putAway(); save(); dayBtn(); pocketBtn(); if (mended) pushProgress();
   rebuildMe(); mpConnect(); socialStart(); afterCheckout();
   TESTER.on = OWNER_IGNS.includes(String(p.ign || '').toLowerCase()); renderTok(); if (!TESTER.on) isTester(p.id).then(v => { if (AUTH.profile === p || (AUTH.profile && AUTH.profile.id === p.id)) { TESTER.on = TESTER.on || v; renderTok(); } }); setTimeout(openMyGifts, 1500);
   if ($('#start').hidden) { mpPush(true); } else { showStart(); resumeAfterPay(); }
@@ -1880,7 +1880,7 @@ async function afterCheckout() {
   toast('Your payment went through but the fish are taking longer than usual. They will appear the next time you open the game.', [], 12000);
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) collectFish(); });
-const progressRow = () => ({ tokens: S.tokens, progress: { ms: S.ms, rank: S.rank || 0, own: S.own, earned: lifetime(), sq: S.quest, pk: S.pocket, dl: S.daily, tmp: S.temp, dp: S.dup, gp: S.pity, sh: S.shared ? 1 : 0, fp: packsBought(), st: starTotal(S.ms), sc: roomsCleared(S.ms) } });
+const progressRow = () => ({ tokens: S.tokens, progress: { ms: S.ms, rank: S.rank || 0, own: S.own, earned: lifetime(), sq: S.quest, pk: S.pocket, dl: S.daily, tmp: S.temp, dp: S.dup, gp: S.pity, sh: S.shared ? 1 : 0, ng: S.ng ? 1 : 0, fp: packsBought(), st: starTotal(S.ms), sc: roomsCleared(S.ms) } });
 
 // --- creator ---
 const CC = { open: false, first: false, look: null, rend: null, scene: null, cam: null, av: null, yaw: .5, zoom: 0, drag: null, raf: 0 };
@@ -2029,7 +2029,7 @@ fsUpd();
 const updMute = () => { for (const id of ['#mute', '#wmute']) $(id).setAttribute('aria-pressed', !S.muted); $('#mute').textContent = S.muted ? 'Muted' : 'Music'; hudBtn('#wmute', S.muted ? ICON.muted : ICON.music, S.muted ? 'Muted' : 'Music'); };
 $('#mute').onclick = toggleMute; $('#wmute').onclick = toggleMute; updMute();
 const setToggle = () => { const h = $('#setp').hidden = !$('#setp').hidden;
-  if (!h) { const on = online(), b = $('#setOut'); $('#setAcct').hidden = !on; if (on) $('#setWho').textContent = `Signed in as ${myName()}`; delete b.dataset.arm; b.textContent = 'Sign out'; b.className = 'ghost'; } $('#setb').setAttribute('aria-expanded', !h); $('#wset').setAttribute('aria-expanded', !h); };
+  if (!h) { const on = online(), b = $('#setOut'); $('#setAcct').hidden = !on; if (on) $('#setWho').textContent = `Signed in as ${myName()}`; geBtns(); delete b.dataset.arm; b.textContent = 'Sign out'; b.className = 'ghost'; } $('#setb').setAttribute('aria-expanded', !h); $('#wset').setAttribute('aria-expanded', !h); };
 // any tap outside the settings panel (or its own Done button) closes it
 document.addEventListener('pointerdown', e => { if ($('#setp').hidden) return; if (e.target.closest('#setp,#setb,#wset')) return; setToggle(); }, { capture: true });
 $('#help').addEventListener('click', e => { if (e.target === $('#help')) $('#helpOk').click(); });
@@ -2084,6 +2084,9 @@ $('#vMus').oninput = e => { S.vol.music = +e.target.value; setVol(); save(); };
 $('#vFx').oninput = e => { S.vol.sfx = +e.target.value; setVol(); save(); sfx.click(); };
 $('#vSens').oninput = e => { S.sens = +e.target.value; save(); };
 const qBtns = () => $$('#qSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.q === S.q));
+// Settings > Gift emails: when someone sends you a gift, the game can email you (supabase/functions/gift-email)
+const geBtns = () => $$('#geSeg button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.ge === 'off') === !!S.ng)));
+$('#geSeg').addEventListener('click', e => { const b = e.target.closest('[data-ge]'); if (!b) return; sfx.click(); S.ng = b.dataset.ge === 'off' ? 1 : 0; geBtns(); save(); pushProgress(); });
 $('#qSeg').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; S.q = b.dataset.q; save(); qBtns(); applyQuality(); rebuildMe(); }); qBtns();
 
 /* ================= keyboard ================= */
