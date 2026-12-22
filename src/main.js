@@ -2268,11 +2268,11 @@ async function shareGame(text, btn) {
 }
 // sharing the game pays once per player (saved with the account, so it can't be repeated for more fish)
 const SHARE_FISH = 10;
-const shareTxt = () => S.shared ? 'Share' : `Share · +${SHARE_FISH} 🐟`;
+const shareTxt = () => S.shared ? 'Share' : `Share · +${SHARE_FISH} ${coinSvg(undefined, 'coin shc')}`;
 function shareDone() {
   if (S.shared) return; S.shared = 1; addFish(SHARE_FISH); sfx.coin();
-  toast(`Thanks for sharing Locked In: Singapore! <b>+${SHARE_FISH} golden fish</b> 🐟`, [], 5000);
-  for (const id of ['#shareWin', '#lbShare', '#pcShare']) { const b = $(id); if (b && /🐟/.test(b.textContent)) b.textContent = 'Share'; }
+  toast(`Thanks for sharing Locked In: Singapore! <b>+${SHARE_FISH} golden fish</b> ${coinSvg()}`, [], 5000);
+  for (const id of ['#shareWin', '#lbShare', '#pcShare']) { const b = $(id); if (b && b.querySelector('.shc')) b.textContent = 'Share'; }
 }
 // ---------- profile card: a picture of a kitty's leaderboard profile, to share with the link ----------
 const svgImg = svg => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')); });
