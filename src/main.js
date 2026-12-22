@@ -196,7 +196,7 @@ document.addEventListener('mousemove', e => {
 cvEl.addEventListener('mouseleave', () => { ptr.mouse = false; });
 cvEl.addEventListener('wheel', e => { if (MODE === 'world') { WP.dist = clamp(WP.dist + Math.sign(e.deltaY) * .6, 2.6, 10); e.preventDefault(); } }, { passive: false });
 // touch / pointer
-const ptr = { id: null, x: 0, y: 0, sx: 0, sy: 0, t: 0, drag: false, mx: 0, my: 0, mouse: false };
+const ptr = { id: null, x: 0, y: 0, sx: 0, sy: 0, t: 0, drag: false, mx: 0, my: 0, mouse: false }, PTRS = new Map();
 cvEl.addEventListener('pointerdown', e => {
   audioInit(); if (!playing) return;
   if (e.pointerType === 'mouse') {
@@ -207,17 +207,21 @@ cvEl.addEventListener('pointerdown', e => {
     if (MODE === 'room') act(...ndc(e.clientX, e.clientY)); else primary(0, 0);
     return;
   }
-  if (ptr.id !== null) return; ptr.id = e.pointerId; ptr.sx = ptr.x = e.clientX; ptr.sy = ptr.y = e.clientY; ptr.t = performance.now(); ptr.drag = false;
+  // every finger on the screen is tracked on its own: a thumb resting near the edge (holding the phone) must not
+  // stop another finger from swiping to look around
+  const now = performance.now(); for (const [k, q] of PTRS) if (now - q.t > 20000 && !q.drag) PTRS.delete(k); // forget fingers whose 'up' never arrived
+  PTRS.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), drag: false }); ptr.id = e.pointerId;
   try { cvEl.setPointerCapture(e.pointerId); } catch (_) { }
 });
 cvEl.addEventListener('pointermove', e => {
-  if (e.pointerId !== ptr.id) return;
-  const dx = e.clientX - ptr.x, dy = e.clientY - ptr.y; ptr.x = e.clientX; ptr.y = e.clientY;
-  if (Math.hypot(e.clientX - ptr.sx, e.clientY - ptr.sy) > 8) ptr.drag = true;
-  if (ptr.drag) turn(dx, dy, .006);
+  const q = PTRS.get(e.pointerId); if (!q) return;
+  const dx = e.clientX - q.x, dy = e.clientY - q.y; q.x = e.clientX; q.y = e.clientY;
+  if (!q.drag && Math.hypot(e.clientX - q.sx, e.clientY - q.sy) > 8) q.drag = true;
+  if (q.drag) turn(dx, dy, .006);
 });
-const endPtr = e => { if (e.pointerId !== ptr.id) return; const wasDrag = ptr.drag; ptr.id = null; if (wasDrag || overlayOpen() || performance.now() - ptr.t > 500) return; if (MODE === 'room') act(...ndc(e.clientX, e.clientY)); else if (MODE === 'world' && playing) worldTap(...ndc(e.clientX, e.clientY)); };
-cvEl.addEventListener('pointerup', endPtr); cvEl.addEventListener('pointercancel', e => { if (e.pointerId === ptr.id) ptr.id = null; });
+const endPtr = e => { const q = PTRS.get(e.pointerId); if (!q) return; PTRS.delete(e.pointerId); if (!PTRS.size) ptr.id = null; if (q.drag || overlayOpen() || performance.now() - q.t > 500 || !playing) return; if (MODE === 'room') act(...ndc(e.clientX, e.clientY)); else if (MODE === 'world') worldTap(...ndc(e.clientX, e.clientY)); };
+const dropPtr = e => { PTRS.delete(e.pointerId); if (!PTRS.size) ptr.id = null; };
+cvEl.addEventListener('pointerup', endPtr); cvEl.addEventListener('pointercancel', dropPtr);
 cvEl.addEventListener('contextmenu', e => e.preventDefault());
 const ndc = (cx, cy) => { const r = cvEl.getBoundingClientRect(); return [(cx - r.left) / r.width * 2 - 1, -((cy - r.top) / r.height) * 2 + 1]; };
 function primary(nx, ny) { if (MODE === 'world') worldAct(); else if (MODE === 'room') act(nx, ny); }
