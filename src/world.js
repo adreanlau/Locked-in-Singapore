@@ -8,6 +8,7 @@ import { dressTown, batchStatic } from './town.js';
 import { leafyTree, palmTree } from './trees.js';
 import { dressSea } from './seaside.js';
 import { dressChangi } from './changi.js';
+import { addCars, carBlocks } from './cars.js';
 
 export const ZONES = {
   gardens: { name: 'Gardens by the Bay', sub: 'Marina South · starry evening', song: 'gardens', amb: 'night', map: [72, 64] },
@@ -104,6 +105,7 @@ export function blockedW(x, z, r = .35) {
     const cx = clamp(x, c.x0, c.x1), cz = clamp(z, c.z0, c.z1); if ((x - cx) ** 2 + (z - cz) ** 2 < r * r) return true;
   }
   for (const c of Z.circs) if ((x - c.x) ** 2 + (z - c.z) ** 2 < (c.r + r) ** 2) return true;
+  if (Z.cars && carBlocks(Z, x, z, r)) return true;
   return false;
 }
 function ground(canvas, rep, col = '#fff', size = 600) { ovN = 0; Z.groundKind = KIND(canvas) === 'road' ? 'tarmac' : KIND(canvas); Z.groundCol = canvas.col; const g = plane(size, size, SURF(canvas, rep, rep, { col, rough: .95 }), 0, 0, 0); g.rotation.x = -PI / 2; g.receiveShadow = true; return g; }
@@ -650,6 +652,7 @@ export function buildZone(id) {
   batchStatic(Z.flowerG); batchStatic(Z.treeG); batchStatic(town);
   dressShowroom();
   makeNPCs(id, CTX.q === 'high' ? 15 : 12);
+  addCars(Z, { start: id.length });
   makeBirds(Z, id, RND, freePoint);
   initWeather(Z);
   return Z;

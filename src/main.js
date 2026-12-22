@@ -284,6 +284,7 @@ function updateWorld(dt, t) {
   Z.px = WP.pos.x; Z.pz = WP.pos.z;
   for (const f of Z.upd) f(dt, t);
   updateNPCs(dt, t, WP.pos.x, WP.pos.z);
+  if (Z.carTick) { const ppl = CARP || (CARP = []); ppl.length = 0; if (playing && MODE === 'world') ppl.push(WP.pos); for (const o of PEERS.values()) if (o.av && o.av.g.visible) ppl.push(o.av.g.position); for (const n of Z.npcs) ppl.push(n.av.g.position); Z.carTick(dt, t, ppl); }
   if (SNOWU.uSnow.value > .3 || Z.sandPrints) for (const n of Z.npcs) { const p = n.av.g.position; if (Math.abs(p.x - camera.position.x) + Math.abs(p.z - camera.position.z) < 40) trackFeet(Z, n, p.x, p.z, 0, true); }
   if (!playing) { // attract mode: slow orbit
     const a = t * .05; camera.position.set(Z.spawn[0] + Math.sin(a) * 38, 14, Z.spawn[1] - 20 + Math.cos(a) * 38); camera.lookAt(Z.spawn[0], 8, Z.spawn[1] - 22);
@@ -409,7 +410,7 @@ function slideGo() {
 }
 function slideTick(dt) {
   const A = WP.slideA, SL = WORLD.Z && WORLD.Z.slide; if (!SL) { WP.slideA = null; WP.slideY = 0; return { y: 0, tilt: 0 }; }
-  A.t += dt; const H = SL.H, ladZ = y => -1.45 + .18 * y - .4, sm = k => k * k * (3 - 2 * k), turn = (a, b, k) => a + (((b - a + PI * 3) % (PI * 2)) - PI) * k;
+  A.t += dt; const H = SL.H, D = SL.D || 1.05, ladZ = y => -D - .45 + .18 * y - .4, sm = k => k * k * (3 - 2 * k), turn = (a, b, k) => a + (((b - a + PI * 3) % (PI * 2)) - PI) * k;
   const T1 = .45, T2 = T1 + 2.2, T3 = T2 + .55, T4 = T3 + .55, T5 = T4 + 1.45, T6 = T5 + .45;
   let lx = 0, lz = 0, y = 0, tilt = 0, t = A.t;
   if (t < T1) { A.ph = 'walk'; const k = sm(t / T1), [bx, bz] = SL.W(0, ladZ(0)); WP.pos.set(A.x0 + (bx - A.x0) * k, 0, A.z0 + (bz - A.z0) * k); WP.ry = turn(A.ry0, SL.ry, k); WP.slideY = 0; return { y: 0, tilt: 0 }; }
@@ -1182,6 +1183,7 @@ function updateLabels(t) {
 /* ================= detail by distance (keeps phones smooth) ================= */
 // Kitties far away drop their fur and tiny bits; whole things far across the zone are taken out of the scene
 // until you come closer (taken out rather than hidden, so the game's own show/hide of them still works).
+let CARP = null;
 let lodT = 0; const CULL = { z: null, info: new Map(), out: new Set() };
 function cullRestore() { for (const o of CULL.out) { const f = CULL.info.get(o); if (f) f.parent.add(o); } CULL.out.clear(); CULL.info.clear(); CULL.z = null; }
 function lodTick() {
