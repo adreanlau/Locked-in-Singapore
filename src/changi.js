@@ -228,7 +228,7 @@ export function dressChangi(H) {
         for (let k = 0; k <= 4; k++) { const px = XE + .1 + (X1 - XE - .1) * k / 4, py = (px - XE) * Math.tan(ang); cyl(.035, .035, 1.05, wM, px, py, zz, sg, 6); }
         cyl(.035, .035, 1.05, wM, X0 - .6, sill, zz, sg, 6); }
       // the stair truck underneath: chassis, wheels, and legs holding up the landing
-      const c0 = XE + 1.7, c1 = X0 - .5; box(c1 - c0, .45, 1.9, wM, (c0 + c1) / 2, .35, 0, sg); box(1.5, 1.2, 1.9, yM, X0 - 1.4, .35, 0, sg); box(1.3, .5, 1.92, cabM, X0 - 1.4, 1.05, 0, sg);
+      const c0 = XE + 1.7, c1 = X0 - .5; box(c1 - c0, .45, 1.9, wM, (c0 + c1) / 2, .35, 0, sg); box(1.5, .7, 1.84, yM, X0 - 1.4, .8, 0, sg); box(1.3, .5, 1.9, cabM, X0 - 1.4, 1.07, 0, sg);
       for (const wx of [c0 + .5, X0 - 2.6]) for (const zz of [-.95, .95]) { const w = mesh(new THREE.CylinderGeometry(.38, .38, .25, 14), dark, wx, .38, zz, sg); w.rotation.x = PI / 2; }
       for (const zz of [-.7, .7]) box(.18, sill - 1.6, .18, yM, X0 - .9, 1.5, zz, sg);
     }
