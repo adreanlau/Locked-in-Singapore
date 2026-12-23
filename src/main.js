@@ -21,7 +21,7 @@ import { Show, COOLDOWN, holidayAt } from './fireworks.js';
 import { ICON } from './icons.js';
 import { GACHA_PRICE, TEN, TEN_PRICE, PITY, RANK, TIERS, tierOf, itemPct, sellOf, fmtPct, roll, poolOf, featured, FEATURED } from './gacha.js';
 import { joinLobby, joinParty, newPartyId, PARTY_MAX, loadFriends, findPlayer, sendRequest, acceptRequest, removeFriendship, giftsFor, sendGiftRow, openGifts, sentTo, ownedBy, namesOf, isTester, topPlayers, aheadOf, LB_TOP, startCheckout, myPurchases, collectPurchase, guardAccount } from './social.js';
-import { sb, initSupa, pwChecks, pwOK, emailOK, IGN_RE, signUp, signIn, signOut, signOutHere, sendFeedback, sendReset, setPassword, currentSession, getProfile, ignTaken, createProfile, updateProfile } from './supa.js';
+import { sb, initSupa, pwChecks, pwOK, emailOK, IGN_RE, signUp, signIn, signInWith, loginProviders, signOut, signOutHere, sendFeedback, sendReset, setPassword, currentSession, getProfile, ignTaken, createProfile, updateProfile } from './supa.js';
 import { ZONES, buildZone, blockedW, makeAvatar, SHIRTS, randomLook, updateNPCs, npcTalk, ROADS, routeTo } from './world.js';
 import * as WORLD from './world.js';
 
@@ -1644,7 +1644,7 @@ function partyAgain(mid) {
 function backToWorld() {
   const z = (MS && MS.returnZone) || S.zone, at = MS && MS.returnAt;
   if (R) R.done = true;
-  transition(ZONES[z].name, ZONES[z].sub, () => { MS = null; leaveRoomScene(); clearPartyAvatars(); lobbyPush(); enterZone(z, at); if (!S.muted) playSong(ZONES[z].song); });
+  transition(ZONES[z].name, ZONES[z].sub, () => { MS = null; leaveRoomScene(); clearPartyAvatars(); lobbyPush(); enterZone(z, at); if (!S.muted) playSong(ZONES[z].song); setTimeout(guestNudge, 2500); });
 }
 let leaveArm;
 $('#leave').onclick = () => {
@@ -1728,7 +1728,7 @@ function showStart() {
     $('#helloName').textContent = online() ? AUTH.profile.ign : (S.name || 'Guest');
     $('#helloSub').textContent = online() ? 'Signed in as' : NETCFG ? 'Playing as a guest' : 'Welcome';
     $('#guestRow').hidden = online(); $('#pname').value = S.name;
-    $('#toAuth').closest('.wnote').hidden = !NETCFG;
+    $('#toAuth').closest('.gwarn').hidden = !NETCFG;
     $('#wrow').hidden = !online(); $('#wcode').value = S.world; 
   }
   $('#rankp').innerHTML = rankPanel();
@@ -1768,6 +1768,7 @@ $('#aForgot').onclick = async () => {
   authMsg(r.error || `If ${email} has an account, a reset link is on its way. Open it on this device.`, !r.error);
 };
 $('#guestB').onclick = () => { AUTH.guest = true; showStart(); };
+$$('#oauthRow [data-prov]').forEach(b => b.onclick = async () => { if (AUTH.busy) return; AUTH.busy = true; saveNow(); authMsg('Opening ' + b.dataset.name + '…', true); const r = await signInWith(b.dataset.prov); AUTH.busy = false; if (r.error) authMsg(r.error); });
 $('#toAuth').onclick = () => { AUTH.guest = false; showStart(); };
 $('#setOut').onclick = async () => { const b = $('#setOut'); if (!b.dataset.arm) { b.dataset.arm = 1; b.textContent = 'Tap again to sign out'; b.className = 'pri sure'; return; }
   if ($('#setp').hidden === false) setToggle(); closeModal(); await flushProgress(); await signOut(); onSignedOut(); };
@@ -1779,8 +1780,10 @@ async function afterSignIn(user) {
   AUTH.user = user; AUTH.guest = false;
   const r = await getProfile(user.id);
   if (r.error) { authMsg(r.error); return; }
-  if (!r.data) { openCreator(true); return; } // first time: pick a name and look
+  if (!r.data) { openCreator(true); return; } // first time: pick a name and look (guest progress comes along)
+  const hadGuest = !S.guestSave && guestHas(S);
   useProfile(r.data);
+  if (hadGuest || guestHas(S.guestSave)) setTimeout(offerGuestMove, 900);
 }
 function useProfile(p) {
   AUTH.profile = p; ntLoad();
@@ -1968,12 +1971,49 @@ $('#ccSave').onclick = async () => {
   const t = await ignTaken(ign, AUTH.user.id);
   if (t.data) { $('#ccSave').disabled = false; return msg(`"${ign}" is taken. Try another name.`); }
   const r = CC.first
-    ? await createProfile({ id: AUTH.user.id, ign, look: KITTY(look), tokens: S.tokens | 0, progress: { ms: S.ms, rank: S.rank || 0, own: S.own, earned: lifetime() } })
+    ? await createProfile(Object.assign({ id: AUTH.user.id, ign, look: KITTY(look) }, progressRow(), { tokens: S.tokens | 0 }))
     : await updateProfile(AUTH.user.id, { ign, look: KITTY(look) });
   $('#ccSave').disabled = false;
   if (r.error) return msg(r.error);
+  const moved = CC.first && guestHas(S);
+  if (CC.first) S.guestSave = blankGuest(); // the guest's fish now live in this account; signing out starts a fresh guest
   closeCreator(); useProfile(r.data); lastSig = ''; mpPush(true);
+  if (moved) toast('Your guest fish, items and stars moved to your new account. They are safe now! ✨', [], 6000);
 };
+/* ---- guests: their progress lives only on this device, so remind them and let them keep it ---- */
+const blankGuest = () => ({ tokens: 0, ms: {}, rank: 0, own: [], earned: 0, quest: null, pocket: [], daily: null, temp: {}, dup: {}, pity: 0, shared: 0 });
+const guestHas = g => !!g && ((g.tokens | 0) > 0 || (Array.isArray(g.own) && g.own.length > 0) || (g.ms && Object.keys(g.ms).length > 0));
+// signed in to an account that already existed while a guest had progress here: offer to move it in, once
+function offerGuestMove() {
+  const g = S.guestSave; if (!online() || !guestHas(g) || Date.now() - (S.gmvNo | 0) < 3 * DAY_MS) return;
+  if (CC.open || !$('#md').hidden || GCH.show) { setTimeout(offerGuestMove, 3000); return; } // wait for the dress-up screen or a popup to close
+  const n = cleanOwn(g.own).length, rooms = Object.keys(g.ms || {}).length;
+  modal(`<h3>Bring your guest progress?</h3><p>You played as a guest on this device. Move it into <b>${esc(AUTH.profile.ign)}</b>?</p>
+    <ul class="gmv"><li>${coinSvg()} <b>${(g.tokens | 0).toLocaleString()}</b> golden fish</li>${n ? `<li>🎁 <b>${n}</b> item${n > 1 ? 's' : ''}</li>` : ''}${rooms ? `<li>⭐ <b>${rooms}</b> room${rooms > 1 ? 's' : ''} cleared</li>` : ''}</ul>
+    <p class="wnote">It is added to what this account already has, and then the guest starts fresh.</p>
+    <div class="row"><button class="pri" id="gmvGo">Move it to my account</button><button class="ghost" id="gmvNo">Not now</button></div>`);
+  $('#gmvNo').onclick = () => { S.gmvNo = Date.now(); save(); closeModal(); }; // ask again in a few days
+  $('#gmvGo').onclick = () => {
+    S.tokens = Math.min(1000000, (S.tokens | 0) + (g.tokens | 0)); S.earned = (S.earned | 0) + Math.max(g.earned | 0, g.tokens | 0); S.rank = Math.max(S.rank | 0, g.rank | 0, rankOf(S.earned));
+    for (const id of cleanOwn(g.own)) if (!S.own.includes(id)) S.own.push(id); else S.dup[id] = Math.min(999, (S.dup[id] | 0) + 1);
+    for (const [id, k] of Object.entries(cleanDup(g.dup))) S.dup[id] = Math.min(999, (S.dup[id] | 0) + k);
+    for (const [mid, v] of Object.entries(g.ms || {})) { if (!MISSIONS[mid] || !v || typeof v !== 'object') continue; const a = S.ms[mid]; S.ms[mid] = a ? { clears: (a.clears | 0) + (v.clears | 0), best: Math.min(a.best || 1e9, v.best || 1e9), sb: (a.sb | 0) | (v.sb | 0) } : v; }
+    S.guestSave = blankGuest(); save(); pushProgress(); renderTok(); pocketBtn(); closeModal();
+    toast(`Done! Your guest progress is now in <b>${esc(AUTH.profile.ign)}</b>. ✨`, [], 5000);
+  };
+}
+let nudgeAt = 0;
+// a guest with something to lose: tell them it is only on this device, at most every 10 minutes
+function guestNudge() {
+  if (!NETCFG || online() || !guestHas(S) || Date.now() - nudgeAt < 600000 || overlayOpen() || MODE !== 'world') return;
+  nudgeAt = Date.now();
+  modal(`<h3>Keep your fish safe! ${coinSvg()}</h3><p>You are playing as a <b>guest</b>, so your <b>${(S.tokens | 0).toLocaleString()} golden fish</b>, items and stars are saved <b>only on this device</b>.</p>
+    <p>If you clear your browser, switch phones, or don't play for a while (iPhone Safari can wipe it after about a week), they could go missing.</p>
+    <p><b>Create a free account</b> and everything you have now comes with you.</p>
+    <div class="row"><button class="pri" id="gnUp">Create free account</button><button class="ghost" id="gnLater">Later</button></div>`);
+  $('#gnLater').onclick = closeModal;
+  $('#gnUp').onclick = () => { closeModal(); AUTH.guest = false; AUTH.tab = 'up'; showStart(); };
+}
 
 $('#playB').onclick = () => {
   if (!online() && needsMakeover() && !CC.later) { CC.thenPlay = true; openCreator('makeover'); return; }
@@ -1984,6 +2024,7 @@ $('#playB').onclick = () => {
   playSong(S.muted ? null : ZONES[S.zone].song); startAmb(ZONES[S.zone].amb);
   if (!S.help.world) showHelp('world'); else wantLock();
   expireTemps(); dayBtn(); pocketBtn(); if (canClaim()) setTimeout(() => { if (MODE === 'world' && playing && canClaim() && !overlayOpen()) openDaily(true); }, 1500);
+  if (!online()) setTimeout(guestNudge, 9000);
   mpPush(true); chatSys(ROOM ? (NETCFG ? `You're in world "${S.world}". Friends with the same world code show up here.` : 'You are online. Other players in this place will show up here.') : NETCFG ? 'Playing as a guest (solo). Sign in to play online.' : 'Playing solo right now.');
 };
 function passwordRecovery() {
@@ -1995,6 +2036,7 @@ function passwordRecovery() {
 async function authInit() {
   if (!NETCFG) return;
   initSupa(NETCFG);
+  loginProviders(NETCFG).then(list => { for (const b of $$('#oauthRow [data-prov]')) b.hidden = !list.includes(b.dataset.prov); $('#oauthRow').hidden = !list.length; });
   sb.auth.onAuthStateChange((ev, session) => {
     if (ev === 'PASSWORD_RECOVERY') setTimeout(passwordRecovery, 300);
     if (ev === 'SIGNED_OUT' && AUTH.user) onSignedOut();
