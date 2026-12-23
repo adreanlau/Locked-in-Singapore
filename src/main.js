@@ -317,6 +317,8 @@ function updateWorld(dt, t) {
   const fw = new V3(-Math.sin(WP.yaw), 0, -Math.cos(WP.yaw)), rt = new V3(Math.cos(WP.yaw), 0, -Math.sin(WP.yaw));
   const mv = new V3().addScaledVector(fw, f).addScaledVector(rt, s);
   let moved = 0;
+  // safety net: a kitty standing inside something (a seat, a wall, a prop) glides out to the nearest open spot
+  if (MODE === 'world' && !WP.sit && !WP.unsit && !WP.slideA && blockedW(WP.pos.x, WP.pos.z, .35, true)) { WP.stuckT = (WP.stuckT || 0) + dt; if (WP.stuckT > .25) { WP.stuckT = 0; const f = freeNear(WP.pos.x, WP.pos.z, 6); if (f) WP.unsit = { x0: WP.pos.x, z0: WP.pos.z, x1: f[0], z1: f[1], y0: 0, t: 0 }; } } else WP.stuckT = 0;
   if (mv.lengthSq() > .001 && !WP.unsit) {
     const ox = WP.pos.x, oz = WP.pos.z;
     const nx = WP.pos.x + mv.x * sp * dt; if (!blockedW(nx, WP.pos.z)) WP.pos.x = nx;
@@ -507,7 +509,13 @@ function ssTick(dt, t) {
 // another player already sits here (swings, benches): pick the next free seat instead of sitting on top of them
 function seatTaken(st) { for (const o of PEERS.values()) { if (!o.si || o.z !== S.zone || o.m || !o.av || !o.av.g.visible) continue; if (Math.hypot(o.tgt.x - st.x, o.tgt.z - st.z) < .55 || Math.hypot(o.av.g.position.x - st.x, o.av.g.position.z - st.z) < .55) return true; } return false; }
 function sitOn(st) { if (seatTaken(st)) return; if (WP.y > .01) return; if (RIDE.on) setRide(false); WP.unsit = null; WP.sitFrom = { x: WP.pos.x, z: WP.pos.z, ry: WP.ry }; WP.sitT = 0; WP.sit = st; st.who = 'me'; WP.vy = 0; sfx.click(); mpPush(true); }
-function standUp() { const st = WP.sit; if (!st) return; WP.sit = null; st.who = null; const d = st.y != null ? .55 : .85, x = st.x + st.fx * d, z = st.z + st.fz * d, ok = !blockedW(x, z); WP.unsit = { x0: WP.pos.x, z0: WP.pos.z, x1: ok ? x : WP.pos.x, z1: ok ? z : WP.pos.z, y0: (WP.seatY ?? SEAT_Y) * ease(WP.sitT ?? 1), t: 0 }; mpPush(true); }
+// the nearest open spot to (x, z), searched in growing rings (null if none within r)
+function freeNear(x, z, r = 4) { if (!blockedW(x, z, .35, true)) return [x, z]; for (let d = .25; d <= r; d += .25) { const n = Math.max(8, Math.round(d * 10)); for (let i = 0; i < n; i++) { const a = i / n * PI * 2, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; if (!blockedW(px, pz, .35, true)) return [px, pz]; } } return null; }
+function standUp() { const st = WP.sit; if (!st) return; WP.sit = null; st.who = null; const d0 = st.y != null ? .55 : .85;
+  // step off in front if there's room, else a bit further, to the sides or behind: never stay inside the seat
+  let x = st.x + st.fx * d0, z = st.z + st.fz * d0, ok = !blockedW(x, z);
+  if (!ok) { const sx = st.fz, sz = -st.fx; for (const [f, s2] of [[1.15, 0], [1.5, 0], [.85, .9], [.85, -.9], [0, 1.25], [0, -1.25], [-.9, 0]]) { const px = st.x + st.fx * f + sx * s2, pz = st.z + st.fz * f + sz * s2; if (!blockedW(px, pz)) { x = px; z = pz; ok = true; break; } } }
+  if (!ok) { const f = freeNear(st.x + st.fx * d0, st.z + st.fz * d0); if (f) { [x, z] = f; ok = true; } } WP.unsit = { x0: WP.pos.x, z0: WP.pos.z, x1: ok ? x : WP.pos.x, z1: ok ? z : WP.pos.z, y0: (WP.seatY ?? SEAT_Y) * ease(WP.sitT ?? 1), t: 0 }; mpPush(true); }
 
 /* ================= day, night and weather ================= */
 let wxKey = '', wxSnd = '';
@@ -2888,4 +2896,4 @@ async function boot() {
 boot();
 
 // test hooks (harmless in play)
-window.__lockedIn = { trackState, blockedW, openShop, openGacha, gachaDraw, sellSpare, V3, get camera() { return camera; }, trackSeek, openDaily, claimDaily, expireTemps, openBag: () => openPocket(), _build: (mid, idx, seed) => { const r = buildMissionRoom(mid, idx, seed); const out = r.steps.map(s => s.res.mod + ":" + s.res.kind + ":" + s.res.ans); dispose(r.group); CTX.R = R; return out; }, MISSIONS, enterZone, openMission, startMission, act, drop, equip, hint, worldAct, newQuest, openPocket, sitOn, standUp, condAt, get calls() { return renderer.info.render.calls; }, get R() { return R; }, get MS() { return MS; }, finishMission, get Z() { return WORLD.Z; }, get MODE() { return MODE; }, PL, WP, S: () => S, SB, throwSnowball, PEERS, RIDE, setRide, NAV, setNav, owns, openMyGifts, tryInteract: id => { const it = R && R.inter.find(x => x.id === id); if (it) tryInteract(it); return !!it; }, play: () => $('#playB').click(), backToWorld, SOC, PAV, openMap, BMV };
+window.__lockedIn = { trackState, blockedW, openShop, openGacha, gachaDraw, sellSpare, V3, get camera() { return camera; }, get renderer() { return renderer; }, trackSeek, openDaily, claimDaily, expireTemps, openBag: () => openPocket(), _build: (mid, idx, seed) => { const r = buildMissionRoom(mid, idx, seed); const out = r.steps.map(s => s.res.mod + ":" + s.res.kind + ":" + s.res.ans); dispose(r.group); CTX.R = R; return out; }, MISSIONS, enterZone, openMission, startMission, act, drop, equip, hint, worldAct, newQuest, openPocket, sitOn, standUp, condAt, get calls() { return renderer.info.render.calls; }, get R() { return R; }, get MS() { return MS; }, finishMission, get Z() { return WORLD.Z; }, get MODE() { return MODE; }, PL, WP, S: () => S, SB, throwSnowball, PEERS, RIDE, setRide, NAV, setNav, owns, openMyGifts, tryInteract: id => { const it = R && R.inter.find(x => x.id === id); if (it) tryInteract(it); return !!it; }, play: () => $('#playB').click(), backToWorld, SOC, PAV, openMap, BMV };

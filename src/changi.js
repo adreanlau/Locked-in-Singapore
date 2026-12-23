@@ -117,7 +117,7 @@ export function dressChangi(H) {
       cyl(1.35, 1.4, .42, stone, x, 0, z, null, 20); cyl(1.22, 1.22, .44, grass, x, 0, z, null, 20); H.addCirc(x, z, 1.5);
       if (k % 2 === 0) { cyl(.12, .16, 1.5, trunk, x, .44, z, null, 6); sph(1.05, leaf[k % 4], x, 2.4, z, null, 12, 9); }
       else for (let f = 0; f < 9; f++) { const fa = f / 9 * PI * 2, fr = .3 + (f % 3) * .28; sph(.16, fl[(f + k) % 5], x + Math.cos(fa) * fr, .62, z + Math.sin(fa) * fr, null, 8, 6); } }
-    for (let k = 1; k < 6; k++) { const a = TH + k * PI / 3, [x, z] = at(7.15, a); H.bench(x, z, Math.atan2(-Math.cos(a), -Math.sin(a))); }
+    for (let k = 1; k < 6; k++) { const a = TH + k * PI / 3, [x, z] = at(7.7, a); H.bench(x, z, Math.atan2(-Math.cos(a), -Math.sin(a))); }
     CTX.g = st;
     // the canopy bridge across the valley
     { const bg = grp(jx, 7.2, jz, .5), deck = K(M('#f4eee6', { roughness: .7 })), rail = K(M('#ffffff', { metalness: .3, roughness: .4 }));
