@@ -328,8 +328,6 @@ const BUILD = {
     for (let i = 0; i < 14; i++) flowers(-60 + RND() * 120, 10 + RND() * 70, 3, 22);
     for (let i = 0; i < 6; i++) { const x = (RND() < .5 ? -1 : 1) * (10 + RND() * 30), z = 30 + RND() * 45; if (Math.abs(x) > 7) (i % 2 ? mushroom : strawberry)(x, z, .7 + RND() * .6); }
     for (let i = 0; i < 14; i++) { const x = (RND() < .5 ? -1 : 1) * (40 + RND() * 40), z = -40 + RND() * 120; if (Math.hypot(x + 55, z - 22) > 26 && Math.hypot(x + 28, z - 62) > 21) rainTree(x, z, 1 + RND() * .4); }
-    signBoard('GARDENS BY THE BAY', 0, 3, 78, PI, 9, 1.5, '#7fd3a0', '#fff');
-    box(9.5, 3.6, .4, M('#2a3a30'), 0, 0, 78.3);
     addBox(0, 78.3, 9.5, .6);
   },
   punggol() {
@@ -357,7 +355,7 @@ const BUILD = {
     for (let i = 0; i < 12; i++) lamp(-12.5, -70 + i * 13, '#ffe0b0'), lamp(12.5, -64 + i * 13, '#ffe0b0');
     for (let i = 0; i < 16; i++) { const x = (RND() < .5 ? -1 : 1) * (18 + RND() * 12), z = -55 + RND() * 120; rainTree(x, z, .9 + RND() * .3); }
     for (let i = 0; i < 6; i++) bench(-14.2, -50 + i * 20, PI / 2);
-    signBoard('PUNGGOL WATERWAY', 22, 2.8, 30, -PI / 2, 7, 1.3, '#5ac8e8', '#fff'); pawPath(20, 40, 20, 18, 14, '#ffb3cf');
+    pawPath(20, 40, 20, 18, 14, '#ffb3cf');
   },
   amk() {
     Z.bounds = [-80, 80, -75, 75]; Z.spawn = [0, 30, 0];
@@ -413,7 +411,7 @@ const BUILD = {
     // bunker in the dunes
     const bk = grp(-42, 0, -18); const bm = mesh(new THREE.SphereGeometry(9, 24, 10, 0, PI * 2, 0, PI / 2), M('#6f8a4a', { roughness: 1 }), 0, 0, 0, bk); bm.scale.y = .45; box(7, 3.4, 3, M('#fff', { map: PT(P.concrete('#8a877e'), 2, 1) }), 0, 0, 7.2, bk); addCirc(-42, -18, 8.6);
     missionDoor('bunker', -42, -18 + 8.75, 0, '#4a4a42');
-    signBoard('EAST COAST PARK', 0, 2.8, -45, 0, 9, 1.4, '#5ac8e8', '#fff'); box(9.5, 3.4, .4, M('#2a3a30'), 0, 0, -45.3); addBox(0, -45.3, 9.5, .6);
+
     for (let i = 0; i < 9; i++) bench(-60 + i * 15, -8, 0);
     for (let i = 0; i < 8; i++) { const x = -75 + i * 20 + RND() * 6; (i % 2 ? mushroom : strawberry)(x, -18 - RND() * 6, .7 + RND() * .5); }
     for (let i = 0; i < 12; i++) lamp(-80 + i * 15, -1);
@@ -532,6 +530,62 @@ function portalGate(g, name) {
   cyl(.07, .07, 2.5, rimM, W + T + .9, 0, .2, g, 8);
   signBoard('→ ' + name.toUpperCase(), W + T + .9, 2.05, .26, 0, Math.min(4.8, 1.3 + name.length * .17), .62, '#5ac8e8', '#fff', .8, g);
   Z.upd.push((dt, t) => { pm.uniforms.uT.value = t; for (let i = 0; i < N; i++) { const [sx, s0, v] = seed[i], y = ((s0 + t * v * .25) % 1) * (Hs + W - .3) + .1, xr = W * Math.sqrt(Math.max(0, 1 - Math.max(0, y - Hs) ** 2 / (W * W))) * .9; sp.set([sx * xr + Math.sin(t * 1.5 + i) * .08, y, Math.sin(i * 7.3) * .12], i * 3); } sg.attributes.position.needsUpdate = true; });
+}
+// The welcome stand of each zone: a pedestal with a 45° glass-topped LED display (like a museum or park info stand):
+// the place's name, a little about it, the escape rooms here and where the roads go, framed by colour-cycling LEDs.
+const ZONE_INFO = {
+  gardens: { col: '#7fd3a0', tag: 'Marina South', lines: ['18 Supertrees, from 25 to 50 metres tall', 'Garden Rhapsody light show every night', 'Cloud Forest: a misty mountain under glass'] },
+  punggol: { col: '#5ac8e8', tag: 'Waterway town', lines: ['Punggol Waterway runs 4.2 km through the town', 'Boardwalks, bridges and candy sunsets', 'Kayaks and boathouses along the water'] },
+  amk: { col: '#ff8fb8', tag: 'Town centre', lines: ['AMK Hub mall, cinema and bus interchange', 'Hawker centre: the best char kway teow', 'Busy, friendly and always something on'] },
+  ecp: { col: '#5ac8e8', tag: 'Beach park', lines: ['About 15 km of coast along the east', 'Cycling, BBQ pits, satay and sea breeze', 'Ships waiting out at sea all day'] },
+  changi: { col: '#b08cf0', tag: 'Airport', lines: ['Jewel: the Rain Vortex falls 40 metres', 'Kitty jets take off over the runway', 'Kinetic Rain and the Sunflower Garden'] }
+};
+function infoStand(x, z, id) {
+  const I = ZONE_INFO[id]; if (!I) return;
+  const ry = Math.atan2(Z.spawn[0] - x, Z.spawn[1] - z), g = grp(x, 0, z, ry), base = new THREE.Color(I.col);
+  const body = KEEP(M(I.col, { roughness: .4, metalness: .05 })), white = KEEP(M('#fdfbff', { roughness: .35 })), dark = KEEP(M('#2a2440', { roughness: .3, metalness: .3 }));
+  // plinth and the wedge body (front edge 0.85 m high, back 2.35 m: a 45° top)
+  box(3.8, .14, 2.1, white, 0, 0, 0, g);
+  const sh = new THREE.Shape(); sh.moveTo(.75, 0); sh.lineTo(.75, .85); sh.lineTo(-.75, 2.35); sh.lineTo(-.75, 0); sh.closePath();
+  const wg = new THREE.ExtrudeGeometry(sh, { depth: 3.4, bevelEnabled: true, bevelSize: .06, bevelThickness: .06, bevelSegments: 3 }); wg.rotateY(-PI / 2); wg.translate(1.7, .14, 0);
+  mesh(wg, body, 0, 0, 0, g);
+  // the display: a dark screen panel on the slope, the printed face, a glass cover
+  const tilt = o => { o.rotation.x = -PI / 4; return o; };
+  const L = 2.12, cy = .14 + 1.6, n = .045; // slope length, centre height, lift off the slope
+  tilt(mesh(new THREE.BoxGeometry(3.3, L - .04, .05), dark, 0, cy + n * .5, n * .5, g));
+  const cw = 1024, chh = 640, c = document.createElement('canvas'); c.width = cw; c.height = chh; const q = c.getContext('2d');
+  const rq = (x0, y0, w, h, r) => { q.moveTo(x0 + r, y0); q.arcTo(x0 + w, y0, x0 + w, y0 + h, r); q.arcTo(x0 + w, y0 + h, x0, y0 + h, r); q.arcTo(x0, y0 + h, x0, y0, r); q.arcTo(x0, y0, x0 + w, y0, r); q.closePath(); };
+  { const gr = q.createLinearGradient(0, 0, 0, chh); gr.addColorStop(0, '#2f2652'); gr.addColorStop(1, '#1c1838'); q.fillStyle = gr; q.fillRect(0, 0, cw, chh);
+    q.fillStyle = I.col; q.globalAlpha = .18; q.beginPath(); q.arc(cw - 90, 90, 220, 0, 7); q.fill(); q.globalAlpha = 1;
+    // paw logo + tag
+    q.fillStyle = I.col; q.beginPath(); q.ellipse(78, 92, 30, 25, 0, 0, 7); q.fill(); for (const [px, py] of [[-34, -30], [-12, -52], [12, -52], [34, -30]]) { q.beginPath(); q.ellipse(78 + px, 92 + py, 11, 13, 0, 0, 7); q.fill(); }
+    q.font = '700 34px Nunito, sans-serif'; q.fillStyle = I.col; q.textBaseline = 'middle'; q.fillText(I.tag.toUpperCase() + '  ·  WELCOME TO', 140, 60);
+    const name = ZONES[id].name; let fs = 96; q.font = `700 ${fs}px Fredoka, Nunito, sans-serif`; while (q.measureText(name).width > cw - 180 && fs > 50) { fs -= 4; q.font = `700 ${fs}px Fredoka, Nunito, sans-serif`; }
+    q.fillStyle = '#ffffff'; q.fillText(name, 140, 128);
+    q.fillStyle = I.col; q.fillRect(60, 188, cw - 120, 5);
+    q.font = '600 36px Nunito, sans-serif'; q.fillStyle = '#e9e4ff'; I.lines.forEach((t, i) => { q.fillStyle = I.col; q.beginPath(); q.arc(78, 242 + i * 52, 8, 0, 7); q.fill(); q.fillStyle = '#efeaff'; q.fillText(t, 104, 243 + i * 52); });
+    // escape rooms here, with their difficulty colour
+    q.font = '800 30px Nunito, sans-serif'; q.fillStyle = '#ffd6ea'; q.fillText('ESCAPE ROOMS HERE', 60, 420);
+    let xx = 60, yy = 446; for (const [mid, m] of Object.entries(MISSIONS).filter(([, m]) => m.zone === id)) { const d = DIFF[m.diff]; q.font = '700 27px Nunito, sans-serif'; const w = q.measureText(m.name).width + 142;
+      if (xx > 60 && xx + w > cw - 50) { xx = 60; yy += 62; }
+      q.fillStyle = 'rgba(255,255,255,.1)'; q.beginPath(); rq(xx, yy, w, 54, 27); q.fill(); q.fillStyle = d.color; q.beginPath(); rq(xx + 8, yy + 8, 100, 38, 19); q.fill();
+      q.fillStyle = '#fff'; q.font = '800 21px Nunito, sans-serif'; q.textAlign = 'center'; q.fillText(d.name.toUpperCase(), xx + 58, yy + 28); q.textAlign = 'left'; q.font = '700 27px Nunito, sans-serif'; q.fillText(m.name, xx + 120, yy + 28); xx += w + 14; }
+    // roads
+    q.font = '700 30px Nunito, sans-serif'; q.fillStyle = '#bfe8ff'; q.fillText('Roads:  ' + neighbours(id).map(n => '→ ' + ZONES[n].name).join('     '), 60, Math.max(572, yy + 100)); }
+  const ft = new THREE.CanvasTexture(c); ft.colorSpace = THREE.SRGBColorSpace; ft.anisotropy = 8;
+  const face = tilt(mesh(new THREE.PlaneGeometry(3.12, 1.95), new THREE.MeshBasicMaterial({ map: ft, toneMapped: false }), 0, cy + n * 1.1, n * 1.1, g)); face.castShadow = false; face.receiveShadow = false;
+  const gl = tilt(mesh(new THREE.PlaneGeometry(3.3, L - .04), new THREE.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: .1, roughness: .05, metalness: .6, depthWrite: false }), 0, cy + n * 1.5, n * 1.5, g)); gl.castShadow = false;
+  // LED frame round the display, and a strip along the front foot: colours drift round the zone's colour
+  const ledM = new THREE.MeshBasicMaterial({ color: I.col, toneMapped: false }), led2 = new THREE.MeshBasicMaterial({ color: I.col, toneMapped: false });
+  const bars = new THREE.Group(); bars.position.set(0, cy + n * 1.3, n * 1.3); bars.rotation.x = -PI / 4; g.add(bars);
+  for (const [w, h, bx, by] of [[3.4, .05, 0, L / 2], [3.4, .05, 0, -L / 2], [.05, L, -1.7, 0], [.05, L, 1.7, 0]]) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, .04), ledM); b.position.set(bx, by, 0); bars.add(b); }
+  fx(bars); const foot = box(3.4, .04, .04, led2, 0, .2, .82, g); fx(foot);
+  // a soft glow on the ground in front
+  const gc = document.createElement('canvas'); gc.width = gc.height = 64; { const qq = gc.getContext('2d'), gr = qq.createRadialGradient(32, 32, 2, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,.7)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); qq.fillStyle = gr; qq.fillRect(0, 0, 64, 64); }
+  const glow = mesh(new THREE.PlaneGeometry(4.6, 2.2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(gc), color: I.col, transparent: true, opacity: .55, depthWrite: false }), 0, .03, 1.6, g); glow.rotation.x = -PI / 2; glow.castShadow = glow.receiveShadow = false;
+  const hsl = {}; base.getHSL(hsl);
+  Z.upd.push((dt, t) => { ledM.color.setHSL((hsl.h + Math.sin(t * .6) * .08 + 1) % 1, .85, .66 + Math.sin(t * 2.2) * .06); led2.color.setHSL((hsl.h - Math.sin(t * .6) * .08 + 1) % 1, .85, .64); });
+  addBox(x, z, 3.8, 2.1, ry);
 }
 function roadGates(id) {
   Z.gates = []; const [sx, sz] = Z.spawn, b = Z.bounds, me = ZONES[id].map;
@@ -687,6 +741,7 @@ export function buildZone(id) {
   const vl = findLot(4.8, [[-10, 15], [-13, 10], [10, 15], [-15, 19], [13, 10], [0, 21], [-7, 24]]); if (vl) wonderVault(vl[0], vl[1]);
   const fl = findLot(3, [[10, 13], [13, 9], [-10, 13], [15, 17], [0, 17], [8, 21], [-13, 5], [16, 2], [4, 26]]); if (fl) fireworksLauncher(fl[0], fl[1]);
   const sl = findLot(1.7, [[7, 9], [-7, 9], [5, 18], [-5, 18], [11, 6], [-11, 6], [0, 12], [9, 25], [-9, 25]]); if (sl) snowman(sl[0], sl[1]);
+  const il = findLot(2.2, [[4.5, 7.5], [-4.5, 7.5], [6, 11], [-6, 11], [3.5, 14], [-8, 6], [8, 6], [0, 9]]); if (il) infoStand(il[0], il[1], id);
   roadGates(id);
   const town = dressTown({ Z, RND, lotClear, addBox, addCirc, flowers, id });
   cutify(Z.group);
