@@ -640,6 +640,80 @@ const MOD = {
     return { kind: 'a', ans: word, ptr: { short: `${T.toUpperCase()}: fix the letter blocks.\nClue: ${clue}`, html: `<p>The ${T} word is hiding in the toy letter blocks.</p><p><b>Clue:</b> ${clue}</p>`, jot: `${T}: unscramble the letter blocks. Clue: ${clue}` },
       hints: [`Those toy letter blocks spell something, just not in the right order.`, `The blocks say ${scr}. The clue: ${clue}`, `It's ${word}.`] };
   },
+  // play the music box's tune back on the xylophone (the bars light up while the box plays)
+  xylo(c) {
+    if (R.xyloUsed) return null;
+    const tx = topSpot(.34), tm = topSpot(.14); R.xyloUsed = 1;
+    const n = c.diff >= 3 ? 6 : c.diff === 2 ? 5 : 4, nb = 5, tune = []; for (let i = 0; i < n; i++) { let k = ri(nb); if (i && k === tune[i - 1]) k = (k + 1 + ri(nb - 1)) % nb; tune.push(k); }
+    const COL = ['#ff5a5a', '#ff9f3a', '#ffd23a', '#4cc46a', '#4a8af0'], CN = ['red', 'orange', 'yellow', 'green', 'blue'], T = tName(c.target);
+    // the xylophone: wooden frame and five bars, longest (lowest) on the left
+    const xg = new THREE.Group(); if (tx) xg.position.set(tx.x, tx.y, tx.z); else { const sp = spotOr(.4); xg.position.set(sp.x, 0, sp.z); box(.62, .5, .36, wd('#7a4a2a'), 0, 0, 0, xg); xg.children[0].position.y = .25; }
+    const y0 = tx ? 0 : .5, fr = wd('#8a5a34'); for (const z of [-.11, .11]) box(.6, .04, .04, fr, 0, y0, z, xg);
+    const glows = [], it0 = []; let prog = 0, busy = false, solved = false;
+    for (let i = 0; i < nb; i++) {
+      const L = .3 - i * .032, bar = box(.085, .022, L, M(COL[i], { roughness: .35, metalness: .1 }), -.22 + i * .11, y0 + .04, 0, xg);
+      for (const z of [-.11, .11]) cyl(.012, .012, .02, BRASS(), -.22 + i * .11, y0 + .062, z * (L / .3) * .9, xg, 6);
+      const gl = glowSprite(COL[i], .5, -.22 + i * .11, y0 + .14, 0, xg); gl.visible = false; glows.push(gl);
+      const flash = (d = .35) => { gl.visible = true; setTimeout(() => gl.visible = false, d * 1000); };
+      it0.push(inter(bar, 'xbar' + i, `${CN[i][0].toUpperCase() + CN[i].slice(1)} bar`, { on: () => {
+        if (solved) { sfx.xylo(i); flash(); return; } if (busy) return;
+        sfx.xylo(i); flash();
+        if (i === tune[prog]) { prog++; if (prog === n) { solved = true; setTimeout(() => { sfx.tada(); api.say(`That's the tune! Something clicked open.`); self.onSolve && self.onSolve(); }, 450); } }
+        else { prog = i === tune[0] ? 1 : 0; if (!prog) setTimeout(() => sfx.wrong(), 250); api.say(prog ? 'Starting again from the top…' : "Hmm, that's not how the tune goes."); }
+      } }));
+    }
+    xg.rotation.y = (RND() - .5) * .6; R.group.add(xg);
+    // the wind-up music box
+    const mg = new THREE.Group(); if (tm) mg.position.set(tm.x, tm.y, tm.z); else { const sp = spotOr(.2); mg.position.set(sp.x, 0, sp.z); }
+    box(.2, .12, .14, M('#f6c8dc', { roughness: .5 }), 0, 0, 0, mg); box(.21, .03, .15, M('#ff8fb8', { roughness: .45 }), 0, .12, 0, mg);
+    sph(.025, M('#ffd84a', { roughness: .3, metalness: .4 }), 0, .17, 0, mg, 10, 8); const crank = cyl(.008, .008, .08, BRASS(), .12, .06, 0, mg, 6); crank.rotation.z = PI / 2;
+    mg.rotation.y = RND() * 6; R.group.add(mg);
+    const play = () => {
+      if (busy) return; busy = true; prog = 0; api.say('The music box plays a little tune… watch the xylophone!');
+      const gap = c.diff >= 3 ? .5 : .62;
+      tune.forEach((k, j) => setTimeout(() => { if (!R || R.done) return; sfx.xylo(k); glows[k].visible = true; setTimeout(() => glows[k].visible = false, gap * 700); }, 400 + j * gap * 1000));
+      setTimeout(() => { busy = false; }, 400 + n * gap * 1000 + 200);
+    };
+    inter(mg, 'musicbox', 'Wind-up music box', { on: play });
+    const self = { kind: 'p', ans: tune.map(k => CN[k][0]).join(''), lockMsg: `No keyhole and no keypad. Maybe a tune opens it?`,
+      ptr: { short: `The ${T} opens to the music box's tune.\nPlay it back on the xylophone.`, html: `<p>The ${T} opens to the music box's tune.</p><p>Wind it up, watch, then <b>play it back on the xylophone</b>.</p>`, jot: `${T}: play the music box tune on the xylophone.` },
+      hints: [`Wind up the music box${tm ? ` on ${tm.desc}` : ''} and watch the xylophone.`, `The bars light up in order as the tune plays. Tap the same bars in the same order (${n} notes).`, `The tune is ${tune.map(k => CN[k]).join(', ')}.`] };
+    return self;
+  },
+  // a picture cut into tiles, each turned the wrong way: turn them back
+  tiles(c) {
+    if (R.tilesUsed) return null; const s = slot('hi'); if (!s) return null; R.tilesUsed = 1;
+    const n = c.diff >= 2 ? 3 : 2, sz = .72, ts = sz / n, T = tName(c.target);
+    const cv = document.createElement('canvas'); cv.width = cv.height = 512; const q = cv.getContext('2d');
+    { const sky = q.createLinearGradient(0, 0, 0, 512); sky.addColorStop(0, '#8fd0ff'); sky.addColorStop(.62, '#d8f0ff'); sky.addColorStop(.62, '#8fd88f'); sky.addColorStop(1, '#5cb85c'); q.fillStyle = sky; q.fillRect(0, 0, 512, 512);
+      q.fillStyle = '#ffd84a'; q.beginPath(); q.arc(86, 86, 46, 0, 7); q.fill(); q.strokeStyle = '#ffd84a'; q.lineWidth = 8; for (let k = 0; k < 8; k++) { const a = k * PI / 4; q.beginPath(); q.moveTo(86 + Math.cos(a) * 58, 86 + Math.sin(a) * 58); q.lineTo(86 + Math.cos(a) * 76, 86 + Math.sin(a) * 76); q.stroke(); }
+      q.fillStyle = '#fff'; for (const [x, y] of [[330, 80], [380, 70], [420, 90]]) { q.beginPath(); q.arc(x, y, 28, 0, 7); q.fill(); }
+      // a big kitty face
+      q.fillStyle = '#ffb36b'; q.beginPath(); q.moveTo(170, 250); q.lineTo(196, 150); q.lineTo(250, 215); q.fill(); q.beginPath(); q.moveTo(342, 250); q.lineTo(316, 150); q.lineTo(262, 215); q.fill();
+      q.beginPath(); q.ellipse(256, 300, 120, 100, 0, 0, 7); q.fill(); q.fillStyle = '#ffd6e6'; q.beginPath(); q.moveTo(186, 228); q.lineTo(198, 176); q.lineTo(226, 212); q.fill(); q.beginPath(); q.moveTo(326, 228); q.lineTo(314, 176); q.lineTo(286, 212); q.fill();
+      q.fillStyle = '#3a2a3a'; for (const ex of [212, 300]) { q.beginPath(); q.ellipse(ex, 290, 16, 22, 0, 0, 7); q.fill(); } q.fillStyle = '#fff'; for (const ex of [218, 306]) { q.beginPath(); q.arc(ex, 282, 6, 0, 7); q.fill(); }
+      q.fillStyle = '#ff6f9f'; q.beginPath(); q.moveTo(244, 320); q.lineTo(268, 320); q.lineTo(256, 334); q.fill(); q.strokeStyle = '#3a2a3a'; q.lineWidth = 5; q.lineCap = 'round'; q.beginPath(); q.arc(244, 338, 12, .2, PI - .2); q.stroke(); q.beginPath(); q.arc(268, 338, 12, .2, PI - .2); q.stroke();
+      q.fillStyle = 'rgba(255,120,160,.5)'; for (const bx of [180, 332]) { q.beginPath(); q.ellipse(bx, 330, 22, 13, 0, 0, 7); q.fill(); }
+      q.fillStyle = '#e8478f'; q.font = '800 54px Nunito, sans-serif'; q.textAlign = 'center'; q.fillText('MEOW', 256, 478); }
+    const g = grp(0, 1.75, .03, 0, s.g); box(sz + .1, sz + .1, .04, wd('#5a3a22'), 0, -(sz + .1) / 2, -.02, g);
+    const rot = []; for (let i = 0; i < n * n; i++) rot.push(ri(4)); if (rot.every(r => r === 0)) rot[ri(n * n)] = 1 + ri(3);
+    const tilesM = []; let solved = false;
+    for (let r = 0; r < n; r++) for (let col = 0; col < n; col++) {
+      const i = r * n + col, t = TX(cv); t.repeat.set(1 / n, 1 / n); t.offset.set(col / n, 1 - (r + 1) / n);
+      const tm = plane(ts - .012, ts - .012, M('#fff', { map: t, roughness: .6 }), -sz / 2 + ts * (col + .5), sz / 2 - ts * (r + .5), .012, 0, g);
+      tm.rotation.z = -rot[i] * PI / 2; tilesM.push(tm);
+      inter(tm, 'tile' + i, 'Picture tile', { on: () => {
+        if (solved) return api.say('The picture is whole again.');
+        rot[i] = (rot[i] + 1) % 4; sfx.click(); const from = tm.rotation.z, to = -rot[i] * PI / 2 - (rot[i] === 0 ? 0 : 0); const tgt = from - PI / 2;
+        anim(.18, k => tm.rotation.z = from + (tgt - from) * k, () => { tm.rotation.z = -rot[i] * PI / 2; });
+        if (rot.every(v => v === 0)) { solved = true; setTimeout(() => { sfx.tada(); api.say('The picture fits together. Click! Something opened.'); self.onSolve && self.onSolve(); }, 300); }
+      } });
+    }
+    const self = { kind: 'p', ans: 'tiles', lockMsg: `No keyhole and no keypad. Something else in this room must open it.`,
+      ptr: { short: `Make the picture whole again\nand the ${T} will open.`, html: `<p>Make the picture whole again</p><p>and the <b>${T}</b> will open.</p><p style="opacity:.7">Tap a tile to turn it.</p>`, jot: `${T}: fix the picture puzzle (turn the tiles).` },
+      hints: [`The picture on ${wallName(s)} looks muddled up.`, `Tap a tile to turn it a quarter. The sun goes top left, the clouds top right, the kitty in the middle and MEOW along the bottom.`, `Keep turning each tile until the whole kitty picture is the right way up.`] };
+    return self;
+  },
   key(c) {
     if (R.keyUsed) return null; R.keyUsed = 1;
     const hd = hider(pick(['crate', 'boxes', 'barrel', 'rug'])); if (!hd) return null;
@@ -650,9 +724,9 @@ const MOD = {
   }
 };
 const POOL = {
-  1: ['clock', 'books', 'roman', 'count', 'colors', 'symbols', 'key', 'calendar', 'anagram'],
-  2: ['clock', 'books', 'roman', 'count', 'colors', 'symbols', 'key', 'formula', 'caesar', 'scraps', 'uv', 'morse', 'calendar', 'phone', 'shapemath', 'sequence', 'anagram'],
-  3: ['clock', 'books', 'roman', 'colors', 'symbols', 'formula', 'caesar', 'scraps', 'uv', 'morse', 'calendar', 'phone', 'shapemath', 'sequence', 'binary', 'grid']
+  1: ['clock', 'books', 'roman', 'count', 'colors', 'symbols', 'key', 'calendar', 'anagram', 'xylo', 'tiles'],
+  2: ['clock', 'books', 'roman', 'count', 'colors', 'symbols', 'key', 'formula', 'caesar', 'scraps', 'uv', 'morse', 'calendar', 'phone', 'shapemath', 'sequence', 'anagram', 'xylo', 'tiles'],
+  3: ['clock', 'books', 'roman', 'colors', 'symbols', 'formula', 'caesar', 'scraps', 'uv', 'morse', 'calendar', 'phone', 'shapemath', 'sequence', 'binary', 'grid', 'xylo', 'tiles']
 };
 
 /* ================= the generator ================= */
@@ -684,7 +758,7 @@ export function buildMissionRoom(mid, idx, seed, opt = {}) {
     const last = i === nSteps - 1;
     let res = null, target = last ? { noun: 'door', label: 'Exit door' } : conts[i];
     for (let k = 0; k < pool.length && !res; k++) {
-      const m = pool[k]; if (m === 'key' && (last && diff > 1)) continue; if (m === 'uv' && i === 0 && RND() < .5) continue;
+      const m = pool[k]; if (m === 'key' && (last && diff > 1)) continue; if ((m === 'xylo' || m === 'tiles') && last) continue; if (m === 'uv' && i === 0 && RND() < .5) continue;
       res = MOD[m]({ diff, target }); if (res) { pool.splice(k, 1); res.mod = m; }
     }
     if (!res) { res = MOD.roman({ diff, target }) || MOD.count({ diff, target }) || MOD.scraps({ diff, target }); res.mod = res.mod || 'roman'; }
@@ -741,11 +815,12 @@ function attachLock(step) {
   const { target, res } = step; const T = target.noun === 'door' ? 'door' : target.noun;
   // remote = a party member solved it: open it here too without telling the party again
   const opened = remote => { if (step.done) return; step.done = true; target.open(); if (remote) { if (res.kind === 'k') api.take('key'); if (target.noun !== 'door') api.say(`${remote} opened the ${T}!`); } else { api.sync('step', { i: step.i }); if (target.noun !== 'door') api.say(`The ${T} is open! Let's see what's inside.`); } };
-  step.open = opened;
+  step.open = opened; if (res.kind === 'p') res.onSolve = () => opened();
   const sub = { d: `A ${res.ans.length}-digit keypad.`, a: `A word lock with ${res.ans.length} letter wheels.`, c: `Four colour dials.` }[res.kind];
   const lockFn = () => {
     if (target.isOpen) return api.say(target.noun === 'door' ? "It's open." : `The ${T}'s already open.`);
     if (res.kind === 'k') return api.say(`Locked. There's a little keyhole. I need a key for this ${T}.`);
+    if (res.kind === 'p') return api.say(`The ${T} is locked. ${res.lockMsg || ''}`);
     api.lock(target.label, sub, res.kind, res.ans.length, res.ans, opened);
   };
   const its = target.its || [target.it];

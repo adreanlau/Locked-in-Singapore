@@ -202,7 +202,8 @@ function lamp(x, z, col = '#ffe2a8', h = 4.2) { // candy-striped lamp with a kit
   const st = TX(P.stripes(pick(['#ff9ec4', '#8fd0ff', '#9be3a8', '#c7a6ff']), '#ffffff', 8), 1, h * 1.5); st.rotation = .5; const pm = M('#fff', { map: st, roughness: .5 }); pm.userData.keep = true;
   cyl(.08, .11, h, pm, x, 0, z, null, 12); const b = sph(.3, new THREE.MeshStandardMaterial({ color: '#fff', emissive: col, emissiveIntensity: 1.8 }), x, h + .25, z, null, 16, 12); b.castShadow = false; b.material.userData.keep = true;
   const em = M('#ffffff', { roughness: .6 }); em.userData.keep = true; for (const s of [-1, 1]) { const e = mesh(new THREE.ConeGeometry(.12, .22, 4), em, x + s * .17, h + .55, z); e.rotation.z = -s * .4; e.castShadow = false; }
-  if (Z.night) glowSprite(col, 2.4, x, h + .25, z); else b.material.emissiveIntensity = .5; addCirc(x, z, .15);
+  const gs = glowSprite(col, 2.4, x, h + .25, z); (Z.lampFx = Z.lampFx || []).push({ bulb: b.material, glow: gs }); // bright after dark, by the clock (weather.js)
+  b.material.emissiveIntensity = Z.night ? 1.8 : .5; addCirc(x, z, .15);
 }
 function bench(x, z, ry = 0) { const g = grp(x, 0, z, ry); const w = M(pick(CANDY), { roughness: .7 }); w.userData.keep = true; box(1.6, .06, .45, w, 0, .45, 0, g); box(1.6, .4, .05, w, 0, .55, -.2, g); for (const xx of [-.7, .7]) box(.06, .45, .45, M('#333'), xx, 0, 0, g); addBox(x, z, 1.6, .5, ry);
   // two seats a kitty can sit on (facing away from the backrest, +z of the bench)
@@ -233,7 +234,7 @@ function signBoard(text, x, y, z, ry, w = 6, h = 1.4, bg = '#ff8fb8', fg = '#fff
   const c = new THREE.Color(bg), hsl = {}; c.getHSL(hsl); c.setHSL(hsl.h, Math.max(.6, Math.min(.88, hsl.s)), Math.max(.4, Math.min(.5, hsl.l))); // rich, never washed out
   const base = '#' + c.getHexString(), lite = '#' + c.clone().offsetHSL(0, -.05, .1).getHexString(), deep = '#' + c.clone().offsetHSL(0, .05, -.14).getHexString();
   const fgc = new THREE.Color(fg); fgc.getHSL(hsl); const txt = hsl.l > .6 ? (fg.toLowerCase() === '#fff' || fg.toLowerCase() === '#ffffff' ? '#ffffff' : fg) : '#ffffff';
-  const arrow = opt.arrow || 0, g = grp(x, y, z, ry, p), b = Math.min(.09, h * .08), d = Math.max(.06, Math.min(.22, h * .1));
+  const arrow = opt.arrow || 0, g = grp(x, y, z, ry, p); g.userData.sign = text; const b = Math.min(.09, h * .08), d = Math.max(.06, Math.min(.22, h * .1));
   // white rim slab
   const rimM = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .35, emissive: '#ffffff', emissiveIntensity: .08 * glow }); rimM.userData.keep = true;
   const rg = new THREE.ExtrudeGeometry(signShape(w, h, arrow), { depth: d, bevelEnabled: true, bevelSize: Math.min(.04, b * .5), bevelThickness: Math.min(.04, b * .5), bevelSegments: 2, curveSegments: 10 }); rg.translate(0, 0, -d / 2);
@@ -277,7 +278,7 @@ function missionDoor(id, x, z, ry, doorCol = '#5b3a22', signZ = .16) {
   const knob = sph(.08, M('#ffd84a', { roughness: .3 }), .42, 1.1, .22, g); knob.material.userData.keep = true;
   const pw = mesh(new THREE.CircleGeometry(.28, 24), new THREE.MeshStandardMaterial({ map: TX(P.paw('#ffffff')), transparent: true, alphaTest: .3 }), 0, 1.55, .19, g); pw.material.userData.keep = true; pw.castShadow = false;
   signBoard(m.name.toUpperCase(), 0, 3.95, signZ, 0, Math.min(5.5, 1.2 + m.name.length * .17), .7, col, '#fff', .9, g);
-  const tok = new THREE.Group(); tok.position.set(0, 5.0, 1.2); g.add(tok);
+  const tok = new THREE.Group(); tok.position.set(0, 5.8, .9); // floats clear above the door's name sign g.add(tok);
   const fish = goldFish(.42, tok); const coin = fish.g;
   const bub = new THREE.MeshStandardMaterial({ color: '#e8f8ff', transparent: true, opacity: .35, roughness: .1, emissive: '#bfe8ff', emissiveIntensity: .4 }); bub.userData.keep = true; for (let k = 0; k < 3; k++) sph(.07 + k * .03, bub, .75 + k * .12, .35 + k * .3, 0, tok, 10, 8);
   glowSprite(col, 3, 0, 0, 0, tok);
@@ -285,7 +286,7 @@ function missionDoor(id, x, z, ry, doorCol = '#5b3a22', signZ = .16) {
   const pad = mesh(new THREE.RingGeometry(.9, 1.3, 32), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .55, depthWrite: false }), 0, .05, 1.4, g); pad.rotation.x = -PI / 2;
   const wp = new V3(0, 0, 1.6).applyAxisAngle(new V3(0, 1, 0), ry);
   Z.missions.push({ id, x: x + wp.x, z: z + wp.z, ry, tok, coin });
-  Z.upd.push((dt, t) => { tok.rotation.y = t * 1.6; tok.position.y = 5.0 + Math.sin(t * 2) * .15; fish.tail.rotation.y = Math.sin(t * 9) * .45; fish.g.rotation.z = Math.sin(t * 2) * .12; pad.material.opacity = .35 + Math.sin(t * 3) * .2; });
+  Z.upd.push((dt, t) => { tok.rotation.y = t * 1.6; tok.position.y = 5.8 + Math.sin(t * 2) * .15; fish.tail.rotation.y = Math.sin(t * 9) * .45; fish.g.rotation.z = Math.sin(t * 2) * .12; pad.material.opacity = .35 + Math.sin(t * 3) * .2; });
 }
 
 /* ================= zone builders ================= */
@@ -421,7 +422,7 @@ const BUILD = {
     const hc = grp(-38, 0, 22); box(24, .5, 16, M('#c95a3a', { roughness: .7 }), 0, 6, 0, hc); const rf = mesh(new THREE.ConeGeometry(15, 3, 4), M('#b04a2e', { roughness: .7 }), 0, 7.9, 0, hc); rf.rotation.y = PI / 4; rf.scale.set(1.15, 1, .78);
     for (const x of [-11, -3.5, 3.5, 11]) for (const z of [-7.5, 7.5]) { cyl(.3, .3, 6, M('#d8d0c0'), x, 0, z, hc, 10); addCirc(-38 + x, 22 + z, .35); }
     for (let i = 0; i < 6; i++) { const tx = -46 + (i % 3) * 8, tz = 18 + Math.floor(i / 3) * 8; cyl(.9, .9, .06, M('#e9e3d6'), tx, .75, tz, null, 16); cyl(.1, .1, .75, M('#888'), tx, 0, tz, null, 8); for (let k = 0; k < 4; k++) { const a = k * PI / 2; cyl(.2, .2, .45, M('#d84a3a'), tx + Math.cos(a) * 1.3, 0, tz + Math.sin(a) * 1.3, null, 10); } addCirc(tx, tz, 1.1); }
-    box(22, 2.6, 2, M('#e2ddd2'), -38, 0, 14 - 1); addBox(-38, 13, 22, 2);
+    box(22, 4.7, 2, M('#e2ddd2'), -38, 0, 14 - 1); addBox(-38, 13, 22, 2); // stall wall: stall signs on the front, the back-kitchen door and its sign on the back
     for (let i = 0; i < 5; i++) signBoard(['CHICKEN RICE', 'CHAR KWAY TEOW', 'LAKSA', 'KOPI · TEH', 'SATAY'][i], -46 + i * 4, 2.9, 14.06, 0, 3.6, .7, ['#c8322b', '#1f4f8f', '#e07a1a', '#3a2a1a', '#2f6b3a'][i], '#fff', .8);
     signBoard('HAWKER CENTRE', -38, 6.9, 30.1, PI, 8, 1.2, '#7a2a1a', '#ffe9b0');
     missionDoor('kitchen', -38, 12.0 + 0, PI, '#8a8f94');
@@ -451,7 +452,7 @@ const BUILD = {
     box(4.2, 2.6, 4.2, M('#fff', { map: PT(P.planks('#e04a3a'), 2, 1) }), 0, 3, 0, lt); box(3.2, 2.6, 3.2, M('#fff', { map: PT(P.planks('#f4f4f4'), 2, 1) }), 0, 0, 0, lt); const rf = mesh(new THREE.ConeGeometry(3.5, 1.2, 4), M('#f4f4f4'), 0, 6.2, 0, lt); rf.rotation.y = PI / 4;
     signBoard('LIFEGUARD', 18, 6.0, 31.85, PI, 3.2, .7, '#c8322b', '#fff');
     addBox(18, 34, 4, 4);
-    missionDoor('tower', 18, 32.3, PI, '#e04a3a');
+    missionDoor('tower', 18, 32.3, PI, '#e04a3a', .66); // its name sign sits on the front of the hut, not hidden inside it
     // bunker in the dunes
     const bk = grp(-42, 0, -18); const bm = mesh(new THREE.SphereGeometry(9, 24, 10, 0, PI * 2, 0, PI / 2), M('#6f8a4a', { roughness: 1 }), 0, 0, 0, bk); bm.scale.y = .45; box(7, 3.4, 3, M('#fff', { map: PT(P.concrete('#8a877e'), 2, 1) }), 0, 0, 7.2, bk); addCirc(-42, -18, 8.6);
     missionDoor('bunker', -42, -18 + 8.75, 0, '#4a4a42');
@@ -462,7 +463,7 @@ const BUILD = {
   },
   changi() {
     Z.bounds = [-85, 85, -60, 58]; Z.spawn = [0, 28, 0]; Z.night = true; // the runway (z 66-82) is behind the airside fence
-    Z.gatePref = { ecp: [-79, 24, -1, 0] }; // the East Coast Park gate stands on the west side, between the Jewel and the jets
+    Z.gatePref = { ecp: [-79, 24, -1, 0], punggol: [-78.5, -11, -1, 0] }; // Punggol: out at the west end of the terminal forecourt, in the open // the East Coast Park gate stands on the west side, between the Jewel and the jets
     sky([[0, '#5a4aa8'], [.36, '#b08ad8'], [.46, '#ffa8b8'], [.5, '#ffd8b0'], [.53, '#d8a8c8'], [1, '#7a6a9a']], true, { col: '#ffc8a0', size: 60, dir: [1, .08, .3] }, 12, '#ffe8f0');
     lights({ hemi: ['#f0d0ff', '#d8b0c8', .9], sun: { col: '#ffc0a0', int: 1.6, dir: [1, .35, .3] }, amb: .1 });
     Z.fog = ['#d8b8d8', 90, 460];
@@ -653,6 +654,7 @@ function gatePath(id, x, z, dx, dz) {
     if (Math.abs(wx) > 400 || Math.abs(wz) > 400) continue;
     if (!best || d < best.d) best = { x: wx, z: wz, d };
   }
+  if (best && best.d < 1.5) return; // the gate already opens onto a path or the pavement
   if (best && best.d < 75 && clearLine(x, z, fx0, fz0) && clearLine(fx0, fz0, best.x, best.z)) {
     patch(pc, x - dx * 2.5, z - dz * 2.5, 3.2, 5.4, [1, 1.7], .03, ry0); // straight out of the arch first
     if (best.d > 1.2) { const L = best.d, ux = (best.x - fx0) / L, uz = (best.z - fz0) / L; disc(pc, fx0, fz0, 1.6, 1); patch(pc, fx0 + ux * L / 2, fz0 + uz * L / 2, 3.2, L, [1, L / 3.2], .03, Math.atan2(ux, uz)); }

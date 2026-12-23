@@ -46,7 +46,7 @@ export function condLabel(c) { return (c.winter ? 'Winter' : c.rain > .3 ? 'Rain
 
 // three skies: night, sunset, day (top, middle, horizon, hemisphere sky/ground/intensity, sun colour/intensity, fog, exposure, stars)
 const PAL = {
-  n: { top: '#101640', mid: '#2c2c70', hor: '#62509a', hs: '#8a90e0', hg: '#40305e', hi: .45, sc: '#b4c4ff', si: .4, fog: '#2a2858', exp: .62, st: 1 },
+  n: { top: '#101640', mid: '#2c2c70', hor: '#62509a', hs: '#8a90e0', hg: '#40305e', hi: .58, sc: '#b4c4ff', si: .45, fog: '#2a2858', exp: .68, st: 1 },
   s: { top: '#6a70d0', mid: '#e8a0cc', hor: '#ffd0b0', hs: '#ffd8e8', hg: '#c8a0c0', hi: .7, sc: '#ffb890', si: 1.3, fog: '#e8b8cc', exp: .8, st: .15 },
   d: { top: '#5ea6f0', mid: '#a6d4fa', hor: '#eef8ff', hs: '#eaf4ff', hg: '#f6dce6', hi: .8, sc: '#fff4e0', si: 1.8, fog: '#dceaf8', exp: .85, st: 0 }
 };
@@ -122,7 +122,17 @@ export function initWeather(Z) {
   snowify(Z.group); Z.prints = makePrints(Z, hi ? 520 : 360); if (Z.sand) Z.sandPrints = makePrints(Z, hi ? 420 : 280, 'sand');
   Z.tracks = makeTracks(Z, hi ? 2400 : 1500); if (Z.sand) Z.sandTracks = makeTracks(Z, hi ? 1500 : 1000, 'sand');
   const base = { hemi: Z.hemi ? Z.hemi.intensity : .8, sun: Z.sun ? Z.sun.intensity : 1.6 };
-  Z.wx = { ov, bow, rain, snow, base, bowK: 0, t: 0, c: null, k: null, fogFar: Z.fog[2] };
+  // street lamps: a warm pool of light on the ground under each one, faded in after dark (one instanced mesh)
+  let pools = null;
+  if ((Z.lamps || []).length) {
+    const c = document.createElement('canvas'); c.width = c.height = 128; const q = c.getContext('2d'), g = q.createRadialGradient(64, 64, 4, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.45, 'rgba(255,255,255,.7)'); g.addColorStop(.8, 'rgba(255,255,255,.22)'); g.addColorStop(1, 'rgba(255,255,255,0)'); q.fillStyle = g; q.fillRect(0, 0, 128, 128);
+    const m = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), color: '#ffcf8a', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -14, polygonOffsetUnits: -80 }); // above every ground patch (they stack their own offsets)
+    const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
+    pools = new THREE.InstancedMesh(geo, m, Z.lamps.length); const m4 = new THREE.Matrix4();
+    Z.lamps.forEach((l, i) => { const s = 5 + l.h * .9; m4.makeScale(s, 1, s).setPosition(l.x, .16, l.z); pools.setMatrixAt(i, m4); });
+    pools.frustumCulled = false; pools.renderOrder = 2; pools.castShadow = pools.receiveShadow = false; pools.userData.noSnow = true; m.userData.keep = true; pools.visible = false; pools.userData.noCull = true; Z.group.add(pools);
+  }
+  Z.wx = { ov, bow, rain, snow, base, bowK: 0, t: 0, c: null, k: null, fogFar: Z.fog[2], pools, lampK: -1 };
   return Z.wx;
 }
 
@@ -149,6 +159,11 @@ export function updateWeather(Z, dt, cam) {
   if (Z.sunSpr) { Z.sunSpr.material.color.copy(K.sc); Z.sunSpr.material.opacity = Math.max(.25, 1 - c.rain - c.snow * .6); }
   if (Z.stars) { Z.stars.material.opacity = K.st; Z.stars.visible = K.st > .02; Z.stars.position.set(cam.position.x, 0, cam.position.z); }
   if (Z.fogObj) { Z.fogObj.color.copy(K.fog); Z.fogObj.far = K.far; Z.fogObj.near = Math.min(Z.fog[1], K.far * .3); }
+  // lamps: dim by day, glowing with a light pool at dusk and night (and a little in heavy rain)
+  { const want = clamp(1 - L * 1.7 + c.rain * .35, 0, 1), k = W.lampK < 0 ? want : W.lampK + (want - W.lampK) * f;
+    if (Math.abs(k - W.lampK) > .002) { W.lampK = k;
+      for (const o of Z.lampFx || []) { o.bulb.emissiveIntensity = .5 + 2.6 * k; o.glow.visible = k > .03; o.glow.material.opacity = k; const s = 2.4 + 1.8 * k; o.glow.scale.set(s, s, 1); }
+      if (W.pools) { W.pools.visible = k > .03; W.pools.material.opacity = .85 * k; } } }
   W.bowK += (c.bow - W.bowK) * Math.min(1, dt * .5);
   W.bow.visible = W.bowK > .01; if (W.bow.visible) { W.bow.position.set(cam.position.x, 0, cam.position.z); W.bow.material.uniforms.uK.value = W.bowK; }
   // rain and snow fall around the camera

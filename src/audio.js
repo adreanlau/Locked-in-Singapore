@@ -316,6 +316,8 @@ const S0 = {
   purr(t) { for (let i = 0; i < 30; i++) noiz(t + i * .045, .04, { g: .08, f: 150, type: 'lowpass', q: 2 }); tone(t + 1.45, 760, .35, { type: 'triangle', g: .05, glide: 520, out: A.fx }); },
   splash(t) { noiz(t, .35, { g: .12, f: 1600, type: 'bandpass', q: .8 }); tone(t, 1400, .08, { type: 'square', g: .02, pluck: 1, lp: 5000, out: A.fx }); },
   wish(t, v = 1) { [1047, 1319, 1568, 2093, 2637, 3136].forEach((f, i) => tone(t + i * .07, f, .6, { type: 'triangle', g: .045 * v, pluck: 1, out: A.fx })); tone(t + .45, 523, 1.1, { type: 'sine', g: .05 * v, pluck: 1, out: A.fx }); },
+  xylo(t, i = 0) { const f = [523, 587, 659, 784, 880, 1047][i] || 523; tone(t, f, .7, { type: 'triangle', g: .09, pluck: 1, out: A.fx }); tone(t, f * 2, .25, { type: 'sine', g: .025, pluck: 1, out: A.fx }); },
+  tada(t) { [523, 659, 784, 1047].forEach((f, i) => tone(t + i * .09, f, .6, { type: 'triangle', g: .07, pluck: 1, out: A.fx })); },
   pop(t) { tone(t, 420, .08, { g: .26, pluck: 1, glide: 1500, out: A.fx }); noiz(t, .012, { g: .1, f: 3200, type: 'bandpass', q: 2 }); tone(t + .07, 1975, .14, { type: 'triangle', g: .035, pluck: 1, out: A.fx }); },
   spin(t) { noiz(t, .6, { g: .05, f: 900, type: 'bandpass', q: 4 }); },
   // Wonder Vault purchase: a till bell, coins tumbling, then a happy little run

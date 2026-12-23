@@ -43,9 +43,13 @@ export function dressChangi(H) {
     for (let k = 0; k < 4; k++) { const a = k / 4 * PI * 2 + PI / 4, br = cyl(.14, .2, 1, colM, 0, 0, 0, null, 8); const tx = x + Math.cos(a) * 3.2, tz = z + Math.sin(a) * 2.2, from = new THREE.Vector3(x, 9, z), to = new THREE.Vector3(tx, yTop - .2, tz);
       br.position.copy(from).lerp(to, .5); br.scale.y = from.distanceTo(to); br.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize()); }
     sph(.55, colM, x, 9, z, null, 12, 8); }
-  signBoard('CHANGI AIRPORT', 0, 17.6, -24.9, 0, 26, 3.2, '#b08cf0', '#fff', 1.1, outer);
+  // the big name sign stands level on the wavy roof, on its own posts, clear above the roof's rise and dip
+  { const roofY = x => 14.65 + Math.sin(x * .075) * 1.1 + Math.sin(x * .021 + 1) * .6 + 17 * .05, by = 17.55, sz = -26.2, postM = K(M('#f6f4fb', { roughness: .4, metalness: .3 }));
+    for (const px of [-11, -3.7, 3.7, 11]) { const y0 = roofY(px) - .4, hh = by + .3 - y0; cyl(.12, .12, hh, postM, px, y0, sz - .25, outer, 10); }
+    box(25, .16, .16, postM, 0, by + .2, sz - .25, outer);
+    signBoard('CHANGI AIRPORT', 0, by + 1.6, sz, 0, 26, 3.2, '#b08cf0', '#fff', 1.1, outer); }
   signBoard('DEPARTURES', -12, 10.4, -33.7, 0, 9, 1.4, '#5ac8e8', '#fff', .9, outer);
-  signBoard('ARRIVALS', 46, 10.4, -33.7, 0, 8, 1.4, '#ff8fb8', '#fff', .9, outer);
+  signBoard('ARRIVALS', 33, 10.4, -33.7, 0, 8, 1.4, '#ff8fb8', '#fff', .9, outer);
   // the front pavement, kerb and drop-off lane with a zebra crossing
   { const kerbM = K(M('#e8e2ee', { roughness: .8 }));
     box(150, .14, .5, kerbM, 0, 0, -26.2);
@@ -119,9 +123,6 @@ export function dressChangi(H) {
       else for (let f = 0; f < 9; f++) { const fa = f / 9 * PI * 2, fr = .3 + (f % 3) * .28; sph(.16, fl[(f + k) % 5], x + Math.cos(fa) * fr, .62, z + Math.sin(fa) * fr, null, 8, 6); } }
     for (let k = 1; k < 6; k++) { const a = TH + k * PI / 3, [x, z] = at(7.7, a); H.bench(x, z, Math.atan2(-Math.cos(a), -Math.sin(a))); }
     CTX.g = st;
-    // the canopy bridge across the valley
-    { const bg = grp(jx, 7.2, jz, .5), deck = K(M('#f4eee6', { roughness: .7 })), rail = K(M('#ffffff', { metalness: .3, roughness: .4 }));
-      box(26, .3, 2, deck, 0, 0, 0, bg); for (const s of [-1, 1]) { box(26, .08, .08, rail, 0, 1.1, s * .95, bg); for (let i = -12; i <= 12; i += 2) box(.06, 1.1, .06, rail, i, 0, s * .95, bg); } }
     // the pool, the falling water and its mist
     const pool = mesh(new THREE.CircleGeometry(5.3, 40), K(M('#4aa8d0', { roughness: .08, metalness: .5, emissive: '#2a6a9a', emissiveIntensity: .3 })), jx, .3, jz, live); pool.rotation.x = -PI / 2;
     const streak = canvas(64, 256, (g, w, h) => { g.clearRect(0, 0, w, h); for (let i = 0; i < 46; i++) { const x = Math.random() * w, y = Math.random() * h, l = 30 + Math.random() * 90, gr = g.createLinearGradient(0, y, 0, y + l); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(.5, 'rgba(255,255,255,.95)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x, y, 2 + Math.random() * 3, l); } });
