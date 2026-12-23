@@ -150,6 +150,7 @@ const onSand = (Z, x, z) => (Z.sand || []).find(([x0, x1, z0, z1]) => x > x0 && 
 // call every frame for each walker; drops alternating prints every stride.
 // Returns 'snow' or 'sand' when it leaves a new print (so the caller can kick up a puff), else false.
 export function trackFeet(Z, key, x, z, ry, grounded, size = .24) {
+  if (Z.dry && Math.hypot(x - Z.dry[0], z - Z.dry[1]) < Z.dry[2]) return false; // indoors: no prints
   const snowy = SNOWU.uSnow.value >= .3, sand = !snowy && onSand(Z, x, z);
   const P = snowy ? Z.prints : sand ? Z.sandPrints : null; if (!P) return false;
   let w = P.who.get(key); if (!w) { w = { x, z, side: 1 }; P.who.set(key, w); return false; }
@@ -212,6 +213,7 @@ const CONTACT = { wheel: [[0, .5, 0, .15], [0, -.48, 0, .15]], runner: [[-.2, -.
 // Returns 'snow' or 'sand' when it lays a new piece of track (for a little spray), else false.
 export function trackRide(Z, key, x, z, ry, marks, grounded) {
   const pts = CONTACT[marks]; if (!pts) return false;
+  if (Z.dry && Math.hypot(x - Z.dry[0], z - Z.dry[1]) < Z.dry[2]) return false;
   const snowy = SNOWU.uSnow.value >= .3, sand = !snowy && onSand(Z, x, z);
   const P = snowy ? Z.tracks : sand ? Z.sandTracks : null; if (!P) return false;
   const fx = Math.sin(ry), fz = Math.cos(ry); let out = false;

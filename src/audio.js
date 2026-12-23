@@ -354,6 +354,8 @@ const S0 = {
   // kitty car horn: two notes together, like a real car horn but a little higher and cuter
   horn(t, k = 1, v = 1) { const beep = (at, d) => { for (const f of [440, 554]) { tone(at, f, d, { type: 'sawtooth', g: .11 * v, lp: 2800, a: .008, r: .05, out: A.fx }); tone(at, f * 2, d, { type: 'square', g: .03 * v, lp: 3200, a: .008, r: .05, out: A.fx }); } };
     if (k === 0) beep(t, .16); else if (k === 1) { beep(t, .2); beep(t + .3, .38); } else beep(t, .7); },
+  // a kitty jet spooling up and roaring down the runway (v = loudness by distance)
+  jet(t, v = 1) { noiz(t, 6, { g: .22 * v, f: 420, type: 'lowpass', q: .7, a: 2.2 }); noiz(t + .4, 5, { g: .06 * v, f: 2600, type: 'bandpass', q: .6, a: 2.5 }); tone(t, 380, 5.5, { type: 'sawtooth', g: .012 * v, lp: 2200, a: 1.8, r: 1.5, glide: 1300, out: A.fx }); },
   // the tick of a pedestrian crossing when the green man is on
   crossBeep(t, v = 1) { tone(t, 1250, .035, { type: 'square', g: .02 * v, pluck: 1, lp: 3000, out: A.fx }); noiz(t, .012, { g: .05 * v, f: 2600, type: 'bandpass', q: 3 }); },
   fwLaunch(t, v = 1) { noiz(t, 1, { g: .09 * v, f: 1700, type: 'bandpass', q: 3, a: .05 }); tone(t, 700, 1.2, { type: 'sine', g: .025 * v, glide: 2600, out: A.fx }); },
@@ -363,6 +365,13 @@ const S0 = {
 export const sfx = {};
 for (const k in S0) sfx[k] = (...a) => { if (A.ctx && A.ctx.state === 'running') try { S0[k](A.ctx.currentTime + .005, ...a); } catch (e) { } };
 
+// the Rain Vortex: a soft roar that grows as you walk up to it (fades out by itself when nobody calls for a second)
+const WF = { n: null, at: 0 };
+export function setFall(v) {
+  if (!A.ctx || A.ctx.state !== 'running') return; const t = A.ctx.currentTime; WF.at = performance.now();
+  if (!WF.n && v > 0) { WF.n = [loopNoise('lowpass', 700, .6, 0), loopNoise('bandpass', 1900, .5, 0)]; setInterval(() => { if (WF.n && performance.now() - WF.at > 1000) for (const o of WF.n) o.v.gain.setTargetAtTime(0, A.ctx.currentTime, .4); }, 500); }
+  if (WF.n) { WF.n[0].v.gain.setTargetAtTime(v * .16, t, .3); WF.n[1].v.gain.setTargetAtTime(v * .05, t, .3); }
+}
 // weather on top of any ambience: a soft rain hiss and a winter wind, faded by setWeather(rain 0..1, wind 0..1)
 const WS = { rain: null, wind: null };
 export function setWeather(rain, wind) {

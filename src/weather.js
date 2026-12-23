@@ -58,7 +58,7 @@ const GREY = C('#8e96aa'), GREYN = C('#3c4058'), SNOWC = C('#dfe6f2'), SNOWN = C
 const SKY_V = `varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
 const SKY_F = `uniform vec3 uTop, uMid, uHor; uniform float uA; varying vec3 vP;
 void main(){ float h = normalize(vP).y; vec3 c = mix(uHor, mix(uMid, uTop, smoothstep(.22, .75, h)), smoothstep(0., .22, h)); if (h < 0.) c = uHor * .94; gl_FragColor = vec4(c, uA); }`;
-const PR_V = `uniform float uT, uSpd, uH, uR, uSize, uSnow; uniform vec3 uC; attribute float aR; varying float vA;
+const PR_V = `uniform float uT, uSpd, uH, uR, uSize, uSnow; uniform vec3 uC; uniform vec4 uDry; attribute float aR; varying float vA;
 void main(){
   vec3 p = position * vec3(2. * uR, uH, 2. * uR);
   p.y = mod(p.y - uT * uSpd * (.8 + .4 * aR), uH) + uC.y - uH * .45;
@@ -67,6 +67,7 @@ void main(){
   vec4 mv = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * mv;
   gl_PointSize = uSize * (.6 + .6 * aR) * 300. / max(1., -mv.z);
   vA = smoothstep(uR, uR * .6, length(p.xz - uC.xz));
+  if (uDry.z > 0. && p.y < uDry.w && length(p.xz - uDry.xy) < uDry.z) vA = 0.; // under a roof (the Jewel)
 }`;
 const PR_F = `uniform float uA, uSnow; uniform vec3 uCol; varying float vA;
 void main(){ vec2 q = gl_PointCoord - .5; float a;
@@ -104,7 +105,7 @@ function precip(n, snow) {
   for (let i = 0; i < n; i++) { pos[i * 3] = Math.random() - .5; pos[i * 3 + 1] = Math.random(); pos[i * 3 + 2] = Math.random() - .5; r[i] = Math.random(); }
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aR', new THREE.BufferAttribute(r, 1));
   const m = new THREE.ShaderMaterial({ vertexShader: PR_V, fragmentShader: PR_F, transparent: true, depthWrite: false, fog: false,
-    uniforms: { uT: { value: 0 }, uSpd: { value: snow ? 1.6 : 22 }, uH: { value: snow ? 22 : 26 }, uR: { value: snow ? 26 : 22 }, uSize: { value: snow ? .32 : .8 }, uSnow: { value: snow ? 1 : 0 }, uC: { value: new THREE.Vector3() }, uA: { value: 0 }, uCol: { value: C(snow ? '#ffffff' : '#e4eeff') } } });
+    uniforms: { uT: { value: 0 }, uSpd: { value: snow ? 1.6 : 22 }, uH: { value: snow ? 22 : 26 }, uR: { value: snow ? 26 : 22 }, uSize: { value: snow ? .32 : .8 }, uSnow: { value: snow ? 1 : 0 }, uC: { value: new THREE.Vector3() }, uDry: { value: new THREE.Vector4() }, uA: { value: 0 }, uCol: { value: C(snow ? '#ffffff' : '#e4eeff') } } });
   const p = new THREE.Points(g, m); p.frustumCulled = false; p.renderOrder = 20; p.visible = false; return p;
 }
 // Z.sky (zone sky), Z.stars, Z.hemi, Z.sun, Z.sunSpr come from world.js
@@ -115,6 +116,7 @@ export function initWeather(Z) {
   const bow = rainbow(); Z.group.add(bow);
   { const sd = Z.sunDir || new THREE.Vector3(0, .8, .6), az = Math.atan2(-sd.x, -sd.z), e = -.14; bow.material.uniforms.uA.value.set(Math.sin(az) * Math.cos(e), Math.sin(e), Math.cos(az) * Math.cos(e)); }
   const rain = precip(hi ? 2600 : 1300, false), snow = precip(hi ? 2400 : 1200, true); Z.group.add(rain, snow);
+  if (Z.dry) for (const p of [rain, snow]) p.material.uniforms.uDry.value.set(...Z.dry);
   // snow settles on the town's own surfaces (avatars, cats and the snowman are left alone)
   for (const n of Z.npcs) n.av.g.userData.noSnow = true; for (const a of Z.showroom || []) a.g.userData.noSnow = true; if (Z.snowman) Z.snowman.g.userData.noSnow = true;
   snowify(Z.group); Z.prints = makePrints(Z, hi ? 520 : 360); if (Z.sand) Z.sandPrints = makePrints(Z, hi ? 420 : 280, 'sand');

@@ -4,6 +4,7 @@
 // Static parts go into one group that is merged into a few meshes; moving parts stay on their own.
 import { THREE, CTX, PI, M, mesh, box, cyl, sph, grp, glowSprite } from './core.js';
 import { batchStatic } from './town.js';
+import { sfx, setFall } from './audio.js';
 
 const K = m => { m.userData.keep = true; return m; };
 const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c; };
@@ -68,29 +69,61 @@ export function dressChangi(H) {
     box(14.8, 7.1, .3, K(M('#e8e0f8', { roughness: .5 })), 22, 3.65, -34, live).castShadow = false;
     let acc = 0; Z.upd.push(dt => { if ((acc += dt) > 5) { acc = 0; off = (off + 1) % FL.length; draw(); } }); }
 
-  /* ---------- the Jewel: a glass doughnut dome with a rain vortex falling through the middle into a forest valley ---------- */
-  const jx = -45, jz = 6, JR = 19;
+  /* ---------- the Jewel: a glass doughnut dome you can walk into: a garden walk round the pool, the rain vortex in the middle ---------- */
+  const jx = -45, jz = 6, JR = 19, TH = Math.atan2(28 - jz, 0 - jx), DW = 2.6; // the doorway faces the plaza; DW = half its width
+  const gapAt = r => Math.asin(Math.min(1, (DW + .35) / r)), toPhi = th => PI / 2 - th; // half-angle of the doorway at radius r; LatheGeometry angle
+  const cosT = Math.cos(TH), sinT = Math.sin(TH), at = (r, a = TH) => [jx + Math.cos(a) * r, jz + Math.sin(a) * r];
+  const jin = grp(0, 0, 0, 0, outer); jin.userData.noSnow = true; // inside: no snow settles here
   { const lat = canvas(256, 256, (g, w, h) => { g.fillStyle = '#3a3a3a'; g.fillRect(0, 0, w, h); g.strokeStyle = '#ffffff'; g.lineWidth = 9; g.beginPath(); g.moveTo(0, 0); g.lineTo(w, h); g.moveTo(w, 0); g.lineTo(0, h); g.stroke(); g.lineWidth = 7; g.strokeRect(0, 0, w, h); });
-    const at = new THREE.CanvasTexture(lat); at.wrapS = at.wrapT = THREE.RepeatWrapping; at.repeat.set(56, 9);
-    const prof = [[JR - .6, 0], [JR + .7, 2.4], [JR + 1, 5], [JR + .3, 7.8], [JR - 2, 10.4], [JR - 6, 12.4], [JR - 10.5, 13.3], [7, 13.4], [4.6, 13], [3.4, 12.3]];
-    const geo = new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), 72);
-    const gm = K(new THREE.MeshStandardMaterial({ color: '#e6f6ff', alphaMap: at, transparent: true, opacity: .9, roughness: .08, metalness: .45, side: THREE.DoubleSide, depthWrite: false, emissive: '#a8d8ff', emissiveIntensity: .12 }));
-    const dome = mesh(geo, gm, jx, 0, jz, live); dome.castShadow = false; dome.receiveShadow = false; dome.renderOrder = 3;
-    // steel ring at the base and at the oculus
+    const latT = (rx, ry) => { const t = new THREE.CanvasTexture(lat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); return t; };
+    const glass = map => K(new THREE.MeshStandardMaterial({ color: '#e6f6ff', alphaMap: map, transparent: true, opacity: .9, roughness: .08, metalness: .45, side: THREE.DoubleSide, depthWrite: false, emissive: '#a8d8ff', emissiveIntensity: .12 }));
+    const prof = [[JR - .6, 0], [JR + .7, 2.4], [JR + 1, 5], [JR + .3, 7.8], [JR - 2, 10.4], [JR - 6, 12.4], [JR - 10.5, 13.3], [7, 13.4], [4.6, 13], [3.4, 12.3]].map(([r, y]) => new THREE.Vector2(r, y));
+    // the dome: a lower band with the doorway cut out, and the full upper part
+    const gD = gapAt(JR), frac = 1 - gD / PI;
+    const low = mesh(new THREE.LatheGeometry(prof.slice(0, 3), Math.round(72 * frac), toPhi(TH) + gD, PI * 2 - 2 * gD), glass(latT(56 * frac, 2)), jx, 0, jz, live);
+    const up = mesh(new THREE.LatheGeometry(prof.slice(2), 72), glass(latT(56, 7)), jx, 0, jz, live);
+    for (const d of [low, up]) { d.castShadow = d.receiveShadow = false; d.renderOrder = 3; }
+    // steel rings at the base (open at the door) and at the oculus
     const steel = K(M('#eef0f6', { metalness: .6, roughness: .3 }));
-    const r1 = mesh(new THREE.TorusGeometry(JR - .5, .25, 8, 72), steel, jx, .25, jz); r1.rotation.x = PI / 2;
+    const gR = gapAt(JR - .5), r1 = mesh(new THREE.TorusGeometry(JR - .5, .25, 8, 72, PI * 2 - 2 * gR), steel, jx, .25, jz); r1.rotation.set(PI / 2, 0, TH + gR);
     const r2 = mesh(new THREE.TorusGeometry(3.4, .3, 8, 36), steel, jx, 12.3, jz); r2.rotation.x = PI / 2;
-    // forest valley: grassy terraces stepping down to the pool
-    const tp = [[5.3, 0], [5.3, .7], [8, .7], [8, 1.9], [10.8, 1.9], [10.8, 3.1], [13.6, 3.1], [13.6, 4.3], [16.4, 4.3], [18.2, 1.2], [18.4, 0]];
-    mesh(new THREE.LatheGeometry(tp.map(([r, y]) => new THREE.Vector2(r, y)), 64), K(M('#7cc95a', { roughness: .95 })), jx, 0, jz);
+    // the doorway: two steel posts, a lintel with the sign, a little glass canopy and a welcome mat
+    for (const s of [-1, 1]) { const a = TH + s * gD, [x, z] = at(JR + .45, a); cyl(.22, .22, 5.2, steel, x, 0, z, null, 12); }
+    { const [x, z] = at(JR + .5); const l = box(2 * JR * Math.sin(gD) + .6, .45, .5, steel, x, 5, z); l.rotation.y = PI / 2 - TH;
+      const [cx, cz] = at(JR + 2.6); const cn = box(7.4, .18, 4, K(new THREE.MeshStandardMaterial({ color: '#dff2ff', transparent: true, opacity: .55, roughness: .1, metalness: .4, depthWrite: false })), cx, 4.3, cz); cn.rotation.y = PI / 2 - TH; cn.castShadow = false;
+      for (const s of [-1, 1]) { const [px, pz] = [cx + cosT * 1.7 - sinT * s * 3.4, cz + sinT * 1.7 + cosT * s * 3.4]; cyl(.1, .1, 4.3, steel, px, 0, pz, null, 10); H.addCirc(px, pz, .25); }
+      const [mx, mz] = at(JR + 1.6); const mat = box(4.6, .03, 2, K(M('#ff9fc4', { roughness: .95 })), mx, .02, mz); mat.rotation.y = PI / 2 - TH;
+      const [sx2, sz2] = at(JR + 1.05); signBoard('JEWEL', sx2, 5.55, sz2, PI / 2 - TH, 4.6, 1.1, '#7fd0a0', '#fff', .9, outer); }
+    // inside: paving round the pool, a path in from the door, flower beds, benches facing the waterfall
+    CTX.g = jin;
+    const pave = K(M('#f3ebe2', { roughness: .85 })), grass = K(M('#7cc95a', { roughness: .95 })), stone = K(M('#e8e0d6', { roughness: .7 }));
+    const walk = mesh(new THREE.RingGeometry(5.8, 13.2, 72), pave, jx, .035, jz); walk.rotation.x = -PI / 2; walk.castShadow = false;
+    { const [x, z] = at(16.2); const p = box(2 * DW + .6, .02, 7.4, pave, x, .03, z); p.rotation.y = PI / 2 - TH; p.castShadow = false; }
+    mesh(new THREE.LatheGeometry([[5.3, 0], [5.3, .5], [5.95, .5], [5.95, 0]].map(([r, y]) => new THREE.Vector2(r, y)), 64), stone, jx, 0, jz);
+    H.addCirc(jx, jz, 6.05);
+    // garden banks stepping up to the glass, open where the path comes in, with trees on every terrace
+    const tp = [[13, 0], [13, .7], [14.2, .7], [14.2, 1.9], [15.4, 1.9], [15.4, 3.1], [16.6, 3.1], [16.6, 4.3], [17.6, 4.3], [18.2, 1.2], [18.4, 0]];
+    const gB = gapAt(13), bankM = K(M('#7cc95a', { roughness: .95, side: THREE.DoubleSide }));
+    mesh(new THREE.LatheGeometry(tp.map(([r, y]) => new THREE.Vector2(r, y)), 64, toPhi(TH) + gB, PI * 2 - 2 * gB), bankM, jx, 0, jz);
+    const capS = new THREE.Shape(tp.map(([r, y]) => new THREE.Vector2(r, y)));
+    for (const s of [-1, 1]) { const c = mesh(new THREE.ShapeGeometry(capS), bankM, jx, 0, jz); c.rotation.y = -(TH + s * gB); }
     const leaf = ['#4fae5a', '#69c46a', '#3e9a52', '#8bd47a'].map(c => K(M(c, { roughness: .9 }))), trunk = K(M('#8a6a4a', { roughness: .9 }));
-    for (const [r, y, n] of [[6.6, .7, 10], [9.4, 1.9, 14], [12.2, 3.1, 18], [15, 4.3, 22]]) for (let i = 0; i < n; i++) { const a = i / n * PI * 2 + r, x = jx + Math.cos(a) * r, z = jz + Math.sin(a) * r, s = .7 + RND() * .6;
+    const dA = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+    for (const [r, y, n] of [[13.6, .7, 16], [14.8, 1.9, 18], [16, 3.1, 20], [17.1, 4.3, 22]]) for (let i = 0; i < n; i++) { const a = i / n * PI * 2 + r; if (dA(a, TH) < gapAt(r) + .14) continue; const [x, z] = at(r, a), s = .7 + RND() * .6;
       if (i % 3 === 0) { cyl(.12 * s, .16 * s, 1.6 * s, trunk, x, y, z, null, 6); sph(1 * s, leaf[i % 4], x, y + 1.9 * s, z, null, 10, 8); } else { const b = sph(.75 * s, leaf[(i + 1) % 4], x, y + .45 * s, z, null, 10, 7); b.scale.y = .75; } }
+    // round flower beds on the walk, between the benches
+    const fl = ['#ff8fc8', '#ffd84a', '#c7a6ff', '#ffffff', '#ff7a7a'].map(c => K(M(c, { roughness: .6 })));
+    for (let k = 0; k < 6; k++) { const a = TH + (k + .5) * PI / 3, [x, z] = at(10.6, a);
+      cyl(1.35, 1.4, .42, stone, x, 0, z, null, 20); cyl(1.22, 1.22, .44, grass, x, 0, z, null, 20); H.addCirc(x, z, 1.5);
+      if (k % 2 === 0) { cyl(.12, .16, 1.5, trunk, x, .44, z, null, 6); sph(1.05, leaf[k % 4], x, 2.4, z, null, 12, 9); }
+      else for (let f = 0; f < 9; f++) { const fa = f / 9 * PI * 2, fr = .3 + (f % 3) * .28; sph(.16, fl[(f + k) % 5], x + Math.cos(fa) * fr, .62, z + Math.sin(fa) * fr, null, 8, 6); } }
+    for (let k = 1; k < 6; k++) { const a = TH + k * PI / 3, [x, z] = at(7.15, a); H.bench(x, z, Math.atan2(-Math.cos(a), -Math.sin(a))); }
+    CTX.g = st;
     // the canopy bridge across the valley
     { const bg = grp(jx, 7.2, jz, .5), deck = K(M('#f4eee6', { roughness: .7 })), rail = K(M('#ffffff', { metalness: .3, roughness: .4 }));
       box(26, .3, 2, deck, 0, 0, 0, bg); for (const s of [-1, 1]) { box(26, .08, .08, rail, 0, 1.1, s * .95, bg); for (let i = -12; i <= 12; i += 2) box(.06, 1.1, .06, rail, i, 0, s * .95, bg); } }
     // the pool, the falling water and its mist
-    const pool = mesh(new THREE.CircleGeometry(5.3, 40), K(M('#4aa8d0', { roughness: .08, metalness: .5, emissive: '#2a6a9a', emissiveIntensity: .3 })), jx, .06, jz, live); pool.rotation.x = -PI / 2;
+    const pool = mesh(new THREE.CircleGeometry(5.3, 40), K(M('#4aa8d0', { roughness: .08, metalness: .5, emissive: '#2a6a9a', emissiveIntensity: .3 })), jx, .3, jz, live); pool.rotation.x = -PI / 2;
     const streak = canvas(64, 256, (g, w, h) => { g.clearRect(0, 0, w, h); for (let i = 0; i < 46; i++) { const x = Math.random() * w, y = Math.random() * h, l = 30 + Math.random() * 90, gr = g.createLinearGradient(0, y, 0, y + l); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(.5, 'rgba(255,255,255,.95)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x, y, 2 + Math.random() * 3, l); } });
     const wt = new THREE.CanvasTexture(streak); wt.wrapS = wt.wrapT = THREE.RepeatWrapping; wt.repeat.set(6, 2); const wt2 = wt.clone(); wt2.repeat.set(9, 3); wt2.needsUpdate = true;
     const wm = K(new THREE.MeshBasicMaterial({ color: '#cfeeff', map: wt, transparent: true, opacity: .85, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
@@ -104,9 +137,14 @@ export function dressChangi(H) {
     Z.upd.push((dt, t) => { wt.offset.y += dt * 1.1; wt2.offset.y += dt * 1.6; fall.rotation.y += dt * .05;
       hc.setHSL((t * .03) % 1, .7, .85); wm.color.copy(hc); wl.color.setHSL((t * .03) % 1, .6, .75); halo.material.color.copy(hc);
       for (const [i, s] of mist.entries()) { s.material.opacity = .25 + Math.sin(t * 1.3 + i) * .1; s.position.y = .8 + i * .25 + Math.sin(t * .8 + i) * .2; } });
-    addCirc(jx, jz, JR + 1.2);
-    signBoard('JEWEL', jx + 13.5, 3.2, jz + 14.6, .75, 6, 1.4, '#7fd0a0', '#fff', .9, outer);
+    // walls: the glass and the garden banks are solid, except the way in; nothing gets built inside or in front of the door
+    (Z.rings = Z.rings || []).push({ x: jx, z: jz, r0: 12.9, r1: 20.3, th: TH, hw: DW });
+    (Z.noLot = Z.noLot || []).push([jx, jz, 21], [...at(25), 5]);
+    Z.dry = [jx, jz, 20.6, 14];
+    // the roar of the waterfall grows as you walk in (softer outside the glass)
+    Z.upd.push(() => { if (Z.px == null) return; const d = Math.hypot(Z.px - jx, Z.pz - jz); setFall(d < 34 ? Math.pow(1 - d / 34, 1.4) * (d < 19 ? 1 : .45) : 0); });
   }
+  batchStatic(jin);
 
   /* ---------- control tower: a slim shaft with a flared glass cab ---------- */
   { const tx = 48, tz = 6, ct = grp(tx, 0, tz), white = K(M('#f4f4f8', { roughness: .45 })), lilac = K(M('#c9b2ff', { roughness: .5 }));
@@ -204,9 +242,16 @@ export function dressChangi(H) {
     addBox(...local(x, z, ry, 0, -2), 7, 27, ry); addBox(...local(x, z, ry, 0, -1), 24, 6, ry); addCirc(...local(x, z, ry, 0, -14), 2.2);
     addBox(...local(x, z, ry, -6.8, DZ), 6.6, 2.1, ry); // the air stairs
     for (let k = 0; k < 4; k++) { const [cx, cz] = local(x, z, ry, 3.5, -17.5 + k * 1.4); cyl(.02, .28, .7, coneM, cx, 0, cz, null, 10); cyl(.18, .23, .12, wM, cx, .3, cz, null, 10); } }
-  // a kitty jet takes off over the runway now and then
-  { const fly = jet(0, 0, PI / 2, LIV[2], .9, live); batchStatic(fly);
-    Z.upd.push((dt, t) => { const u = t * .018, k = u % 1, x = -300 + k * 640, lift = Math.max(0, (k - .42) * 2.4); fly.position.set(x, lift * lift * 90, 74); fly.rotation.set(0, PI / 2, 0); fly.rotateX(-Math.min(.22, lift * .5)); fly.visible = k < .98; }); }
+  // a kitty jet: taxis to the end of the runway, waits while the edge lights sweep down the runway like a slide, then rolls and takes off
+  const RW = { x: -210, lit: 0, sweep: -1, roll: false };
+  { const fly = jet(0, 0, PI / 2, LIV[2], .9, live); batchStatic(fly); let prev = 0;
+    Z.upd.push((dt, t) => { const tt = t % 64; let x, lit = 0, sweep = -1;
+      if (tt < 10) { const u = tt / 10; x = -210 + 115 * (1 - (1 - u) * (1 - u)); }
+      else if (tt < 17) { x = -95; if (tt >= 11 && tt < 16.4) { const u = (tt - 11) % 1.8; sweep = u < 1.5 ? -95 + u / 1.5 * 270 : -1; } lit = Math.min(1, Math.max(0, (tt - 11) / 5)); }
+      else { const s = tt - 17; x = -95 + 2 * s * s; lit = tt < 30 ? 1 : Math.max(0, 1 - (tt - 30) / 4); }
+      const lift = Math.max(0, x - 10); fly.position.set(x, lift * lift * .0032 + lift * .05, 74); fly.rotation.set(0, PI / 2, 0); fly.rotateX(-Math.min(.24, lift * .006));
+      fly.visible = tt < 34 && x < 430; RW.x = x; RW.lit = lit; RW.sweep = sweep; RW.roll = tt >= 17 && tt < 30;
+      if (prev < 17 && tt >= 17 && Z.pz != null && Z.pz > 0) sfx.jet(Math.max(.2, 1 - Math.abs(Z.pz - 74) / 90)); prev = tt; }); }
   // a little baggage train looping between the parked jets and the runway
   { const train = grp(0, 0, 0, 0, live), tug = K(M('#ffd23a', { roughness: .5 })), cart = K(M('#8fb8ff', { roughness: .6 })), bag = ['#ff8fb8', '#ffe066', '#9be58a', '#c7a6ff'].map(c => K(M(c, { roughness: .6 })));
     const tyreM = K(M('#2a2632')), parts = []; for (let i = 0; i < 4; i++) { const g = grp(0, 0, 0, 0, train); if (!i) { box(1.4, .8, 2, tug, 0, .3, 0, g); box(1.2, .7, .9, cart, 0, 1.1, -.3, g); } else { box(1.3, .15, 1.8, cart, 0, .45, 0, g); for (let b = 0; b < 3; b++) box(.5, .45, .6, bag[(i + b) % 4], -.35 + (b % 2) * .7, .6, -.5 + b * .5, g); }
@@ -224,7 +269,17 @@ export function dressChangi(H) {
     for (let i = 0; i < N; i++) { const s = i % 2 ? 1 : -1, x = -158 + Math.floor(i / 2) * 10; pos.set([x, .3, 74 + s * 8.2], i * 3); }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(cols, 3).setUsage(THREE.DynamicDrawUsage));
     const pts = new THREE.Points(geo, K(new THREE.PointsMaterial({ map: CTX.DOT, size: 1.6, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }))); pts.frustumCulled = false; pts.layers.set(1); live.add(pts);
-    Z.upd.push((dt, t) => { const head = (t * 14) % (N / 2); for (let i = 0; i < N; i++) { const j = Math.floor(i / 2), d = (head - j + N / 2) % (N / 2), k = d < 3 ? 1 - d / 3 : 0, base = .45; cols[i * 3] = base + k * .55; cols[i * 3 + 1] = base * .85 + k * .5; cols[i * 3 + 2] = base * .5 + k * .6; } geo.attributes.color.needsUpdate = true; }); }
+    Z.upd.push((dt, t) => { for (let i = 0; i < N; i++) { const j = Math.floor(i / 2), x = -158 + j * 10; let k = 0, p = 0;
+        if (RW.sweep >= 0) { const d = RW.sweep - x; if (d >= 0 && d < 34) k = 1 - d / 34; }          // the slide: a bright run of lights racing down the runway
+        if (RW.roll) { const d = x - RW.x; if (d > 0 && d < 60) p = .5 + .5 * Math.sin(t * 16 - x * .35); } // and a chase just ahead of the rolling jet
+        const L = RW.lit; cols[i * 3] = .4 + L * .5 + k * .6 + p * .3; cols[i * 3 + 1] = .33 + L * .45 + k * .35 + p * .25; cols[i * 3 + 2] = .2 + L * .3 + k * .7 + p * .4; }
+      geo.attributes.color.needsUpdate = true; }); }
+
+  /* ---------- airside fence: kitties stay on the apron side, the runway is for planes ---------- */
+  { const fz = 58.7, glassF = K(new THREE.MeshStandardMaterial({ color: '#dff2ff', transparent: true, opacity: .32, roughness: .1, metalness: .3, depthWrite: false, side: THREE.DoubleSide })), railM = K(M('#ffb8d6', { roughness: .5 })), postM = K(M('#ffffff', { roughness: .4, metalness: .2 }));
+    box(172, .45, .35, postM, 0, 0, fz); const gl = box(172, 1.3, .06, glassF, 0, .45, fz); gl.castShadow = false; box(172, .12, .2, railM, 0, 1.75, fz);
+    for (let x = -86; x <= 86; x += 4) { cyl(.07, .07, 1.85, postM, x, 0, fz, null, 8); sph(.11, railM, x, 1.9, fz, null, 8, 6); }
+    signBoard('AIRSIDE · PLANES ONLY', 0, 2.2, fz - .2, PI, 5.6, .7, '#ff8fb8', '#fff', .7, outer); }
 
   /* ---------- kinetic rain: a grid of golden droplets rising and falling in waves under a canopy ---------- */
   { const kx = 26, kz = -12, n = 9, sp = .75, roof = K(M('#f6f0ff', { roughness: .5 })), post = K(M('#ffffff', { roughness: .4, metalness: .2 }));

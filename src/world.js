@@ -105,6 +105,9 @@ export function blockedW(x, z, r = .35, noCars = false) {
     const cx = clamp(x, c.x0, c.x1), cz = clamp(z, c.z0, c.z1); if ((x - cx) ** 2 + (z - cz) ** 2 < r * r) return true;
   }
   for (const c of Z.circs) if ((x - c.x) ** 2 + (z - c.z) ** 2 < (c.r + r) ** 2) return true;
+  // ring walls (the Jewel's glass and garden banks) with a doorway: blocked between r0 and r1 unless inside the doorway corridor
+  if (Z.rings) for (const g of Z.rings) { const dx = x - g.x, dz = z - g.z, d = Math.hypot(dx, dz); if (d + r < g.r0 || d - r > g.r1) continue;
+    const side = -dx * Math.sin(g.th) + dz * Math.cos(g.th), along = dx * Math.cos(g.th) + dz * Math.sin(g.th); if (along > 0 && Math.abs(side) < g.hw - r) continue; return true; }
   if (!noCars && Z.cars && carBlocks(Z, x, z, r)) return true;
   return false;
 }
@@ -416,14 +419,15 @@ const BUILD = {
     for (let i = 0; i < 12; i++) lamp(-80 + i * 15, -1);
   },
   changi() {
-    Z.bounds = [-85, 85, -60, 85]; Z.spawn = [0, 28, 0]; Z.night = true;
+    Z.bounds = [-85, 85, -60, 58]; Z.spawn = [0, 28, 0]; Z.night = true; // the runway (z 66-82) is behind the airside fence
+    Z.gatePref = { ecp: [-79, 24, -1, 0] }; // the East Coast Park gate stands on the west side, between the Jewel and the jets
     sky([[0, '#5a4aa8'], [.36, '#b08ad8'], [.46, '#ffa8b8'], [.5, '#ffd8b0'], [.53, '#d8a8c8'], [1, '#7a6a9a']], true, { col: '#ffc8a0', size: 60, dir: [1, .08, .3] }, 12, '#ffe8f0');
     lights({ hemi: ['#f0d0ff', '#d8b0c8', .9], sun: { col: '#ffc0a0', int: 1.6, dir: [1, .35, .3] }, amb: .1 });
     Z.fog = ['#d8b8d8', 90, 460];
     ground(A.asphaltCanvas(false), 80, '#ffffff');
     patch(PAVING('#d8cfc4', '#c8bfb4', 10), 0, -13, 200, 26, [20, 3], .02);
     patch(A.asphaltCanvas(true), 0, -22.6, 170, 6, [17, 1], .025);
-    dressChangi({ Z, RND, addBox, addCirc, signBoard, lamp, palm });
+    dressChangi({ Z, RND, addBox, addCirc, signBoard, lamp, palm, bench });
     missionDoor('baggage', -30, -34.1, 0, '#7a8a96');
     missionDoor('control', 48, 11.2, 0, '#5a6a7a');
     for (const fx0 of [-62, -38, 46, 66]) flowers(fx0, -14, 2.2, 14);
@@ -478,34 +482,71 @@ function lotClear(x, z, r) {
   for (const w of Z.wet || []) if (x > w[0] - r - 1 && x < w[1] + r + 1 && z > w[2] - r - 1 && z < w[3] + r + 1) return false;
   for (const m of Z.missions) if (Math.hypot(m.x - x, m.z - z) < r + 8) return false;
   for (const s of Z.spots) if (Math.hypot(s.cx - x, s.cz - z) < r + s.r + 3) return false;
+  for (const c of Z.noLot || []) if (Math.hypot(c[0] - x, c[1] - z) < c[2] + r) return false;
   return Math.hypot(Z.spawn[0] - x, Z.spawn[1] - z) > r + 3;
 }
 // try spots around the spawn (side, forward in metres, as the player first looks), further out each round
 // a gate at the edge of the zone for each road, on the side the neighbour lies (by the Singapore map)
+// The gate to the next zone: a rounded kitty arch (pastel with a white rim, ears on top and a paw badge), filled with a
+// softly swirling pastel portal, sparkles drifting up through it, a glow on the ground and a little signpost beside it.
+const PORTAL_V = `varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
+const PORTAL_F = `uniform float uT; uniform vec3 uA, uB, uC; varying vec2 vP;
+float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+void main(){
+  vec2 q = vP - vec2(0., 2.55); float r = length(q * vec2(1., .82)), a = atan(q.y, q.x);
+  float sw = sin(a * 3. + r * 3.2 - uT * 1.6) * .5 + .5, sw2 = sin(a * 2. - r * 4.5 + uT * 1.1) * .5 + .5;
+  vec3 col = mix(uA, uB, sw); col = mix(col, uC, sw2 * .45);
+  col = mix(col, vec3(1.), smoothstep(1.4, 0., r) * .55);                       // a bright heart in the middle
+  vec2 g = floor(vP * 9.), f = fract(vP * 9.) - .5; float tw = step(.97, h(g)) * (.5 + .5 * sin(uT * 4. + h(g + 3.) * 30.)) * smoothstep(.22, .0, length(f)); col += tw * .8; // round twinkles
+  gl_FragColor = vec4(col, .86); }`;
+function portalGate(g, name) {
+  const W = 2.2, Hs = 2.55, T = .42; // opening half-width, straight height, frame thickness
+  const arch = w => { const sh = new THREE.Shape(); sh.moveTo(-w, 0); sh.lineTo(-w, Hs); sh.absarc(0, Hs, w, PI, 0, true); sh.lineTo(w, 0); sh.closePath(); return sh; };
+  // an upside-down U: outer edge up and over, then back along the inner edge
+  const band = (wo, wi) => { const sh = new THREE.Shape(); sh.moveTo(-wo, 0); sh.lineTo(-wo, Hs); sh.absarc(0, Hs, wo, PI, 0, true); sh.lineTo(wo, 0); sh.lineTo(wi, 0); sh.lineTo(wi, Hs); sh.absarc(0, Hs, wi, 0, PI, false); sh.lineTo(-wi, 0); sh.closePath(); return sh; };
+  const col = pick(['#ff9fc8', '#9fd4ff', '#a8e6b8', '#c9b0ff']);
+  const frameM = KEEP(M(col, { roughness: .45 })), rimM = KEEP(M('#ffffff', { roughness: .35, metalness: .1 })), innerM = KEEP(M('#ffd6e8', { roughness: .6 }));
+  // frame: the arch outline with the opening cut out, bevelled, plus a thin white rim on both faces
+  const fg = new THREE.ExtrudeGeometry(band(W + T, W), { depth: .5, bevelEnabled: true, bevelSize: .07, bevelThickness: .07, bevelSegments: 3, curveSegments: 40 }); fg.translate(0, 0, -.25);
+  mesh(fg, frameM, 0, 0, 0, g);
+  for (const zz of [-.33, .33]) mesh(new THREE.ShapeGeometry(band(W + .1, W - .02), 40), rimM, 0, 0, zz, g).castShadow = false;
+  // white plinths under the feet
+  for (const s of [-1, 1]) box(1.05, .3, .85, rimM, s * (W + T / 2), 0, 0, g);
+  // kitty ears on top, with pink insides, and a paw badge on both faces
+  for (const s of [-1, 1]) { const e = mesh(new THREE.ConeGeometry(.42, .72, 4), frameM, s * 1.25, Hs + W + T + .12, 0, g); e.rotation.set(0, PI / 4, -s * .38); const ei = mesh(new THREE.ConeGeometry(.24, .42, 4), innerM, s * 1.23, Hs + W + T + .06, .2, g); ei.rotation.set(0, PI / 4, -s * .38); ei.scale.z = .4; }
+  const pc = document.createElement('canvas'); pc.width = pc.height = 128; { const q = pc.getContext('2d'); q.fillStyle = '#fff'; q.beginPath(); q.arc(64, 64, 62, 0, 7); q.fill(); q.fillStyle = '#ff7fae'; q.beginPath(); q.ellipse(64, 76, 24, 20, 0, 0, 7); q.fill(); for (const [px, py] of [[-30, -10], [-12, -32], [12, -32], [30, -10]]) { q.beginPath(); q.ellipse(64 + px, 64 + py, 10, 12, 0, 0, 7); q.fill(); } }
+  const pt = new THREE.CanvasTexture(pc); pt.colorSpace = THREE.SRGBColorSpace; const bm = new THREE.MeshBasicMaterial({ map: pt, transparent: true });
+  for (const s of [-1, 1]) { const b = mesh(new THREE.CircleGeometry(.36, 28), bm, 0, Hs + W + T / 2, s * .34, g); b.rotation.y = s > 0 ? 0 : PI; b.castShadow = false; }
+  // the portal: fills the opening exactly, swirling pastel
+  const pm = new THREE.ShaderMaterial({ vertexShader: PORTAL_V, fragmentShader: PORTAL_F, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    uniforms: { uT: { value: 0 }, uA: { value: new THREE.Color('#ffb8dc') }, uB: { value: new THREE.Color('#b9c8ff') }, uC: { value: new THREE.Color('#bff0ff') } } });
+  const surf = mesh(new THREE.ShapeGeometry(arch(W - .01), 40), pm, 0, 0, 0, g); surf.castShadow = surf.receiveShadow = false; surf.renderOrder = 2;
+  // sparkles drifting up through the opening
+  const N = 26, sp = new Float32Array(N * 3), seed = Array.from({ length: N }, () => [Math.random() * 2 - 1, Math.random(), Math.random() * .5 + .4]);
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3).setUsage(THREE.DynamicDrawUsage));
+  const spk = new THREE.Points(sg, new THREE.PointsMaterial({ map: CTX.DOT, size: .22, color: '#fff4fb', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); spk.frustumCulled = false; g.add(spk); fx(spk);
+  // a soft glow on the ground in front and behind
+  const gc = document.createElement('canvas'); gc.width = gc.height = 64; { const q = gc.getContext('2d'), gr = q.createRadialGradient(32, 32, 2, 32, 32, 32); gr.addColorStop(0, 'rgba(255,190,230,.8)'); gr.addColorStop(1, 'rgba(190,200,255,0)'); q.fillStyle = gr; q.fillRect(0, 0, 64, 64); }
+  const glow = mesh(new THREE.PlaneGeometry(6, 4), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(gc), transparent: true, depthWrite: false }), 0, .05, 0, g); glow.rotation.x = -PI / 2; glow.castShadow = glow.receiveShadow = false;
+  // signpost beside the right foot, facing into the zone
+  cyl(.07, .07, 2.5, rimM, W + T + .9, 0, .2, g, 8);
+  signBoard('→ ' + name.toUpperCase(), W + T + .9, 2.05, .26, 0, Math.min(4.8, 1.3 + name.length * .17), .62, '#5ac8e8', '#fff', .8, g);
+  Z.upd.push((dt, t) => { pm.uniforms.uT.value = t; for (let i = 0; i < N; i++) { const [sx, s0, v] = seed[i], y = ((s0 + t * v * .25) % 1) * (Hs + W - .3) + .1, xr = W * Math.sqrt(Math.max(0, 1 - Math.max(0, y - Hs) ** 2 / (W * W))) * .9; sp.set([sx * xr + Math.sin(t * 1.5 + i) * .08, y, Math.sin(i * 7.3) * .12], i * 3); } sg.attributes.position.needsUpdate = true; });
+}
 function roadGates(id) {
   Z.gates = []; const [sx, sz] = Z.spawn, b = Z.bounds, me = ZONES[id].map;
   for (const nb of neighbours(id)) {
     const o = ZONES[nb].map; let dx = o[0] - me[0], dz = o[1] - me[1]; const l = Math.hypot(dx, dz); dx /= l; dz /= l;
     const tx = dx > 0 ? (b[1] - sx) / dx : dx < 0 ? (b[0] - sx) / dx : 1e9, tz = dz > 0 ? (b[3] - sz) / dz : dz < 0 ? (b[2] - sz) / dz : 1e9, t = Math.min(tx, tz) - 7;
-    const ex = sx + dx * t, ez = sz + dz * t, px = -dz, pz = dx; let at = null;
+    let ex = sx + dx * t, ez = sz + dz * t; const pref = Z.gatePref && Z.gatePref[nb]; if (pref) { [ex, ez, dx, dz] = pref; }
+    const px = -dz, pz = dx; let at = null;
     // slide along the edge (and then inward) until there is room for the gate and its road
     for (let k = 0; k < 40 && !at; k++) { const side = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 3.5, inn = Math.floor(k / 14) * 6; const x = ex + px * side - dx * inn, z = ez + pz * side - dz * inn;
       if (lotClear(x, z, 3.2) && lotClear(x - dx * 6, z - dz * 6, 2.5) && !Z.gates.some(g => Math.hypot(g.x - x, g.z - z) < 12)) at = [x, z]; }
     if (!at) at = [ex, ez];
     const [x, z] = at, ry = Math.atan2(-dx, -dz), g = grp(x, 0, z, ry);
-    // two kitty-eared pillars, a rainbow arch, the destination sign and a shimmering portal
-    const pm = M('#ffffff', { roughness: .5 }); pm.userData.keep = true; const cm = M(pick(['#ff8fb8', '#8fd0ff', '#9be3a8', '#c7a6ff']), { roughness: .5 }); cm.userData.keep = true;
-    for (const s of [-2.6, 2.6]) { cyl(.32, .38, 4.2, pm, s, 0, 0, g, 16); cyl(.42, .42, .3, cm, s, 4.2, 0, g, 16); for (const e of [-1, 1]) { const ear = mesh(new THREE.ConeGeometry(.14, .3, 4), cm, s + e * .2, 4.65, 0, g); ear.rotation.z = -e * .35; } }
-    const arch = mesh(new THREE.TorusGeometry(2.6, .16, 10, 36, PI), cm, 0, 3.4, 0, g); arch.castShadow = false;
-    signBoard('→ ' + ZONES[nb].name.toUpperCase(), 0, 4.5, .45, 0, Math.min(6, 1.6 + ZONES[nb].name.length * .2), .8, '#5ac8e8', '#fff', .9, g);
-    const pc = document.createElement('canvas'); pc.width = pc.height = 128; const pg = pc.getContext('2d'); const gr = pg.createRadialGradient(64, 64, 4, 64, 64, 64);
-    gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(.35, 'rgba(255,200,240,.55)'); gr.addColorStop(.7, 'rgba(170,210,255,.35)'); gr.addColorStop(1, 'rgba(170,210,255,0)'); pg.fillStyle = gr; pg.fillRect(0, 0, 128, 128);
-    for (let i = 0; i < 6; i++) { pg.strokeStyle = 'rgba(255,255,255,.5)'; pg.lineWidth = 3; pg.beginPath(); pg.arc(64, 64, 14 + i * 8, i, i + 2.2); pg.stroke(); }
-    const pt = new THREE.CanvasTexture(pc); pt.colorSpace = THREE.SRGBColorSpace;
-    const pmat = new THREE.MeshBasicMaterial({ map: pt, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, opacity: .8 }); pmat.userData.keep = true;
-    const portal = mesh(new THREE.CircleGeometry(2.3, 40), pmat, 0, 2.3, 0, g); portal.castShadow = portal.receiveShadow = false; fx(portal);
-    Z.upd.push((dt, tt) => { portal.rotation.z = tt * .8; pmat.opacity = .6 + Math.sin(tt * 2.4) * .15; });
-    for (const s of [-2.6, 2.6]) addCirc(x + Math.cos(ry) * s, z - Math.sin(ry) * s, .45);
+    portalGate(g, ZONES[nb].name);
+    for (const s of [-2.55, 2.55]) addCirc(x + Math.cos(ry) * s, z - Math.sin(ry) * s, .5);
     // a road leading in to the gate
     patch(A.asphaltCanvas(), x - dx * 8, z - dz * 8, 5, 18, [1, 4], .03, Math.atan2(-dx, -dz));
     Z.gates.push({ to: nb, x, z, dx, dz, inX: x - dx * 4.5, inZ: z - dz * 4.5, yawIn: Math.atan2(dx, dz) });
