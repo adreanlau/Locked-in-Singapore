@@ -38,11 +38,11 @@ const wrap = async p => { try { const r = await p; if (r.error) return { error: 
 
 export const signUp = (email, password) => wrap(sb.auth.signUp({ email, password, options: { emailRedirectTo: here() } }));
 export const signIn = (email, password) => wrap(sb.auth.signInWithPassword({ email, password }));
-// Google / Apple / Facebook: goes to the provider's page and comes back here signed in
+// Google / Facebook: goes to the provider's page and comes back here signed in
 export const signInWith = provider => wrap(sb.auth.signInWithOAuth({ provider, options: { redirectTo: here() } }));
 // which of those are switched on in Supabase (Authentication -> Sign In / Providers). Only those get a button.
 export async function loginProviders(cfg) {
-  try { const r = await fetch(cfg.supabaseUrl + '/auth/v1/settings', { headers: { apikey: cfg.supabaseKey } }); const j = await r.json(); const e = j.external || {}; return ['google', 'apple', 'facebook'].filter(k => e[k]); } catch (e) { return []; }
+  try { const r = await fetch(cfg.supabaseUrl + '/auth/v1/settings', { headers: { apikey: cfg.supabaseKey } }); const j = await r.json(); const e = j.external || {}; return ['google', 'facebook'].filter(k => e[k]); } catch (e) { return []; }
 }
 export const signOut = () => wrap(sb.auth.signOut());
 // sign out on this device only (signOut() above ends the account's sessions everywhere)
