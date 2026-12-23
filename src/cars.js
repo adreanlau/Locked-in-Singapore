@@ -11,6 +11,17 @@ export const CAR_LIVERIES = [
   { body: '#9a2a45', trim: '#f3c6d2', glow: '#ff4a6a' },   // maroon
   { body: '#f7f4fb', trim: '#ffd6e8', glow: '#c08aff' },   // white
 ];
+// kitty taxis (Changi): Singapore taxi blue and yellow, with a glowing TAXI sign on the roof
+export const TAXI_LIVERIES = [
+  { body: '#3f8cff', trim: '#d9ebff', glow: '#5fd0ff', taxi: true },
+  { body: '#ffcc33', trim: '#fff3c4', glow: '#ffb03a', taxi: true },
+];
+let TAXI_TX = null;
+function taxiTex() {
+  if (TAXI_TX) return TAXI_TX; const c = document.createElement('canvas'); c.width = 256; c.height = 96; const g = c.getContext('2d');
+  g.fillStyle = '#fff6d6'; g.fillRect(0, 0, 256, 96); g.fillStyle = '#ff6f9a'; g.font = '900 64px Nunito, Arial Black, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('TAXI', 128, 52);
+  TAXI_TX = new THREE.CanvasTexture(c); TAXI_TX.colorSpace = THREE.SRGBColorSpace; return TAXI_TX;
+}
 
 /* ---------- shared textures (drawn once) ---------- */
 let TX = null;
@@ -95,6 +106,10 @@ export function makeKittyCar(L) {
   add(solid, M.solid, true); add(lit, M.lit); add(decal.map(x => { x.deleteAttribute('color'); return x; }), M.decal);
   const un = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 5), M.under); un.rotation.x = -PI / 2; un.position.y = .04; un.renderOrder = 3; g.add(un);
   const rims = []; for (const [x, z] of W) { const r = new THREE.Mesh(new THREE.CircleGeometry(.3, 20), M.rim); r.position.set(x + Math.sign(x) * .16, .38, z); r.rotation.y = Math.sign(x) * PI / 2; g.add(r); rims.push(r); }
+  if (L.taxi) { // roof sign, behind the ears
+    const sm = new THREE.MeshBasicMaterial({ map: taxiTex() }); sm.userData.keep = true; const bm = new THREE.MeshStandardMaterial({ color: L.trim, roughness: .4 }); bm.userData.keep = true;
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(.62, .24, .26), [bm, bm, bm, bm, sm, sm]); sign.position.set(0, 1.58, -.66); g.add(sign);
+  }
   g.scale.setScalar(1.12);
   return { g, rims };
 }
@@ -143,16 +158,17 @@ export function addCars(Z, opt = {}) {
   let pi = 0;
   for (const R of roads) {
     const { p, ux, uz, lx, lz } = R, Wd = Math.min(p.w, p.d), y = (p.y || .03) + .006, ry = Math.atan2(ux, uz);
-    const n = Math.max(1, Math.min(2, Math.floor(R.len / 70)));
-    for (let k = 0; k < n; k++) {
-      const s = R.a0 + R.len * (k + 1) / (n + 1);
+    const n = Math.max(1, Math.min(2, Math.floor(R.len / 70))), want = [];
+    for (const [x, z] of Z.pedAt || []) { const dx = x - p.x, dz = z - p.z, a = dx * ux + dz * uz; if (Math.abs(dx * lx + dz * lz) < Wd / 2 + 1 && a > R.a0 + 12 && a < R.a1 - 12) want.push(a); }
+    for (let k = 0; k < n; k++) want.push(R.a0 + R.len * (k + 1) / (n + 1));
+    for (const s of want) {
       if (R.cross.some(c => Math.abs(c.s - s) < 18)) continue;
       const cx = p.x + ux * s, cz = p.z + uz * s, half = 1.7;
-      const c = { x: cx, z: cz, half, go: 0, amb: false, ped: true, off: (pi++ * 7.3) % 28, lamps: [], walk: [], wait: [] };
+      const c = { x: cx, z: cz, half, gap: 1.75, go: 0, amb: false, ped: true, off: (pi++ * 7.3) % 28, lamps: [], walk: [], wait: [] };
       // stripes (run along the road), and a stop line in front of each lane
       const bars = Math.max(3, Math.floor(Wd / 1.05));
       for (let b = 0; b < bars; b++) { const o = (b + .5) * Wd / bars - Wd / 2; const m = new THREE.Mesh(new THREE.PlaneGeometry(.55, half * 2), white); m.rotation.set(-PI / 2, 0, ry); m.position.set(cx + lx * o, y, cz + lz * o); m.receiveShadow = true; Z.group.add(m); }
-      for (const d of [1, -1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(Wd / 2 - .2, .28), white); m.rotation.set(-PI / 2, 0, ry); const a = s - d * (half + 1.1), o = d * Wd / 4; m.position.set(p.x + ux * a + lx * o, y, p.z + uz * a + lz * o); Z.group.add(m); }
+      for (const d of [1, -1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(Wd / 2 - .15, .4), white); m.rotation.set(-PI / 2, 0, ry); const a = s - d * (half + 1.1), o = d * Wd / 4; m.position.set(p.x + ux * a + lx * o, y, p.z + uz * a + lz * o); Z.group.add(m); }
       // one signal pole on each kerb, just before the crossing for the cars that come on that side
       for (const d of [1, -1]) {
         const a = s - d * (half + .55), o = d * (Wd / 2 + .45), px = p.x + ux * a + lx * o, pz = p.z + uz * a + lz * o;
@@ -174,7 +190,8 @@ export function addCars(Z, opt = {}) {
   Z.peds = P;
   // cars spread around each loop, liveries taking turns
   let li = opt.start || 0;
-  for (const R of roads) { const n = Math.max(2, Math.min(5, Math.round(R.loop / 70))); for (let k = 0; k < n; k++) { const c = makeKittyCar(CAR_LIVERIES[li++ % CAR_LIVERIES.length]); Z.group.add(c.g); R.cars.push({ ...c, s: (k + .3) / n * R.loop, v: 0, R, box: null }); } }
+  const LIV = Z.taxis ? [TAXI_LIVERIES[0], CAR_LIVERIES[0], TAXI_LIVERIES[1], CAR_LIVERIES[3], TAXI_LIVERIES[0], CAR_LIVERIES[1], TAXI_LIVERIES[1]] : CAR_LIVERIES; if (Z.taxis) li = 0;
+  for (const R of roads) { const n = Math.max(2, Math.min(5, Math.round(R.loop / 70))); for (let k = 0; k < n; k++) { const c = makeKittyCar(LIV[li++ % LIV.length]); Z.group.add(c.g); R.cars.push({ ...c, s: (k + .3) / n * R.loop, v: 0, R, box: null }); } }
   const all = roads.flatMap(R => R.cars); Z.cars = all; Z.carRoads = roads;
   // position on the loop: s -> point, heading, and how far along the road (for lights)
   const place = (R, s) => {
@@ -211,7 +228,9 @@ export function addCars(Z, opt = {}) {
         let seen = false;
         for (let j = 0; j < people.length; j++) { const pp = people[j], dx = pp.x - q.x, dz = pp.z - q.z, ahead = dx * q.hx + dz * q.hz, side = Math.abs(dx * q.hz - dz * q.hx); if (ahead > -1 && ahead < 12 && side < 1.9) { lim(Math.max(0, (ahead - 3.6) * 1.1), j < nP ? 'p' : 'npc'); if (ahead > 2 && j < nP) seen = true; } }
         // red light: stop before the crossing (on amber, only if there's room to stop)
-        if (q.a != null) for (const k of R.cross) { const toLine = (k.s - q.a) * q.dir - k.c.half - HD - .3; if ((k.c.go !== k.me || (k.c.amb && toLine > 5)) && toLine > -.5 && toLine < 14) lim(Math.max(0, toLine * 1.1), 'red'); }
+        if (q.a != null) for (const k of R.cross) { const toLine = (k.s - q.a) * q.dir - k.c.half - HD - (k.c.gap || .3); if ((k.c.go !== k.me || (k.c.amb && toLine > 5)) && toLine > -.5 && toLine < 14) lim(Math.max(0, toLine * 1.1), 'red');
+          // keep the crossing clear: don't drive onto it unless there's room to get all the way past it
+          else if (toLine > -.5 && toLine < 14 && cs.length > 1 && nx !== c && nx.v < 2.5) { const clear = (k.s - q.a) * q.dir + k.c.half + HD + .5; if (free - 6.5 < clear) lim(Math.max(0, toLine * 1.1), 'car'); } }
         // horns: a quick toot when someone steps out in front, then honking while they block the road
         // (cars stuck behind that car join in now and then; nobody honks at a red light)
         c.pj = why === 'p' || (why === 'car' && nx.pj && c.v < 1);

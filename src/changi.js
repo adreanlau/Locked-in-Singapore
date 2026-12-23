@@ -48,17 +48,9 @@ export function dressChangi(H) {
   // the front pavement, kerb and drop-off lane with a zebra crossing
   { const kerbM = K(M('#e8e2ee', { roughness: .8 }));
     box(150, .14, .5, kerbM, 0, 0, -26.2);
-    const zebra = K(M('#ffffff', { roughness: .8 })); for (let i = 0; i < 6; i++) box(.7, .03, 5.2, zebra, -6 + i * 1.3, .03, -23.4);
     const dash = K(M('#ffe066', { roughness: .8 })); for (let x = -70; x <= 70; x += 6) if (Math.abs(x) > 8) box(2.6, .025, .16, dash, x, .03, -20.9); }
-  // taxis waiting at the kerb
-  const taxi = (x, z, col) => { const g = grp(x, 0, z, PI / 2), bm = K(M(col, { roughness: .4, metalness: .2 })), wm = K(M('#bfe2ff', { roughness: .1, metalness: .4 })), tm = K(M('#2a2632', { roughness: .9 }));
-    const b = mesh(new THREE.BoxGeometry(1.8, .7, 4.2), bm, 0, .65, 0, g); b.geometry.translate(0, 0, 0);
-    mesh(new THREE.BoxGeometry(1.6, .6, 2.2), wm, 0, 1.28, -.15, g); mesh(new THREE.BoxGeometry(1.64, .08, 2.25), bm, 0, 1.6, -.15, g);
-    mesh(new THREE.BoxGeometry(.6, .22, .3), K(M('#ffffff', { emissive: '#ffe9a0', emissiveIntensity: .6 })), 0, 1.75, -.15, g);
-    for (const [wx, wz] of [[-.85, 1.3], [.85, 1.3], [-.85, -1.3], [.85, -1.3]]) { const w = mesh(new THREE.CylinderGeometry(.36, .36, .3, 14), tm, wx, .36, wz, g); w.rotation.z = PI / 2; }
-    for (const sx of [-.55, .55]) mesh(new THREE.SphereGeometry(.13, 10, 8), K(M('#fff8d8', { emissive: '#fff2b0', emissiveIntensity: .8 })), sx, .75, 2.1, g);
-    addBox(x, z, 4.4, 2); };
-  taxi(-40, -24.2, '#5aa8ff'); taxi(-28, -24.2, '#ffd23a'); taxi(28, -24.2, '#5aa8ff'); taxi(52, -24.2, '#ff7aa0');
+  // (the taxis are kitty cars now, driving with the traffic; the crossing in front of the doors gets traffic lights)
+  Z.pedAt = [[-2.75, -22.6]]; Z.taxis = true;
 
   /* ---------- departures board on the glass: flips to the next flights every few seconds ---------- */
   { const FL = [['LI 001', 'TOKYO', 'B4'], ['LI 012', 'SEOUL', 'C12'], ['LI 023', 'BANGKOK', 'A2'], ['LI 034', 'SYDNEY', 'D7'], ['LI 045', 'LONDON', 'E5'], ['LI 056', 'BALI', 'B9'], ['LI 067', 'PARIS', 'C3'], ['LI 078', 'TAIPEI', 'A11'], ['LI 089', 'MELBOURNE', 'D1'], ['LI 090', 'HONG KONG', 'B2'], ['LI 101', 'OSAKA', 'C8'], ['LI 112', 'KUALA LUMPUR', 'A6'], ['LI 123', 'AUCKLAND', 'E2'], ['LI 134', 'MALDIVES', 'D4']];

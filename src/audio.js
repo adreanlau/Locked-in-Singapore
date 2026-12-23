@@ -352,7 +352,7 @@ const S0 = {
   },
   // fireworks; v = loudness by distance, d = sound delay (light arrives first)
   // kitty car horn: two notes together, like a real car horn but a little higher and cuter
-  horn(t, k = 1, v = 1) { const beep = (at, d) => { for (const f of [470, 590]) tone(at, f, d, { type: 'sawtooth', g: .03 * v, lp: 1800, a: .01, r: .05, out: A.fx }); };
+  horn(t, k = 1, v = 1) { const beep = (at, d) => { for (const f of [440, 554]) { tone(at, f, d, { type: 'sawtooth', g: .11 * v, lp: 2800, a: .008, r: .05, out: A.fx }); tone(at, f * 2, d, { type: 'square', g: .03 * v, lp: 3200, a: .008, r: .05, out: A.fx }); } };
     if (k === 0) beep(t, .16); else if (k === 1) { beep(t, .2); beep(t + .3, .38); } else beep(t, .7); },
   // the tick of a pedestrian crossing when the green man is on
   crossBeep(t, v = 1) { tone(t, 1250, .035, { type: 'square', g: .02 * v, pluck: 1, lp: 3000, out: A.fx }); noiz(t, .012, { g: .05 * v, f: 2600, type: 'bandpass', q: 3 }); },
