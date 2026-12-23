@@ -1567,7 +1567,7 @@ function enterRoom(idx) {
   if (MS.party && SOC.party) { const i = Math.max(0, SOC.members.findIndex(m => m.u === AUTH.user.id)), off = [0, .9, -.9, 1.8][i] || 0; PL.pos.x += Math.cos(PL.yaw) * off; PL.pos.z -= Math.sin(PL.yaw) * off; } // party members stand side by side
   MODE = 'room'; clearSnowballs(); showHud();
   const mis = MISSIONS[MS.mid], d = DIFF[mis.diff];
-  $('#rname').textContent = mis.name; $('#rroom').textContent = `${d.name} · Room ${idx + 1} of ${MS.n}`; updProg();
+  $('#rname').textContent = mis.name; $('#rroom').textContent = `${d.name} · Room ${idx + 1}/${MS.n}${R.place ? ' · ' + R.place : ''}`; updProg();
   $('#luck').hidden = !MS.coins; $('#luck').innerHTML = coinSvg() + ' ×' + MS.coins;
   hintLabel(); hotbar(); resize();
   say(idx === 0 ? `${R.intro} ${MS.n > 1 ? `${MS.n} rooms to get through.` : 'One room. Find the way out.'}` : `Room ${idx + 1} of ${MS.n}. ${R.intro}`);

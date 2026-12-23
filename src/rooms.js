@@ -4,6 +4,7 @@ import { THREE, CTX, api, PI, V3, TX, rep, M, BRASS, IRON, mesh, box, cyl, sph, 
 import * as P from './tex.js';
 import { sfx } from './audio.js';
 import { QITEM, questModel } from './quest.js';
+import { viewTex, fallTex, ceilTex, VIEW_H } from './views.js';
 
 /* ================= difficulty + missions ================= */
 export const DIFF = {
@@ -13,16 +14,56 @@ export const DIFF = {
   4: { key: 'extreme', name: 'Extreme', rooms: [10, 10], color: '#c040ff', hints: 5, limit: 75 * 60, par: 45 * 60, lightning: 30 * 60, first: 45, repeat: 18, fast: 15, lightningBonus: 15, nohint: 10, jam: 30, pen: 20, hintPen: 30, song: 'tense' }
 };
 export const MISSIONS = {
-  hut: { zone: 'gardens', name: 'Supertree Maintenance Hut', diff: 1, themes: ['hut', 'store'], blurb: 'The gardeners lock their tools, and a few secrets, in a little hut under the tallest Supertree.' },
-  dome: { zone: 'gardens', name: 'Cloud Dome Archive', diff: 2, themes: ['archive', 'hut', 'archive'], blurb: 'Under the misty dome sits an old archive of plant records, locked cabinets and a very stubborn door.' },
-  boat: { zone: 'punggol', name: 'Waterway Boathouse', diff: 1, themes: ['boat', 'hut'], blurb: 'Kayaks, life rings and a padlocked door. Someone left the boathouse in a hurry.' },
-  store: { zone: 'punggol', name: 'Block 268 Storeroom', diff: 2, themes: ['store', 'boat', 'store'], blurb: 'Behind the void deck, the town council storeroom. Boxes everywhere, codes on everything.' },
-  kitchen: { zone: 'amk', name: 'Hawker Back Kitchen', diff: 2, themes: ['kitchen', 'store', 'kitchen'], blurb: 'The stall uncle locked up and went home. His recipes, and the way out, are behind his locks.' },
-  cinema: { zone: 'amk', name: 'Old Cinema Projection Rooms', diff: 3, themes: ['cinema', 'store', 'archive', 'cinema', 'bunker'], blurb: 'Above the old cinema: projector rooms, film vaults and a clock that never stops ticking.' },
-  tower: { zone: 'ecp', name: 'Lifeguard Tower', diff: 1, themes: ['tower', 'boat'], blurb: 'The lifeguard went for satay and locked you in. Find the codes before sunset.' },
-  bunker: { zone: 'ecp', name: 'Seaside Bunker', diff: 3, themes: ['bunker', 'store', 'bunker', 'tower', 'bunker'], blurb: 'An old coastal bunker under the dunes. Damp walls, heavy doors, and a countdown.' },
-  baggage: { zone: 'changi', name: 'Baggage Hall B', diff: 3, themes: ['baggage', 'store', 'control', 'baggage', 'kitchen'], blurb: 'Lost luggage, sealed rooms and conveyor belts. Your flight leaves soon. Move.' },
-  control: { zone: 'changi', name: 'Control Tower Lockdown', diff: 4, themes: ['control', 'baggage', 'store', 'archive', 'kitchen', 'cinema', 'bunker', 'boat', 'hut', 'control'], blurb: 'The tower is in lockdown. Ten sealed rooms between you and the runway. Only the best get out in time.' }
+  hut: { zone: 'gardens', name: 'Supertree Maintenance Hut', diff: 1, view: 'supertrees', blurb: 'The gardeners lock their tools, and a few secrets, in a little hut under the tallest Supertree.', rooms: [
+    { th: 'hut', n: 'Tool Room', say: "The gardeners' tool room under the Supertrees. Soil, fertiliser, and the door just locked." },
+    { th: 'hut', n: 'Potting Shed', say: 'The potting shed at the back of the hut. The Supertrees tower over the window.' }] },
+  dome: { zone: 'gardens', name: 'Cloud Dome Archive', diff: 2, view: 'cloudforest', blurb: 'Under the misty dome sits an old archive of plant records, locked cabinets and a very stubborn door.', rooms: [
+    { th: 'dome', n: 'Seed Records Room', say: "I'm inside the Cloud Dome. Mist on the glass, the waterfall roaring outside, and the archive door just locked." },
+    { th: 'dome', n: 'Misting Control Room', say: 'The misting control room. Pipes hiss, and the Cloud Forest is right outside the glass.' },
+    { th: 'dome', n: 'Orchid Lab', say: 'The orchid lab, high up in the dome. One more door to the skywalk.' }] },
+  boat: { zone: 'punggol', name: 'Waterway Boathouse', diff: 1, view: 'waterway', blurb: 'Kayaks, life rings and a padlocked door. Someone left the boathouse in a hurry.', rooms: [
+    { th: 'boat', n: 'Boathouse', say: 'Wet planks and rope, and the waterway right outside the window. Okay, look around.' },
+    { th: 'boat', n: 'Paddle Store', say: 'The paddle store at the back of the boathouse. Life rings and oars everywhere.' }] },
+  store: { zone: 'punggol', name: 'Block 268 Storeroom', diff: 2, view: 'hdb', blurb: 'Behind the void deck, the town council storeroom. Boxes everywhere, codes on everything.', rooms: [
+    { th: 'store', n: 'Storeroom', say: 'The town council storeroom behind the void deck. Boxes stacked to the ceiling.' },
+    { th: 'store', n: 'Back Store', say: 'The back store. I can see the carpark through the little window.' },
+    { th: 'store', n: "Caretaker's Office", say: "The caretaker's office, the last room before the void deck. Codes on everything." }] },
+  kitchen: { zone: 'amk', name: 'Hawker Back Kitchen', diff: 2, view: 'hawker', blurb: 'The stall uncle locked up and went home. His recipes, and the way out, are behind his locks.', rooms: [
+    { th: 'kitchen', n: 'Back Kitchen', say: "The stall's back kitchen. Steel counters, cold woks, and the hawker centre through the hatch." },
+    { th: 'kitchen', n: 'Wok Station', say: 'The wok station. Smells like chilli. The tables outside are all empty.' },
+    { th: 'store', n: 'Dry Store', say: "Uncle's dry store: rice sacks, tins and sauces. Last door!", view: false, props: ['sacks', 'shelfboxes', 'boxes', 'barrel'] }] },
+  cinema: { zone: 'amk', name: 'Old Cinema Projection Rooms', diff: 3, view: 'screen', blurb: 'Above the old cinema: projector rooms, film vaults and a clock that never stops ticking.', rooms: [
+    { th: 'cinema', n: 'Projection Booth', say: 'The projection booth above the old cinema. The film is still playing down there.' },
+    { th: 'store', n: 'Film Vault', say: 'The film vault. Rows of old reels in tins, and it is cold in here.', view: false, props: ['shelfboxes', 'reels', 'shelfboxes', 'boxes'] },
+    { th: 'archive', n: "Manager's Office", say: "The cinema manager's office. A clock that never stops ticking.", view: 'hdb', props: ['armchair', 'mapcab', 'poster', 'globe'] },
+    { th: 'cinema', n: 'Rewind Room', say: 'The rewind room next to the second projector. Reels everywhere.' },
+    { th: 'archive', n: 'Old Ticket Office', say: 'The old ticket office downstairs. The way out is through here.', view: 'hdb', props: ['poster', 'mapcab', 'armchair', 'reels'] }] },
+  tower: { zone: 'ecp', name: 'Lifeguard Tower', diff: 1, view: 'beach', blurb: 'The lifeguard went for satay and locked you in. Find the codes before sunset.', rooms: [
+    { th: 'tower', n: 'Lookout Deck', say: 'The lifeguard tower. Sea breeze, sand on the floor, and the whole beach outside the windows.' },
+    { th: 'tower', n: 'Lifeguard Room', say: "The lifeguard's room under the deck. Find the codes before sunset." }] },
+  bunker: { zone: 'ecp', name: 'Seaside Bunker', diff: 3, view: 'sea', blurb: 'An old coastal bunker under the dunes. Damp walls, heavy doors, and a countdown.', rooms: [
+    { th: 'bunker', n: 'Entrance Tunnel', say: 'The old coastal bunker under the dunes. Cold concrete, and my voice echoes.', view: false },
+    { th: 'bunker', n: 'Radio Room', say: 'The radio room. Static hisses from an old set.', view: false },
+    { th: 'bunker', n: 'Lookout Post', say: 'The lookout post. Through the slit I can see the sea and the ships.' },
+    { th: 'bunker', n: 'Ammo Store', say: 'The old ammo store. Empty crates and sandbags.', view: false },
+    { th: 'bunker', n: 'Command Room', say: 'The command room, facing the sea. The last heavy door.' }] },
+  baggage: { zone: 'changi', name: 'Baggage Hall B', diff: 3, view: 'apron', blurb: 'Lost luggage, sealed rooms and conveyor belts. Your flight leaves soon. Move.', rooms: [
+    { th: 'baggage', n: 'Baggage Hall B', say: 'Baggage Hall B. Suitcases, a dead belt, and the planes right outside the window.' },
+    { th: 'baggage', n: 'Lost & Found', say: 'Lost and found. Bags nobody ever came back for.' },
+    { th: 'store', n: 'Staff Store', say: 'The ground staff store behind the belts.', view: false, props: ['shelfboxes', 'suitcases', 'boxes', 'trolley'] },
+    { th: 'baggage', n: 'Sorting Belts', say: 'The sorting belts. Bags for every flight, and mine is somewhere.' },
+    { th: 'control', n: 'Security Office', say: 'The airport security office. Screens everywhere. Last door to the gate!', props: ['console', 'chair', 'console', 'suitcases'] }] },
+  control: { zone: 'changi', name: 'Control Tower Lockdown', diff: 4, view: 'runway', blurb: 'The tower is in lockdown. Ten sealed rooms between you and the runway. Only the best get out in time.', rooms: [
+    { th: 'control', n: 'Tower Cab', say: "The control tower cab, high above the runway. Screens blinking, radios hissing. We're in lockdown." },
+    { th: 'control', n: 'Radar Room', say: 'The radar room. Blips everywhere, and the runway below.' },
+    { th: 'store', n: 'Equipment Room', say: 'The equipment room. Spare radios and cables.', win: [[1, 1.0, 1.75, .6]] },
+    { th: 'control', n: 'Weather Office', say: 'The weather office. Charts of the wind over the runway.' },
+    { th: 'control', n: 'Radio Room', say: 'The radio room. Every pilot is waiting for us.' },
+    { th: 'kitchen', n: 'Staff Pantry', say: 'The controllers\' pantry. Kopi cups everywhere.', win: [[1, 1.4, 1.05, 1.0]], props: ['counter', 'fridge', 'counter', 'chair'] },
+    { th: 'control', n: 'Briefing Room', say: 'The briefing room. Flight plans pinned on the wall.', props: ['console', 'chair', 'chair', 'radar'] },
+    { th: 'store', n: 'Stair Store', say: 'A store room on the stairs going down.', view: false },
+    { th: 'bunker', n: 'Generator Room', say: 'The generator room at the bottom of the tower. Loud and warm.', view: false, props: ['barrel', 'radio', 'barrel', 'sandbags'] },
+    { th: 'control', n: 'Ground Control', say: 'Ground control, right by the apron. The last door out to the runway!' }] }
 };
 export function roomsFor(id, seed) { const d = DIFF[MISSIONS[id].diff], r = mkRng(seed * 7 + 3); return d.rooms[0] + Math.floor(r() * (d.rooms[1] - d.rooms[0] + 1)); }
 
@@ -92,18 +133,20 @@ export function morseAt(m, time) { const u = time / MORSE_U, loop = Math.floor(u
 
 /* ================= themes ================= */
 const THEMES = {
-  hut: { wall: () => P.planks('#6b4a2e'), wallRep: 2.4, floor: () => P.wood('#5a3a22', 7, 3), floorRep: [2.6, 2.2], ceil: () => P.planks('#4a3220'), hemi: ['#ffe2b8', '#2a1a10', .5], lamp: '#ffc98a', fix: 'bulb', bg: '#0b0806', door: 'panel', props: ['workbench', 'sacks', 'toolrack', 'barrel'] },
-  archive: { wall: () => P.wallStudy(), wallRep: 2.2, floor: () => P.wood('#6b4428', 7, 3), floorRep: [2.6, 2.2], ceil: () => P.plaster('#c2b59b'), hemi: ['#ffe2b8', '#2a1a10', .5], lamp: '#ffc98a', fix: 'pendant', bg: '#0a0705', door: 'panel', props: ['globe', 'armchair', 'mapcab', 'painting'] },
-  boat: { wall: () => P.planks('#4f6170'), wallRep: 2.4, floor: () => P.wood('#6e5a44', 8, 2), floorRep: [2.6, 2.2], ceil: () => P.planks('#3c4a55'), hemi: ['#cfe6ff', '#1a2228', .55], lamp: '#dfefff', fix: 'bulb', bg: '#070b10', door: 'heavy', props: ['lifering', 'oars', 'kayak', 'rope'] },
-  store: { wall: () => P.plaster('#b9b5a9'), wallRep: 2, floor: () => P.concrete('#8f8c84'), floorRep: [2, 2], ceil: () => P.ceilingTiles(), hemi: ['#e8f0ff', '#202224', .45], lamp: '#eef6ff', fix: 'tube', bg: '#0b0c0e', door: 'steel', props: ['shelfboxes', 'boxes', 'bucket', 'shelfboxes'] },
-  kitchen: { wall: () => P.tiles('#e9ecea', '#b9c2c0', 6, 4), wallRep: 1.5, floor: () => P.tiles('#c9473f', '#7a2a25', 6, 5), floorRep: [3, 3], ceil: () => P.ceilingTiles(), hemi: ['#f2fbff', '#202020', .5], lamp: '#f4fbff', fix: 'tube', bg: '#0b0c0d', door: 'steel', props: ['counter', 'fridge', 'counter', 'boxes'] },
-  cinema: { wall: () => P.curtain(), wallRep: 1.2, floor: () => P.carpet('#3a0f18'), floorRep: [4, 4], ceil: () => P.plaster('#2a2224'), hemi: ['#ffd8c8', '#140808', .38], lamp: '#ffb88a', fix: 'bulb', bg: '#080404', door: 'panel', props: ['seats', 'projector', 'reels', 'poster'] },
-  tower: { wall: () => P.planks('#c9a878'), wallRep: 2.4, floor: () => P.wood('#b08a5a', 7, 2), floorRep: [2.6, 2.2], ceil: () => P.planks('#9a7a52'), hemi: ['#fff6e0', '#3a2a1a', .7], lamp: '#fff4d8', fix: 'bulb', bg: '#0e0b08', door: 'panel', props: ['surfboard', 'coolerbox', 'lifering', 'flags'] },
-  bunker: { wall: () => P.bricks('#8a8072'), wallRep: 3, floor: () => P.concrete('#77746c'), floorRep: [2, 2], ceil: () => P.concrete('#5a5852'), hemi: ['#ffe8c0', '#14100a', .34], lamp: '#ffcf80', fix: 'bulb', bg: '#060503', door: 'heavy', props: ['sandbags', 'barrel', 'radio', 'barrel'] },
-  baggage: { wall: () => P.labWall(), wallRep: 2, floor: () => P.epoxy(), floorRep: [4, 3], ceil: () => P.ceilingTiles(), hemi: ['#e6f2ff', '#1a1e22', .45], lamp: '#eaf4ff', fix: 'tube', bg: '#0a0d10', door: 'steel', props: ['conveyor', 'suitcases', 'trolley', 'suitcases'] },
-  control: { wall: () => P.labWall(), wallRep: 2, floor: () => P.epoxy(), floorRep: [4, 3], ceil: () => P.ceilingTiles(), hemi: ['#9fd8e8', '#10181a', .38], lamp: '#cfefff', fix: 'tube', bg: '#071012', door: 'steel', props: ['console', 'radar', 'console', 'chair'] }
+  hut: { win: [[1, 1.3, 1.05, 1.05]], frame: 'wood', wall: () => P.planks('#6b4a2e'), wallRep: 2.4, floor: () => P.wood('#5a3a22', 7, 3), floorRep: [2.6, 2.2], ceil: () => P.planks('#4a3220'), hemi: ['#ffe2b8', '#2a1a10', .5], lamp: '#ffc98a', fix: 'bulb', bg: '#0b0806', door: 'panel', props: ['workbench', 'sacks', 'toolrack', 'barrel'] },
+  archive: { win: [[1, 1.1, 1.0, 1.3]], frame: 'wood', wall: () => P.wallStudy(), wallRep: 2.2, floor: () => P.wood('#6b4428', 7, 3), floorRep: [2.6, 2.2], ceil: () => P.plaster('#c2b59b'), hemi: ['#ffe2b8', '#2a1a10', .5], lamp: '#ffc98a', fix: 'pendant', bg: '#0a0705', door: 'panel', props: ['globe', 'armchair', 'mapcab', 'painting'] },
+  boat: { win: [[1, 1.4, 1.0, 1.05]], frame: 'wood', wall: () => P.planks('#4f6170'), wallRep: 2.4, floor: () => P.wood('#6e5a44', 8, 2), floorRep: [2.6, 2.2], ceil: () => P.planks('#3c4a55'), hemi: ['#cfe6ff', '#1a2228', .55], lamp: '#dfefff', fix: 'bulb', bg: '#070b10', door: 'heavy', props: ['lifering', 'oars', 'kayak', 'rope'] },
+  store: { win: [[1, 1.0, 1.75, .6]], frame: 'steel', wall: () => P.plaster('#b9b5a9'), wallRep: 2, floor: () => P.concrete('#8f8c84'), floorRep: [2, 2], ceil: () => P.ceilingTiles(), hemi: ['#e8f0ff', '#202224', .45], lamp: '#eef6ff', fix: 'tube', bg: '#0b0c0e', door: 'steel', props: ['shelfboxes', 'boxes', 'bucket', 'shelfboxes'] },
+  kitchen: { win: [[1, 1.7, 1.0, .85, 1]], frame: 'steel', wall: () => P.tiles('#e9ecea', '#b9c2c0', 6, 4), wallRep: 1.5, floor: () => P.tiles('#c9473f', '#7a2a25', 6, 5), floorRep: [3, 3], ceil: () => P.ceilingTiles(), hemi: ['#f2fbff', '#202020', .5], lamp: '#f4fbff', fix: 'tube', bg: '#0b0c0d', door: 'steel', props: ['counter', 'fridge', 'counter', 'boxes'] },
+  cinema: { win: [[1, .9, 1.4, .55]], frame: 'dark', wall: () => P.curtain(), wallRep: 1.2, floor: () => P.carpet('#3a0f18'), floorRep: [4, 4], ceil: () => P.plaster('#2a2224'), hemi: ['#ffd8c8', '#140808', .38], lamp: '#ffb88a', fix: 'bulb', bg: '#080404', door: 'panel', props: ['seats', 'projector', 'reels', 'poster'] },
+  tower: { win: [[1, 2.0, .95, 1.35], [3, 1.4, .95, 1.35]], frame: 'wood', wall: () => P.planks('#c9a878'), wallRep: 2.4, floor: () => P.wood('#b08a5a', 7, 2), floorRep: [2.6, 2.2], ceil: () => P.planks('#9a7a52'), hemi: ['#fff6e0', '#3a2a1a', .7], lamp: '#fff4d8', fix: 'bulb', bg: '#0e0b08', door: 'panel', props: ['surfboard', 'coolerbox', 'lifering', 'flags'] },
+  bunker: { win: [[1, 1.6, 1.6, .3, 1]], frame: 'concrete', wall: () => P.bricks('#8a8072'), wallRep: 3, floor: () => P.concrete('#77746c'), floorRep: [2, 2], ceil: () => P.concrete('#5a5852'), hemi: ['#ffe8c0', '#14100a', .34], lamp: '#ffcf80', fix: 'bulb', bg: '#060503', door: 'heavy', props: ['sandbags', 'barrel', 'radio', 'barrel'] },
+  baggage: { win: [[1, 1.9, 1.0, 1.15]], frame: 'steel', wall: () => P.labWall(), wallRep: 2, floor: () => P.epoxy(), floorRep: [4, 3], ceil: () => P.ceilingTiles(), hemi: ['#e6f2ff', '#1a1e22', .45], lamp: '#eaf4ff', fix: 'tube', bg: '#0a0d10', door: 'steel', props: ['conveyor', 'suitcases', 'trolley', 'suitcases'] },
+  control: { win: [[0, 1.6, .95, 1.6], [1, 2.0, .95, 1.6], [2, 1.6, .95, 1.6]], frame: 'steel', wall: () => P.labWall(), wallRep: 2, floor: () => P.epoxy(), floorRep: [4, 3], ceil: () => P.ceilingTiles(), hemi: ['#9fd8e8', '#10181a', .38], lamp: '#cfefff', fix: 'tube', bg: '#071012', door: 'steel', props: ['console', 'radar', 'console', 'chair'] },
+  dome: { win: [[0, 1.5, .3, 2.5], [1, 1.9, .3, 2.5], [2, 1.5, .3, 2.5], [3, 1.5, .3, 2.5], [4, 1.5, .3, 2.5]], frame: 'white', glassCeil: 1, wall: () => P.plaster('#eef3ef'), wallRep: 2, floor: () => P.tiles('#cfc7b5', '#a99f88', 4, 7), floorRep: [3, 3], ceil: () => P.plaster('#eef3ef'), hemi: ['#f4fff6', '#4a5a48', .85], lamp: '#f6fff0', fix: 'none', bg: '#dcebe4', door: 'steel', props: ['fern', 'orchids', 'mister', 'planter', 'mapcab'] }
 };
 export const THEME_INTRO = {
+  dome: 'Mist on the glass, and the Cloud Forest right outside.',
   hut: "Smells like soil and fertiliser in here. Tools everywhere.", archive: "Dusty records, a ticking somewhere, and that door just locked behind me.",
   boat: "Wet planks, rope, the slap of water outside. Okay, look around.", store: "Fluorescent lights buzzing, boxes stacked to the ceiling. Where do I start?",
   kitchen: "Steel counters, cold woks. Something smells like chilli.", cinema: "Velvet curtains and the hum of an old projector. Creepy.",
@@ -113,13 +156,23 @@ export const THEME_INTRO = {
 
 /* ================= room shell ================= */
 let W, D, H, SL;
-function shell(th) {
+function shell(th, wins = [], view = null, cond = 'day') {
   const wt = TX(th.wall());
   const ft = TX(th.floor(), ...th.floorRep);
   const f = plane(W, D, M('#fff', { map: ft, bumpMap: ft, bumpScale: 1.2, roughness: .6 }), 0, 0, 0); f.rotation.x = -PI / 2; f.receiveShadow = true; f.userData.floor = 1;
-  const c = plane(W, D, M('#fff', { map: TX(th.ceil(), 3, 3) }), 0, H, 0); c.rotation.x = PI / 2;
+  const c = plane(W, D, th.glassCeil ? new THREE.MeshBasicMaterial({ map: rep(ceilTex(cond), W / 2.4, D / 2.4), toneMapped: false }) : M('#fff', { map: TX(th.ceil(), 3, 3) }), 0, H, 0); c.rotation.x = PI / 2;
   const wall = (w, h, x, y, z, ry) => { const t = rep(wt, w / th.wallRep, h / H); const p = plane(w, h, M('#fff', { map: t, bumpMap: t, bumpScale: 1, roughness: .85 }), x, y, z, ry); p.receiveShadow = true; return p; };
-  wall(W, H, 0, H / 2, -D / 2, 0); wall(D, H, -W / 2, H / 2, 0, PI / 2); wall(D, H, W / 2, H / 2, 0, -PI / 2);
+  // windows cut real openings into their wall; each one takes a wall slot, so nothing else hangs there
+  const holes = { N: [], W: [], E: [] }, frames = [];
+  for (const [si, ww, y0, hh, open] of wins) { const sl = SL[si]; if (!sl || !holes[sl.side]) continue; sl.hi = true; sl.win = true; holes[sl.side].push([sl.side === 'N' ? sl.x : sl.side === 'E' ? sl.z : -sl.z, y0, ww, hh]); frames.push({ sl, ww, y0, hh, open }); }
+  const holed = (w, h, x, z, ry, hs) => {
+    if (!hs.length) return wall(w, h, x, h / 2, z, ry);
+    const sh = new THREE.Shape(); sh.moveTo(-w / 2, 0); sh.lineTo(w / 2, 0); sh.lineTo(w / 2, h); sh.lineTo(-w / 2, h); sh.closePath();
+    for (const [cx, y0, ww, hh] of hs) { const pth = new THREE.Path(); pth.moveTo(cx - ww / 2, y0); pth.lineTo(cx - ww / 2, y0 + hh); pth.lineTo(cx + ww / 2, y0 + hh); pth.lineTo(cx + ww / 2, y0); pth.closePath(); sh.holes.push(pth); }
+    const t = rep(wt, 1 / th.wallRep, 1 / H); const m = mesh(new THREE.ShapeGeometry(sh), M('#fff', { map: t, bumpMap: t, bumpScale: 1, roughness: .85 }), x, 0, z); m.rotation.y = ry; m.castShadow = false; m.receiveShadow = true; return m;
+  };
+  holed(W, H, 0, -D / 2, 0, holes.N); holed(D, H, -W / 2, 0, PI / 2, holes.W); holed(D, H, W / 2, 0, -PI / 2, holes.E);
+  if (frames.length && view) windowsOut(th, frames, view, cond, holes);
   const dw = 1.05, dh = 2.2, sw = (W - dw) / 2;
   wall(sw, H, -W / 2 + sw / 2, H / 2, D / 2, PI); wall(sw, H, W / 2 - sw / 2, H / 2, D / 2, PI);
   const lt = H - dh, lm = wall(dw, lt, 0, dh + lt / 2, D / 2, PI); lm.material.map.repeat.set(dw / th.wallRep, lt / H); lm.material.map.offset.set(0, 1 - lt / H);
@@ -133,10 +186,44 @@ function shell(th) {
   spots.forEach(([x, z], i) => {
     if (th.fix === 'tube') { box(1.3, .06, .3, M('#9aa5a8', { metalness: .6, roughness: .4 }), x, H - .06, z); const p = box(1.2, .02, .2, new THREE.MeshStandardMaterial({ color: '#fff', emissive: th.lamp, emissiveIntensity: 1.6 }), x, H - .08, z); p.castShadow = false; }
     else if (th.fix === 'pendant') { cyl(.006, .006, .5, IRON(), x, H - .5, z); mesh(new THREE.CylinderGeometry(.08, .26, .2, 24, 1, true), M('#b8893a', { metalness: .8, roughness: .35, side: THREE.DoubleSide }), x, H - .6, z); const b = sph(.06, new THREE.MeshStandardMaterial({ color: '#fff', emissive: th.lamp, emissiveIntensity: 2 }), x, H - .68, z); b.castShadow = false; }
+    else if (th.fix === 'none') { /* daylight through the glass, no fittings */ }
     else { cyl(.005, .005, .35, IRON(), x, H - .35, z); const b = sph(.055, new THREE.MeshStandardMaterial({ color: '#fff', emissive: th.lamp, emissiveIntensity: 2.4 }), x, H - .4, z); b.castShadow = false; glowSprite(th.lamp, .5, x, H - .4, z); }
     const s = light(new THREE.SpotLight(th.lamp, 13, 0, 1.25, .85, 1.6), x, H - .45, z, i === 0 ? 1024 : 0); s.target.position.set(x, 0, z);
     light(new THREE.PointLight(th.lamp, 1.6, 6, 1.8), x, H - .9, z);
   });
+}
+// frames, glass and the painted view behind each window wall (far enough out to shift as you walk past)
+const VIEW_K = { supertrees: 2.2, cloudforest: 2, waterway: 2.2, hdb: 2, hawker: 1.2, screen: 1.25, beach: 2.2, sea: 2, apron: 2.2, runway: 1.9 };
+const VIEW_UP = { hawker: 1.3 }; // lift the painting so the hatch looks across the tables
+const FRAME = { wood: ['#7a5532', .6, 0], steel: ['#9aa5ab', .4, .6], white: ['#f4f6f4', .35, .2], dark: ['#1a1214', .6, .2], concrete: ['#77746c', .95, 0] };
+function windowsOut(th, frames, view, cond, holes) {
+  const [fc, fr, fm] = FRAME[th.frame] || FRAME.steel, fM = M(fc, { roughness: fr, metalness: fm });
+  const glass = new THREE.MeshStandardMaterial({ color: '#e4f4ff', transparent: true, opacity: cond === 'night' ? .16 : .1, roughness: .05, metalness: .6, depthWrite: false });
+  // the painting is shown at 1/k scale (mirrored past its edges, its sky and ground stretched up and down), so a
+  // window frames a whole scene instead of one huge close-up; its horizon sits at y 1.2, about the kitty's eye
+  const tex = viewTex(view, cond, R.seedV || 1), k = VIEW_K[view] || 2, ya = 1.2 + (VIEW_UP[view] || 0) - (1 - VIEW_H.hy) * 14 / k;
+  const mk = off => { const t = tex.clone(); t.needsUpdate = true; t.wrapS = THREE.MirroredRepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.repeat.set(k, k); t.offset.set(-(k - 1) / 2 + off, -k * (7 + ya) / 14); return t; };
+  const mat = t => new THREE.MeshBasicMaterial({ map: t, fog: false, toneMapped: false });
+  const back = (w, x, z, ry, t) => { const b = plane(w, 14, mat(t), x, 0, z, ry); b.userData.noRay = 1; b.receiveShadow = false; fx(b); };
+  if (holes.N.length) back(W + 18, 0, -D / 2 - 5.5, 0, mk(0));
+  if (holes.W.length) back(D + 18, -W / 2 - 5.5, 0, PI / 2, mk(-.35));
+  if (holes.E.length) back(D + 18, W / 2 + 5.5, 0, -PI / 2, mk(.35));
+  const fall = cond === 'rain' || cond === 'snow' ? fallTex(cond).clone() : null; if (fall) { fall.needsUpdate = true; fall.repeat.set(2, 2); R.upd.push(dt => { fall.offset.y += dt * (cond === 'rain' ? 1.4 : .12); fall.offset.x += cond === 'snow' ? dt * .03 : 0; }); }
+  const lit = { day: ['#fff6e0', 2.6], rain: ['#c9d6e8', 1.4], snow: ['#eef4ff', 2.2], night: ['#7f8fd0', .5] }[cond] || ['#fff6e0', 2.6];
+  for (const { sl, ww, y0, hh, open } of frames) {
+    const g = grp(sl.x, 0, sl.z, sl.ry), dep = .3, cz = -dep / 2 + .06, t = .07;
+    // jambs, head and sill with depth, so the opening looks like it goes through a real wall
+    box(t, hh + t * 2, dep, fM, -ww / 2 - t / 2, y0 - t, cz, g); box(t, hh + t * 2, dep, fM, ww / 2 + t / 2, y0 - t, cz, g);
+    box(ww, t, dep, fM, 0, y0 + hh, cz, g); box(ww + .24, .05, dep + .12, fM, 0, y0 - .05, cz + .06, g);
+    if (!open) {
+      if (ww > 1.25) box(.045, hh, .05, fM, 0, y0, -.06, g); // mullion
+      if (hh > 1.7) box(ww, .045, .05, fM, 0, y0 + hh * .62, -.06, g); // transom
+      const gp = plane(ww, hh, glass, 0, y0 + hh / 2, -.07, 0, g); gp.userData.noRay = 1; fx(gp);
+    }
+    if (fall) { const fp = plane(ww, hh, new THREE.MeshBasicMaterial({ map: fall, transparent: true, depthWrite: false, fog: false }), 0, y0 + hh / 2, -.16, 0, g); fp.userData.noRay = 1; fx(fp); }
+    // daylight coming in
+    if (lit[1] > .6) light(new THREE.PointLight(lit[0], lit[1] * Math.min(1.4, ww * hh), 5.5, 1.6), sl.x + Math.sin(sl.ry) * .7, y0 + hh * .6, sl.z + Math.cos(sl.ry) * .7);
+  }
 }
 function makeDoor(style, kind) {
   const z = D / 2, w = 1.05, h = 2.2;
@@ -237,6 +324,10 @@ function coin(x, z, y = .003) {
   inter(c, 'coin' + R.inter.length, 'Golden fish', { on: it => { removeIt(it); R.coins++; sfx.coin(); api.coinFound(); api.sync('coin', { id: it.id }); } });
 }
 const PROPS = {
+  fern: s => { const g = s.g; cyl(.24, .18, .42, M('#c9a27a', { roughness: .8 }), 0, 0, .45, g); const lm = M('#4f9f5f', { roughness: .7, side: THREE.DoubleSide }); for (let i = 0; i < 9; i++) { const l = mesh(new THREE.PlaneGeometry(.16, .7), lm, 0, .62, .45, g); l.geometry.translate(0, .3, 0); l.rotation.set(-.7 - (i % 3) * .2, i * .7, 0); l.castShadow = false; } solid(g, .02); return 'lo'; },
+  orchids: s => { const g = s.g; box(1.2, .7, .45, M('#e9ece6', { roughness: .5 }), 0, 0, .3, g); for (const x of [-.4, 0, .4]) { cyl(.09, .07, .16, M('#f4f4f0', { roughness: .4 }), x, .7, .3, g); cyl(.006, .006, .45, M('#4f8f4f'), x, .86, .3, g, 6); for (let k = 0; k < 4; k++) sph(.035, M(['#ff9ec7', '#ffffff', '#c9a3ff'][(k + (x > 0 ? 1 : 0)) % 3], { roughness: .5 }), x + .05 * Math.sin(k * 2), 1.2 - k * .07, .3 + .05 * Math.cos(k * 2), g, 10, 8); } solid(g, .02); R.tops.push({ x: s.x + Math.sin(s.ry) * .3, z: s.z + Math.cos(s.ry) * .3, y: .7, w: 1.1, d: .35, ry: s.ry, desc: 'the orchid bench' }); return 'lo'; },
+  mister: s => { const g = s.g; cyl(.03, .03, 2.4, M('#b8c2c4', { metalness: .7, roughness: .3 }), 0, 0, .25, g, 10); cyl(.12, .14, .3, M('#5a8fa0', { metalness: .4 }), 0, 0, .25, g); for (const a of [0, 2.1, 4.2]) { const n = cyl(.02, .02, .2, M('#b8c2c4', { metalness: .7 }), Math.sin(a) * .1, 2.3, .25 + Math.cos(a) * .1, g, 8); n.rotation.z = .6; } const mi = glowSprite('#ffffff', 1.1, 0, 2.2, .3, g); mi.material.opacity = .35; R.upd.push((dt, t) => { mi.material.opacity = .22 + Math.sin(t * 1.3) * .12; }); solid(g, .02); return 'lo'; },
+  planter: s => { const g = s.g; box(1.5, .45, .5, M('#8a7a64', { roughness: .9 }), 0, 0, .3, g); box(1.44, .04, .44, M('#4a3626', { roughness: 1 }), 0, .45, .3, g); for (let i = 0; i < 7; i++) sph(.14 + (i % 3) * .03, M(['#4f9f5f', '#6cc07e', '#3f8f4f'][i % 3], { roughness: .8 }), -.6 + i * .2, .58, .3 + (i % 2 ? .08 : -.06), g, 12, 8); solid(g, .02); return 'lo'; },
   workbench: s => { const g = s.g; const m = wd('#7a5532'); box(1.6, .06, .6, m, 0, .86, .32, g); box(1.5, .7, .04, m, 0, .1, .1, g); for (const x of [-.72, .72]) box(.06, .86, .06, m, x, 0, .55, g); cyl(.08, .1, .2, M('#3f7a52', { metalness: .4 }), -.4, .92, .35, g); box(.3, .08, .12, M('#c8322b', { metalness: .3 }), .3, .92, .3, g); solid(g, .02); R.tops.push({ x: s.x + Math.sin(s.ry) * .32, z: s.z + Math.cos(s.ry) * .32, y: .89, w: .8, d: .4, ry: s.ry, desc: 'the workbench' }); return 'lo'; },
   sacks: s => { const g = s.g; const m = M('#b39b6b', { roughness: 1 }); for (let i = 0; i < 3; i++) { const b = sph(.28, m, -.5 + i * .5, .22 + (i === 1 ? .3 : 0), .35, g); b.scale.set(1, .7, .8); } solid(g, .02); return 'lo'; },
   toolrack: s => { const g = s.g; box(1.4, .6, .03, wd('#5a3a22'), 0, 1.5, .015, g); for (let i = 0; i < 5; i++) { cyl(.012, .012, .45, M('#7a5532'), -.5 + i * .25, 1.55, .06, g, 8); box(.12, .06, .02, IRON(), -.5 + i * .25, 1.98, .06, g); } return 'hi'; },
@@ -570,10 +661,11 @@ export function buildMissionRoom(mid, idx, seed, opt = {}) {
   RND = mkRng((seed * 131 + idx * 7919 + 17) >>> 0);
   R = { group: new THREE.Group(), inter: [], cols: [], f: {}, o: {}, upd: [], anims: [], inv: [], eq: null, held: null, hover: null, steps: [], tops: [], spots: [], conts: [], remote: {}, coins: 0, morse: null, done: false };
   CTX.R = R; CTX.g = R.group; uid = 0;
-  const themeId = mis.themes[idx % mis.themes.length], th = THEMES[themeId]; R.themeId = themeId; R.bg = th.bg;
+  const rm = mis.rooms[idx % mis.rooms.length], themeId = rm.th, th = THEMES[themeId]; R.themeId = themeId; R.place = rm.n; R.bg = th.bg; R.seedV = seed % 97;
   W = 7.4 + ri(4) * .5; D = 6.4 + ri(3) * .5; H = 3.1; R.dims = { W, D, H };
-  shell(th);
   SL = makeSlots();
+  const view = rm.view === false ? null : (rm.view || mis.view);
+  shell(th, view ? (rm.win || th.win || []) : [], view, opt.cond || 'day');
   // center table
   table((RND() - .5) * 1.4, -.4 + (RND() - .5) * .6, (RND() - .5) * .3);
   // steps
@@ -611,7 +703,7 @@ export function buildMissionRoom(mid, idx, seed, opt = {}) {
   // lucky fish
   if (RND() < (diff >= 3 ? .55 : .4)) { const hd = hider(pick(['rug', 'boxes', 'crate'])); if (hd) { coin(hd.x + (RND() - .5) * .2, hd.z + (RND() - .5) * .2); hd.build(); } }
   // decor
-  const props = shuffle([...th.props]);
+  const props = shuffle([...(rm.props || th.props)]);
   for (const p of props) { const need = { toolrack: 'hi', painting: 'hi', lifering: 'hi', oars: 'hi', poster: 'hi', flags: 'hi', radar: 'hi', shelfboxes: 'both', fridge: 'both' }[p] || 'lo'; const s = slot(need); if (s) PROPS[p](s); }
   if (RND() < .6) { const hd = hider(pick(['crate', 'boxes', 'barrel'])); hd && hd.build(); }
   // chairs at the table
@@ -633,7 +725,7 @@ export function buildMissionRoom(mid, idx, seed, opt = {}) {
     RND = keep;
   }
   R.spawn = { x: 0, z: D / 2 - 1.0, yaw: 0 };
-  R.intro = THEME_INTRO[themeId] + (COND_INTRO[R.cond] ? ' ' + COND_INTRO[R.cond] : '');
+  R.intro = (rm.say || THEME_INTRO[themeId]) + (COND_INTRO[R.cond] ? ' ' + COND_INTRO[R.cond] : '');
   return R;
 }
 function placeNoteFor(where, p, i) {
