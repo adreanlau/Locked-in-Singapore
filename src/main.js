@@ -767,9 +767,19 @@ function wxInfo() {
 /* ================= town life: fountain, treats, cats ================= */
 const WISHES = ['I wish for a hundred golden fish!', 'I wish every room had a comfy cushion.', 'I wish for endless bubble tea.', 'I wish my friends could visit every day.', 'I wish I could fly over the Supertrees.', 'I wish the snowman never melts.', 'I wish for the best satay in Singapore.', 'I wish to escape the Control Tower in record time!', 'I wish for a crown made of fish.', 'I wish for sunny days and cosy rainy nights.', 'I wish every cat in town gets a hug.', 'I wish to find all the lucky fish.'];
 const TREAT = { icecream: ['strawberry ice cream', 'Mmm, strawberry ice cream with vanilla on top!'], boba: ['bubble tea', 'Brown sugar bubble tea! The pearls are so chewy.'] };
+const BLESS = ['May your wish come true! ✨', 'Huat ah! 🧧', 'Huat huat huat! 💰', 'Ong ah! 🍍', 'Good luck is coming your way! 🍀', 'Your wish has been heard! 💫', 'Lucky kitty! 🐱', 'Health, wealth and happiness! 🌸', 'Steady pom pi pi! 👍', 'Shiok! Good things are coming! 🌈', 'Jia you! You can do it! 💪', 'May all your doors open easily! 🔑', 'Wishing you a paw-some day! 🐾', 'Fortune smiles on you! 🌟', 'Bo jio? Your wish is coming! 🎉', 'Big big luck today! 🎊'];
+const WISH = { mine: null, seen: new Set() };
+// the show at the fountain: rainbow LEDs, sparkles, a chime and a blessing popping up over it
+function wishShow(sp, text, who) {
+  sp.show && sp.show(7); const d = Math.hypot(sp.cx - WP.pos.x, sp.cz - WP.pos.z);
+  if (d < 45) { setTimeout(() => sfx.wish(clamp(1.2 - d / 40, .25, 1)), 380); if (PS.add) { setTimeout(() => burstAt(sp.cx, 1.6, sp.cz), 300); setTimeout(() => burstAt(sp.cx, 2.6, sp.cz), 900); } }
+  const Z = WORLD.Z; if (Z) Z.wishPop = { text, who, x: sp.cx, z: sp.cz, t0: performance.now() / 1000, n: (Z.wishPop ? Z.wishPop.n : 0) + 1 };
+}
 function makeWish(sp) {
   const now = performance.now() / 1000; if (now < sp.cool) return; sp.cool = now + 2.5;
-  sfx.coin(); setTimeout(() => sfx.splash(), 350); if (PS.add) setTimeout(() => burstAt(sp.cx, 1.6, sp.cz), 300);
+  sfx.coin(); setTimeout(() => sfx.splash(), 350);
+  const bi = Math.floor(Math.random() * BLESS.length), id = TAB + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
+  WISH.mine = { id, at: Date.now(), b: bi, z: S.zone }; WISH.seen.add(id); wishShow(sp, BLESS[bi], ''); mpPush(true);
   chatSys(`You toss a coin into the fountain. “${WISHES[Math.floor(Math.random() * WISHES.length)]}”`);
 }
 function getTreat(k) {
@@ -1219,7 +1229,7 @@ function place(o, x, y, z, maxD = 60) {
   if (pv.z > 1 || d > maxD || Math.abs(pv.x) > 1.2 || Math.abs(pv.y) > 1.2) { o.el.style.display = 'none'; return false; }
   o.el.style.display = ''; const W = innerWidth, H = innerHeight; let sx = (pv.x * .5 + .5) * W, sy = (-pv.y * .5 + .5) * H, op = 1;
   if (o.mt !== o.txt || !o.mw) { o.mw = o.el.offsetWidth; o.mh = o.el.offsetHeight; o.mt = o.txt; }
-  const w = o.mw, h = o.mh, bub = o.el.classList.contains('bub');
+  const w = o.mw, h = o.mh, bub = o.el.classList.contains('bub') || o.el.classList.contains('wpop'); // speech bubbles and wish blessings slide clear of the HUD instead of fading
   // whatever the screen (phone, tablet, portrait or landscape): labels never hide under the HUD buttons.
   // A speech bubble stays whole: it is kept on screen and slides below any button it would cover;
   // name tags and mission signs fade out as they slide under a button.
@@ -1257,6 +1267,8 @@ function updateLabels(t) {
       const ns = starsOf(m.id, st), txt = `${coinSvg()}<span><small>${d.name}</small> ${starRow(ns)}<br>${esc(mm.name)}${st ? `<em>Best ${fmt(st.best)}</em>` : ''}</span>`; if (o.txt !== txt) { o.el.innerHTML = txt; o.txt = txt; o.el.classList.toggle('done', !!st); o.el.setAttribute('aria-label', `${mm.name}, ${d.name}, ${ns} of 3 stars${st ? `, best time ${fmt(st.best)}` : ''}. Open mission`); }
       const wp = new V3(); m.tok.getWorldPosition(wp); place(o, wp.x, wp.y + .9, wp.z, 75);
     }
+    // a blessing popping up over the wishing fountain
+    const wp2 = Z.wishPop; if (wp2) { const age = performance.now() / 1000 - wp2.t0; if (age < 4.2) { const o = lab('wish' + wp2.n, 'wpop'); const txt = (wp2.who ? `<small>${esc(wp2.who)} made a wish</small>` : '') + esc(wp2.text); if (o.txt !== txt) { o.el.innerHTML = `<span>${txt}</span>`; o.txt = txt; } place(o, wp2.x, 2.7 + Math.min(1, age) * .5, wp2.z, 70); } else Z.wishPop = null; }
     for (const n of Z.npcs) {
       if (!n.bubble) continue; const p = n.av.g.position;
       const o = lab('npc' + n.name, 'bub'); if (o.txt !== n.bubble) { o.el.replaceChildren(); const b = document.createElement('b'); b.textContent = n.name; o.el.append(b, document.createTextNode(n.bubble)); o.txt = n.bubble; }
@@ -2222,7 +2234,7 @@ function sendChat() {
 function mpPush(force) {
   if (!ROOM) return; const now = performance.now(); if (!force && now - lastPush < 120) return;
   const inRoom = MODE === 'room' && MS;
-  const st = { v: 4, u: AUTH.user ? AUTH.user.id : '', n: myName().slice(0, 16), L: packLook(myLook()), z: playing ? S.zone : '', m: inRoom ? MISSIONS[MS.mid].name : null, p: [Math.round(WP.pos.x * 10) / 10, Math.round(WP.pos.z * 10) / 10, Math.round(WP.ry * 100) / 100], mv: WP.speed > .3 ? 1 : 0, si: WP.sit ? (WP.sit.y != null ? 2 : 1) : WP.slideA && (WP.slideA.ph === 'sit' || WP.slideA.ph === 'slide') ? 2 : 0, sy: WP.slideA ? Math.round((WP.slideY || 0) * 10) / 10 : 0, ss: WP.sit && WP.sit.seesaw ? [WP.sit.idx, SG ? SG.hits : 0] : 0, s: chatMine ? chatMine.text : null, st: chatMine ? chatMine.at : 0, fw: FW.mine && FW.mine.z === S.zone && Date.now() - FW.mine.at < 20000 ? [FW.mine.id, FW.mine.at] : 0, sb: SB.out.length && Date.now() - SB.out[SB.out.length - 1][7] < 2500 ? SB.out : 0, rd: RIDE.on && MODE === 'world' && RIDE.sc ? RIDE.sc.design : 0 };
+  const st = { v: 4, u: AUTH.user ? AUTH.user.id : '', n: myName().slice(0, 16), L: packLook(myLook()), z: playing ? S.zone : '', m: inRoom ? MISSIONS[MS.mid].name : null, p: [Math.round(WP.pos.x * 10) / 10, Math.round(WP.pos.z * 10) / 10, Math.round(WP.ry * 100) / 100], mv: WP.speed > .3 ? 1 : 0, si: WP.sit ? (WP.sit.y != null ? 2 : 1) : WP.slideA && (WP.slideA.ph === 'sit' || WP.slideA.ph === 'slide') ? 2 : 0, sy: WP.slideA ? Math.round((WP.slideY || 0) * 10) / 10 : 0, ss: WP.sit && WP.sit.seesaw ? [WP.sit.idx, SG ? SG.hits : 0] : 0, s: chatMine ? chatMine.text : null, st: chatMine ? chatMine.at : 0, fw: FW.mine && FW.mine.z === S.zone && Date.now() - FW.mine.at < 20000 ? [FW.mine.id, FW.mine.at] : 0, wi: WISH.mine && WISH.mine.z === S.zone && Date.now() - WISH.mine.at < 8000 ? [WISH.mine.id, WISH.mine.at, WISH.mine.b] : 0, sb: SB.out.length && Date.now() - SB.out[SB.out.length - 1][7] < 2500 ? SB.out : 0, rd: RIDE.on && MODE === 'world' && RIDE.sc ? RIDE.sc.design : 0 };
   const sig = JSON.stringify(st); if (sig === lastSig) return; lastSig = sig; lastPush = now;
   ROOM.presence(st).catch(() => { });
 }
@@ -2241,6 +2253,7 @@ function peersChanged(list) {
     if (o.av && o.lk !== lk) { scene.remove(o.av.g); dispose(o.av.g); o.av = null; }
     o.name = name; o.look = look; o.lk = lk; o.u = safeStr(pr.u, 64); o.z = safeStr(pr.z, 12); o.m = pr.m ? safeStr(pr.m, 60) : null;
     const pp = Array.isArray(pr.p) ? pr.p : [0, 0, 0]; o.tgt.set(fin(pp[0], -500, 500), 0, fin(pp[1], -500, 500)); o.ry = fin(pp[2], -100, 100); o.mv = pr.mv ? 1 : 0; o.si = pr.si === 2 ? 2 : pr.si ? 1 : 0; o.ss = Array.isArray(pr.ss) && (pr.ss[0] === 0 || pr.ss[0] === 1) ? [pr.ss[0], Math.round(fin(pr.ss[1], 0, 999))] : null; if (!o.ss) o.ssLast = null; if (o.si) o.tgt.y = o.si === 2 ? .09 : SEAT_Y; o.tgt.y += fin(pr.sy || 0, 0, 6); o.rd = Number.isInteger(pr.rd) && pr.rd >= 1 && pr.rd <= DESIGNS.length && !o.si ? pr.rd : 0;
+    if (Array.isArray(pr.wi) && o.z === S.zone && !o.m && MODE === 'world') { const id = safeStr(pr.wi[0], 24), at = fin(pr.wi[1], 0, 1e15), bi = Math.floor(fin(pr.wi[2], 0, BLESS.length - 1)); const sp = WORLD.Z && WORLD.Z.spots.find(s => s.kind === 'wish'); if (id && sp && !WISH.seen.has(id) && Math.abs(Date.now() - at) < 10000) { WISH.seen.add(id); wishShow(sp, BLESS[bi] || BLESS[0], safeStr(pr.n, 16)); } }
     if (Array.isArray(pr.fw) && o.z === S.zone && !o.m) { const id = safeStr(pr.fw[0], 24), at = fin(pr.fw[1], 0, 1e15); if (id && !FW.seen.has(id) && Math.abs(Date.now() - at) < 25000 && startShow(id, at)) { const hol = holidayAt(at); chatSys(`${o.name} launched ${hol ? hol.name + " " : ""}fireworks!`); } }
     if (Array.isArray(pr.sb) && o.z === S.zone && !o.m) for (const e of pr.sb.slice(0, 4)) remoteSnowball(o, e);
     const st = fin(pr.st, 0, 1e15); if (pr.s && st !== o.st) { o.st = st; o.say = safeStr(pr.s, 80); o.sayUntil = performance.now() / 1000 + 7; if (o.z === S.zone && o.say) chatLine(o.name, o.say); }

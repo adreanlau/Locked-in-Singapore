@@ -76,7 +76,29 @@ export function dressTown(H) {
       const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       const pts = new THREE.Points(pg, new THREE.PointsMaterial({ size: .13, map: CTX.DOT, color: '#e6f8ff', transparent: true, depthWrite: false, opacity: .9 })); pts.position.set(x, 0, z); pts.frustumCulled = false; Z.group.add(pts);
       Z.upd.push(dt => { for (let i = 0; i < n; i++) { const s = st[i]; s.t += dt; if (s.t > 1.15) { s.t = 0; s.a = RND() * PI * 2; s.v = 1.4 + RND() * .9; } const r = s.v * s.t, y = 2.45 + 3.2 * s.t - 4.9 * s.t * s.t; pos[i * 3] = Math.cos(s.a) * r; pos[i * 3 + 1] = Math.max(.5, y); pos[i * 3 + 2] = Math.sin(s.a) * r; } pg.attributes.position.needsUpdate = true; });
-      addCirc(x, z, 3.15); spots.push({ kind: 'wish', x, z, cx: x, cz: z, r: 3.2, rad: 2.9, cool: 0 });
+      // LED rings: on the rim, round the upper bowl and along the base. Soft white twinkle when idle; after a wish
+      // a rainbow chases round them, the pool and the jets glow in the same colours, then it fades back
+      const rings = [[3.03, .8, 84], [1.27, 1.9, 36], [3.13, .14, 72]], nL = rings.reduce((a, r) => a + r[2], 0), lp = new Float32Array(nL * 3), lc = new Float32Array(nL * 3), la = new Float32Array(nL); let li = 0;
+      for (const [rad, y, cnt] of rings) for (let i = 0; i < cnt; i++) { const a = i / cnt * PI * 2; lp.set([Math.cos(a) * rad, y, Math.sin(a) * rad], li * 3); la[li++] = a; }
+      const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(lp, 3)); lg.setAttribute('color', new THREE.BufferAttribute(lc, 3).setUsage(THREE.DynamicDrawUsage));
+      const leds = new THREE.Points(lg, new THREE.PointsMaterial({ size: .26, map: CTX.DOT, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); leds.frustumCulled = false; leds.layers.set(1); g.add(leds);
+      const bead = K(new THREE.MeshBasicMaterial({ color: '#fff6fb' })), beadG = new THREE.SphereGeometry(.035, 6, 4); // the little LED bulbs themselves
+      { const im = new THREE.InstancedMesh(beadG, bead, nL), m4 = new THREE.Matrix4(); for (let i = 0; i < nL; i++) { m4.makeTranslation(lp[i * 3], lp[i * 3 + 1], lp[i * 3 + 2]); im.setMatrixAt(i, m4); } im.castShadow = false; g.add(im); }
+      const wEm = new THREE.Color(), dropC = new THREE.Color('#e6f8ff'), hc = new THREE.Color(); let showT = 0, showL = 7;
+      Z.upd.push((dt, t) => {
+        showT = Math.max(0, showT - dt); const on = showT > 0, el = showL - showT, k = on ? Math.min(1, el / .5) * Math.min(1, showT / 1.2) : 0; // ramps in and out
+        for (let i = 0; i < nL; i++) {
+          const a = la[i]; let r, gg, b;
+          const idle = .22 + .1 * Math.sin(t * 2.3 + i * 1.7);
+          if (k > 0) { const sweep = el < .9 ? (a / (PI * 2) < el / .9 ? 1 : 0) : 1; hc.setHSL((a / (PI * 2) + t * .45) % 1, 1, .5 + .1 * Math.sin(t * 9 - a * 6)); const kk = k * sweep; r = idle * (1 - kk) + hc.r * kk * 1.3; gg = idle * (1 - kk) + hc.g * kk * 1.3; b = idle * (1 - kk) + hc.b * kk * 1.3; }
+          else { r = idle; gg = idle * .97; b = idle * .95; }
+          lc[i * 3] = r; lc[i * 3 + 1] = gg; lc[i * 3 + 2] = b;
+        }
+        lg.attributes.color.needsUpdate = true; leds.material.size = .26 + .16 * k;
+        if (k > 0) { wEm.setHSL((t * .45) % 1, 1, .55); water.emissive.copy(wEm); water.emissiveIntensity = .55 * k; pts.material.color.copy(dropC).lerp(hc.setHSL((t * .45 + .5) % 1, 1, .65), k * .8); }
+        else if (water.emissiveIntensity) { water.emissiveIntensity = 0; pts.material.color.copy(dropC); }
+      });
+      addCirc(x, z, 3.15); spots.push({ kind: 'wish', x, z, cx: x, cz: z, r: 3.2, rad: 2.9, cool: 0, show: (d = 7) => { showL = d; showT = d; } });
       // winter: the basin freezes into pale ice and the jets stop
       const wBlue = new THREE.Color('#8fd8ff'), wIce = new THREE.Color('#e4f4ff');
       (Z.winter = Z.winter || []).push(k => { const f = Math.min(1, k * 1.4); water.color.lerpColors(wBlue, wIce, f); water.roughness = .08 + f * .25; water.opacity = .82 + f * .15; pts.visible = f < .6; });
