@@ -136,6 +136,42 @@ export function addCars(Z, opt = {}) {
       c.lamps.push({ ls, road: (sx * sz > 0) ? 0 : 1, base: ls.map(m => m.color.clone()) });
     }
   }
+  // zebra crossings with traffic lights on each long road (cars stop on red, kitties cross on the green man)
+  const P = [], white = new THREE.MeshStandardMaterial({ color: '#f4f4f0', roughness: .85, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const poleM = new THREE.MeshStandardMaterial({ color: '#5a5f70', roughness: .5, metalness: .4 }), headM = new THREE.MeshStandardMaterial({ color: '#2a2a33', roughness: .5 });
+  const poleG = new THREE.CylinderGeometry(.08, .1, 3.2, 10), headG = new THREE.BoxGeometry(.36, .95, .3), bulbG = new THREE.SphereGeometry(.1, 10, 8), pedG = new THREE.BoxGeometry(.3, .2, .2), pedHG = new THREE.BoxGeometry(.34, .5, .24);
+  let pi = 0;
+  for (const R of roads) {
+    const { p, ux, uz, lx, lz } = R, Wd = Math.min(p.w, p.d), y = (p.y || .03) + .006, ry = Math.atan2(ux, uz);
+    const n = Math.max(1, Math.min(2, Math.floor(R.len / 70)));
+    for (let k = 0; k < n; k++) {
+      const s = R.a0 + R.len * (k + 1) / (n + 1);
+      if (R.cross.some(c => Math.abs(c.s - s) < 18)) continue;
+      const cx = p.x + ux * s, cz = p.z + uz * s, half = 1.7;
+      const c = { x: cx, z: cz, half, go: 0, amb: false, ped: true, off: (pi++ * 7.3) % 28, lamps: [], walk: [], wait: [] };
+      // stripes (run along the road), and a stop line in front of each lane
+      const bars = Math.max(3, Math.floor(Wd / 1.05));
+      for (let b = 0; b < bars; b++) { const o = (b + .5) * Wd / bars - Wd / 2; const m = new THREE.Mesh(new THREE.PlaneGeometry(.55, half * 2), white); m.rotation.set(-PI / 2, 0, ry); m.position.set(cx + lx * o, y, cz + lz * o); m.receiveShadow = true; Z.group.add(m); }
+      for (const d of [1, -1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(Wd / 2 - .2, .28), white); m.rotation.set(-PI / 2, 0, ry); const a = s - d * (half + 1.1), o = d * Wd / 4; m.position.set(p.x + ux * a + lx * o, y, p.z + uz * a + lz * o); Z.group.add(m); }
+      // one signal pole on each kerb, just before the crossing for the cars that come on that side
+      for (const d of [1, -1]) {
+        const a = s - d * (half + .55), o = d * (Wd / 2 + .45), px = p.x + ux * a + lx * o, pz = p.z + uz * a + lz * o;
+        const g = new THREE.Group(); g.position.set(px, 0, pz); g.rotation.y = ry; Z.group.add(g);
+        const pole = new THREE.Mesh(poleG, poleM); pole.position.y = 1.6; pole.castShadow = true; g.add(pole);
+        const hd = new THREE.Mesh(headG, headM); hd.position.y = 3.4; g.add(hd);
+        const ls = ['#ff3a3a', '#ffc83a', '#3aff7a'].map((col, i) => { const m = new THREE.MeshBasicMaterial({ color: col }); for (const fz of [.16, -.16]) { const l = new THREE.Mesh(bulbG, m); l.position.set(0, 3.7 - i * .3, fz); g.add(l); } return m; });
+        c.lamps.push({ ls, base: ls.map(m => m.color.clone()) });
+        // the kitty signal faces across the road: red kitty on top, green kitty below
+        const ph = new THREE.Mesh(pedHG, headM); ph.position.y = 2.35; g.add(ph);
+        const rm = new THREE.MeshBasicMaterial({ color: '#ff4040' }), gm = new THREE.MeshBasicMaterial({ color: '#40ff80' });
+        const r1 = new THREE.Mesh(pedG, rm); r1.position.y = 2.47; g.add(r1); const g1 = new THREE.Mesh(pedG, gm); g1.position.y = 2.23; g.add(g1);
+        c.wait.push({ m: rm, b: rm.color.clone() }); c.walk.push({ m: gm, b: gm.color.clone() });
+        (Z.circs || (Z.circs = [])).push({ x: px, z: pz, r: .14 });
+      }
+      R.cross.push({ s, c, me: 0 }); P.push(c);
+    }
+  }
+  Z.peds = P;
   // cars spread around each loop, liveries taking turns
   let li = opt.start || 0;
   for (const R of roads) { const n = Math.max(2, Math.min(5, Math.round(R.loop / 70))); for (let k = 0; k < n; k++) { const c = makeKittyCar(CAR_LIVERIES[li++ % CAR_LIVERIES.length]); Z.group.add(c.g); R.cars.push({ ...c, s: (k + .3) / n * R.loop, v: 0, R, box: null }); } }
@@ -150,23 +186,40 @@ export function addCars(Z, opt = {}) {
     if (s < len) { const a = R.a1 - s; return { x: p.x + ux * a - lx * o, z: p.z + uz * a - lz * o, hx: -ux, hz: -uz, a, dir: -1 }; }
     s -= len; const th = s / o, a = a0, cx = p.x + ux * a, cz = p.z + uz * a; return { x: cx - ux * Math.sin(th) * o - lx * Math.cos(th) * o, z: cz - uz * Math.sin(th) * o - lz * Math.cos(th) * o, hx: -ux * Math.cos(th) + lx * Math.sin(th), hz: -uz * Math.cos(th) + lz * Math.sin(th), a: null, dir: 0 };
   };
-  for (const c of all) { const q = place(c.R, c.s); c.q = q; c.g.position.set(q.x, 0, q.z); c.g.rotation.y = Math.atan2(q.hx, q.hz); }
+  for (const c of all) { const q = place(c.R, c.s); c.q = q; c.g.position.set(q.x, 0, q.z); c.g.rotation.y = Math.atan2(q.hx, q.hz); c.jt = 0; c.hornAt = 0; c.pj = false; c.why = ''; }
+  let beepAt = 0;
   const HW = 1.0 * 1.12, HD = 2.25 * 1.12, VMAX = opt.speed || 7.5;
-  Z.carTick = (dt, t, people) => {
+  // people: everyone the cars stop for; the first nP of them are players (only players get honked at)
+  Z.carTick = (dt, t, people, nP = people.length) => {
     // lights: 9 s green each way, 3 s all red between
     for (const c of X) { const ph = t % 24; c.go = ph < 9 ? 0 : ph < 12 ? -1 : ph < 21 ? 1 : -1; c.amber = (ph > 7.5 && ph < 9) ? 0 : (ph > 19.5 && ph < 21) ? 1 : -1;
       for (const l of c.lamps) { const green = c.go === l.road, amber = c.amber === l.road; l.ls[0].color.copy(l.base[0]).multiplyScalar(!green ? 1 : .15); l.ls[1].color.copy(l.base[1]).multiplyScalar(amber ? 1 : .15); l.ls[2].color.copy(l.base[2]).multiplyScalar(green && !amber ? 1 : .15); } }
+    // zebra crossings: cars green 15 s, amber 2.5 s, red 10 s (the green kitty for walkers, blinking at the end)
+    for (const c of P) { const ph = (t + c.off) % 27.5; c.go = ph < 17.5 ? 0 : -1; c.amb = ph >= 15 && ph < 17.5; const walk = ph >= 18 && ph < 27, blink = walk && ph > 24.5 && (ph * 3 % 1) < .5;
+      for (const l of c.lamps) { const green = c.go === 0 && !c.amb; l.ls[0].color.copy(l.base[0]).multiplyScalar(c.go !== 0 ? 1 : .15); l.ls[1].color.copy(l.base[1]).multiplyScalar(c.amb ? 1 : .15); l.ls[2].color.copy(l.base[2]).multiplyScalar(green ? 1 : .15); }
+      for (const w of c.walk) w.m.color.copy(w.b).multiplyScalar(walk && !blink ? 1 : .12); for (const w of c.wait) w.m.color.copy(w.b).multiplyScalar(walk ? .12 : 1);
+      // the tick-tock of a crossing when it's your turn to walk (faster near the end), only when you're close by
+      if (walk && Z.onBeep && t > beepAt && Z.px != null) { const d = Math.hypot(Z.px - c.x, Z.pz - c.z); if (d < 14) { Z.onBeep(1 - d / 14); beepAt = t + (ph > 24.5 ? .22 : .6); } } }
     for (const R of roads) {
       const cs = R.cars.slice().sort((a, b) => a.s - b.s);
       for (let i = 0; i < cs.length; i++) {
         const c = cs[i], nx = cs[(i + 1) % cs.length]; let free = cs.length > 1 ? ((nx.s - c.s) % R.loop + R.loop) % R.loop : 1e9;
-        let want = VMAX; const q = c.q;
+        let want = VMAX, why = ''; const q = c.q, lim = (v, w) => { if (v < want) { want = v; why = w; } };
         // keep a gap from the car in front
-        if (free < 16) want = Math.min(want, Math.max(0, (free - 7) * 1.2));
+        if (free < 16) lim(Math.max(0, (free - 7) * 1.2), 'car');
         // people (kitties, scooters, other players) in the lane ahead
-        for (const pp of people) { const dx = pp.x - q.x, dz = pp.z - q.z, ahead = dx * q.hx + dz * q.hz, side = Math.abs(dx * q.hz - dz * q.hx); if (ahead > 0 && ahead < 11 && side < 1.7) want = Math.min(want, Math.max(0, (ahead - 3.6) * 1.1)); }
-        // red light: stop before the crossing
-        if (q.a != null) for (const k of R.cross) { const toLine = (k.s - q.a) * q.dir - k.c.half - HD - .3; if (k.c.go !== k.me && toLine > -.5 && toLine < 14) want = Math.min(want, Math.max(0, toLine * 1.1)); }
+        let seen = false;
+        for (let j = 0; j < people.length; j++) { const pp = people[j], dx = pp.x - q.x, dz = pp.z - q.z, ahead = dx * q.hx + dz * q.hz, side = Math.abs(dx * q.hz - dz * q.hx); if (ahead > -1 && ahead < 12 && side < 1.9) { lim(Math.max(0, (ahead - 3.6) * 1.1), j < nP ? 'p' : 'npc'); if (ahead > 2 && j < nP) seen = true; } }
+        // red light: stop before the crossing (on amber, only if there's room to stop)
+        if (q.a != null) for (const k of R.cross) { const toLine = (k.s - q.a) * q.dir - k.c.half - HD - .3; if ((k.c.go !== k.me || (k.c.amb && toLine > 5)) && toLine > -.5 && toLine < 14) lim(Math.max(0, toLine * 1.1), 'red'); }
+        // horns: a quick toot when someone steps out in front, then honking while they block the road
+        // (cars stuck behind that car join in now and then; nobody honks at a red light)
+        c.pj = why === 'p' || (why === 'car' && nx.pj && c.v < 1);
+        c.jt = c.pj && c.v < .6 ? c.jt + dt : 0;
+        if (Z.onHorn && t > c.hornAt) {
+          if (seen && c.v > 3.5 && why === 'p') { Z.onHorn(c.g.position, 0); c.hornAt = t + 3 + Math.random() * 2; }
+          else if (c.jt > (why === 'p' ? 1.5 : 3.5)) { Z.onHorn(c.g.position, why === 'p' ? 1 : 2); c.hornAt = t + (why === 'p' ? 2.2 + Math.random() * 2.5 : 4 + Math.random() * 5); }
+        }
         c.v += (want - c.v) * Math.min(1, dt * (want < c.v ? 5 : 1.4)); if (c.v < .02) c.v = 0;
         c.s = (c.s + c.v * dt) % R.loop; const n = place(R, c.s); c.q = n;
         c.g.position.set(n.x, 0, n.z); const ry = Math.atan2(n.hx, n.hz); c.g.rotation.y = ry;
@@ -175,6 +228,27 @@ export function addCars(Z, opt = {}) {
       }
     }
   };
+}
+// a car bumped into someone at (p.x, p.z): slide them out to the side of the car (never leave them stuck inside it).
+// free(x, z) says whether a spot is clear of walls and other things. Returns true if they were moved.
+export function carPush(Z, p, r, free) {
+  if (!Z.cars) return false; let moved = false;
+  for (const c of Z.cars) {
+    const o = c.box; if (!o) continue; const dx = p.x - o.x, dz = p.z - o.z; if (dx * dx + dz * dz > 16) continue;
+    const lx = dx * o.c - dz * o.s, lz = dx * o.s + dz * o.c, qx = Math.max(-o.hw, Math.min(o.hw, lx)), qz = Math.max(-o.hd, Math.min(o.hd, lz)), d2 = (lx - qx) ** 2 + (lz - qz) ** 2;
+    if (d2 >= r * r) continue;
+    const toW = (ax, az) => [o.x + ax * o.c + az * o.s, o.z - ax * o.s + az * o.c];
+    const tries = [];
+    const sx = lx >= 0 ? 1 : -1, sz = lz >= 0 ? 1 : -1, m = r + .06;
+    if (d2 > 1e-6 && (lx !== qx || lz !== qz)) { const d = Math.sqrt(d2), nx = (lx - qx) / d, nz = (lz - qz) / d; tries.push([qx + nx * m, qz + nz * m]); }
+    tries.push([sx * (o.hw + m), lz], [-sx * (o.hw + m), lz], [lx, sz * (o.hd + m)], [lx, -sz * (o.hd + m)]);
+    for (let e = .5; e <= 3; e += .5) for (const [ax, az] of [[sx, 0], [-sx, 0], [0, sz], [0, -sz], [sx, sz], [-sx, sz], [sx, -sz], [-sx, -sz]]) tries.push([ax ? ax * (o.hw + m + e) : lx, az ? az * (o.hd + m + e) : lz]);
+    let done = false;
+    for (const [ax, az] of tries) { const [wx, wz] = toW(ax, az); if (free(wx, wz) && !carBlocks(Z, wx, wz, r * .98)) { p.x = wx; p.z = wz; done = true; break; } }
+    if (!done) { const [wx, wz] = toW(sx * (o.hw + m), lz); p.x = wx; p.z = wz; }
+    moved = true;
+  }
+  return moved;
 }
 // is (x, z) inside any car (plus radius r)?
 export function carBlocks(Z, x, z, r) {

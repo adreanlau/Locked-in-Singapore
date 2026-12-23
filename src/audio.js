@@ -351,6 +351,11 @@ const S0 = {
     if (tier === 'l') { [79, 84, 88, 91].forEach((n, i) => pl(at + .35 + i * .09, n, 1, .05, 'square', A.fx)); tone(at, 65, 1.6, { g: .18, pluck: 1, out: A.fx }); }
   },
   // fireworks; v = loudness by distance, d = sound delay (light arrives first)
+  // kitty car horn: two notes together, like a real car horn but a little higher and cuter
+  horn(t, k = 1, v = 1) { const beep = (at, d) => { for (const f of [470, 590]) tone(at, f, d, { type: 'sawtooth', g: .03 * v, lp: 1800, a: .01, r: .05, out: A.fx }); };
+    if (k === 0) beep(t, .16); else if (k === 1) { beep(t, .2); beep(t + .3, .38); } else beep(t, .7); },
+  // the tick of a pedestrian crossing when the green man is on
+  crossBeep(t, v = 1) { tone(t, 1250, .035, { type: 'square', g: .02 * v, pluck: 1, lp: 3000, out: A.fx }); noiz(t, .012, { g: .05 * v, f: 2600, type: 'bandpass', q: 3 }); },
   fwLaunch(t, v = 1) { noiz(t, 1, { g: .09 * v, f: 1700, type: 'bandpass', q: 3, a: .05 }); tone(t, 700, 1.2, { type: 'sine', g: .025 * v, glide: 2600, out: A.fx }); },
   fwBoom(t, v = 1, d = 0) { t += d; noiz(t, 2.4, { g: .55 * v, f: 150, type: 'lowpass' }); noiz(t, .3, { g: .35 * v, f: 1000, type: 'lowpass' }); tone(t, 75, .9, { g: .3 * v, pluck: 1, glide: 32, out: A.fx }); },
   fwCrackle(t, v = 1, d = 0) { t += d + .5; for (let i = 0; i < 16; i++) noiz(t + Math.random() * 1.2, .02, { g: (.05 + Math.random() * .1) * v, f: 2500 + Math.random() * 3000, type: 'bandpass', q: 2 }); },

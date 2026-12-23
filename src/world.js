@@ -97,7 +97,7 @@ function addBox(x, z, w, d, ry = 0) {
   Z.boxes.push({ x0: x - ex, x1: x + ex, z0: z - ez, z1: z + ez, o: { x, z, c, s, hw: w / 2, hd: d / 2 } });
 }
 function addCirc(x, z, r) { Z.circs.push({ x, z, r }); }
-export function blockedW(x, z, r = .35) {
+export function blockedW(x, z, r = .35, noCars = false) {
   const b = Z.bounds; if (x < b[0] + r || x > b[1] - r || z < b[2] + r || z > b[3] - r) return true;
   for (const c of Z.boxes) {
     if (x < c.x0 - r || x > c.x1 + r || z < c.z0 - r || z > c.z1 + r) continue;
@@ -105,7 +105,7 @@ export function blockedW(x, z, r = .35) {
     const cx = clamp(x, c.x0, c.x1), cz = clamp(z, c.z0, c.z1); if ((x - cx) ** 2 + (z - cz) ** 2 < r * r) return true;
   }
   for (const c of Z.circs) if ((x - c.x) ** 2 + (z - c.z) ** 2 < (c.r + r) ** 2) return true;
-  if (Z.cars && carBlocks(Z, x, z, r)) return true;
+  if (!noCars && Z.cars && carBlocks(Z, x, z, r)) return true;
   return false;
 }
 function ground(canvas, rep, col = '#fff', size = 600) { ovN = 0; Z.groundKind = KIND(canvas) === 'road' ? 'tarmac' : KIND(canvas); Z.groundCol = canvas.col; const g = plane(size, size, SURF(canvas, rep, rep, { col, rough: .95 }), 0, 0, 0); g.rotation.x = -PI / 2; g.receiveShadow = true; return g; }

@@ -14,6 +14,7 @@ import { cleanLook, packLook, OPTS, TOP_COLS } from './avatar.js';
 import { SLOTS, SLOT_KEYS, itemId, itemOf, RIDE_IDS, ITEMS as WITEMS, SEASONS, seasonOpen } from './wardrobe.js';
 import { Particles, trail, T as PT_ } from './sparkle.js';
 import { makeScooter, DECK, RIDE_FW, DESIGNS, scooterSvg } from './scooter.js';
+import { carPush } from './cars.js';
 import { openVault, closeVault, vaultOpen, itemThumb, thumbFree, faceThumb, packsHtml, packsClick, ADFREE_PRICE } from './shop.js';
 import { rewardedAd, adsWarmUp } from './ads.js';
 import { gachaShow } from './gachafx.js';
@@ -283,13 +284,22 @@ function showHud() {
 }
 function jump() { if (MODE !== 'world') return; if (WP.sit) return standUp(); if (WP.y <= 0.001) { WP.vy = 6; if (RIDE.on) { miniBurst(WP.pos.x, WP.y + 1, WP.pos.z, 34); sfx.miniPop(); } } }
 const camRay = new THREE.Raycaster(); const CAMR = { r: new V3(), o: new V3(), offs: [0, .32, -.32] };
+// kitty car horns: loudness by distance (k: 0 = quick toot, 1 = honk honk, 2 = a long one from further back in the jam)
+function carHorn(pos, k) {
+  if (!playing || MODE !== 'world') return; const d = Math.hypot(pos.x - WP.pos.x, pos.z - WP.pos.z); if (d > 40) return;
+  sfx.horn(k, Math.max(.15, 1 - d / 40));
+}
 function updateWorld(dt, t) {
   const Z = WORLD.Z; if (!Z) return;
   Z.px = WP.pos.x; Z.pz = WP.pos.z;
   for (const f of Z.upd) f(dt, t);
   updateNPCs(dt, t, WP.pos.x, WP.pos.z);
   ssTick(dt, t); slideRiders(Z);
-  if (Z.carTick) { const ppl = CARP || (CARP = []); ppl.length = 0; if (playing && MODE === 'world') ppl.push(WP.pos); for (const o of PEERS.values()) if (o.av && o.av.g.visible) ppl.push(o.av.g.position); for (const n of Z.npcs) ppl.push(n.av.g.position); Z.carTick(dt, t, ppl); }
+  if (Z.carTick) { const ppl = CARP || (CARP = []); ppl.length = 0; if (playing && MODE === 'world') ppl.push(WP.pos); for (const o of PEERS.values()) if (o.av && o.av.g.visible) ppl.push(o.av.g.position); const nP = ppl.length; for (const n of Z.npcs) ppl.push(n.av.g.position); Z.onHorn = carHorn; Z.onBeep = v => { if (playing && MODE === 'world') sfx.crossBeep(v); }; Z.carTick(dt, t, ppl, nP);
+    // a car that bumps into you nudges you out to the side with a little hop, so you can never get stuck inside it
+    if (playing && MODE === 'world' && !WP.sit && !WP.slideA && !WP.unsit && carPush(Z, WP.pos, .35, (x, z) => !blockedW(x, z, .35, true))) {
+      if (t - (WP.bumpT || 0) > .9) { WP.bumpT = t; if (WP.y < .05) WP.vy = 3.2; if (RIDE.on) RIDE.v = 0; sfx.pomf(); }
+    } }
   if (SNOWU.uSnow.value > .3 || Z.sandPrints) for (const n of Z.npcs) { const p = n.av.g.position; if (Math.abs(p.x - camera.position.x) + Math.abs(p.z - camera.position.z) < 40) trackFeet(Z, n, p.x, p.z, 0, true); }
   if (!playing) { // attract mode: slow orbit
     const a = t * .05; camera.position.set(Z.spawn[0] + Math.sin(a) * 38, 14, Z.spawn[1] - 20 + Math.cos(a) * 38); camera.lookAt(Z.spawn[0], 8, Z.spawn[1] - 22);
