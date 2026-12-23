@@ -1646,12 +1646,20 @@ function backToWorld() {
   if (R) R.done = true;
   transition(ZONES[z].name, ZONES[z].sub, () => { MS = null; leaveRoomScene(); clearPartyAvatars(); lobbyPush(); enterZone(z, at); if (!S.muted) playSong(ZONES[z].song); setTimeout(guestNudge, 2500); });
 }
-let leaveArm;
-$('#leave').onclick = () => {
-  if (R && !R.done && !leaveArm) { leaveArm = 1; $('#leave').textContent = 'Leave? Tap again'; setTimeout(() => { leaveArm = 0; $('#leave').textContent = 'Leave'; }, 3000); return; }
-  leaveArm = 0; $('#leave').textContent = 'Leave';
-  if (MS && R && !R.done) { S.run = Object.assign({}, S.run, { elapsed: MS.elapsed, pen: MS.pen, hints: MS.hints }); save(); }
+// Leave = give up, like a real escape room: walk out and the mission starts over next time
+function leaveNow() {
+  closeModal();
+  if (MS && R && !R.done) { if (S.run && S.run.mid === MS.mid) S.run = null; save(); toast('You gave up. Next time this mission starts fresh from room 1.', [], 4000); }
   backToWorld();
+}
+$('#leave').onclick = () => {
+  if (!(MS && R && !R.done)) return backToWorld();
+  const party = !!MS.party;
+  modal(`<h3>Give up and leave?</h3>
+    <p>${party ? 'Your party carries on without you.' : 'Your time and clues in here will be lost.'} Next time, this mission <b>starts over from room 1</b>.</p>
+    <div class="lvopt"><button class="lvquit" id="lvQuit">Give up &amp; exit</button><button class="pri" id="lvStay">Keep playing</button></div>`);
+  $('#lvQuit').onclick = leaveNow;
+  $('#lvStay').onclick = () => { closeModal(); wantLock(); };
 };
 function updateRoom(dt, t) {
   if (!R || !MS) return;

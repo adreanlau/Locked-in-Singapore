@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="e5da9d22df"><head><meta charset="utf-8">
+<html lang="en" data-build="f03b1abd98"><head><meta charset="utf-8">
 <script>
 // moving house: the old address sends a player's saved progress along in the link (#carry=...), because each
 // web address keeps its own saves. Take it only if this address has no save yet, or a smaller one; keep a backup.
@@ -113,6 +113,8 @@ body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,
 .title .c{display:flex;align-items:center;gap:4px;font-size:13px;color:#ffd76a;white-space:nowrap}
 #thought{position:absolute;left:50%;transform:translateX(-50%);top:calc(max(10px,env(safe-area-inset-top)) + 60px);width:min(680px,calc(100% - 20px));display:flex;gap:12px;align-items:flex-start;padding:10px 14px;transition:opacity .6s;pointer-events:none}
 #thought.dim{opacity:0;pointer-events:none!important}
+.lvopt{display:grid;gap:10px;margin-top:12px}.lvopt button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 14px;font-size:17px}.lvopt small{font:600 12.5px/1.3 Nunito,sans-serif;opacity:.85}
+.lvquit{background:#fff;color:#c0392b;border:2px solid #f2a2a2;border-radius:16px;font-weight:800;cursor:pointer}
 .oauth{display:grid;gap:8px;margin:4px 0 2px}.ob{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:11px 14px;border-radius:14px;font:800 16px Nunito,sans-serif;cursor:pointer;border:1.5px solid transparent}.ob svg{width:20px;height:20px;flex:none}.ob[hidden]{display:none}
 .obG{background:#fff;color:#3c4043;border-color:#dadce0}.obF{background:#1877f2;color:#fff}
 .gwarn{margin:8px 0 0;padding:9px 12px;border-radius:12px;background:#fff4d6;border:1.5px solid #ffd27a;color:#6a4a10;font:600 13.5px/1.4 Nunito,sans-serif}.gwarn .linkb{font-weight:800;display:inline;padding:0;margin:0;min-height:0;font-size:inherit;line-height:inherit;vertical-align:baseline}
@@ -978,7 +980,7 @@ if (location.hostname === 'adreanlau.github.io' || /\.workers\.dev$/.test(locati
   <!-- room HUD -->
   <div id="rhud" hidden>
     <div class="hud-top">
-      <button class="glass hb" id="leave">Leave</button>
+      <button class="glass hb" id="leave">Give up</button>
       <div class="glass title"><div><h2 id="rname"></h2><div class="tbar"><span id="rroom"></span><span class="prog" id="rprog"></span></div></div><span class="t" id="timer">00:00</span><span class="c" id="luck" hidden></span></div>
       <button class="glass hb" id="hint">Hint</button>
       <button class="glass hb" id="mute" aria-pressed="true">Music</button>
@@ -1008,7 +1010,7 @@ if (location.hostname === 'adreanlau.github.io' || /\.workers\.dev$/.test(locati
     <div><b style="font-size:14px">Help us improve</b><button class="ghost" id="fbB" type="button" style="width:100%;margin-top:4px">Feedback / Report a problem</button></div>
     <div id="setAcct" hidden><b style="font-size:14px">Account</b><p class="verl" id="setWho" style="margin:2px 0 0"></p><button class="ghost" id="setOut" type="button" style="width:100%;margin-top:4px">Sign out</button></div>
     <p class="verl"><a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a></p>
-    <p class="verl">Locked In: Singapore <span class="ver" data-ver="long">Version 3.14.1 · build e5da9d2</span></p>
+    <p class="verl">Locked In: Singapore <span class="ver" data-ver="long">Version 3.14.2 · build f03b1ab</span></p>
     <button class="pri" id="setDone">Done</button>
   </div>
   <div id="help" hidden><div class="glass"><h3>How to play</h3><ul id="helpList"></ul><button class="pri" id="helpOk">Let's go</button></div></div>
@@ -1046,7 +1048,7 @@ if (location.hostname === 'adreanlau.github.io' || /\.workers\.dev$/.test(locati
     </div>
   </div>
   <div class="rankp" id="rankp"></div>
-  <p class="copy">© 2026 ZYNTEX. All rights reserved. · <a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a> · <span class="ver" data-ver="short">v3.14.1</span></p>
+  <p class="copy">© 2026 ZYNTEX. All rights reserved. · <a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a> · <span class="ver" data-ver="short">v3.14.2</span></p>
 </div></section>
 
 <section id="wv" hidden role="dialog" aria-modal="true" aria-labelledby="wvT"><div class="wvw">
