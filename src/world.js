@@ -217,10 +217,54 @@ const FLW = {}; function flowers(x, z, r, n = 30) { // little daisies and tulips
   for (const c of cols) delete FLW[c];
   CTX.g = prevG;
 }
-const SIGN_BG = { '#0f3b2e': '#7fd3a0' }; function signBoard(text, x, y, z, ry, w = 6, h = 1.4, bg = '#ff8fb8', fg = '#fff', glow = .6, p) {
-  const c = new THREE.Color(bg), hsl = {}; c.getHSL(hsl); c.setHSL(hsl.h, Math.min(.85, hsl.s * .8 + .2), Math.max(.62, Math.min(.74, hsl.l + .3))); const fgc = new THREE.Color(fg); fgc.getHSL(hsl); const txt = hsl.l > .6 ? '#ffffff' : fg;
-  const ph = Math.max(64, Math.round(512 * h / w)); const t = TX(P.cuteSign(text, '#' + c.getHexString(), txt, 512, ph, Math.min(Math.round(ph * .5), Math.round(820 / Math.max(4, text.length)))));
-  const m = plane(w, h, new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: .4, emissive: '#fff', emissiveMap: t, emissiveIntensity: glow * .45, roughness: .5 }), x, y, z, ry, p); m.material.userData.keep = true; return m; }
+// A proper sign: a rounded (or arrow-shaped) board with thickness and a white rim, a rich colour face with crisp
+// text sized to fit (never squashed), readable from both sides, glowing softly at night. opt.arrow = -1 points left.
+const SIGN_BG = { '#0f3b2e': '#7fd3a0' };
+function signShape(w, h, arrow = 0) {
+  const s = new THREE.Shape(), r = Math.min(h * .42, w * .5), a = arrow ? h * .5 : 0, x0 = -w / 2, x1 = w / 2, y0 = -h / 2, y1 = h / 2;
+  if (arrow < 0) { s.moveTo(x0, 0); s.lineTo(x0 + a, y1); s.lineTo(x1 - r, y1); s.quadraticCurveTo(x1, y1, x1, y1 - r); s.lineTo(x1, y0 + r); s.quadraticCurveTo(x1, y0, x1 - r, y0); s.lineTo(x0 + a, y0); s.closePath(); }
+  else if (arrow > 0) { s.moveTo(x1, 0); s.lineTo(x1 - a, y0); s.lineTo(x0 + r, y0); s.quadraticCurveTo(x0, y0, x0, y0 + r); s.lineTo(x0, y1 - r); s.quadraticCurveTo(x0, y1, x0 + r, y1); s.lineTo(x1 - a, y1); s.closePath(); }
+  else { s.moveTo(x0 + r, y0); s.lineTo(x1 - r, y0); s.quadraticCurveTo(x1, y0, x1, y0 + r); s.lineTo(x1, y1 - r); s.quadraticCurveTo(x1, y1, x1 - r, y1); s.lineTo(x0 + r, y1); s.quadraticCurveTo(x0, y1, x0, y1 - r); s.lineTo(x0, y0 + r); s.quadraticCurveTo(x0, y0, x0 + r, y0); }
+  return s;
+}
+function signBoard(text, x, y, z, ry, w = 6, h = 1.4, bg = '#ff8fb8', fg = '#fff', glow = .6, p, opt = {}) {
+  bg = SIGN_BG[bg] || bg;
+  const c = new THREE.Color(bg), hsl = {}; c.getHSL(hsl); c.setHSL(hsl.h, Math.max(.6, Math.min(.88, hsl.s)), Math.max(.4, Math.min(.5, hsl.l))); // rich, never washed out
+  const base = '#' + c.getHexString(), lite = '#' + c.clone().offsetHSL(0, -.05, .1).getHexString(), deep = '#' + c.clone().offsetHSL(0, .05, -.14).getHexString();
+  const fgc = new THREE.Color(fg); fgc.getHSL(hsl); const txt = hsl.l > .6 ? (fg.toLowerCase() === '#fff' || fg.toLowerCase() === '#ffffff' ? '#ffffff' : fg) : '#ffffff';
+  const arrow = opt.arrow || 0, g = grp(x, y, z, ry, p), b = Math.min(.09, h * .08), d = Math.max(.06, Math.min(.22, h * .1));
+  // white rim slab
+  const rimM = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .35, emissive: '#ffffff', emissiveIntensity: .08 * glow }); rimM.userData.keep = true;
+  const rg = new THREE.ExtrudeGeometry(signShape(w, h, arrow), { depth: d, bevelEnabled: true, bevelSize: Math.min(.04, b * .5), bevelThickness: Math.min(.04, b * .5), bevelSegments: 2, curveSegments: 10 }); rg.translate(0, 0, -d / 2);
+  mesh(rg, rimM, 0, 0, 0, g);
+  // the face, drawn crisp at ~220 px per metre
+  const fw = w - b * 2, fh = h - b * 2, PX = Math.min(2048, Math.max(256, Math.round(fw * 220))), PY = Math.max(64, Math.round(PX * fh / fw));
+  const cv = document.createElement('canvas'); cv.width = PX; cv.height = PY; const q = cv.getContext('2d');
+  const gr = q.createLinearGradient(0, 0, 0, PY); gr.addColorStop(0, lite); gr.addColorStop(.55, base); gr.addColorStop(1, deep); q.fillStyle = gr; q.fillRect(0, 0, PX, PY);
+  q.fillStyle = 'rgba(255,255,255,.16)'; q.fillRect(0, 0, PX, PY * .42); // gloss
+  const tipPx = arrow ? (fh * .5) / fw * PX : 0, lx = arrow < 0 ? tipPx * .85 : PY * .2, rx = PX - (arrow > 0 ? tipPx * .85 : PY * .2);
+  // an inset pinstripe like an enamel sign
+  q.strokeStyle = 'rgba(255,255,255,.55)'; q.lineWidth = Math.max(2, PY * .035); const ins = PY * .12, rr = Math.max(2, PY * .5 - ins);
+  q.beginPath(); q.moveTo(lx + rr * .6, ins); q.lineTo(rx - rr, ins); q.arc(rx - rr, PY / 2, rr, -Math.PI / 2, Math.PI / 2); q.lineTo(lx + rr * .6, PY - ins); if (arrow < 0) { q.lineTo(lx - tipPx * .55, PY / 2); q.closePath(); } else { q.arc(lx + rr * .6, PY / 2, rr, Math.PI / 2, Math.PI * 1.5); } q.stroke();
+  // paws at the ends when there's room, a chevron at the arrow's tip
+  const paw = (cx, cy, s2) => { q.fillStyle = 'rgba(255,255,255,.9)'; q.beginPath(); q.ellipse(cx, cy + s2 * .15, s2 * .36, s2 * .3, 0, 0, 7); q.fill(); for (const [dx, dy] of [[-.36, -.26], [-.12, -.46], [.12, -.46], [.36, -.26]]) { q.beginPath(); q.arc(cx + dx * s2, cy + dy * s2, s2 * .13, 0, 7); q.fill(); } };
+  let fs = Math.round(PY * .52); q.textAlign = 'center'; q.textBaseline = 'middle';
+  const avail = (rx - lx) - PY * .25, iconW = PY * .62;
+  const fit = room => { fs = Math.round(PY * .52); q.font = `700 ${fs}px Fredoka, Nunito, sans-serif`; while (q.measureText(text).width > room && fs > 8) { fs -= 2; q.font = `700 ${fs}px Fredoka, Nunito, sans-serif`; } };
+  fit(avail - iconW * 2); const icons = fs >= PY * .4; if (!icons) fit(avail);
+  const cxT = (lx + rx) / 2 + (arrow < 0 ? iconW * .2 : 0);
+  if (icons) { if (arrow < 0) { q.fillStyle = 'rgba(255,255,255,.95)'; q.beginPath(); const ax = lx + iconW * .2; q.moveTo(ax, PY / 2); q.lineTo(ax + iconW * .55, PY * .22); q.lineTo(ax + iconW * .55, PY * .78); q.closePath(); q.fill(); } else paw(lx + iconW * .6, PY / 2, PY * .34); paw(rx - iconW * .6, PY / 2, PY * .34); }
+  q.fillStyle = 'rgba(0,0,0,.22)'; q.fillText(text, cxT + fs * .04, PY / 2 + fs * .09); // drop shadow
+  q.lineJoin = 'round'; q.lineWidth = Math.max(2, fs * .12); q.strokeStyle = deep; q.strokeText(text, cxT, PY / 2 + fs * .04);
+  q.fillStyle = txt; q.fillText(text, cxT, PY / 2 + fs * .04);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  const faceM = new THREE.MeshBasicMaterial({ map: t, toneMapped: false, color: new THREE.Color(1, 1, 1).multiplyScalar(.9 + glow * .08) }); // a light-box face: true colours by day, glowing by night faceM.userData.keep = true;
+  const fg2 = new THREE.ShapeGeometry(signShape(fw, fh, arrow), 10), uv = fg2.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) + fw / 2) / fw, (uv.getY(i) + fh / 2) / fh);
+  const front = mesh(fg2, faceM, 0, 0, d / 2 + .045, g); front.castShadow = false;
+  // the back reads the right way round too (same shape, mirrored texture)
+  const bg2 = fg2.clone(), ub = bg2.attributes.uv; for (let i = 0; i < ub.count; i++) ub.setX(i, 1 - ub.getX(i));
+  const backM = faceM.clone(); backM.side = THREE.BackSide; backM.userData.keep = true; const back = mesh(bg2, backM, 0, 0, -d / 2 - .045, g); back.castShadow = false;
+  return g; }
 
 // a mission entrance: door on a wall + floating golden fish marker + beam
 function missionDoor(id, x, z, ry, doorCol = '#5b3a22', signZ = .16) {
@@ -527,8 +571,9 @@ function portalGate(g, name) {
   const gc = document.createElement('canvas'); gc.width = gc.height = 64; { const q = gc.getContext('2d'), gr = q.createRadialGradient(32, 32, 2, 32, 32, 32); gr.addColorStop(0, 'rgba(255,190,230,.8)'); gr.addColorStop(1, 'rgba(190,200,255,0)'); q.fillStyle = gr; q.fillRect(0, 0, 64, 64); }
   const glow = mesh(new THREE.PlaneGeometry(6, 4), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(gc), transparent: true, depthWrite: false }), 0, .05, 0, g); glow.rotation.x = -PI / 2; glow.castShadow = glow.receiveShadow = false;
   // signpost beside the right foot, facing into the zone
-  cyl(.07, .07, 2.5, rimM, W + T + .9, 0, .2, g, 8);
-  signBoard('→ ' + name.toUpperCase(), W + T + .9, 2.05, .26, 0, Math.min(4.8, 1.3 + name.length * .17), .62, '#5ac8e8', '#fff', .8, g);
+  { const sw = Math.min(4.6, 1.5 + name.length * .2), tip = W + T + .45, px = tip + sw - .4; // the post stands behind the round end of the board
+    cyl(.075, .075, 2.75, rimM, px, 0, -.1, g, 10); sph(.11, rimM, px, 2.78, -.1, g, 12, 8);
+    signBoard(name.toUpperCase(), tip + sw / 2, 2.2, .1, 0, sw, .72, '#5ac8e8', '#fff', .9, g, { arrow: -1 }); }
   Z.upd.push((dt, t) => { pm.uniforms.uT.value = t; for (let i = 0; i < N; i++) { const [sx, s0, v] = seed[i], y = ((s0 + t * v * .25) % 1) * (Hs + W - .3) + .1, xr = W * Math.sqrt(Math.max(0, 1 - Math.max(0, y - Hs) ** 2 / (W * W))) * .9; sp.set([sx * xr + Math.sin(t * 1.5 + i) * .08, y, Math.sin(i * 7.3) * .12], i * 3); } sg.attributes.position.needsUpdate = true; });
 }
 // The welcome stand of each zone: a pedestal with a 45° glass-topped LED display (like a museum or park info stand):
