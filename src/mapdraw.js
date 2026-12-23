@@ -25,6 +25,7 @@ export function drawLayers(g, Z, k) {
   for (const p of P) if (p.kind === 'path') { g.fillStyle = MC.path; rectPath(g, p); g.fill(); g.stroke(); }
   for (const p of P) if (p.kind === 'deck') { g.fillStyle = MC.deck; rectPath(g, p); g.fill(); }
   // roads: white kerbs, grey tarmac, a dashed yellow centre line
+  for (const p of P) if (p.kind === 'lot') { g.fillStyle = MC.road; rectPath(g, p); g.fill(); }
   const roads = P.filter(p => p.kind === 'road');
   for (const p of roads) { g.fillStyle = MC.roadEdge; g.save(); g.translate(p.x, p.z); g.rotate(-(p.ry || 0)); g.fillRect(-p.w / 2 - 2.5 * px, -p.d / 2, p.w + 5 * px, p.d); g.restore(); }
   for (const p of roads) { g.fillStyle = MC.road; rectPath(g, p); g.fill(); }

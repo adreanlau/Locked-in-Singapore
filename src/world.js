@@ -9,6 +9,7 @@ import { leafyTree, palmTree } from './trees.js';
 import { dressSea } from './seaside.js';
 import { dressChangi } from './changi.js';
 import { addCars, carBlocks } from './cars.js';
+import { rbox } from './props.js';
 
 export const ZONES = {
   gardens: { name: 'Gardens by the Bay', sub: 'Marina South · starry evening', song: 'gardens', amb: 'night', map: [72, 64] },
@@ -402,21 +403,20 @@ const BUILD = {
     pawPath(20, 40, 20, 18, 14, '#ffb3cf');
   },
   amk() {
-    Z.bounds = [-80, 80, -75, 75]; Z.spawn = [0, 30, 0];
+    Z.bounds = [-80, 80, -75, 75]; Z.spawn = [-11, 34, 0]; // on the pavement beside the main road, not in the traffic
     sky([[0, '#6aaef0'], [.42, '#a8d4fa'], [.5, '#e8f4ff'], [1, '#c8d8e8']], false, { col: '#fff6d8', size: 50, dir: [.3, .9, .4] }, 18);
     lights({ hemi: ['#e6f2ff', '#f0d8e0', .75], sun: { col: '#fff4e0', int: 1.8, dir: [.4, .9, .5] } });
     Z.fog = ['#dcecf8', 90, 430];
     ground(PAVE('#ffe2c8', '#fff8ee', '#ffffff', 12), 60);
-    patch(A.asphaltCanvas(), 0, 0, 12, 200, [1, 12], .025); patch(A.asphaltCanvas(), -40, 0, 12, 200, [1, 12], .026, PI / 2);
+    patch(A.asphaltCanvas(), 0, 0, 12, 200, [1, 12], .025); patch(A.asphaltCanvas(), -20, 0, 12, 240, [1, 14], .026, PI / 2); // the cross road carries on out of town to the east
+    Z.gatePref = { punggol: [73, 15, 1, 0] }; Z.standAt = [[-16, 27.5], [-15.5, 25], [-17, 23.5], [-16, 30], [-19, 27], [-14, 22]]; // welcome stand on the pavement just ahead of where you arrive // the Punggol gate stands beside the road where it leaves town
     // AMK Hub mall
     const mall = building({ x: 0, z: -45, w: 64, d: 32, h: 18, face: P.cuteFacade('#ffd6e6', '#ffffff', '#c6e8ff', 10, 4, 7), rep: [3, 1], roof: '#ffb3cf' });
     signBoard('AMK HUB', 0, 19.6, -28.9, 0, 14, 3, '#ff6f9f', '#fff', 1);
     box(66, .4, 6, M('#d0cdc6'), 0, 5.4, -27); for (const x of [-30, -15, 0, 15, 30]) cyl(.25, .25, 5.4, M('#aaa'), x, 0, -24.5, null, 10), addCirc(x, -24.5, .3);
     missionDoor('cinema', 26, -29.1, 0, '#3a1420');
     // bus interchange
-    const bi = grp(45, 0, 0); box(26, .4, 12, M('#e2e2e2'), 0, 4.5, 0, bi); for (const x of [-12, -4, 4, 12]) for (const z of [-5, 5]) { cyl(.2, .2, 4.5, M('#888'), x, 0, z, bi, 8); addCirc(45 + x, z, .3); }
-    for (let i = 0; i < 2; i++) { const b = grp(40 + i * 10, 0, -2 + i * 3, PI / 2); box(2.5, 3, 11, M('#f2f2f2', { roughness: .4 }), 0, .4, 0, b); box(2.55, 1, 10, M('#1a2a3a', { roughness: .2, metalness: .5 }), 0, 1.9, 0, b); box(2.6, .5, 11, M('#7a3a9a'), 0, 1.2, 0, b); for (const zz of [-3.5, 3.5]) for (const xx of [-1.2, 1.2]) { const w = cyl(.45, .45, .3, M('#111'), xx, .45, zz, b, 12); w.rotation.z = PI / 2; } addBox(40 + i * 10, -2 + i * 3, 11, 2.6); }
-    signBoard('BUS INTERCHANGE', 45, 5.6, 6.1, 0, 8, 1.1, '#00704a', '#fff');
+    busPark(48, -13.5);
     // hawker centre
     const hc = grp(-38, 0, 22); box(24, .5, 16, M('#c95a3a', { roughness: .7 }), 0, 6, 0, hc); const rf = mesh(new THREE.ConeGeometry(15, 3, 4), M('#b04a2e', { roughness: .7 }), 0, 7.9, 0, hc); rf.rotation.y = PI / 4; rf.scale.set(1.15, 1, .78);
     for (const x of [-11, -3.5, 3.5, 11]) for (const z of [-7.5, 7.5]) { cyl(.3, .3, 6, M('#d8d0c0'), x, 0, z, hc, 10); addCirc(-38 + x, 22 + z, .35); }
@@ -428,9 +428,9 @@ const BUILD = {
     // HDB around
     const cols = ['#d86a3a', '#3a8ad8', '#d8b83a', '#6ab83a'];
     [[-55, -45, PI / 2], [65, -50, PI / 2], [60, 50, 0], [-60, 60, 0]].forEach(([x, z, ry], i) => hdb(x, z, ry, cols[i], 12 + ri(5), false, i + 11));
-    for (let i = 0; i < 14; i++) { const x = (RND() - .5) * 140, z = 35 + RND() * 30; if (Math.abs(x) > 8) rainTree(x, z, 1 + RND() * .3); }
-    for (let i = 0; i < 8; i++) { const x = (RND() < .5 ? -1 : 1) * (12 + RND() * 14), z = 30 + RND() * 30; (i % 2 ? mushroom : strawberry)(x, z, .7 + RND() * .4); flowers(x + 2, z + 2, 2, 14); }
-    pawPath(0, 60, 0, 34, 14, '#ffb3cf');
+    for (let i = 0; i < 14; i++) { const x = (RND() - .5) * 140, z = 35 + RND() * 30; if (Math.abs(x) > 8 && Math.hypot(x + 11, z - 34) > 6) rainTree(x, z, 1 + RND() * .3); }
+    for (let i = 0; i < 8; i++) { const x = (RND() < .5 ? -1 : 1) * (12 + RND() * 14), z = 30 + RND() * 30; if (Math.hypot(x + 11, z - 34) < 5) continue; (i % 2 ? mushroom : strawberry)(x, z, .7 + RND() * .4); flowers(x + 2, z + 2, 2, 14); }
+    pawPath(-11, 62, -11, 37, 14, '#ffb3cf');
     for (let i = 0; i < 10; i++) lamp(-7.5, -60 + i * 13), lamp(7.5, -60 + i * 13);
   },
   ecp() {
@@ -518,6 +518,10 @@ export function npcTalk(n, t) { n.bubble = pick(n.lines); n.bubbleT = t + 6; n.f
 const KEEP = m => { m.userData.keep = true; return m; };
 // local (lx, lz) of a group at (x, z) turned by ry -> world
 const toW = (x, z, ry, lx, lz) => [x + lx * Math.cos(ry) + lz * Math.sin(ry), z - lx * Math.sin(ry) + lz * Math.cos(ry)];
+function onRoad(x, z, m = 0) {
+  for (const p of Z.paths || []) { if (p.kind !== 'road' && p.kind !== 'deck' && p.kind !== 'lot') continue; const c = Math.cos(-p.ry), s = Math.sin(-p.ry), dx = x - p.x, dz = z - p.z; if (Math.abs(dx * c - dz * s) < p.w / 2 + m && Math.abs(dx * s + dz * c) < p.d / 2 + m) return true; }
+  return false;
+}
 function lotClear(x, z, r) {
   for (const rr of [0, r * .5, r, r + 1, r + 2.5]) for (let a = 0; a < 16; a++) if (blockedW(x + Math.cos(a / 16 * PI * 2) * rr, z + Math.sin(a / 16 * PI * 2) * rr, .3)) return false;
   for (const c of Z.canopy || []) if (Math.hypot(c[0] - x, c[1] - z) < c[2] + r) return false; // keep out from under big trees
@@ -525,6 +529,7 @@ function lotClear(x, z, r) {
   for (const m of Z.missions) if (Math.hypot(m.x - x, m.z - z) < r + 8) return false;
   for (const s of Z.spots) if (Math.hypot(s.cx - x, s.cz - z) < r + s.r + 3) return false;
   for (const c of Z.noLot || []) if (Math.hypot(c[0] - x, c[1] - z) < c[2] + r) return false;
+  if (onRoad(x, z, r + .6)) return false; // never on a road, a boardwalk or the bus park
   return Math.hypot(Z.spawn[0] - x, Z.spawn[1] - z) > r + 3;
 }
 // try spots around the spawn (side, forward in metres, as the player first looks), further out each round
@@ -632,6 +637,109 @@ function infoStand(x, z, id) {
   Z.upd.push((dt, t) => { ledM.color.setHSL((hsl.h + Math.sin(t * .6) * .08 + 1) % 1, .85, .66 + Math.sin(t * 2.2) * .06); led2.color.setHSL((hsl.h - Math.sin(t * .6) * .08 + 1) % 1, .85, .64); });
   addBox(x, z, 3.8, 2.1, ry);
 }
+// a paved footpath out of the gate to the nearest road or path; with nothing close (or something in the way),
+// a short path that ends in a little round plaza instead of a road that stops in the grass
+const PATHC = { gardens: ['#d8c8ff', '#fff6fb'], amk: ['#ffb8d4', '#fff1f7'], punggol: ['#ffd2a8', '#fff6ea'], ecp: ['#f6d49a', '#fff8ea'], changi: ['#d9c8ee', '#fbf6ff'] };
+function gatePath(id, x, z, dx, dz) {
+  const [a, b] = PATHC[id] || PATHC.amk, pc = PAVE(a, b), ry0 = Math.atan2(-dx, -dz);
+  const fx0 = x - dx * 5, fz0 = z - dz * 5;
+  const clearLine = (x0, z0, x1, z1) => { const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0)); for (let i = 1; i < n; i++) { const k = i / n, px = x0 + (x1 - x0) * k, pz = z0 + (z1 - z0) * k; if (blockedW(px, pz, .9)) return false; for (const w of Z.wet || []) if (px > w[0] - 1 && px < w[1] + 1 && pz > w[2] - 1 && pz < w[3] + 1) return false; } return true; };
+  let best = null;
+  for (const p of Z.paths || []) {
+    if (p.kind === 'sand' || p.kind === 'lot') continue;
+    const c = Math.cos(-p.ry), s = Math.sin(-p.ry), ddx = fx0 - p.x, ddz = fz0 - p.z, e = p.kind === 'road' ? .05 : -.4;
+    const lx = clamp(ddx * c - ddz * s, -p.w / 2 + e, p.w / 2 - e), lz = clamp(ddx * s + ddz * c, -p.d / 2 + e, p.d / 2 - e);
+    const wx = p.x + lx * c + lz * s, wz = p.z - lx * s + lz * c, d = Math.hypot(wx - fx0, wz - fz0);
+    if (Math.abs(wx) > 400 || Math.abs(wz) > 400) continue;
+    if (!best || d < best.d) best = { x: wx, z: wz, d };
+  }
+  if (best && best.d < 75 && clearLine(x, z, fx0, fz0) && clearLine(fx0, fz0, best.x, best.z)) {
+    patch(pc, x - dx * 2.5, z - dz * 2.5, 3.2, 5.4, [1, 1.7], .03, ry0); // straight out of the arch first
+    if (best.d > 1.2) { const L = best.d, ux = (best.x - fx0) / L, uz = (best.z - fz0) / L; disc(pc, fx0, fz0, 1.6, 1); patch(pc, fx0 + ux * L / 2, fz0 + uz * L / 2, 3.2, L, [1, L / 3.2], .03, Math.atan2(ux, uz)); }
+    return;
+  }
+  patch(pc, x - dx * 6.5, z - dz * 6.5, 3.2, 13, [1, 4], .03, ry0); disc(pc, x - dx * 13.5, z - dz * 13.5, 2.6, 2);
+}
+// a cute city bus: rounded body, kitty face on the front, ears on the roof and a curly tail at the back
+const BUSTEX = {};
+function busTex(col, part) {
+  const k = col + part; if (BUSTEX[k]) return BUSTEX[k];
+  const c = document.createElement('canvas'), q = c.getContext('2d'), base = new THREE.Color(col), dk = '#' + base.clone().multiplyScalar(.62).getHexString(), rr = (x, y, w, h, r) => { q.beginPath(); if (q.roundRect) q.roundRect(x, y, w, h, r); else q.rect(x, y, w, h); };
+  if (part === 'side') {
+    c.width = 1280; c.height = 256; q.fillStyle = col; q.fillRect(0, 0, 1280, 256);
+    q.fillStyle = '#ffffff'; q.fillRect(0, 196, 1280, 60); q.fillStyle = dk; q.fillRect(0, 190, 1280, 6);
+    const glass = (x, w, h = 116) => { const g = q.createLinearGradient(0, 22, 0, 22 + h); g.addColorStop(0, '#5f7fae'); g.addColorStop(1, '#26324d'); q.fillStyle = g; rr(x, 22, w, h, 22); q.fill(); q.strokeStyle = '#ffffff'; q.lineWidth = 7; q.stroke(); q.save(); rr(x, 22, w, h, 22); q.clip(); q.fillStyle = 'rgba(255,255,255,.22)'; q.beginPath(); q.moveTo(x + w * .15, 22); q.lineTo(x + w * .42, 22); q.lineTo(x + w * .2, 22 + h); q.lineTo(x - w * .07, 22 + h); q.fill(); q.restore(); };
+    [[40, 230], [290, 220], [770, 220], [1010, 230]].forEach(([x, w]) => glass(x, w));
+    glass(540, 190, 164); q.fillStyle = '#ffffff'; q.fillRect(632, 26, 6, 158); // the middle door
+    q.font = '800 34px Fredoka, Nunito, sans-serif'; q.fillStyle = dk; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('AMK  ⇄  PUNGGOL', 300, 226); q.fillText('KITTY  BUS  ♥', 980, 226);
+    const paw = (x, y, s) => { q.fillStyle = 'rgba(255,255,255,.9)'; q.beginPath(); q.ellipse(x, y, 14 * s, 12 * s, 0, 0, 7); q.fill(); for (const [ox, oy] of [[-15, -16], [-5, -24], [6, -24], [16, -16]]) { q.beginPath(); q.ellipse(x + ox * s, y + oy * s, 5 * s, 6 * s, 0, 0, 7); q.fill(); } };
+    paw(640, 226, .8); paw(30, 165, .6); paw(1250, 165, .6);
+  } else if (part === 'front') {
+    c.width = 512; c.height = 600; q.fillStyle = col; q.fillRect(0, 0, 512, 600);
+    q.fillStyle = '#2a2230'; rr(56, 14, 400, 64, 18); q.fill(); q.fillStyle = '#ffb347'; q.font = '800 40px Nunito, sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('AMK INT ♥', 256, 47); // LED destination sign
+    const g = q.createLinearGradient(0, 96, 0, 330); g.addColorStop(0, '#6f8fbe'); g.addColorStop(1, '#25304a'); q.fillStyle = g; rr(30, 96, 452, 236, 60); q.fill(); q.strokeStyle = '#ffffff'; q.lineWidth = 9; q.stroke();
+    for (const ex of [170, 342]) { q.fillStyle = '#ffffff'; q.beginPath(); q.ellipse(ex, 222, 56, 62, 0, 0, 7); q.fill(); q.fillStyle = '#2b2035'; q.beginPath(); q.ellipse(ex + 4, 230, 38, 46, 0, 0, 7); q.fill(); q.fillStyle = '#ffffff'; q.beginPath(); q.arc(ex + 18, 208, 14, 0, 7); q.fill(); q.beginPath(); q.arc(ex - 10, 252, 7, 0, 7); q.fill(); }
+    q.fillStyle = 'rgba(255,120,160,.55)'; for (const bx of [92, 420]) { q.beginPath(); q.ellipse(bx, 392, 44, 24, 0, 0, 7); q.fill(); }
+    q.fillStyle = '#ff6f9f'; q.beginPath(); q.moveTo(232, 372); q.lineTo(280, 372); q.lineTo(256, 400); q.closePath(); q.fill();
+    q.strokeStyle = '#5a3346'; q.lineWidth = 8; q.lineCap = 'round'; q.beginPath(); q.arc(234, 404, 22, .15, PI - .15); q.stroke(); q.beginPath(); q.arc(278, 404, 22, .15, PI - .15); q.stroke();
+    q.lineWidth = 5; for (const sd of [-1, 1]) for (const k of [-1, 0, 1]) { q.beginPath(); q.moveTo(256 + sd * 70, 400 + k * 14); q.lineTo(256 + sd * 150, 392 + k * 26); q.stroke(); }
+    q.fillStyle = '#ffffff'; q.fillRect(0, 480, 512, 120); q.fillStyle = dk; q.fillRect(0, 474, 512, 6);
+    for (const hx of [70, 442]) { q.fillStyle = '#fff6c8'; q.beginPath(); q.arc(hx, 530, 30, 0, 7); q.fill(); q.strokeStyle = '#d8c8a0'; q.lineWidth = 5; q.stroke(); }
+    q.fillStyle = '#2a2230'; rr(186, 508, 140, 46, 8); q.fill(); q.fillStyle = '#fff'; q.font = '800 30px Nunito, sans-serif'; q.fillText('MEOW 88', 256, 532);
+  } else {
+    c.width = 512; c.height = 600; q.fillStyle = col; q.fillRect(0, 0, 512, 600);
+    const g = q.createLinearGradient(0, 60, 0, 260); g.addColorStop(0, '#6f8fbe'); g.addColorStop(1, '#25304a'); q.fillStyle = g; rr(70, 60, 372, 200, 40); q.fill(); q.strokeStyle = '#fff'; q.lineWidth = 8; q.stroke();
+    q.fillStyle = '#ffffff'; q.fillRect(0, 480, 512, 120); q.fillStyle = dk; q.fillRect(0, 474, 512, 6);
+    for (const hx of [60, 452]) { q.fillStyle = '#ff4a6a'; rr(hx - 34, 330, 68, 110, 30); q.fill(); q.fillStyle = '#ffc04a'; rr(hx - 24, 444, 48, 22, 10); q.fill(); }
+    q.fillStyle = '#ffffff'; q.font = '800 52px Fredoka, Nunito, sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('♥ 88 ♥', 256, 370);
+    q.fillStyle = '#2a2230'; rr(186, 508, 140, 46, 8); q.fill(); q.fillStyle = '#fff'; q.font = '800 30px Nunito, sans-serif'; q.fillText('MEOW 88', 256, 532);
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return BUSTEX[k] = t;
+}
+function kittyBus(x, z, ry, col) {
+  const g = grp(x, 0, z, ry), body = KEEP(M(col, { roughness: .42 })), white = KEEP(M('#ffffff', { roughness: .5 })), dark = KEEP(M('#2a2a33', { roughness: .7 }));
+  const L = 11, Wb = 2.6, H = 2.9, y0 = .42;
+  rbox(Wb, H, L, .45, body, 0, y0, 0, g);
+  rbox(2.2, .34, 8.6, .15, white, 0, y0 + H - .12, -.4, g); // roof pod (air-con)
+  const face = (part, w, h) => KEEP(new THREE.MeshStandardMaterial({ map: busTex(col, part), roughness: .45, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  for (const sd of [-1, 1]) { const p = mesh(new THREE.PlaneGeometry(L - .95, H - .9), face('side'), sd * (Wb / 2 + .004), y0 + H / 2, 0, g); p.rotation.y = sd * PI / 2; p.castShadow = false; }
+  { const p = mesh(new THREE.PlaneGeometry(Wb - .9, H - .9), face('front'), 0, y0 + H / 2, L / 2 + .004, g); p.castShadow = false; }
+  { const p = mesh(new THREE.PlaneGeometry(Wb - .9, H - .9), face('back'), 0, y0 + H / 2, -L / 2 - .004, g); p.rotation.y = PI; p.castShadow = false; }
+  // ears on the roof, over the windscreen
+  const earG = new THREE.ConeGeometry(.42, .78, 20), inG = new THREE.ConeGeometry(.24, .5, 16), pink = KEEP(M('#ff9ec4', { roughness: .6 }));
+  for (const sd of [-1, 1]) { const e = mesh(earG, body, sd * .78, y0 + H + .28, L / 2 - 1.1, g); e.rotation.z = -sd * .28; const i = mesh(inG, pink, sd * .74, y0 + H + .22, L / 2 - .78, g); i.rotation.z = -sd * .28; i.castShadow = false; }
+  // a curly tail
+  const tail = new THREE.CatmullRomCurve3([new THREE.Vector3(0, y0 + H - .5, -L / 2 + .1), new THREE.Vector3(0, y0 + H - .3, -L / 2 - .45), new THREE.Vector3(0, y0 + H + .35, -L / 2 - .65), new THREE.Vector3(0, y0 + H + .8, -L / 2 - .3), new THREE.Vector3(0, y0 + H + .62, -L / 2 + .02)]);
+  mesh(new THREE.TubeGeometry(tail, 24, .14, 10), body, 0, 0, 0, g); sph(.17, body, 0, y0 + H + .62, -L / 2 + .02, g, 12, 8);
+  // wheels with pastel hub caps
+  const wG = new THREE.CylinderGeometry(.5, .5, .34, 20), hG = new THREE.CylinderGeometry(.24, .24, .36, 16), hub = KEEP(M('#fff2f8', { roughness: .4, metalness: .3 }));
+  for (const wz of [-3.4, 3.6]) for (const sd of [-1, 1]) { const w = mesh(wG, dark, sd * (Wb / 2 - .12), .5, wz, g); w.rotation.z = PI / 2; const h = mesh(hG, hub, sd * (Wb / 2 - .12), .5, wz, g); h.rotation.z = PI / 2; }
+  addBox(x, z, Wb + .2, L + .4, ry);
+  return g;
+}
+// AMK bus interchange: a bus park off the road with marked bays, a queue shelter with benches, and kitty buses waiting
+function busPark(cx, cz) {
+  const W = 28, D = 15;
+  const c = document.createElement('canvas'); c.width = 1120; c.height = 600; const q = c.getContext('2d'), s = 40;
+  q.fillStyle = '#56565e'; q.fillRect(0, 0, 1120, 600);
+  for (let i = 0; i < 9000; i++) { const v = 70 + Math.random() * 40 | 0; q.fillStyle = `rgba(${v},${v},${v + 6},.5)`; q.fillRect(Math.random() * 1120, Math.random() * 600, 2, 2); }
+  q.strokeStyle = '#ffd84a'; q.lineWidth = 8; q.strokeRect(6, 6, 1108, 588);
+  q.strokeStyle = '#f4f4f0'; q.lineWidth = 7;
+  for (let i = 0; i <= 4; i++) { const x = (2 + i * 6) * s; q.beginPath(); q.moveTo(x, 10); q.lineTo(x, 11.5 * s); q.stroke(); }
+  q.fillStyle = '#ffd84a'; q.font = '800 46px Nunito, sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle';
+  for (let i = 0; i < 4; i++) { const x = (5 + i * 6) * s; q.fillText('BUS', x, 12.9 * s); q.fillStyle = '#f4f4f0'; q.font = '800 34px Nunito, sans-serif'; q.fillText('B' + (i + 1), x, 1.2 * s); q.fillStyle = '#ffd84a'; q.font = '800 46px Nunito, sans-serif'; }
+  c.kind = 'lot'; patch(c, cx, cz, W, D, [1, 1], .03);
+  // queue shelter along the back, with benches facing the buses
+  const sz = cz - D / 2 - 2.4, roof = KEEP(M('#ffb3cf', { roughness: .5 })), post = KEEP(M('#f4eef2', { roughness: .4, metalness: .2 }));
+  patch(PAVE('#ffd6e6', '#fff6fb'), cx, sz, W, 4.4, [9, 1.4], .03);
+  rbox(W - .6, .28, 4, .12, roof, cx, 3.25, sz, null);
+  for (let i = 0; i < 5; i++) { const px = cx - W / 2 + 1.6 + i * (W - 3.2) / 4; for (const pz of [sz - 1.7, sz + 1.7]) { cyl(.11, .11, 3.25, post, px, 0, pz, null, 10); addCirc(px, pz, .2); } }
+  for (let i = 0; i < 4; i++) bench(cx - W / 2 + 4.4 + i * 6.4, sz - .6, 0);
+  signBoard('AMK BUS INTERCHANGE', cx, 3.92, sz + 1.95, 0, 9.5, .9, '#4fb98a', '#fff', .9);
+  // three kitty buses parked nose-out in bays 1, 2 and 4
+  [['#ffb3cf', 0], ['#9fe3c8', 1], ['#c9b3ff', 3]].forEach(([col, b]) => kittyBus(cx - W / 2 + 5 + b * 6, cz - .9, 0, col));
+  (Z.noLot = Z.noLot || []).push([cx, cz - 2, 17]);
+}
 function roadGates(id) {
   Z.gates = []; const [sx, sz] = Z.spawn, b = Z.bounds, me = ZONES[id].map;
   for (const nb of neighbours(id)) {
@@ -646,8 +754,7 @@ function roadGates(id) {
     const [x, z] = at, ry = Math.atan2(-dx, -dz), g = grp(x, 0, z, ry);
     portalGate(g, ZONES[nb].name);
     for (const s of [-2.55, 2.55]) addCirc(x + Math.cos(ry) * s, z - Math.sin(ry) * s, .5);
-    // a road leading in to the gate
-    patch(A.asphaltCanvas(), x - dx * 8, z - dz * 8, 5, 18, [1, 4], .03, Math.atan2(-dx, -dz));
+    gatePath(id, x, z, dx, dz);
     Z.gates.push({ to: nb, x, z, dx, dz, inX: x - dx * 4.5, inZ: z - dz * 4.5, yawIn: Math.atan2(dx, dz) });
   }
 }
@@ -786,7 +893,7 @@ export function buildZone(id) {
   const vl = findLot(4.8, [[-10, 15], [-13, 10], [10, 15], [-15, 19], [13, 10], [0, 21], [-7, 24]]); if (vl) wonderVault(vl[0], vl[1]);
   const fl = findLot(3, [[10, 13], [13, 9], [-10, 13], [15, 17], [0, 17], [8, 21], [-13, 5], [16, 2], [4, 26]]); if (fl) fireworksLauncher(fl[0], fl[1]);
   const sl = findLot(1.7, [[7, 9], [-7, 9], [5, 18], [-5, 18], [11, 6], [-11, 6], [0, 12], [9, 25], [-9, 25]]); if (sl) snowman(sl[0], sl[1]);
-  const il = findLot(2.2, [[4.5, 7.5], [-4.5, 7.5], [6, 11], [-6, 11], [3.5, 14], [-8, 6], [8, 6], [0, 9]]); if (il) infoStand(il[0], il[1], id);
+  const il = (Z.standAt || []).find(q => lotClear(q[0], q[1], 2.2)) || findLot(2.2, [[4.5, 7.5], [-4.5, 7.5], [6, 11], [-6, 11], [3.5, 14], [-8, 6], [8, 6], [0, 9]]); if (il) infoStand(il[0], il[1], id);
   roadGates(id);
   const town = dressTown({ Z, RND, lotClear, addBox, addCirc, flowers, id });
   cutify(Z.group);
