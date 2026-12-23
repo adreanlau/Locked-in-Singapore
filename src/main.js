@@ -1114,7 +1114,7 @@ function openShop() {
   for (const k in keys) keys[k] = false; JOY.x = JOY.y = 0; freeLock(); $('#prompt').hidden = true; promptKey = '-';
   openVault({
     look: () => myLook(), tokens: () => TESTER.on ? Infinity : S.tokens, tester: () => TESTER.on, owns, temp: id => Math.ceil(tempLeft(id) / DAY_MS), coin: coinSvg, sfx: k => sfx[k] && sfx[k](), toast: h => toast(h, [], 6000),
-    signedIn: online, uid: () => AUTH.user ? AUTH.user.id : '', packsBought: () => packsBought(), buyPack: pack => buyPack(pack), adsOn, adFree: () => adFree(), buyAdFree: () => buyAdFree(),
+    signedIn: online, uid: () => AUTH.user ? AUTH.user.id : '', packsBought: () => packsBought(), buyPack: pack => buyPack(pack), bind: why => openBind(why), adsOn, adFree: () => adFree(), buyAdFree: () => buyAdFree(),
     buy(it) {
       if (forever(it.id)) return { ok: true };
       if (!seasonOpen(it)) return { ok: false, msg: `${it.name} is ${SEASONS[it.season].badge.replace(/^\S+ /, '').toLowerCase()}. ${SEASONS[it.season].back}!` };
@@ -1778,7 +1778,7 @@ $('#aForgot').onclick = async () => {
 $('#guestB').onclick = () => { AUTH.guest = true; showStart(); };
 $$('#oauthRow [data-prov]').forEach(b => b.onclick = async () => { if (AUTH.busy) return; AUTH.busy = true; saveNow(); authMsg('Opening ' + b.dataset.name + '…', true); const r = await signInWith(b.dataset.prov); AUTH.busy = false; if (r.error) authMsg(r.error); });
 $('#toAuth').onclick = () => { AUTH.guest = false; showStart(); };
-$('#setOut').onclick = async () => { const b = $('#setOut'); if (!b.dataset.arm) { b.dataset.arm = 1; b.textContent = 'Tap again to sign out'; b.className = 'pri sure'; return; }
+$('#setOut').onclick = async () => { if (!online()) { if (!$('#setp').hidden) setToggle(); openBind('settings'); return; } const b = $('#setOut'); if (!b.dataset.arm) { b.dataset.arm = 1; b.textContent = 'Tap again to sign out'; b.className = 'pri sure'; return; }
   if ($('#setp').hidden === false) setToggle(); closeModal(); await flushProgress(); await signOut(); onSignedOut(); };
 $('#pname').oninput = e => { S.name = e.target.value.replace(BADCH, '').slice(0, 16); save(); $('#helloName').textContent = S.name || 'Guest'; };
 $('#wcode').onchange = e => { e.target.value = cleanWorld(e.target.value); };
@@ -1829,7 +1829,7 @@ const packsBought = () => { const f = AUTH.profile && AUTH.profile.progress && A
 // ---- fish top-ups: Stripe Checkout opens in this tab; when the player comes back, paid fish are collected ----
 const PURCH = { packs: [], busy: false, back: (() => { try { const u = new URL(location.href), v = u.searchParams.get('paid'); if (v !== null) { u.searchParams.delete('paid'); history.replaceState(null, '', u.pathname + u.search + u.hash); } return v; } catch (e) { return null; } })() };
 async function buyPack(pack) {
-  if (!online()) { toast('Sign in first so the fish go to your account.'); return; }
+  if (!online()) { openBind('buy'); return; }
   saveNow(); clearTimeout(progT); await updateProfile(AUTH.user.id, progressRow()); // nothing is lost while the player is on the payment page
   const r = await startCheckout(pack);
   if (r.error) { toast(esc(r.error), [], 6000); return; }
@@ -1866,7 +1866,7 @@ function buyAdFree() {
   if (!adsOn()) return;
   if (adFree()) { toast("You're already ad-free. Thank you!"); return; }
   if (!(window.LOCKEDIN_CONFIG && window.LOCKEDIN_CONFIG.payments)) { toast('Going ad-free is coming soon!'); return; }
-  if (!online()) { toast('Sign in first, so ad-free stays with your account on every device.'); return; }
+  if (!online()) { openBind('buy'); return; }
   closeModal(); buyPack('noads');
 }
 function adsBtn() { const b = $('#adsB'); if (!b) return; const show = adsOn() && !adFree() && MODE === 'world' && playing; if (b.hidden === show) { b.hidden = !show; requestAnimationFrame(layoutHud); } }
@@ -1880,7 +1880,7 @@ function openAdFree() {
 // the fish counter opens a quick shop: how many fish you have, and the packs to buy right there
 function openFishShop() {
   if (MODE !== 'world' && MODE !== 'room') return; freeLock();
-  const ctx = { coin: coinSvg, signedIn: online, packsBought: () => packsBought(), buyPack: pack => buyPack(pack), adsOn, adFree: () => adFree(), buyAdFree: () => buyAdFree(), toast: h => toast(h, [], 6000) };
+  const ctx = { coin: coinSvg, signedIn: online, packsBought: () => packsBought(), buyPack: pack => buyPack(pack), bind: why => openBind(why), adsOn, adFree: () => adFree(), buyAdFree: () => buyAdFree(), toast: h => toast(h, [], 6000) };
   const r = rankOf(lifetime());
   modal(`<div class="fshop"><h3 class="bagh">${coinSvg()}<span>Golden fish</span></h3><div class="fbal">${coinSvg()}<div><b>${TESTER.on ? '∞' : S.tokens.toLocaleString()}</b><small>${RANKS[r][1]} · escape rooms earn more</small></div></div>
   <div class="wvgrid packs" id="fsGrid">${packsHtml(ctx)}</div>
@@ -2014,14 +2014,23 @@ let nudgeAt = 0;
 // a guest with something to lose: tell them it is only on this device, at most every 10 minutes
 function guestNudge() {
   if (!NETCFG || online() || !guestHas(S) || Date.now() - nudgeAt < 600000 || overlayOpen() || MODE !== 'world') return;
-  nudgeAt = Date.now();
-  modal(`<h3>Keep your fish safe! ${coinSvg()}</h3><p>You are playing as a <b>guest</b>, so your <b>${(S.tokens | 0).toLocaleString()} golden fish</b>, items and stars are saved <b>only on this device</b>.</p>
-    <p>If you clear your browser, switch phones, or don't play for a while (iPhone Safari can wipe it after about a week), they could go missing.</p>
-    <p><b>Create a free account</b> and everything you have now comes with you.</p>
-    <div class="row"><button class="pri" id="gnUp">Create free account</button><button class="ghost" id="gnLater">Later</button></div>`);
-  $('#gnLater').onclick = closeModal;
-  $('#gnUp').onclick = () => { closeModal(); AUTH.guest = false; AUTH.tab = 'up'; showStart(); };
+  nudgeAt = Date.now(); openBind('nudge');
 }
+// Bind account: a guest makes an account (or signs in to theirs) and everything they have moves into it
+function openBind(why) {
+  if (online()) return;
+  if (vaultOpen()) closeVault();
+  const n = cleanOwn(S.own).length, rooms = Object.keys(S.ms || {}).length;
+  const head = why === 'buy' ? 'Bind your account to buy fish' : why === 'gift' ? 'Bind your account to send gifts' : why === 'nudge' ? `Keep your fish safe! ${coinSvg()}` : 'Bind your account';
+  const lead = why === 'buy' ? '<p>Guests can\'t buy fish, so nothing you pay for is ever lost. Bind your account first. It\'s free.</p>' : why === 'gift' ? '<p>Gifts go from account to account. Bind yours first. It\'s free.</p>' : '<p>You are playing as a <b>guest</b>, so everything is saved <b>only on this device</b>. Clear your browser, switch phones, or stay away too long (iPhone Safari can wipe it after about a week) and it could go missing.</p>';
+  modal(`<h3>${head}</h3>${lead}
+    <p>Bind an account and all of this comes with you:</p>
+    <ul class="gmv"><li>${coinSvg()} <b>${(S.tokens | 0).toLocaleString()}</b> golden fish</li>${n ? `<li>🎁 <b>${n}</b> item${n > 1 ? 's' : ''}</li>` : ''}${rooms ? `<li>⭐ <b>${rooms}</b> room${rooms > 1 ? 's' : ''} cleared</li>` : ''}<li>🐱 your kitty's look</li></ul>
+    <div class="lvopt"><button class="pri" id="bdUp">Create free account</button><button class="ghost" id="bdIn">I already have an account</button><button class="linkb" id="bdLater">Later</button></div>`);
+  const go = tab => { closeModal(); if (MODE === 'room') { toast('Finish (or give up) this room first, then bind your account from Settings.', [], 5000); return; } AUTH.guest = false; AUTH.tab = tab; showStart(); };
+  $('#bdUp').onclick = () => go('up'); $('#bdIn').onclick = () => go('in'); $('#bdLater').onclick = closeModal;
+}
+setInterval(guestNudge, 60000); // checks every minute; guestNudge itself waits 10 minutes between reminders
 
 $('#playB').onclick = () => {
   if (!online() && needsMakeover() && !CC.later) { CC.thenPlay = true; openCreator('makeover'); return; }
@@ -2085,7 +2094,9 @@ fsUpd();
 const updMute = () => { for (const id of ['#mute', '#wmute']) $(id).setAttribute('aria-pressed', !S.muted); $('#mute').textContent = S.muted ? 'Muted' : 'Music'; hudBtn('#wmute', S.muted ? ICON.muted : ICON.music, S.muted ? 'Muted' : 'Music'); };
 $('#mute').onclick = toggleMute; $('#wmute').onclick = toggleMute; updMute();
 const setToggle = () => { const h = $('#setp').hidden = !$('#setp').hidden;
-  if (!h) { const on = online(), b = $('#setOut'); $('#setAcct').hidden = !on; if (on) $('#setWho').textContent = `Signed in as ${myName()}`; delete b.dataset.arm; b.textContent = 'Sign out'; b.className = 'ghost'; } $('#setb').setAttribute('aria-expanded', !h); $('#wset').setAttribute('aria-expanded', !h); };
+  if (!h) { const on = online(), b = $('#setOut'); $('#setAcct').hidden = !on && !NETCFG; delete b.dataset.arm;
+    if (on) { $('#setWho').textContent = `Signed in as ${myName()}`; b.textContent = 'Sign out'; b.className = 'ghost'; }
+    else { $('#setWho').innerHTML = '⚠️ Playing as a <b>guest</b>: your progress is saved only on this device.'; b.textContent = 'Bind account'; b.className = 'pri'; } } $('#setb').setAttribute('aria-expanded', !h); $('#wset').setAttribute('aria-expanded', !h); };
 // any tap outside the settings panel (or its own Done button) closes it
 document.addEventListener('pointerdown', e => { if ($('#setp').hidden) return; if (e.target.closest('#setp,#setb,#wset')) return; setToggle(); }, { capture: true });
 $('#help').addEventListener('click', e => { if (e.target === $('#help')) $('#helpOk').click(); });
