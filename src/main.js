@@ -6,6 +6,7 @@ import { A, audioInit, unlockAudio, trackState, trackSeek, setVol, playSong, sta
 import { condAt, updateWeather, condLabel } from './weather.js';
 import { SNOWU, trackFeet, trackRide, onWater } from './snow.js';
 import { treatModel } from './town.js';
+import { guide, hideGuide, chipIcon } from './guide.js';
 import { POEMS, QITEM, QICON, QUEST_FISH, questModel } from './quest.js';
 import * as P from './tex.js';
 import { DIFF, MISSIONS, ITEMS, itemModel, buildMissionRoom, hintFor, roomsFor, removeIt, refreshCol, light, anim, morseAt, warmRoom } from './rooms.js';
@@ -635,7 +636,7 @@ function remoteSnowball(o, e) {
 function splatScreen(water) { const el = $('#splat'); el.classList.remove('on'); el.classList.toggle('water', !!water); void el.offsetWidth; el.style.setProperty('--sx', (20 + Math.random() * 60) + '%'); el.style.setProperty('--sy', (25 + Math.random() * 45) + '%'); el.classList.add('on'); if (navigator.vibrate) try { navigator.vibrate(40); } catch (e) { } }
 /* ================= the e-scooter ================= */
 const RIDE = { on: false, sc: null, fwT: 4, lean: 0, said: 0, v: 0 };
-const NAV = { to: null, arrow: null, gate: null, armed: true, pt: null, route: null };
+const NAV = { to: null, gate: null, armed: true, pt: null, route: null };
 function setRide(on, pick) {
   if (on && !ownsRide()) { toast(`E-scooters are in the Wonder Vault, in the <b>Rides</b> tab (5,000 golden fish).`); return; }
   if (pick && owns(pick)) { S.ride = pick; save(); }
@@ -721,25 +722,30 @@ function navGate() { const Z = WORLD.Z; if (!NAV.to || !Z || !Z.gates) return nu
 function setNav(to) {
   NAV.pt = null; NAV.route = null;
   NAV.to = to && to !== S.zone ? to : null; navHud();
-  if (NAV.to) { const r = routeTo(S.zone, NAV.to); chatSys(`Route to ${ZONES[NAV.to].name}: ${r.map(z => ZONES[z].name).join(' → ')}. Follow the arrow${ownsRide() ? ' (the scooter is faster!)' : ''}.`); }
+  if (NAV.to) { const r = routeTo(S.zone, NAV.to); chatSys(`Route to ${ZONES[NAV.to].name}: ${r.map(z => ZONES[z].name).join(' → ')}. Follow the glowing paw prints${ownsRide() ? ' (the scooter is faster!)' : ''}.`); }
 }
-function navHud() { const el = $('#navChip');
-  if (NAV.pt) { el.hidden = !(MODE === 'world' && playing); if (el.hidden) return; const txt = `To <b>${esc(NAV.pt.name)}</b> · ${Math.round(Math.hypot(NAV.pt.x - WP.pos.x, NAV.pt.z - WP.pos.z))} m`; if (el.dataset.t !== txt) { el.dataset.t = txt; $('#navTxt').innerHTML = txt; } return; }
-  const g = navGate(); el.hidden = !(NAV.to && g && MODE === 'world' && playing); if (el.hidden) return; const d = Math.round(Math.hypot(g.x - WP.pos.x, g.z - WP.pos.z)), r = routeTo(S.zone, NAV.to);
-  const txt = `To <b>${esc(ZONES[NAV.to].name)}</b> · ${r.length > 2 ? `via ${esc(ZONES[r[1]].name)} · ` : ''}${d} m`; if (el.dataset.t !== txt) { el.dataset.t = txt; $('#navTxt').innerHTML = txt; } }
+function navHud() {
+  const el = $('#navChip'), g = NAV.pt ? null : navGate(), at = NAV.pt || g, show = !!at && MODE === 'world' && playing;
+  if (el.hidden === show) { el.hidden = !show; layoutHud(); } if (!show) return;
+  const d = Math.round(Math.hypot(at.x - WP.pos.x, at.z - WP.pos.z)), r = g ? routeTo(S.zone, NAV.to) : null;
+  const txt = `<b>${esc(g ? ZONES[NAV.to].name : NAV.pt.name)}</b><small>${r && r.length > 2 ? `via ${esc(ZONES[r[1]].name)} · ` : ''}${d} m</small>`; if (el.dataset.t !== txt) { el.dataset.t = txt; $('#navTxt').innerHTML = txt; navBar(); } }
+// how far down the route bar reaches, when it is wide enough to cover the middle of the screen
+function navBar() { const el = $('#navChip'), r = el.getBoundingClientRect(); NAV.bar = !el.hidden && r.right > innerWidth / 2 - 90 ? (r.bottom + 8) / innerHeight : 0; }
+$('#navChip .kit').append(chipIcon());
 $('#navX').addEventListener('click', () => { NAV.to = null; NAV.pt = null; NAV.route = null; navHud(); });
 function updateNav(dt, t) {
   const Z = WORLD.Z; if (!Z || !Z.gates) return;
   // gates: arriving through one, you have to step away from it before it works again
   let near = 1e9; for (const g of Z.gates) { const d = Math.hypot(g.x - WP.pos.x, g.z - WP.pos.z); near = Math.min(near, d); if (NAV.armed && d < 2.3 && !WP.sit && !overlayOpen()) { useGate(g); return; } }
   if (near > 5) NAV.armed = true;
-  // a bouncy arrow over the kitty pointing to the next gate
-  if (NAV.pt && Math.hypot(NAV.pt.x - WP.pos.x, NAV.pt.z - WP.pos.z) < 3.5) { chatSys(`You made it to ${NAV.pt.name}!`); NAV.pt = null; NAV.route = null; }
+  // the kitten guide: paw prints along the route, an arrow over your head, a pin at the place (guide.js)
+  if (NAV.pt && Math.hypot(NAV.pt.x - WP.pos.x, NAV.pt.z - WP.pos.z) < 3.5) { chatSys(`You made it to ${NAV.pt.name}!`); miniBurst(NAV.pt.x, 1.6, NAV.pt.z, 34, ['#ff5fa0', '#ffb3d0', '#ffd84a', '#ffffff']); if (sfx.chime) sfx.chime(); NAV.pt = null; NAV.route = null; }
   const tg = navTarget(); let g = null;
   if (tg) { const pts = navRoute() || [[WP.pos.x, WP.pos.z], [tg.x, tg.z]]; g = { x: tg.x, z: tg.z }; for (let i = 1; i < pts.length; i++) if (Math.hypot(pts[i][0] - WP.pos.x, pts[i][1] - WP.pos.z) > 3 || i === pts.length - 1) { g = { x: pts[i][0], z: pts[i][1] }; break; } }
-  if (!NAV.arrow) { const a = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: '#ffd84a' }), m2 = new THREE.MeshBasicMaterial({ color: '#ff8fb8' }); const c = new THREE.Mesh(new THREE.ConeGeometry(.22, .45, 4), m); c.rotation.x = PI / 2; c.position.z = .3; a.add(c); const b = new THREE.Mesh(new THREE.BoxGeometry(.12, .06, .42), m2); a.add(b); fx(a); NAV.arrow = a; scene.add(a); }
-  NAV.arrow.visible = !!g && MODE === 'world' && playing;
-  if (g) { NAV.arrow.position.set(WP.pos.x, WP.y + 2.6 + Math.sin(t * 4) * .08 + (RIDE.on ? DECK : 0), WP.pos.z); NAV.arrow.rotation.y = Math.atan2(g.x - WP.pos.x, g.z - WP.pos.z); }
+  if (tg && MODE === 'world' && playing) {
+    const a = guide(scene, camera, Z, { pts: navRoute() || [[WP.pos.x, WP.pos.z], [tg.x, tg.z]], aim: g, at: { x: WP.pos.x, y: WP.y + (RIDE.on ? DECK : 0), z: WP.pos.z }, t, dt, bar: NAV.bar || 0 });
+    const deg = Math.round(a * 180 / PI / 4) * 4; if (deg !== NAV.deg) { NAV.deg = deg; $('#navChip .ar').style.transform = `rotate(${deg}deg)`; }
+  } else hideGuide();
   navHud();
 }
 function useGate(g) {
@@ -747,7 +753,7 @@ function useGate(g) {
   transition(ZONES[to].name, `${RIDE.on ? 'Scooting' : 'Walking'} over from ${ZONES[from].name}`, () => { enterZone(to, 'from:' + from); NAV.armed = false;
     if (NAV.to === to) { chatSys(`You made it to ${ZONES[to].name}!`); NAV.to = null; } navHud(); });
 }
-function clearSnowballs() { for (const s of SB.list) scene.remove(s.m); SB.list.length = 0; $('#sbB').hidden = true; $('#rideB').hidden = true; if (NAV.arrow) NAV.arrow.visible = false; $('#navChip').hidden = true; if (RIDE.sc && MODE !== 'world') scene.remove(RIDE.sc.g); }
+function clearSnowballs() { for (const s of SB.list) scene.remove(s.m); SB.list.length = 0; $('#sbB').hidden = true; $('#rideB').hidden = true; hideGuide(); $('#navChip').hidden = true; if (RIDE.sc && MODE !== 'world') scene.remove(RIDE.sc.g); }
 
 let wxBow = 0;
 function wxTick(Z, dt) {
@@ -2743,9 +2749,9 @@ function layoutHud() {
   hrEl.classList.remove('ico'); if (!small && [...hrEl.children].some(b => !b.hidden && b.scrollWidth > b.clientWidth + 1)) hrEl.classList.add('ico');
   const hr = hrEl.getBoundingClientRect(), hl = $('#whud .hud-l').getBoundingClientRect();
   const pb = $('#partyBar'), mini = $('#mini'), tip = $('#miniTip');
-  if (small) { const top = Math.round(hr.bottom + 8); mini.style.top = top + 'px'; tip.style.top = (top + mini.offsetHeight + 4) + 'px'; pb.style.top = top + 'px'; $('#prompt').style.top = top + 'px'; $('#prompt').style.bottom = 'auto'; }
-  else { mini.style.top = tip.style.top = ''; pb.style.top = Math.round(hl.bottom + 8) + 'px'; $('#prompt').style.top = $('#prompt').style.bottom = ''; }
-  AVOID.dirty = true;
+  if (small) { const top = Math.round(hr.bottom + 8); mini.style.top = top + 'px'; tip.style.top = (top + mini.offsetHeight + 4) + 'px'; pb.style.top = top + 'px'; const nc = $('#navChip'); nc.style.top = top + 'px'; const y2 = nc.hidden ? top : top + nc.offsetHeight + 10; pb.style.top = y2 + 'px'; $('#prompt').style.top = y2 + 'px'; $('#prompt').style.bottom = 'auto'; }
+  else { mini.style.top = tip.style.top = $('#navChip').style.top = ''; pb.style.top = Math.round(hl.bottom + 8) + 'px'; $('#prompt').style.top = $('#prompt').style.bottom = ''; }
+  navBar(); AVOID.dirty = true;
 }
 addEventListener('resize', layoutHud);
 // some phones report the new size a moment after turning: lay out again once it settles
@@ -2849,7 +2855,7 @@ function mapTap(e) {
   if (h.pt) { const far = Math.round(Math.hypot(h.pt.x - WP.pos.x, h.pt.z - WP.pos.z));
     pop.innerHTML = `<h4>${esc(h.pt.name)}</h4><p>${far} m away</p><div class="acts"><button class="pri" id="mpWay">Show me the way</button></div>`;
     pop.hidden = false; const cr = $('#bigmap .mapcard').getBoundingClientRect(); pop.style.left = clamp(e.clientX - cr.left - 100, 8, cr.width - 230) + 'px'; pop.style.top = clamp(e.clientY - cr.top + 14, 50, cr.height - 140) + 'px';
-    $('#mpWay').onclick = () => { NAV.pt = { x: h.pt.x, z: h.pt.z, name: h.pt.name }; NAV.route = null; closeMap(); chatSys(`Follow the orange line on the map and the arrow to ${h.pt.name}.`); };
+    $('#mpWay').onclick = () => { NAV.pt = { x: h.pt.x, z: h.pt.z, name: h.pt.name }; NAV.route = null; closeMap(); chatSys(`Follow the glowing paw prints to ${h.pt.name}!`); };
     return; }
   const id = h.id, here = id === S.zone, route = routeTo(S.zone, id), n = Object.values(MISSIONS).filter(m => m.zone === id).length, scoot = ownsRide();
   pop.innerHTML = `<h4>${esc(ZONES[id].name)}</h4><p>${here ? 'You are here.' : `${route.length - 1} road${route.length > 2 ? 's' : ''} away${route.length > 2 ? ` (via ${route.slice(1, -1).map(z => esc(ZONES[z].name)).join(', ')})` : ''} · ${n} mission${n > 1 ? 's' : ''}`}</p>${here ? '' : `<div class="acts"><button class="pri sm" id="mpDrive">${scoot ? 'Drive there' : 'Walk there'}</button><button class="ghost sm" id="mpGo">Travel now</button></div>`}`;

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="4d69dbe08d"><head><meta charset="utf-8">
+<html lang="en" data-build="664ffcbcc5"><head><meta charset="utf-8">
 <script>
 // www.lockedinsg.com and lockedinsg.com are two addresses, each with its own saves. Google sign-in always comes back to
 // the one without www, so play there from the start and take the guest save along (once, or its fish could be moved twice).
@@ -677,7 +677,7 @@ svg.fish{width:28px;height:28px;flex:none;vertical-align:middle}
 @property --a{syntax:'<angle>';inherits:false;initial-value:0deg}@keyframes rgbspin{to{--a:360deg}}
 @media(pointer:coarse){#rideB span{display:none}}#rideB:active{transform:scale(.92)}
 @media(max-width:720px){#rideB{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 152px);width:54px;height:54px}}
-#rideB .hop{display:none}#rideB.on .hop{display:block}#rideB.on .go{display:none}#rideB .go svg,#rideB .go{width:46px;height:36px;display:block}#rideB .hop{width:34px;height:34px}
+#rideB .hop{display:none}#rideB.on .hop{display:block}#rideB.on .go{display:none}#rideB .go svg,#rideB .go{width:46px;height:36px;min-height:0;padding:0;display:block}#rideB .hop{width:34px;height:34px}
 /* phones turned sideways: the ride and snowball buttons sit in a row beside Jump, clear of the mini map */
 @media(max-height:500px) and (min-width:500px){#rideB{right:calc(max(14px,env(safe-area-inset-right)) + 178px);bottom:calc(max(18px,env(safe-area-inset-bottom)) + 100px)}#sbB{right:calc(max(14px,env(safe-area-inset-right)) + 178px);bottom:calc(max(18px,env(safe-area-inset-bottom)) + 30px)}}
 /* My rides: the garage pop-up under the HUD buttons */
@@ -691,7 +691,9 @@ svg.fish{width:28px;height:28px;flex:none;vertical-align:middle}
 .garoff{width:100%;margin-top:10px}
 @media(max-height:500px){#garP{width:min(470px,calc(100vw - 20px));padding:8px 12px 10px}.garg{grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:6px}.garc svg{height:38px}.garc{padding:4px 4px 6px;font-size:11.5px}.garh{margin-bottom:4px}.garh h3{font-size:16px}.garoff{margin-top:6px;min-height:36px}.garn{margin-top:6px;font-size:11.5px}}
 #navChip{position:fixed;left:50%;transform:translateX(-50%);top:calc(max(10px,env(safe-area-inset-top)) + 118px);z-index:14;display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.92);border:2px solid #ffd36a;border-radius:999px;padding:5px 6px 5px 12px;font:700 14px Nunito,sans-serif;color:#5b3550;box-shadow:0 3px 0 #f2c04a;max-width:calc(100vw - 40px);white-space:nowrap}
-#navChip[hidden]{display:none}#navChip .ar{font-size:16px}#navChip button{border:0;background:#ffe9a8;border-radius:50%;width:26px;height:26px;font:800 15px Nunito;color:#8a5a10;cursor:pointer;padding:0}
+#navChip[hidden]{display:none}#navChip{border-color:#ffb3d0;box-shadow:0 3px 0 #f08fb8;padding:4px 6px 4px 6px}#navChip{gap:5px;padding:4px 5px;border-radius:24px}#navChip .kit canvas{display:block;width:32px;height:32px}#navChip .ar{width:26px;height:26px;flex:none;transition:transform .12s linear}#navChip .ar svg{display:block;width:100%;height:100%}#navTxt{min-width:0;line-height:1.15}#navTxt b,#navTxt small{display:block;white-space:normal}#navTxt b{font-size:13.5px}#navTxt small{font-size:12px;color:#8a6a80}#navChip button{border:0;background:#ffe0ec;border-radius:50%;width:30px;height:30px;flex:none;font:800 17px Nunito;color:#a83a6e;cursor:pointer;padding:0}
+@media(max-width:720px),(max-height:500px){#navChip{left:max(10px,env(safe-area-inset-left));transform:none;max-width:calc(100vw - 162px)}}
+#navChip .kit{flex:none}@media(max-width:380px){#navChip .kit{display:none}#navChip{padding-left:9px}}@media(max-width:380px) and (max-height:600px){#navTxt{overflow:hidden}#navTxt b,#navTxt small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
 .wvtabs .ride span svg{width:34px;height:24px}.wvtabs .ride{border-color:#b9e6ff;color:#3a7ab0;box-shadow:0 3px 0 #9fd0f0}
 .wvtabs .ride[aria-selected=true]{background:linear-gradient(#bfe8ff,#7cc8f4);color:#fff;border-color:#4fa6d8;box-shadow:0 3px 0 #4fa6d8}
 .ridec .th svg{position:absolute;inset:8%;width:84%;height:84%}
@@ -1019,7 +1021,7 @@ if (location.hostname === 'adreanlau.github.io' || /\.workers\.dev$/.test(locati
   <button id="jumpB" hidden aria-label="Jump">Jump</button>
   <div id="splat" aria-hidden="true"></div>
   <button id="rideB" hidden aria-label="Ride your e-scooter" aria-pressed="false" title="Ride / hop off"><i class="go" aria-hidden="true"></i><svg class="hop" viewBox="0 0 40 40" aria-hidden="true"><g fill="#fff" stroke="#b0457a" stroke-width="1.8"><ellipse cx="20" cy="26.5" rx="8.4" ry="6.8"/><ellipse cx="10.6" cy="17.6" rx="3.3" ry="3.9"/><ellipse cx="16.4" cy="11.6" rx="3.3" ry="3.9"/><ellipse cx="23.6" cy="11.6" rx="3.3" ry="3.9"/><ellipse cx="29.4" cy="17.6" rx="3.3" ry="3.9"/></g></svg><span>R</span></button>
-  <div id="navChip" hidden role="status"><span class="ar" aria-hidden="true">🧭</span><span id="navTxt"></span><button id="navX" aria-label="Stop the route">×</button></div>
+  <div id="navChip" hidden><span class="kit" aria-hidden="true"></span><span class="ar" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M16 4l10 13h-5.500v10h-9V17H6z" fill="#ff5f9f" stroke="#8c2456" stroke-width="2.200" stroke-linejoin="round"/></svg></span><span id="navTxt"></span><button id="navX" aria-label="Stop the route">×</button></div>
   <button id="sbB" hidden aria-label="Throw a snowball"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="21" r="14" fill="#dfe8ff"/><circle cx="18" cy="19" r="12" fill="#fff"/><path d="M10 16c2-4 6-6 10-6" stroke="#dfe8ff" stroke-width="2.5" fill="none" stroke-linecap="round"/><circle cx="24" cy="25" r="2.2" fill="#c4d4f6"/><circle cx="14" cy="26" r="1.6" fill="#c4d4f6"/><circle cx="27" cy="16" r="1.4" fill="#c4d4f6"/></svg><svg class="wsv" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 5c5 7 10 12.5 10 18.5a10 10 0 0 1-20 0C10 17.5 15 12 20 5z" fill="#eaf8ff" stroke="#fff" stroke-width="2"/><path d="M15 24.5a5.5 5.5 0 0 0 5 5" stroke="#8fd3f7" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="8" cy="12" r="2.2" fill="#eaf8ff"/><circle cx="32.5" cy="10" r="1.8" fill="#eaf8ff"/><circle cx="34" cy="17" r="1.3" fill="#eaf8ff"/><path d="M3 35c3-2 5-2 8 0s5 2 8 0 5-2 8 0 5 2 8 0" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg><span>Q</span></button>
   <div class="glass" id="garP" hidden role="dialog" aria-label="My rides"></div>
   <div class="glass" id="setp" hidden>
@@ -1031,7 +1033,7 @@ if (location.hostname === 'adreanlau.github.io' || /\.workers\.dev$/.test(locati
     <div><b style="font-size:14px">Help us improve</b><button class="ghost" id="fbB" type="button" style="width:100%;margin-top:4px">Feedback / Report a problem</button></div>
     <div id="setAcct" hidden><b style="font-size:14px">Account</b><p class="verl" id="setWho" style="margin:2px 0 0"></p><div id="gbSet" class="oauth" hidden></div><button class="ghost" id="setOut" type="button" style="width:100%;margin-top:4px">Sign out</button></div>
     <p class="verl"><a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a></p>
-    <p class="verl">Locked In: Singapore <span class="ver" data-ver="long">Version 3.22.1 · build 4d69dbe</span></p>
+    <p class="verl">Locked In: Singapore <span class="ver" data-ver="long">Version 3.23.0 · build 664ffcb</span></p>
     <button class="pri" id="setDone">Done</button>
   </div>
   <div id="help" hidden><div class="glass"><h3>How to play</h3><ul id="helpList"></ul><button class="pri" id="helpOk">Let's go</button></div></div>
@@ -1070,7 +1072,7 @@ if (location.hostname === 'adreanlau.github.io' || /\.workers\.dev$/.test(locati
     </div>
   </div>
   <div class="rankp" id="rankp"></div>
-  <p class="copy">© 2026 ZYNTEX. All rights reserved. · <a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a> · <span class="ver" data-ver="short">v3.22.1</span></p>
+  <p class="copy">© 2026 ZYNTEX. All rights reserved. · <a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a> · <span class="ver" data-ver="short">v3.23.0</span></p>
 </div></section>
 
 <section id="wv" hidden role="dialog" aria-modal="true" aria-labelledby="wvT"><div class="wvw">

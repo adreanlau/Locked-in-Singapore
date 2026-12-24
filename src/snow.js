@@ -138,7 +138,7 @@ export function makePrints(Z, n = 420, kind = 'snow') {
   return { kind, im, aT, mat, n, i: 0, t: 0, who: new Map(), m4: new THREE.Matrix4(), q: new THREE.Quaternion(), v: new THREE.Vector3(), s: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0) };
 }
 // height of the ground overlay (paths, plazas) at x,z so a print sits on top of it
-function groundY(Z, x, z) {
+export function groundY(Z, x, z) {
   let y = 0;
   for (const p of Z.paths || []) { if (p.y == null) continue; const c = Math.cos(-p.ry), s = Math.sin(-p.ry), dx = x - p.x, dz = z - p.z, lx = dx * c - dz * s, lz = dx * s + dz * c; if (Math.abs(lx) < p.w / 2 && Math.abs(lz) < p.d / 2) y = Math.max(y, p.y); }
   for (const d of Z.discs || []) if (Math.hypot(x - d.x, z - d.z) < d.r) y = Math.max(y, d.y);
