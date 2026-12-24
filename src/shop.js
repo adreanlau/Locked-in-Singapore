@@ -173,7 +173,7 @@ function tabs() {
   $('#wvTabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); };
 }
 function setTab(t) {
-  V.tab = t; V.arm = 0; V.gift = null;
+  if (t !== V.tab) listTop(); V.tab = t; V.arm = 0; V.gift = null;
   document.querySelectorAll('#wvTabs [data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
   if (t === 'fish') { V.sel = null; packs(); buildPreview(); detail(); return; }
   if (t === 'rs') { rides(); return; }
@@ -193,12 +193,15 @@ function setTab(t) {
   buildPreview(); detail();
 }
 function select(id) {
+  $('#wvDet').classList.remove('more');
   V.sel = itemOf(id); V.arm = 0; V.gift = null; V.zoom = true;
   document.querySelectorAll('#wvGrid [data-id]').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === id));
-  buildPreview(); detail(); V.ctx.sfx('pick'); seePreview();
+  buildPreview(); detail(); V.ctx.sfx('pick');
 }
-// on a phone the preview and the buy button sit above the list: bring them back into view when something is picked
-function seePreview() { const cv = $('#wvCv'), r = cv.getBoundingClientRect(); if (r.bottom < 120 && getComputedStyle($('.wvw')).display === 'flex') $('#wv').scrollBy({ top: r.top - 12, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); }
+// phones: the kitty stays at the top and the buttons at the bottom while the list scrolls; a new tab starts from its first item
+const phone = () => getComputedStyle($('.wvw')).display === 'flex';
+$('#wvDet').addEventListener('click', e => { if (e.target.closest('#wvDet>p')) $('#wvDet').classList.toggle('more'); }); // tap the short text to read all of it
+function listTop() { const w = $('#wv'), h = $('.wvh').offsetHeight; if (phone() && w.scrollTop > h) w.scrollTop = h; }
 /* ---------- Sets: a whole outfit of one series, to wear in one tap ---------- */
 // what of a set you have, what you are wearing, and what the rest costs
 function setInfo(st) {
@@ -213,7 +216,7 @@ function sets() {
     return `<button class="wvc setc${s.premium ? ' fx prem' : ''}" data-id="${s.id}" aria-pressed="${s.id === cur}"><span class="th"><img alt="" ${th ? `src="${th}" class="in"` : ''}>${s.premium ? '<i class="fxb prem">✨ Premium</i>' : ''}${ssB(s)}${q.full && q.on ? '<i class="st wear">Wearing</i>' : q.full ? '<i class="st own">Complete</i>' : ''}</span>
       <b>${s.icon} ${esc(s.name)}</b><small class="${q.full ? 'ok' : 'cnt'}">${q.full ? 'You have the whole set' : `${q.have.length} of ${q.its.length} pieces`}</small></button>`;
   }).join('');
-  $('#wvGrid').onclick = e => { const b = e.target.closest('[data-id]'); if (!b) return; V.sel = setOf(b.dataset.id); V.arm = 0; setMark(); V.ctx.sfx('pick'); seePreview(); };
+  $('#wvGrid').onclick = e => { const b = e.target.closest('[data-id]'); if (!b) return; V.sel = setOf(b.dataset.id); V.arm = 0; setMark(); V.ctx.sfx('pick'); };
   setMark();
 }
 function setMark() {

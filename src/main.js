@@ -49,7 +49,7 @@ const coinSvg = (c = '#ffd76a', cls = 'coin') => `<svg class="${cls}" viewBox="0
 
 const KEY = 'lockedin.v3';
 const newPage = () => ({ title: '', text: '', ink: '#3d3d3d', draw: '', made: Date.now(), edited: Date.now() });
-let S = { name: '', look: 0, tokens: 0, ms: {}, pages: [], pg: 0, vol: { music: .55, sfx: .8 }, sens: 1, muted: false, q: TOUCH ? 'low' : 'high', help: {}, rank: 0, zone: 'gardens', run: null, world: 'public' };
+let S = { name: '', look: 0, tokens: 0, ms: {}, pages: [], pg: 0, vol: { music: .55, sfx: .8 }, sens: 1, muted: false, q: TOUCH ? 'mid' : 'high', help: {}, rank: 0, zone: 'gardens', run: null, world: 'public' };
 try {
   const d = JSON.parse(localStorage.getItem(KEY));
   if (d) S = Object.assign(S, d);
@@ -123,6 +123,16 @@ const NETCFG = (window.LOCKEDIN_CONFIG && /^https:\/\/[a-z0-9.-]+$/i.test(String
 const saveNow = () => { clearTimeout(saveT); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } };
 addEventListener('pagehide', saveNow); document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
 let saveT; const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }, 250); };
+// graphics settings. dpr: how sharp, lod: how soon kitties far away lose their fur, cull: how far things are drawn, wx: rain and snow,
+// fur: layers in your own coat, sh: 0 real sun shadows, 1 kitty shadows only, 2 just a soft spot under the paws
+const GQ = {
+  fast: { dpr: 1, lod: 3.2, cull: .6, wx: .45, fur: 6, sh: 2, t: 'Lightest picture. The smoothest play and the least work for your phone.' },
+  lite: { dpr: 1.25, lod: 1.7, cull: .8, wx: .7, fur: 8, sh: 1, t: 'A simpler picture with light shadows. Easier on the battery.' },
+  mid: { dpr: 1.5, lod: 1, cull: 1, wx: 1, fur: 10, sh: 0, t: 'A nice picture with real shadows. Good for most phones.' },
+  high: { dpr: 2, lod: 1, cull: 1, wx: 1, fur: 10, sh: 0, t: 'The best picture. Makes your phone work the hardest.' }
+};
+if (!GQ[S.q]) S.q = 'mid'; // before 3.26 there were two settings, and 'low' looked like Mid does now
+const gq = () => GQ[S.q];
 A.vol = S.vol; A.muted = S.muted; CTX.q = S.q;
 
 /* ================= renderer ================= */
@@ -159,11 +169,13 @@ function initGL() {
 }
 function applyQuality() {
   if (!renderer) return; CTX.q = S.q;
-  const hi = S.q === 'high';
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, hi ? 2 : 1.5)); // sharper on phones: 1 looked pixelated
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, gq().dpr));
+  shadowState.lite = gq().sh > 0; shadowState.off = gq().sh > 1; wxQuality();
   if (WORLD.Z && WORLD.Z.sun) sunSetup(WORLD.Z.sun);
   resize();
 }
+// how many raindrops and snowflakes to draw
+function wxQuality() { const x = WORLD.Z && WORLD.Z.wx; if (x) for (const p of [x.rain, x.snow]) p.geometry.setDrawRange(0, Math.round(p.geometry.attributes.position.count * gq().wx)); }
 function resize() { if (!renderer) return; const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize);
 const render = () => renderer.render(scene, camera);
@@ -1363,10 +1375,10 @@ let lodT = 0; const CULL = { z: null, info: new Map(), out: new Set() };
 function cullRestore() { for (const o of CULL.out) { const f = CULL.info.get(o); if (f) f.parent.add(o); } CULL.out.clear(); CULL.info.clear(); CULL.z = null; }
 function lodTick() {
   const Z = WORLD.Z; if (!Z || window.__noCull) return; const cx = camera.position.x, cz = camera.position.z; // (__noCull: tools/pano.js photographs whole zones)
-  const lodAv = av => { if (av && av.lod) av.lod(Math.hypot(av.g.position.x - cx, av.g.position.z - cz)); };
+  const lodAv = av => { if (av && av.lod) av.lod(Math.hypot(av.g.position.x - cx, av.g.position.z - cz) * gq().lod); };
   for (const n of Z.npcs) lodAv(n.av); for (const o of PEERS.values()) lodAv(o.av); for (const m of Z.showroom || []) lodAv(m);
   if (CULL.z !== Z) { // new zone: measure everything once; big groups that spread over the zone are looked inside
-    CULL.z = Z; CULL.info.clear(); CULL.out.clear(); const box = new THREE.Box3(), sp = new THREE.Sphere(), wp = new THREE.Vector3(); Z.group.updateMatrixWorld(true);
+    CULL.z = Z; wxQuality(); CULL.info.clear(); CULL.out.clear(); const box = new THREE.Box3(), sp = new THREE.Sphere(), wp = new THREE.Vector3(); Z.group.updateMatrixWorld(true);
     const scan = (par, depth) => { for (const o of par.children) { if (o.isLight || o.isCamera || o.userData.noCull || o.userData.fur) continue; box.setFromObject(o); if (box.isEmpty()) continue; box.getBoundingSphere(sp);
       if (sp.radius > 40) { if (depth < 2 && o.children.length > 3 && !o.isInstancedMesh) scan(o, depth + 1); continue; }
       wp.copy(o.position).applyMatrix4(par.matrixWorld); CULL.info.set(o, { parent: par, dx: sp.center.x - wp.x, dz: sp.center.z - wp.z, r: sp.radius }); } };
@@ -1375,7 +1387,7 @@ function lodTick() {
   const wp = CULL.v || (CULL.v = new THREE.Vector3());
   for (const [o, f] of CULL.info) {
     wp.copy(o.position).applyMatrix4(f.parent.matrixWorld);
-    const d = Math.hypot(wp.x + f.dx - cx, wp.z + f.dz - cz) - f.r, far = d > 70 + f.r * 3.5, isOut = CULL.out.has(o);
+    const d = Math.hypot(wp.x + f.dx - cx, wp.z + f.dz - cz) - f.r, far = d > (70 + f.r * 3.5) * gq().cull, isOut = CULL.out.has(o);
     if (far && !isOut) { if (o.parent === f.parent) { f.parent.remove(o); CULL.out.add(o); } }
     else if (!far && isOut) { f.parent.add(o); CULL.out.delete(o); }
   }
@@ -1825,7 +1837,7 @@ const AUTH = { user: null, profile: null, guest: false, tab: 'in', busy: false }
 const online = () => !!(AUTH.user && AUTH.profile);
 function myName() { return (online() ? AUTH.profile.ign : (S.name || '').trim()) || 'Player'; }
 function myLook() { return ownedOnly(online() ? cleanLook(AUTH.profile.look) : cleanLook(S.lk)); }
-function rebuildMe() { WP.treat = null; if (WP.av) { scene.remove(WP.av.g); dispose(WP.av.g); } WP.av = makeAvatar(myLook(), { lowShells: 10 }); scene.add(WP.av.g); WP.av.g.visible = MODE === 'world' && playing; WP.holdM = null; attachHeld(); }
+function rebuildMe() { WP.treat = null; if (WP.av) { scene.remove(WP.av.g); dispose(WP.av.g); } WP.av = makeAvatar(myLook(), { lowShells: gq().fur }); scene.add(WP.av.g); WP.av.g.visible = MODE === 'world' && playing; WP.holdM = null; attachHeld(); }
 
 function hideStartHud() { playing = false; document.body.classList.remove('playing'); freeLock(); $('#start').hidden = false; $('#whud').hidden = true; $('#nbBtn').hidden = true; $('#joy').hidden = $('#actB').hidden = $('#jumpB').hidden = true; if (WP.av) WP.av.g.visible = false; }
 // the start screen plays the song of the place behind it, as soon as the ZYNTEX intro has finished
@@ -2065,7 +2077,7 @@ function openCreator(mode = false) {
   const first = mode === true, mk = mode === 'makeover';
   CC.first = first; CC.mk = mk; CC.open = true; CC.look = myLook();
   $('#ccNote').hidden = !mk;
-  $('#cc').hidden = false; $('#ccMsg').textContent = '';
+  $('#cc').hidden = false; $('#ccMsg').textContent = ''; $('#ccTabs').hidden = first; ccPart('look');
   $('#ignRow').hidden = !(online() || first); $('#ign').value = online() ? AUTH.profile.ign : '';
   $('#ignMsg').textContent = '3 to 16 letters, numbers or _'; $('#ignMsg').className = 'wnote';
   $('#ccT').textContent = first ? 'Create your kitty' : mk ? 'Kitty makeover time!' : 'Your kitty';
@@ -2107,6 +2119,9 @@ $('#ccOpts').addEventListener('click', e => {
   ccBuild();
 });
 $('#ccRand').onclick = () => { const r = mkRng((Math.random() * 1e9) >>> 0); const l = randomLook(r); delete l.hat; delete l.bag; for (const k of SLOT_KEYS) l[k] = CC.look[k]; CC.look = cleanLook(l); ccOpts(); ccBuild(); sfx.whoosh(); };
+// two parts, so clothes are one tap away instead of at the end of a long list
+function ccPart(p) { $('#cc').dataset.part = p; $$('#ccTabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.part === p)); $('#cc').scrollTop = 0; }
+$$('#ccTabs button').forEach(b => b.onclick = () => { sfx.click(); ccPart(b.dataset.part); });
 $$('.ccz button').forEach(b => b.onclick = () => ccZoom(+b.dataset.zoom));
 function ccZoom(z) { CC.zoom = z; $$('.ccz button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.zoom === z)); }
 function ccInit() {
@@ -2129,7 +2144,7 @@ function ccLoop(t) {
   if (!CC.open) return; CC.raf = requestAnimationFrame(ccLoop);
   if (!CC.rend) return; const cv = CC.rend.domElement, w = cv.clientWidth, h = cv.clientHeight, sz = `${w}x${h}x${devicePixelRatio}`;
   if (sz !== CC.sz) { CC.sz = sz; CC.rend.setPixelRatio(Math.min(2, devicePixelRatio)); CC.rend.setSize(w, h, false); CC.cam.aspect = w / Math.max(1, h); CC.cam.updateProjectionMatrix(); }
-  const ty = CC.zoom ? 1.32 : .95, td = CC.zoom ? 2.0 : 4.2; CC.camY += (ty - CC.camY) * .12; CC.camD += (td - CC.camD) * .12;
+  const ty = CC.zoom ? 1.42 : .95, td = CC.zoom ? 2.55 : 4.2; CC.camY += (ty - CC.camY) * .12; CC.camD += (td - CC.camD) * .12;
   if (!CC.drag) CC.yaw += .004;
   CC.cam.position.set(Math.sin(CC.yaw) * CC.camD, CC.camY + (CC.zoom ? .02 : .25), Math.cos(CC.yaw) * CC.camD); CC.cam.lookAt(0, CC.camY, 0);
   CC.av.anim(0, .016, CC.zoom === 1); CC.rend.render(CC.scene, CC.cam);
@@ -2337,7 +2352,7 @@ $('#vMus').value = S.vol.music; $('#vFx').value = S.vol.sfx; $('#vSens').value =
 $('#vMus').oninput = e => { S.vol.music = +e.target.value; setVol(); save(); };
 $('#vFx').oninput = e => { S.vol.sfx = +e.target.value; setVol(); save(); sfx.click(); };
 $('#vSens').oninput = e => { S.sens = +e.target.value; save(); };
-const qBtns = () => $$('#qSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.q === S.q));
+const qBtns = () => { $$('#qSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.q === S.q)); $('#qTxt').textContent = gq().t; };
 $('#qSeg').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; S.q = b.dataset.q; save(); qBtns(); applyQuality(); rebuildMe(); }); qBtns();
 
 /* ================= keyboard ================= */

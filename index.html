@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="a795c20bb0"><head><meta charset="utf-8">
+<html lang="en" data-build="8bd5d055f1"><head><meta charset="utf-8">
 <script>
 // www.lockedinsg.com and lockedinsg.com are two addresses, each with its own saves. Google sign-in always comes back to
 // the one without www, so play there from the start and take the guest save along (once, or its fish could be moved twice).
@@ -373,7 +373,8 @@ body.setopen #nbBtn{visibility:hidden}
 .chips button{border:2px solid #ffffff33;background:#ffffff0d;color:#fff;border-radius:999px;padding:6px 12px;min-height:38px;font-weight:700}
 .chips button[aria-pressed=true]{background:#ffd76a;color:#10241f;border-color:#ffd76a}
 .ccact{position:sticky;bottom:0;background:linear-gradient(#07121000,#071210 22%);padding:22px 0 10px;justify-content:flex-end}
-@media(max-width:760px){.ccw{grid-template-columns:1fr;gap:10px}.ccv{position:relative;height:auto}#ccCv{height:42vh}}
+@media(max-width:559px),(max-width:760px) and (max-aspect-ratio:1/1){/* phones: your kitty stays in view at the top while the choices scroll below it */
+.ccw{grid-template-columns:1fr;gap:10px;padding-top:0;align-content:start}.ccv{height:auto;z-index:3;gap:8px;margin:0 -16px;padding:max(10px,env(safe-area-inset-top)) 16px 10px;background:#fff6fa;box-shadow:0 6px 10px -6px #b0457a40}#ccCv{height:34vh;height:34dvh}.ccv .wnote{display:none}.ccv .ccz{position:absolute;right:26px;bottom:14px;z-index:1}.ccv:has(#ccTabs:not([hidden])) .ccz{bottom:68px}.ccz button{min-height:36px;padding:4px 12px}}
 .wnote{margin:4px 0 0;font-size:13px;color:#a9c1b8}#invL{font:600 13px Nunito,sans-serif;padding:8px 10px;border-radius:10px;border:1px solid #0002}
 @media(max-width:720px){.hb{padding:6px 10px;font-size:14px}.hud-top .lft{display:none}.hud-l{grid-auto-flow:column;align-items:center;right:max(10px,env(safe-area-inset-right))}.zone{padding:6px 12px}.zone p{display:none}.hud-r{top:calc(max(10px,env(safe-area-inset-top)) + 54px);left:max(10px,env(safe-area-inset-left));max-width:none;justify-content:flex-start;gap:6px}#mini{width:96px;height:96px;top:calc(max(10px,env(safe-area-inset-top)) + 108px)}#chat{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 150px);width:min(260px,60vw)}#chatLog{max-height:90px;font-size:13px}#prompt{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 150px)}#start{background:#05080ad9;align-items:start}.sc h1{font-size:40px}}
 
@@ -440,7 +441,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline-color:#f
 .hs{background:#fff;border:2px solid #ffd6e6;border-radius:14px}
 .hs.on{border-color:var(--pink);background:#ffeaf3;box-shadow:0 0 0 3px #ff8fbc44}
 #hold button,.seg button[aria-pressed=true]{background:var(--pink);color:#fff}
-.seg button{border:2px solid #ffd6e6;color:#b0457a;border-radius:999px}
+.seg button{border:2px solid #ffd6e6;color:#b0457a;border-radius:999px}body:has(#setp:not([hidden])) #nbBtn{visibility:hidden}#qSeg{margin-top:4px;gap:5px}#qSeg button{padding:0 2px;font-size:14px;min-width:0;min-height:44px}
 #setp input[type=range]{accent-color:var(--acc)}
 #help{background:#6b2a5244;backdrop-filter:blur(3px)}
 #flash{background:radial-gradient(circle,#fff8fb,#ffc2d800 70%)}
@@ -495,6 +496,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline-color:#f
 .chips button[aria-pressed=true]{background:var(--pink);color:#fff;border-color:var(--acc);box-shadow:0 3px 0 var(--pinkd)}
 .sw button{box-shadow:inset 0 0 0 2px #0002,0 2px 0 #f6c3d8}
 .sw button[aria-pressed=true]{border-color:var(--acc);transform:scale(1.08)}
+.cctabs{display:grid;grid-template-columns:1fr 1fr;gap:8px}.cctabs[hidden]{display:none}.cctabs button{min-height:44px;border-radius:999px;border:2px solid #f6d2e2;background:#fff;color:#9b6f8c;font-weight:800;box-shadow:0 3px 0 #f6d2e2}.cctabs [aria-pressed=true]{background:linear-gradient(#ff9cc4,#ff5c96);color:#fff;border-color:#e0457f;box-shadow:0 3px 0 #e0457f}
+#cc[data-part=look] .ccvault,#cc[data-part=clothes] .og:not(.ccvault),#cc[data-part=clothes] #ignRow,#cc[data-part=clothes] #ccRand{display:none}
 .ccz [aria-pressed=true]{background:var(--pink);color:#fff;border-color:var(--acc)}
 .ccact{background:linear-gradient(#fff6fa00,#fff6fa 30%)}
 #ccCv{box-shadow:0 6px 0 #f6c9db;border:4px solid #fff}
@@ -561,7 +564,7 @@ button.tk{border:0;font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlig
 .wvw{display:grid;grid-template-columns:minmax(280px,420px) 1fr;gap:22px;min-height:100%;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 .wvv{position:sticky;top:0;display:grid;align-content:start;gap:8px;max-height:100vh;max-height:100dvh;padding-top:4px;overflow-y:auto;overscroll-behavior:contain;padding-bottom:12px;scrollbar-width:thin}
 /* short screens (phones and small tablets turned sideways): smaller preview so the buttons fit, and the panel scrolls if they still don't */
-@media(max-height:560px) and (min-width:761px){#wvCv{height:max(140px,42vh)}.wvdet{padding:8px 12px;min-height:0}.wvdet h3{font-size:18px}.wvdet p{font-size:14px;line-height:1.3}.wvdet .wvnote{font-size:12.5px}.wvv .wnote{font-size:11px}}
+@media(max-height:560px) and (min-width:560px){#wvCv{height:max(140px,42vh)}.wvdet{padding:8px 12px;min-height:0}.wvdet h3{font-size:18px}.wvdet p{font-size:14px;line-height:1.3}.wvdet .wvnote{font-size:12.5px}.wvv .wnote{font-size:11px}}
 .wvv .wnote{text-align:center;margin:0;font-size:13px}
 #wvCv{width:100%;height:min(54vh,470px);border-radius:24px;background:radial-gradient(circle at 50% 38%,#fffaf0,#ffe1a8 52%,#ffb8d6);touch-action:none;cursor:grab;box-shadow:inset 0 0 0 3px #ffd36a,0 6px 0 #f2c04a}
 .wvdet{background:#fff;border:2px solid #ffd6e6;border-radius:18px;padding:12px 16px;box-shadow:0 4px 0 #f6c9db;min-height:120px}
@@ -649,7 +652,22 @@ svg.fish{width:28px;height:28px;flex:none;vertical-align:middle}
 .wvnote.full{grid-column:1/-1;text-align:center}
 @media(max-width:760px){.wvh{display:grid;grid-template-columns:1fr auto auto;grid-template-areas:"sub sub x" "ttl bal x";column-gap:8px;row-gap:0;align-items:center}.wvh>div:first-child{display:contents}.wvh small{grid-area:sub}.wvh h2{grid-area:ttl;font-size:30px;white-space:nowrap}#wvBal{grid-area:bal;font-size:18px;padding:3px 10px 3px 4px}#wvBal svg.fish{width:24px;height:24px}#wvClose{grid-area:x;width:44px;height:44px;padding:0;justify-content:center;align-self:start}#wvClose .lb{display:none}#wvClose .icn{width:24px;height:24px}.wvtest{font-size:9px;padding:1px 6px}}
 .wvtabs [aria-selected=true] svg{background:#fff;border-radius:50%;padding:2px;box-sizing:content-box;width:20px;height:20px}
-@media(max-width:760px){.wvw{display:flex;flex-direction:column;gap:10px}.wvp{display:contents}.wvtop{position:relative;order:0}.wvv{position:relative;max-height:none;order:1}#wvGrid{order:2}#wvCv{height:32vh}.wvgrid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}.wvdet{min-height:0}}
+@media(max-width:559px),(max-width:760px) and (max-aspect-ratio:1/1){/* phones: kitty and tabs stay at the top, the chosen item and its buttons at the bottom, the list scrolls between them */
+#wv{--sa:env(safe-area-inset-top,0px);--cv:27vh;--cv:27dvh}.wvw{display:flex;flex-direction:column;gap:0;padding-top:0;padding-bottom:0}.wvp,.wvtop,.wvv{display:contents}.wvv>.wnote{display:none}
+.wvw:before{content:'';flex:none;position:sticky;top:0;height:max(8px,var(--sa));margin:0 -16px;background:#fff6fa;z-index:4}
+.wvh{order:1;padding-bottom:8px}#wvCv{order:2;position:sticky;top:max(8px,var(--sa));z-index:3;height:var(--cv);flex:none;box-shadow:0 16px 0 16px #fff6fa}.wvtabs{order:3;flex:none;position:sticky;top:calc(max(8px,var(--sa)) + var(--cv));z-index:3;margin:0 -16px 10px;padding:10px 16px 8px;background:#fff6fa;box-shadow:0 6px 10px -6px #b0457a40;scrollbar-width:none}
+#wvGrid{order:4;flex:1 0 auto;align-content:start;padding-bottom:14px}.wvgrid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+.wvdet{order:5;flex:none;position:sticky;bottom:0;z-index:3;min-height:0;max-height:38vh;max-height:38dvh;overflow-y:auto;overscroll-behavior:contain;margin:0 -10px;padding:10px 14px max(12px,env(safe-area-inset-bottom));border-width:2px 2px 0;border-radius:20px 20px 0 0;box-shadow:0 -6px 16px #b0457a30}
+.wvdet h3{font-size:19px}.wvdet>p{font-size:14px;line-height:1.3;margin:.2em 0}.wvdet>p:not(.wvnote){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.wvdet.more>p:not(.wvnote){display:block}.wvdet>.wvnote{font-size:12.5px;margin:.2em 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wvdet.more>.wvnote{white-space:normal}.wvdet .acts{margin-top:6px}.wvdet .acts.sa{grid-template-columns:2fr 3fr}.wvdet .acts.sa button:only-child{grid-column:1/-1}.wvdet .acts.sa button{padding:8px 4px;font-size:14px;gap:4px;min-height:46px}.wvdet:has(.wvset):not(.more)>p{-webkit-line-clamp:1}
+.wvdet .wvset{display:flex;overflow-x:auto;scrollbar-width:none;margin:8px 0 4px}.wvdet .wvset button{flex:0 0 72px}.wvdet .wvset .th{max-width:48px}.wvdet .wvset b{font-size:11px;overflow-wrap:normal}}
+/* phones turned sideways: preview on the left, list on the right */
+@media(max-height:560px) and (min-width:560px){.wvdet .fxtag{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+@media(max-width:760px) and (min-aspect-ratio:1/1) and (min-width:560px){.wvw{grid-template-columns:316px 1fr;gap:14px}.wvgrid,.wvgrid.sets{grid-template-columns:1fr 1fr!important}.wvdet .acts.sa button{font-size:12px!important;gap:2px!important}.wvdet .acts.sa svg{width:20px;height:20px}.wvh small{display:none}.wvh h2{font-size:24px}.ccw{grid-template-columns:260px 1fr}}
+@media(max-height:560px) and (min-width:560px){#wvCv{height:max(130px,40vh)}.wvv .wnote{display:none}
+.wvv{display:flex;flex-direction:column;height:calc(100vh - 32px);height:calc(100dvh - 32px);padding:4px 0 6px;overflow:visible}#wvCv{flex:none}.wvdet{flex:0 1 auto;overflow-y:auto;overscroll-behavior:contain;padding-bottom:0}.wvdet>p:not(.wvnote){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin:.2em 0}.wvdet>.wvnote{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:.2em 0}.wvdet.more>p:not(.wvnote){display:block}.wvdet.more>.wvnote{white-space:normal}
+.wvdet .acts{position:sticky;bottom:0;margin-top:4px;padding-bottom:10px;background:#fff;z-index:1}.wvdet .acts:not(.sa){grid-template-columns:repeat(auto-fit,minmax(118px,1fr))}.wvdet .acts.sa{grid-template-columns:2fr 3fr}.wvdet .acts.sa button:only-child{grid-column:1/-1}.wvdet .acts button{padding:6px 4px;font-size:14px;gap:4px;min-height:44px}
+.wvh{flex-wrap:nowrap}.wvh small{display:none}.wvh h2{font-size:24px;white-space:nowrap}.wvh>div:first-child{flex:1}#wvClose .lb{display:none}#wvClose{width:44px;height:44px;padding:0;justify-content:center;flex:none}
+.wvgrid.sets{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}#ccCv{height:max(140px,56vh)}.ccv{height:auto;align-self:start;align-content:start}.ccv .wnote{display:none}.ccz button{min-height:36px;padding:4px 12px}}
 /* ---------- phone HUD (portrait and landscape): compact icon buttons, prompt up top, out of the chat's way ---------- */
 @media(max-width:720px),(max-height:500px){
 #whud .hud-l{grid-auto-flow:column;align-items:center;right:auto}#whud .zone p{display:none}
@@ -760,6 +778,7 @@ ul.pocket .pi.svg{width:40px;height:40px;display:grid;place-items:center;flex:no
 .garc small.tmp{display:block;font-size:11px;color:#c0507e;font-weight:800}
 .daily .dsub{color:var(--mute);margin:4px 0 10px}.daily .dwait{white-space:nowrap}
 .dshare{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:8px 12px;border-radius:16px;background:#eefaf2;border:2px solid #a9e2bf;text-align:left;font:600 14px/1.3 Nunito,sans-serif}.dshare>.icn{width:30px;height:30px;flex:none}.dshare span{flex:1;min-width:0}.dshare b{display:block;color:#2f8a5a}.dshare .pri{flex:none;white-space:nowrap;display:inline-flex;align-items:center;gap:4px}.dshare .tick{font-style:normal;flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#5cb884;color:#fff;font-weight:800}
+@media(max-width:350px){.dshare{flex-wrap:wrap}.dshare .pri{flex:1 0 100%;justify-content:center}}
 .egift{text-align:center}.egift h3{font-size:clamp(21px,5.6vw,28px)!important;line-height:1.15;padding:0 34px;margin:0 0 4px}.egift p{margin:6px 0}.egift .big{font-size:18px;padding:12px 22px}.egift .acts{justify-content:center}
 .gopen{display:block;margin:2px auto;padding:0;border:0;background:none;cursor:pointer;min-height:0;box-shadow:none}.gbox{width:150px;height:150px;display:block;animation:gbob 1.6s ease-in-out infinite;transform-origin:50% 90%}
 .gopen.shake .gbox{animation:gshk .28s linear infinite}@keyframes gbob{50%{transform:translateY(-6px) rotate(-2deg)}}@keyframes gshk{25%{transform:rotate(-5deg)}75%{transform:rotate(5deg)}}
@@ -1050,12 +1069,12 @@ if (location.hostname === 'adreanlau.github.io' || /\.workers\.dev$/.test(locati
     <label>Music volume<input type="range" id="vMus" min="0" max="1" step="0.05"></label>
     <label>Sound effects<input type="range" id="vFx" min="0" max="1" step="0.05"></label>
     <label>Mouse speed<input type="range" id="vSens" min="0.4" max="2" step="0.1"></label>
-    <div><b style="font-size:14px">Graphics</b><div class="seg" id="qSeg"><button data-q="high">High</button><button data-q="low">Fast</button></div></div>
+    <div><b style="font-size:14px">Graphics quality</b><div class="seg" id="qSeg" role="group" aria-label="Graphics quality"><button data-q="fast">Fast</button><button data-q="lite">Low</button><button data-q="mid">Mid</button><button data-q="high">High</button></div><p class="verl" id="qTxt" style="margin-top:6px"></p></div>
     <div><b style="font-size:14px">Stuck somewhere?</b><button class="ghost" id="unstuckB" type="button" style="width:100%;margin-top:4px">Unstuck me</button></div>
     <div><b style="font-size:14px">Help us improve</b><button class="ghost" id="fbB" type="button" style="width:100%;margin-top:4px">Feedback / Report a problem</button></div>
     <div id="setAcct" hidden><b style="font-size:14px">Account</b><p class="verl" id="setWho" style="margin:2px 0 0"></p><div id="gbSet" class="oauth" hidden></div><button class="ghost" id="setOut" type="button" style="width:100%;margin-top:4px">Sign out</button></div>
     <p class="verl"><a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a></p>
-    <p class="verl">Locked In: Singapore <span class="ver" data-ver="long">Version 3.25.1 · build a795c20</span></p>
+    <p class="verl">Locked In: Singapore <span class="ver" data-ver="long">Version 3.26.0 · build 8bd5d05</span></p>
     <button class="pri" id="setDone">Done</button>
   </div>
   <div id="help" hidden><div class="glass"><h3>How to play</h3><ul id="helpList"></ul><button class="pri" id="helpOk">Let's go</button></div></div>
@@ -1095,7 +1114,7 @@ if (location.hostname === 'adreanlau.github.io' || /\.workers\.dev$/.test(locati
     </div>
   </div>
   <div class="rankp" id="rankp"></div>
-  <p class="copy">© 2026 ZYNTEX. All rights reserved. · <a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a> · <span class="ver" data-ver="short">v3.25.1</span></p>
+  <p class="copy">© 2026 ZYNTEX. All rights reserved. · <a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a> · <span class="ver" data-ver="short">v3.26.0</span></p>
 </div></section>
 
 <section id="wv" hidden role="dialog" aria-modal="true" aria-labelledby="wvT"><div class="wvw">
@@ -1107,7 +1126,7 @@ if (location.hostname === 'adreanlau.github.io' || /\.workers\.dev$/.test(locati
   </div>
 </div></section>
 <section id="cc" hidden aria-labelledby="ccT"><div class="ccw">
-  <div class="ccv"><canvas id="ccCv"></canvas><div class="ccz"><button class="ghost light sm" data-zoom="0" aria-pressed="true">Full body</button><button class="ghost light sm" data-zoom="1" aria-pressed="false">Face</button></div><p class="wnote" style="text-align:center">Drag to turn around</p></div>
+  <div class="ccv"><canvas id="ccCv"></canvas><div class="ccz"><button class="ghost light sm" data-zoom="0" aria-pressed="true">Full body</button><button class="ghost light sm" data-zoom="1" aria-pressed="false">Face</button></div><p class="wnote" style="text-align:center">Drag to turn around</p><div id="ccTabs" class="cctabs" role="group" aria-label="What to change"><button data-part="look" aria-pressed="true">My look</button><button data-part="clothes" aria-pressed="false">My clothes</button></div></div>
   <div class="ccp">
     <h2 id="ccT">Your kitty</h2>
     <p class="ccnote" id="ccNote" hidden>Everyone in Locked In is a plush kitty now! Your name, golden fish, ranks and missions are all safe. Just pick your new look.</p>

@@ -44,7 +44,7 @@ export function thinCasters(Z, pos) {
 }
 
 /* ---------- lamp silhouettes ---------- */
-const SH = { lite: false, slots: null }, TILE = 256, COLS = 4;
+const SH = { lite: false, off: false, slots: null }, TILE = 256, COLS = 4;
 export const shadowState = SH;
 const FAR = 24, SUN_D = 14;
 const silMat = () => new THREE.ShaderMaterial({ side: THREE.DoubleSide, blending: THREE.NoBlending,
@@ -113,6 +113,7 @@ export function updateShadows(renderer, scene, cam, Z, who, light, now, dt) {
 
   /* pick who gets a shadow from which light */
   const jobs = [], lit = d => 1 / (1 + (d / 3.6) ** 2);
+  if (SH.off) near.length = 0; // Fast graphics: just the soft spot under the paws
   if (SH.lite && sun > .1) for (const { w, p, d } of near) if (jobs.length < SH.n && d < 22) jobs.push({ w, p, sun: 1, a: .42 * sun * clamp((22 - d) / 5, 0, 1) });
   if (k > .05) near.forEach(({ w, p, d }, i) => { if (d > 17 || onWater(Z, p.x, p.z)) return; const top = w.me ? (SH.hi ? 3 : 2) : 1;
     const by = lamps.map(l => ({ l, d: Math.hypot(l.x - p.x, l.z - p.z) })).filter(q => q.d < 11).sort((a, b) => a.d - b.d); let sum = .3; for (const q of by) sum += lit(q.d);
