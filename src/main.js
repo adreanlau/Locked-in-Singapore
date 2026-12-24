@@ -66,6 +66,8 @@ S.pocket = cleanPocket(S.pocket); S.quest = cleanQuest(S.quest);
 try { const w = new URLSearchParams(location.search).get('world'); if (w) S.world = cleanWorld(w); } catch (e) { }
 S.world = cleanWorld(S.world);
 // Wonder Vault: items bought (ids like 'pc3') and lifetime fish (rank never drops when you spend)
+// the day (like 2026-12-24) something was last done; anything else, like the old one-time share mark, counts as never
+const cleanDay = v => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) ? v : '';
 const cleanOwn = v => Array.isArray(v) ? [...new Set(v.filter(id => typeof id === 'string' && itemOf(id)).map(id => itemOf(id).id))] : [];
 // golden fish earned in total (sets the rank title). Spending never lowers it, and selling spares or buying fish never raises it.
 // Only very old saves that never counted it start from the fish they hold.
@@ -867,6 +869,65 @@ function openPocket() {
   const rp = $('#pkPoem'); if (rp) rp.onclick = () => showPoem(false);
   $('#pkDay').onclick = () => openDaily();
 }
+/* ================= the Early Kitty Gift: for every account made before 1 January 2027 (Singapore time) =================
+   Once per account, players from before included. Saved as progress.gf. */
+const EARLY = { until: Date.UTC(2026, 11, 31, 16), fish: 500, wear: [['pb', 'Gingerbread Bolster'], ['pc', 'Santa Hat'], ['pm', 'Candy Cane']], ride: 'Merlion Fountain' };
+const earlyIds = () => [['rs', EARLY.ride], ...EARLY.wear].map(([k, n]) => itemId(k, WITEMS[k].findIndex(x => x.name === n) + 1));
+const earlyOn = () => Date.now() < EARLY.until; // still time to make an account for it
+const earlyDue = () => online() && !S.early && Date.parse(AUTH.profile.created_at || '') < EARLY.until;
+let earlyBusy = false;
+async function claimEarly() {
+  if (!earlyDue() || earlyBusy) return null; earlyBusy = true;
+  const was = { tokens: S.tokens, own: [...S.own], dup: { ...S.dup }, temp: { ...S.temp }, earned: S.earned }, had = [];
+  try {
+    S.early = 1; S.tokens = Math.min(1000000, S.tokens + EARLY.fish); // a present, so it doesn't count towards the rank
+    for (const id of earlyIds()) { if (forever(id)) { S.dup[id] = Math.min(999, (S.dup[id] | 0) + 1); had.push(id); } else S.own.push(id); delete S.temp[id]; }
+    clearTimeout(progT); progT = 0; const who = AUTH.user.id, r = await updateProfile(who, progressRow());
+    if (!AUTH.user || AUTH.user.id !== who) return null;
+    if (r.error) { S.early = 0; Object.assign(S, was); save(); return { error: r.error }; } // it only counts once it is safely saved
+    AUTH.profile = r.data; save(); saveNow(); renderTok(); pocketBtn(); rideBtn(); return { had };
+  } finally { earlyBusy = false; }
+}
+const earlyRow = (had = []) => `<ul class="eg">${`<li><span class="egp">${coinSvg()}</span><b>${EARLY.fish} golden fish</b></li>`}${earlyIds().map(itemOf).map(it => `<li><span class="egp${it.ride ? ' rd' : ''}" data-egp="${it.id}">${slotIcon(it)}</span><b>${esc(it.name)}</b>${it.ride ? '<small>Premium ride</small>' : ''}${had.includes(it.id) ? '<small class="sp">+1 spare</small>' : ''}</li>`).join('')}</ul>`;
+// the real 3D pictures of the clothes, one at a time after the card is up
+function earlyPics() {
+  const q = $$('#mdBody [data-egp]'), next = () => {
+    const el = q.shift(); if (!el || !el.isConnected) { thumbFree(); return; }
+    const u = itemThumb(el.dataset.egp, myLook(), 220, { y: .66, d: 2.7, ry: .5 }); if (u) el.innerHTML = `<img alt="" src="${u}">`; setTimeout(next, 40);
+  }; setTimeout(next, 350);
+}
+const giftBox = () => `<svg class="gbox" viewBox="0 0 120 120" aria-hidden="true"><ellipse cx="60" cy="108" rx="40" ry="6" fill="#e9b9cf" opacity=".6"/><rect x="24" y="52" width="72" height="54" rx="8" fill="#ff8fb8" stroke="#6e3b55" stroke-width="3"/><rect x="52" y="52" width="16" height="54" fill="#ffe08a" stroke="#6e3b55" stroke-width="3"/><g fill="#6e3b55"><circle cx="38" cy="76" r="3"/><circle cx="82" cy="76" r="3"/></g><path d="M32 86q6 5 12 0M76 86q6 5 12 0" fill="none" stroke="#6e3b55" stroke-width="2.4" stroke-linecap="round"/><g class="lid"><path d="M22 40 L30 20 L46 34 M98 40 L90 20 L74 34" fill="#ffb3d0" stroke="#6e3b55" stroke-width="3" stroke-linejoin="round"/><rect x="18" y="36" width="84" height="20" rx="7" fill="#ffa9ca" stroke="#6e3b55" stroke-width="3"/><rect x="52" y="36" width="16" height="20" fill="#ffe08a" stroke="#6e3b55" stroke-width="3"/><path d="M60 36C44 34 38 16 50 14C58 13 60 26 60 36C60 26 62 13 70 14C82 16 76 34 60 36Z" fill="#ffe08a" stroke="#6e3b55" stroke-width="3" stroke-linejoin="round"/></g></svg>`;
+function openEarly() {
+  if (!earlyDue()) { if (online() && S.early) toast('You have opened this gift already. Enjoy! 🎁', [], 5000); return; }
+  modal(`<div class="egift"><h3>A present for you, ${esc(AUTH.profile.ign)}!</h3><button class="gopen" id="egGo" aria-label="Open the present">${giftBox()}</button><p>Thank you for being one of our <b>early kitties</b>. This is for everyone who joined Locked In: Singapore before 1 January.</p><p class="msg" id="egMsg"></p><div class="acts"><button class="ghost" data-close>Later</button><button class="pri big" id="egB">Open my present</button></div></div>`);
+  const go = async () => {
+    const b = $('#egB'); if (!b || b.disabled) return; b.disabled = $('#egGo').disabled = true; b.textContent = 'Opening…'; $('#egGo').classList.add('shake'); sfx.pick && sfx.pick();
+    const r = await claimEarly(); if (!r) { closeModal(); return; }
+    if (r.error) { if ($('#egMsg')) { $('#egMsg').textContent = "It couldn't be saved. Check your internet and try again."; b.disabled = $('#egGo').disabled = false; b.textContent = 'Try again'; $('#egGo').classList.remove('shake'); } return; }
+    earlyWin(r.had);
+  };
+  $('#egB').onclick = $('#egGo').onclick = go;
+}
+function earlyWin(had) {
+  sfx.win(); if (PS.add && MODE === 'world') burstAt(WP.pos.x, WP.y + 2, WP.pos.z);
+  notify(`🎁 Your early kitty gift is open: <b>${EARLY.fish} golden fish</b>, the <b>${EARLY.ride}</b> and ${EARLY.wear.map(x => `<b>${x[1]}</b>`).join(', ')}.`, { ic: 'gift', act: { k: 'ride', id: earlyIds()[0] }, quiet: true });
+  modal(`<div class="egift win"><h3>${[11, 0].includes(new Date().getMonth()) ? 'Merry Christmas and Happy New Year!' : 'Surprise! It’s all yours'}</h3><p>All of this is yours <b>forever</b>:</p>${earlyRow(had)}${had.length ? '<p class="wnote">You had some of these already, so they are spares: sell them or give them to a friend from your bag.</p>' : ''}
+  <div class="acts"><button class="ghost" id="egW">Wear it all</button><button class="pri" id="egR">Ride the Merlion</button><button class="ghost" data-close>Close</button></div></div>`);
+  earlyPics(); const wear = () => wearAll(Object.fromEntries(earlyIds().slice(1).map(itemOf).map(it => [it.k, it.i])));
+  $('#egW').onclick = () => { wear(); sfx.pop && sfx.pop(); $('#egW').disabled = true; $('#egW').textContent = 'Wearing it ✓'; };
+  $('#egR').onclick = () => { closeModal(); if (MODE === 'world' && playing) setRide(true, earlyIds()[0]); };
+}
+// guests: there is still time to make an account and get it
+const earlyAd = () => `<div class="egad">${giftBox()}<div><b>Free gift for new accounts</b><p>Create an account before <b>1 January</b> and get <b>${EARLY.fish} golden fish</b>, the premium <b>${EARLY.ride}</b> ride, plus a <b>Gingerbread Bolster</b>, <b>Santa Hat</b> and <b>Candy Cane</b>.</p></div></div>`;
+// after Play: the present first, then the daily reward (each waits until nothing else is open)
+function greet() {
+  const ok = () => MODE === 'world' && playing && !overlayOpen(); let n = 0;
+  const step = () => {
+    if (!playing || ++n > 240) return; if (!ok()) { setTimeout(step, 1000); return; }
+    if (earlyDue() && !greet.seen) { greet.seen = true; openEarly(); setTimeout(step, 1000); return; }
+    if (canClaim()) openDaily(true);
+  }; setTimeout(step, 1500);
+}
 /* ================= daily login reward: 7 days, then it starts again ================= */
 // a missed day doesn't reset anything: the next login just gets the next day's reward
 const DAILY = [{ fish: 5 }, { fish: 20 }, { fish: 30 }, { fish: 80 }, { slot: 'pc', name: 'Mystery hat' }, { slot: 'pb', name: 'Mystery bolster' }, { slot: 'rs', name: 'Mystery scooter' }];
@@ -904,13 +965,13 @@ function openDaily(auto) {
   freeLock(); const can = canClaim();
   modal(`<div class="daily"><h3 class="bagh">${ICON.daily}<span>Daily reward</span></h3>
   <p class="dsub">${can ? `Day ${dailyNext()} is ready! Log in every day for fish, then a hat, a bolster and a scooter to borrow for 30 days.` : `You've got today's reward. Come back tomorrow for Day ${dailyNext()}! <span class="dwait">(in ${untilMidnight()})</span>`}</p>
-  ${dailyBoard()}<div class="acts">${can ? `<button class="pri big" id="dClaim">Claim Day ${dailyNext()}</button>` : ''}<button class="${can ? 'ghost' : 'pri'}" data-close>${can && auto ? 'Later' : 'Close'}</button></div></div>`);
+  ${dailyBoard()}${dayShare()}<div class="acts">${can ? `<button class="pri big" id="dClaim">Claim Day ${dailyNext()}</button>` : ''}<button class="${can ? 'ghost' : 'pri'}" data-close>${can && auto ? 'Later' : 'Close'}</button></div></div>`);
   const b = $('#dClaim'); if (b) b.onclick = () => { const r = claimDaily(); if (r) showClaim(r); };
 }
 function showClaim(r) {
   sfx.win(); if (PS.add && MODE === 'world') burstAt(WP.pos.x, WP.y + 2, WP.pos.z);
   const it = r.id && itemOf(r.id);
-  if (!it) { modal(`<div class="daily win"><h3>Day ${r.day} reward!</h3><div class="dprize">${coinSvg()}</div><p><b>+${r.fish} golden fish</b>${r.all ? ` (you already own every ${r.all === 'rs' ? 'scooter' : r.all === 'pc' ? 'hat' : 'bolster'}, so here are fish instead)` : ''}. You now have <strong>${TESTER.on ? '∞' : S.tokens}</strong>.</p>${dailyBoard()}<div class="acts"><button class="pri" data-close>Yay!</button></div></div>`); return; }
+  if (!it) { modal(`<div class="daily win"><h3>Day ${r.day} reward!</h3><div class="dprize">${coinSvg()}</div><p><b>+${r.fish} golden fish</b>${r.all ? ` (you already own every ${r.all === 'rs' ? 'scooter' : r.all === 'pc' ? 'hat' : 'bolster'}, so here are fish instead)` : ''}. You now have <strong>${TESTER.on ? '∞' : S.tokens}</strong>.</p>${dailyBoard()}${dayShare()}<div class="acts"><button class="pri" data-close>Yay!</button></div></div>`); return; }
   modal(`<div class="daily win"><h3>Day ${r.day} reward!</h3><div class="dprize">${slotIcon(it)}</div><p>You got the <b>${esc(it.name)}</b>!</p><p class="dsub">${esc(it.desc)}<br>It's in your bag for <b>30 days</b>. Buy it in the Wonder Vault to keep it forever.</p>
   <div class="acts"><button class="pri" id="dUse">${it.ride ? 'Ride it now' : 'Wear it now'}</button><button class="ghost" data-close>Later</button></div></div>`);
   $('#dUse').onclick = () => { closeModal(); if (it.ride) { if (MODE === 'world' && playing) setRide(true, it.id); } else wearItem(it.k, it.i); };
@@ -1159,7 +1220,7 @@ function openShop() {
     friends: () => SOC.friends.filter(f => f.status === 'accepted').map(f => ({ uid: f.uid, ign: f.ign, on: !!onlineOf(f.uid) })),
     findPlayer: async name => { const r = await findPlayer(name); return r.error ? { error: r.error } : r.data ? { uid: r.data.id, ign: r.data.ign } : { error: `No player called "${name}".` }; },
     sendGift, refreshFriends: () => refreshFriends(true),
-    wear: wearItem, ride: (on, id) => setRide(on, id), riding: () => RIDE.on && RIDE.sc ? 'rs' + RIDE.sc.design : '',
+    wear: wearItem, wearAll, ride: (on, id) => setRide(on, id), riding: () => RIDE.on && RIDE.sc ? 'rs' + RIDE.sc.design : '',
     onClose() { cvEl.focus({ preventScroll: true }); updLockMsg(); if (MODE === 'world' && playing) { playSong(S.muted ? null : ZONES[S.zone].song); startAmb(ZONES[S.zone].amb); } },
   });
   playSong(S.muted ? null : 'vault'); stopAmb(); updLockMsg();
@@ -1214,9 +1275,12 @@ async function openMyGifts() {
 }
 setInterval(() => { if (online() && !document.hidden) openMyGifts(); }, 45000);
 
-function wearItem(k, i) {
-  if (i && !owns(itemId(k, i))) return;
-  const l = myLook(); l[k] = i;
+function wearItem(k, i) { wearAll({ [k]: i }); }
+// put on (or take off, with 0) several things at once: { slot: item number }
+function wearAll(p) {
+  const l = myLook(); let any = false;
+  for (const [k, i] of Object.entries(p)) if (!i || owns(itemId(k, i))) { l[k] = i; any = true; }
+  if (!any) return;
   if (online()) { AUTH.profile.look = KITTY(l); updateProfile(AUTH.user.id, { look: KITTY(l) }).then(r => { if (r && r.data) AUTH.profile = r.data; }); }
   else { S.lk = l; save(); }
   rebuildMe(); mpPush(true);
@@ -1779,6 +1843,7 @@ function showStart() {
     $('#toAuth').closest('.gwarn').hidden = !NETCFG;
     $('#wrow').hidden = !online(); $('#wcode').value = S.world; 
   }
+  $('#egStart').hidden = online() || !NETCFG || !earlyOn(); if (!$('#egStart').hidden) $('#egStart').innerHTML = earlyAd();
   $('#rankp').innerHTML = rankPanel(); bindBtns();
   updLockMsg();
 }
@@ -1891,9 +1956,9 @@ async function afterSignIn(user) {
 function useProfile(p) {
   AUTH.profile = p; ntLoad();
   // keep guest progress aside, then load the account's
-  if (!S.guestSave) S.guestSave = { tokens: S.tokens, ms: S.ms, rank: S.rank || 0, own: S.own, earned: S.earned, quest: S.quest, pocket: S.pocket, daily: S.daily, temp: S.temp, dup: S.dup, pity: S.pity, shared: S.shared ? 1 : 0 };
+  if (!S.guestSave) S.guestSave = { tokens: S.tokens, ms: S.ms, rank: S.rank || 0, own: S.own, earned: S.earned, quest: S.quest, pocket: S.pocket, daily: S.daily, temp: S.temp, dup: S.dup, pity: S.pity, shared: cleanDay(S.shared) };
   const pr = (p.progress && typeof p.progress === 'object') ? p.progress : {};
-  S.tokens = Math.max(0, p.tokens | 0); S.ms = (pr.ms && typeof pr.ms === 'object') ? pr.ms : {}; S.own = cleanOwn(pr.own); S.earned = pr.earned > 0 ? pr.earned | 0 : S.tokens; S.rank = Math.max(pr.rank | 0, rankOf(S.earned)); S.quest = cleanQuest(pr.sq); S.pocket = cleanPocket(pr.pk); S.daily = cleanDaily(pr.dl); const mended = claimMend(); S.temp = cleanTemp(pr.tmp); S.dup = cleanDup(pr.dp); fixDup(); S.pity = cleanPity(pr.gp); S.shared = pr.sh ? 1 : 0; putAway(); save(); dayBtn(); pocketBtn(); if (mended) pushProgress();
+  S.tokens = Math.max(0, p.tokens | 0); S.ms = (pr.ms && typeof pr.ms === 'object') ? pr.ms : {}; S.own = cleanOwn(pr.own); S.earned = pr.earned > 0 || pr.gf ? pr.earned | 0 : S.tokens; S.rank = Math.max(pr.rank | 0, rankOf(S.earned)); S.quest = cleanQuest(pr.sq); S.pocket = cleanPocket(pr.pk); S.daily = cleanDaily(pr.dl); const mended = claimMend(); S.temp = cleanTemp(pr.tmp); S.dup = cleanDup(pr.dp); fixDup(); S.pity = cleanPity(pr.gp); S.shared = cleanDay(pr.sh); S.early = pr.gf ? 1 : 0; putAway(); save(); dayBtn(); pocketBtn(); if (mended) pushProgress();
   rebuildMe(); mpConnect(); socialStart(); afterCheckout();
   TESTER.on = OWNER_IGNS.includes(String(p.ign || '').toLowerCase()); renderTok(); if (!TESTER.on) isTester(p.id).then(v => { if (AUTH.profile === p || (AUTH.profile && AUTH.profile.id === p.id)) { TESTER.on = TESTER.on || v; renderTok(); } }); setTimeout(openMyGifts, 1500);
   if ($('#start').hidden) { mpPush(true); } else { showStart(); resumeAfterPay(); }
@@ -1908,7 +1973,7 @@ function onSignedOut() {
 }
 // back to the progress made without an account (kept aside while signed in)
 function restoreGuest() {
-  if (S.guestSave) { S.tokens = S.guestSave.tokens; S.ms = S.guestSave.ms; S.rank = S.guestSave.rank; S.own = cleanOwn(S.guestSave.own); S.earned = S.guestSave.earned > 0 ? S.guestSave.earned | 0 : S.tokens; S.quest = cleanQuest(S.guestSave.quest); S.pocket = cleanPocket(S.guestSave.pocket); S.daily = cleanDaily(S.guestSave.daily); S.temp = cleanTemp(S.guestSave.temp); S.dup = cleanDup(S.guestSave.dup); fixDup(); S.pity = cleanPity(S.guestSave.pity); S.shared = S.guestSave.shared ? 1 : 0; putAway(); delete S.guestSave; }
+  if (S.guestSave) { S.tokens = S.guestSave.tokens; S.ms = S.guestSave.ms; S.rank = S.guestSave.rank; S.own = cleanOwn(S.guestSave.own); S.earned = S.guestSave.earned > 0 ? S.guestSave.earned | 0 : S.tokens; S.quest = cleanQuest(S.guestSave.quest); S.pocket = cleanPocket(S.guestSave.pocket); S.daily = cleanDaily(S.guestSave.daily); S.temp = cleanTemp(S.guestSave.temp); S.dup = cleanDup(S.guestSave.dup); fixDup(); S.pity = cleanPity(S.guestSave.pity); S.shared = cleanDay(S.guestSave.shared); S.early = 0; putAway(); delete S.guestSave; }
   claimMend(); save(); dayBtn(); pocketBtn();
 }
 let progT;
@@ -1992,7 +2057,7 @@ async function afterCheckout() {
   toast('Your payment went through but the fish are taking longer than usual. They will appear the next time you open the game.', [], 12000);
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) collectFish(); });
-const progressRow = () => ({ tokens: S.tokens, progress: { ms: S.ms, rank: S.rank || 0, own: S.own, earned: lifetime(), sq: S.quest, pk: S.pocket, dl: S.daily, tmp: S.temp, dp: S.dup, gp: S.pity, sh: S.shared ? 1 : 0, fp: packsBought(), st: starTotal(S.ms), sc: roomsCleared(S.ms) } });
+const progressRow = () => ({ tokens: S.tokens, progress: { ms: S.ms, rank: S.rank || 0, own: S.own, earned: lifetime(), sq: S.quest, pk: S.pocket, dl: S.daily, tmp: S.temp, dp: S.dup, gp: S.pity, sh: cleanDay(S.shared), gf: S.early ? 1 : 0, fp: packsBought(), st: starTotal(S.ms), sc: roomsCleared(S.ms) } });
 
 // --- creator ---
 const CC = { open: false, first: false, look: null, rend: null, scene: null, cam: null, av: null, yaw: .5, zoom: 0, drag: null, raf: 0 };
@@ -2084,6 +2149,7 @@ $('#ccSave').onclick = async () => {
   const ign = $('#ign').value.trim();
   if (!IGN_RE.test(ign)) { $('#ign').focus(); return msg('Pick an in-game name: 3 to 16 letters, numbers or _.'); }
   $('#ccSave').disabled = true; msg('Saving…');
+  if (CC.first) S.early = 0; // a new account hasn't opened its present yet
   const t = await ignTaken(ign, AUTH.user.id);
   if (t.data) { $('#ccSave').disabled = false; return msg(`"${ign}" is taken. Try another name.`); }
   const r = CC.first
@@ -2097,7 +2163,7 @@ $('#ccSave').onclick = async () => {
   if (moved) toast('Your guest fish, items and stars moved to your new account. They are safe now! ✨', [], 6000);
 };
 /* ---- guests: their progress lives only on this device, so remind them and let them keep it ---- */
-const blankGuest = () => ({ tokens: 0, ms: {}, rank: 0, own: [], earned: 0, quest: null, pocket: [], daily: null, temp: {}, dup: {}, pity: 0, shared: 0 });
+const blankGuest = () => ({ tokens: 0, ms: {}, rank: 0, own: [], earned: 0, quest: null, pocket: [], daily: null, temp: {}, dup: {}, pity: 0, shared: '' });
 const guestHas = g => !!g && ((g.tokens | 0) > 0 || (Array.isArray(g.own) && g.own.length > 0) || (g.ms && Object.keys(g.ms).length > 0));
 // signed in to an account that already existed while a guest had progress here: offer to move it in, once
 function offerGuestMove() {
@@ -2121,7 +2187,10 @@ function offerGuestMove() {
 let nudgeAt = 0;
 // a guest with something to lose: tell them it is only on this device, at most every 10 minutes
 function guestNudge() {
-  if (!NETCFG || online() || !guestHas(S) || Date.now() - nudgeAt < 600000 || overlayOpen() || MODE !== 'world') return;
+  if (!NETCFG || online() || !playing || overlayOpen() || MODE !== 'world') return;
+  // the free gift for accounts made before 1 January: told once a day, even to a brand new guest
+  if (earlyOn() && S.egDay !== todayKey()) { S.egDay = todayKey(); save(); nudgeAt = Date.now(); openBind('early'); return; }
+  if (!guestHas(S) || Date.now() - nudgeAt < 600000) return;
   nudgeAt = Date.now(); openBind('nudge');
 }
 // Bind account: a guest makes an account (or signs in to theirs) and everything they have moves into it
@@ -2130,11 +2199,11 @@ function openBind(why) {
   if (online()) return;
   if (vaultOpen()) closeVault();
   const n = cleanOwn(S.own).length, rooms = Object.keys(S.ms || {}).length;
-  const head = why === 'buy' ? 'Bind your account to buy fish' : why === 'gift' ? 'Bind your account to send gifts' : why === 'nudge' ? `Keep your fish safe! ${coinSvg()}` : 'Bind your account';
+  const head = why === 'buy' ? 'Bind your account to buy fish' : why === 'gift' ? 'Bind your account to send gifts' : why === 'early' ? 'A present is waiting for you!' : why === 'nudge' ? `Keep your fish safe! ${coinSvg()}` : 'Bind your account';
   const lead = why === 'buy' ? '<p>Guests can\'t buy fish, so nothing you pay for is ever lost. Bind your account first. It\'s free.</p>' : why === 'gift' ? '<p>Gifts go from account to account. Bind yours first. It\'s free.</p>' : '<p>You are playing as a <b>guest</b>, so everything is saved <b>only on this device</b>. Clear your browser, switch phones, or stay away too long (iPhone Safari can wipe it after about a week) and it could go missing.</p>';
-  modal(`<h3>${head}</h3>${lead}
-    <p>Bind an account and all of this comes with you:</p>
-    <ul class="gmv"><li>${coinSvg()} <b>${(S.tokens | 0).toLocaleString()}</b> golden fish</li>${n ? `<li>🎁 <b>${n}</b> item${n > 1 ? 's' : ''}</li>` : ''}${rooms ? `<li>⭐ <b>${rooms}</b> room${rooms > 1 ? 's' : ''} cleared</li>` : ''}<li>🐱 your kitty's look</li></ul>
+  modal(`<h3>${head}</h3>${earlyOn() ? earlyAd() : ''}${why === 'early' && !guestHas(S) ? '' : lead}
+    ${why === 'early' && !guestHas(S) ? '' : `<p>Bind an account and all of this comes with you:</p>`}
+    <ul${why === 'early' && !guestHas(S) ? ' hidden' : ''} class="gmv"><li>${coinSvg()} <b>${(S.tokens | 0).toLocaleString()}</b> golden fish</li>${n ? `<li>🎁 <b>${n}</b> item${n > 1 ? 's' : ''}</li>` : ''}${rooms ? `<li>⭐ <b>${rooms}</b> room${rooms > 1 ? 's' : ''} cleared</li>` : ''}<li>🐱 your kitty's look</li></ul>
     <div class="lvopt">${canBind() ? provBtns('Bind account with') : ''}<button class="${canBind() ? 'ghost' : 'pri'}" id="bdUp">${canBind() ? 'Use email instead' : 'Create free account'}</button><button class="ghost" id="bdIn">I already have an account</button><button class="linkb" id="bdLater">Later</button></div>`);
   const go = bindEmail;
   $$('#mdBody [data-bp]').forEach((b, i) => { b.onclick = () => bindWith(b.dataset.bp); if (!i) b.focus(); });
@@ -2150,7 +2219,7 @@ $('#playB').onclick = () => {
   if (MODE !== 'world') enterZone(S.zone); else { const Z = WORLD.Z; WP.pos.set(Z.spawn[0], 0, Z.spawn[1]); WP.yaw = Z.spawn[2]; WP.ry = WP.yaw + PI; showHud(); WP.av.g.visible = true; }
   playSong(S.muted ? null : ZONES[S.zone].song); startAmb(ZONES[S.zone].amb);
   if (!S.help.world) showHelp('world'); else wantLock();
-  expireTemps(); dayBtn(); pocketBtn(); if (canClaim()) setTimeout(() => { if (MODE === 'world' && playing && canClaim() && !overlayOpen()) openDaily(true); }, 1500);
+  expireTemps(); dayBtn(); pocketBtn(); greet.seen = false; greet();
   if (!online()) setTimeout(guestNudge, 9000);
   mpPush(true); chatSys(ROOM ? (NETCFG ? `You're in world "${S.world}". Friends with the same world code show up here.` : 'You are online. Other players in this place will show up here.') : NETCFG ? 'Playing as a guest (solo). Sign in to play online.' : 'Playing solo right now.');
 };
@@ -2451,17 +2520,27 @@ async function shareGame(text, btn) {
   try { if (navigator.share) { await navigator.share({ title: 'Locked In: Singapore', text, url }); shareDone(); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
   // no share sheet (some computers): copy the link, and offer WhatsApp straight away
   const wa = ['Send on WhatsApp', () => { window.open('https://wa.me/?text=' + encodeURIComponent(`${text} ${url}`), '_blank', 'noopener'); shareDone(); }, 'pri'];
-  try { await navigator.clipboard.writeText(`${text} ${url}`); if (btn) btn.textContent = 'Link copied!'; toast(`Link copied. Paste it to your friends!${S.shared ? '' : ` Share it once to get <b>+${SHARE_FISH} golden fish</b>.`}`, [wa], 8000); }
+  try { await navigator.clipboard.writeText(`${text} ${url}`); if (btn) btn.textContent = 'Link copied!'; toast(`Link copied. Paste it to your friends!${canShare() ? ` Share it today to get <b>+${SHARE_FISH} golden fish</b>.` : ''}`, [wa], 8000); }
   catch (e) { toast(`Share this link: <b>${esc(url)}</b>`, [wa], 8000); }
 }
 // sharing the game pays once per player (saved with the account, so it can't be repeated for more fish)
-const SHARE_FISH = 10;
-const shareTxt = () => S.shared ? 'Share' : `Share · +${SHARE_FISH} ${coinSvg(undefined, 'coin shc')}`;
+const SHARE_FISH = 10; // once a day, every day
+// this device also remembers who shared today, so hopping between guest and account (or an older save) can't collect twice
+const shareRec = () => { const o = claimsAll().sh; return o && typeof o === 'object' ? o : {}; };
+const canShare = () => { const t = todayKey(), o = shareRec(); return cleanDay(S.shared) < t && cleanDay(o[claimWho()]) < t && (!!AUTH.user || cleanDay(o.any) < t); };
+const shareTxt = () => canShare() ? `Share · +${SHARE_FISH} ${coinSvg(undefined, 'coin shc')}` : 'Share';
+const SHARE_BTNS = ['#shareWin', '#lbShare', '#pcShare'];
 function shareDone() {
-  if (S.shared) return; S.shared = 1; addFish(SHARE_FISH); sfx.coin();
-  notify(`Thanks for sharing Locked In: Singapore! <b>+${SHARE_FISH} golden fish</b>`, { ic: 'fish', ttl: 6000 });
-  for (const id of ['#shareWin', '#lbShare', '#pcShare']) { const b = $(id); if (b && b.querySelector('.shc')) b.textContent = 'Share'; }
+  if (!canShare()) return; const t = todayKey(); S.shared = t;
+  const o = claimsAll(); o.sh = Object.assign(shareRec(), { [claimWho()]: t, any: t }); try { localStorage.setItem(CLAIMS_KEY, JSON.stringify(o)); } catch (e) { }
+  addFish(SHARE_FISH); sfx.coin();
+  notify(`Thanks for sharing Locked In: Singapore! <b>+${SHARE_FISH} golden fish</b>. Share again tomorrow for more!`, { ic: 'fish', ttl: 6000 });
+  for (const id of SHARE_BTNS) { const b = $(id); if (b && b.querySelector('.shc')) b.textContent = 'Share'; }
+  const d = $('#dShare'); if (d) d.outerHTML = dayShare();
 }
+// the daily share, as a strip in the daily reward window
+const dayShare = () => `<div class="dshare" id="dShare">${ICON.friends || ICON.gift}<span>${canShare() ? `<b>Daily share</b> Tell a friend about the game, once a day` : `<b>Shared today!</b> Come back tomorrow for +${SHARE_FISH} more`}</span>${canShare() ? `<button class="pri sm" data-dshare>+${SHARE_FISH} ${coinSvg(undefined, 'coin shc')} Share</button>` : '<i class="tick">✓</i>'}</div>`;
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-dshare]'); if (b) shareGame('Come play Locked In: Singapore with me! A cosy kitty escape room adventure across Singapore 🐱🔐', null); });
 // ---------- profile card: a picture of a kitty's leaderboard profile, to share with the link ----------
 const svgImg = svg => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')); });
 const urlImg = u => new Promise(ok => { if (!u) return ok(null); const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = u; });
@@ -3025,4 +3104,4 @@ async function boot() {
 boot();
 
 // test hooks (harmless in play)
-window.__lockedIn = { shadowState, trackState, blockedW, openShop, openGacha, gachaDraw, sellSpare, V3, get camera() { return camera; }, get renderer() { return renderer; }, trackSeek, openDaily, claimDaily, expireTemps, openBag: () => openPocket(), _build: (mid, idx, seed, cond) => { const r = buildMissionRoom(mid, idx, seed, cond ? { cond } : {}); const out = r.steps.map(s => s.res.mod + ":" + s.res.kind + ":" + s.res.ans); dispose(r.group); CTX.R = R; return out; }, MISSIONS, enterZone, openMission, startMission, act, drop, equip, hint, worldAct, newQuest, openPocket, sitOn, standUp, condAt, get calls() { return renderer.info.render.calls; }, get R() { return R; }, get MS() { return MS; }, finishMission, get Z() { return WORLD.Z; }, get MODE() { return MODE; }, PL, WP, S: () => S, SB, throwSnowball, PEERS, RIDE, setRide, NAV, setNav, owns, openMyGifts, tryInteract: id => { const it = R && R.inter.find(x => x.id === id); if (it) tryInteract(it); return !!it; }, play: () => $('#playB').click(), backToWorld, SOC, PAV, openMap, BMV };
+window.__lockedIn = { itemThumb, shadowState, trackState, blockedW, openShop, openGacha, gachaDraw, sellSpare, V3, get camera() { return camera; }, get renderer() { return renderer; }, trackSeek, openDaily, claimDaily, openEarly, earlyDue, earlyWin, openBind, shareDone, canShare, wearAll, expireTemps, openBag: () => openPocket(), _build: (mid, idx, seed, cond) => { const r = buildMissionRoom(mid, idx, seed, cond ? { cond } : {}); const out = r.steps.map(s => s.res.mod + ":" + s.res.kind + ":" + s.res.ans); dispose(r.group); CTX.R = R; return out; }, MISSIONS, enterZone, openMission, startMission, act, drop, equip, hint, worldAct, newQuest, openPocket, sitOn, standUp, condAt, get calls() { return renderer.info.render.calls; }, get R() { return R; }, get MS() { return MS; }, finishMission, get Z() { return WORLD.Z; }, get MODE() { return MODE; }, PL, WP, S: () => S, SB, throwSnowball, PEERS, RIDE, setRide, NAV, setNav, owns, openMyGifts, tryInteract: id => { const it = R && R.inter.find(x => x.id === id); if (it) tryInteract(it); return !!it; }, play: () => $('#playB').click(), backToWorld, SOC, PAV, openMap, BMV };

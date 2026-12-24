@@ -127,17 +127,32 @@ export const XB = {
     live.push((dt, t) => { s2.position.x = Math.sin(t * 2.4) * .006; });
   },
   merlion(c) { // a lion head with a curly mane that sprays a fountain of water, scaly sides and a fish tail
-    const { g, add, stem, std, live } = c; c.roundLight('#f4f1ea');
-    const mane = std('#e8c87a', { roughness: .55 });
-    for (let i = 0; i < 14; i++) { const a = i / 14 * PI * 2; add(new THREE.SphereGeometry(.024, 10, 8), mane, Math.cos(a) * .072, .68 + Math.sin(a) * .072, .03, stem); }
-    for (const sx of [-1, 1]) add(new THREE.SphereGeometry(.007, 8, 6), std('#2a2730'), sx * .022, .7, .072, stem);
-    const N = 18, drop = new THREE.InstancedMesh(new THREE.SphereGeometry(.014, 8, 6), new THREE.MeshPhysicalMaterial({ color: '#8fe0ff', transparent: true, opacity: .75, roughness: .05, emissive: '#3aa8e0', emissiveIntensity: .3 }), N); drop.frustumCulled = false; stem.add(drop);
+    const { g, add, stem, std, live } = c;
+    const H = new THREE.Group(); H.position.set(0, .67, .085); stem.add(H);
+    const fur = std('#fff3dc', { roughness: .6 }), gold = std('#f0b93e', { roughness: .5 }), deep = std('#d8922a', { roughness: .55 }), ink = std('#2a2027', { roughness: .15 }), pink = std('#ff9db6', { roughness: .6 }), shine = std('#ffffff', { roughness: .1, emissive: '#ffffff', emissiveIntensity: .5 });
+    // the mane: three rings of curls, each one a little swirl (a fat ring with a dot in the middle)
+    const curls = []; [[.128, 15, -.035, .034], [.104, 13, .004, .029], [.082, 11, .034, .021]].forEach(([r, n, z, w], k) => { for (let i = 0; i < n; i++) curls.push([(i + k * .5) / n * PI * 2, r, z, w]); });
+    const ring = new THREE.InstancedMesh(new THREE.TorusGeometry(.62, .42, 8, 14), gold, curls.length), dot = new THREE.InstancedMesh(new THREE.SphereGeometry(.42, 8, 6), deep, curls.length), o3 = new THREE.Object3D();
+    curls.forEach(([a, r, z, w], i) => { o3.position.set(Math.cos(a) * r, Math.sin(a) * r * 1.04, z); o3.rotation.set(-Math.sin(a) * .5, Math.cos(a) * .5, a); o3.scale.setScalar(w); o3.updateMatrix(); ring.setMatrixAt(i, o3.matrix); dot.setMatrixAt(i, o3.matrix); });
+    ring.castShadow = true; H.add(ring, dot); add(new THREE.SphereGeometry(.12, 18, 14), deep, 0, 0, -.045, H).scale.set(1, 1.04, .55);
+    const face = add(new THREE.SphereGeometry(.09, 24, 18), fur, 0, 0, .012, H); face.scale.set(1.04, .98, .84);
+    for (const sx of [-1, 1]) { // ears, cheeks, big shiny eyes, brows
+      const e = add(new THREE.SphereGeometry(.03, 14, 10), gold, sx * .078, .092, .022, H); e.scale.z = .6; add(new THREE.SphereGeometry(.018, 12, 8), pink, sx * .078, .092, .036, H).scale.z = .5;
+      add(new THREE.SphereGeometry(.03, 16, 12), fur, sx * .021, -.026, .084, H).scale.set(1, .84, .8);
+      const y = add(new THREE.SphereGeometry(.0165, 16, 12), ink, sx * .04, .016, .078, H); y.scale.set(.92, 1.2, .55); add(new THREE.SphereGeometry(.0055, 8, 6), shine, sx * .04 - .004, .024, .0875, H).castShadow = false; add(new THREE.SphereGeometry(.003, 8, 6), shine, sx * .04 + .005, .009, .0868, H).castShadow = false;
+      const b = add(new THREE.CapsuleGeometry(.0042, .018, 4, 8), deep, sx * .042, .048, .076, H); b.rotation.z = PI / 2 - sx * .25; add(new THREE.SphereGeometry(.013, 10, 8), pink, sx * .064, -.014, .064, H).scale.set(1, .65, .4);
+    }
+    add(new THREE.SphereGeometry(.0135, 14, 10), pink, 0, -.002, .108, H).scale.set(1.25, .8, .7);
+    add(new THREE.SphereGeometry(.021, 16, 12), std('#8a3550', { roughness: .5 }), 0, -.052, .082, H).scale.set(1.05, .85, .6); // the open mouth the water comes from
+    add(new THREE.SphereGeometry(.03, 14, 10), fur, 0, -.074, .056, H).scale.set(1, .6, .8);
+    const neck = add(new THREE.CylinderGeometry(.034, .046, .3, 18), std('#ffffff', { map: scaleTex(), roughness: .35 }), 0, .42, 0, stem); neck.castShadow = true; // the fish half: scales down the stem
+    const N = 20, drop = new THREE.InstancedMesh(new THREE.SphereGeometry(.014, 8, 6), new THREE.MeshPhysicalMaterial({ color: '#8fe0ff', transparent: true, opacity: .8, roughness: .05, emissive: '#3aa8e0', emissiveIntensity: .3 }), N); drop.frustumCulled = false; stem.add(drop);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3();
     const sc = std('#ffffff', { map: scaleTex(), roughness: .4 });
     for (const sx of [-1, 1]) add(new RoundedBoxGeometry(.02, .06, .8, 2, .008), sc, sx * .19, .15, 0);
     const tf = new THREE.Shape(); tf.moveTo(0, 0); tf.quadraticCurveTo(-.06, .08, -.11, .14); tf.quadraticCurveTo(-.04, .1, 0, .07); tf.quadraticCurveTo(.04, .1, .11, .14); tf.quadraticCurveTo(.06, .08, 0, 0);
     const tail = new THREE.Mesh(new THREE.ExtrudeGeometry(tf, { depth: .014, bevelEnabled: true, bevelSize: .004, bevelThickness: .004, bevelSegments: 1 }), c.trim); tail.rotation.set(-1.2, 0, 0); tail.position.set(0, .2, -.56); tail.castShadow = true; g.add(tail);
-    live.push((dt, t, sp) => { for (let i = 0; i < N; i++) { const u = ((t * .9 + i / N) % 1), z = .08 + u * .5, y = .66 + u * .32 - u * u * .62;
+    live.push((dt, t, sp) => { for (let i = 0; i < N; i++) { const u = ((t * .9 + i / N) % 1), z = .172 + u * .46, y = .618 + u * .3 - u * u * .62;
       p.set(Math.sin(i * 2.1) * .015 * u, y, z); s.setScalar(1 - u * .5); m4.compose(p, q, s); drop.setMatrixAt(i, m4); } drop.instanceMatrix.needsUpdate = true; tail.rotation.z = Math.sin(t * 3) * .2; });
   },
   robo(c) { // a little robot: a blinking screen face, an antenna, kitty ears and spinning gears on the deck
@@ -225,8 +240,8 @@ export const SVGX = {
     extra: `<path d="M86 52l3-12M90 38l3-12" stroke="#4a8a2a" stroke-width="1.5"/><ellipse cx="80" cy="40" rx="6" ry="1.8" fill="#5aa83c" transform="rotate(-30 80 40)"/><ellipse cx="100" cy="36" rx="6" ry="1.8" fill="#5aa83c" transform="rotate(30 100 36)"/>`, stem: '#7ac24a', hub: '#2a2730' }),
   icecream: () => ({ head: `<path d="M88 26l6 14 6-14z" fill="#d9a061"/><circle cx="94" cy="20" r="6.5" fill="#ffb6d0"/><circle cx="94" cy="11" r="5.5" fill="#bff0e0"/><circle cx="94" cy="4.5" r="2.2" fill="#e8263a"/>${[[91, 18, '#5cc8ff'], [97, 20, '#ffe24a'], [92, 10, '#ff5c8a'], [96, 12, '#b07aff']].map(([x, y, col]) => `<path d="M${x} ${y}l1.5 -1" stroke="${col}" stroke-width="1.2" stroke-linecap="round"/>`).join('')}`,
     extra: [36, 46, 56, 66, 76].map((x, i) => `<ellipse cx="${x}" cy="${67 + (i % 2) * 1.5}" rx="2.2" ry="${2.5 + (i % 3)}" fill="#fff6fa"/>`).join('') }),
-  merlion: () => ({ head: Array.from({ length: 10 }, (_, i) => { const a = i / 10 * PI * 2; return `<circle cx="${(94 + Math.cos(a) * 6.5).toFixed(1)}" cy="${(26 + Math.sin(a) * 6.5).toFixed(1)}" r="2.6" fill="#e8c87a"/>`; }).join('') + lightSvg('#f4f1ea'),
-    extra: `<path d="M100 26q8-14 18 -2" stroke="#8fe0ff" stroke-width="2.5" fill="none" stroke-dasharray="2 2.5" stroke-linecap="round"/><path d="M30 60l-12-10q2 8-2 12q6-2 14 2z" fill="#4aa8e0"/><path d="M36 58h40" stroke="#7cc8f0" stroke-width="3"/>` }),
+  merlion: () => ({ head: Array.from({ length: 11 }, (_, i) => { const a = i / 11 * PI * 2; return `<circle cx="${(94 + Math.cos(a) * 9.5).toFixed(1)}" cy="${(25 + Math.sin(a) * 9.5).toFixed(1)}" r="3.8" fill="#f0b93e" stroke="#d8922a" stroke-width=".9"/>`; }).join('') + '<circle cx="87.6" cy="17.4" r="2.8" fill="#f0b93e"/><circle cx="100.4" cy="17.4" r="2.8" fill="#f0b93e"/><circle cx="94" cy="25" r="8.6" fill="#fff3dc"/><circle cx="90.8" cy="24" r="1.5" fill="#2a2027"/><circle cx="97.2" cy="24" r="1.5" fill="#2a2027"/><ellipse cx="94" cy="26.9" rx="1.5" ry="1" fill="#ff7f9f"/><path d="M91.6 28.6q1.2 1.6 2.4 0q1.2 1.6 2.4 0" stroke="#6e3b55" stroke-width=".9" fill="none" stroke-linecap="round"/><circle cx="88.6" cy="27.2" r="1.3" fill="#ffb3c6"/><circle cx="99.4" cy="27.2" r="1.3" fill="#ffb3c6"/>',
+    extra: `<path d="M99 30q9-12 18 2" stroke="#6cc8f5" stroke-width="2.6" fill="none" stroke-dasharray="2 2.6" stroke-linecap="round"/><path d="M30 60l-12-10q2 8-2 12q6-2 14 2z" fill="#4aa8e0"/><path d="M36 58h40" stroke="#7cc8f0" stroke-width="3"/>` }),
   robo: (D, b) => ({ head: `<rect x="86" y="19" width="16" height="13" rx="3" fill="${b}"/><rect x="88" y="21" width="12" height="9" rx="2" fill="#1a1e2e"/><rect x="90" y="23" width="2.5" height="3" rx="1" fill="#ff5ca8"/><rect x="95.5" y="23" width="2.5" height="3" rx="1" fill="#ff5ca8"/><path d="M92 28q2 1.5 4 0" stroke="#ff5ca8" fill="none"/><path d="M94 19v-6" stroke="#c8ccd8" stroke-width="1.2"/><circle cx="94" cy="12" r="2.2" fill="#ff5ca8"/><path d="M87 20l1-4 3 3M101 20l-1-4-3 3" fill="#ff5ca8"/>`,
     extra: `<g fill="#ffd84a"><circle cx="44" cy="60" r="5"/><circle cx="62" cy="60" r="4"/></g><g fill="${b}"><circle cx="44" cy="60" r="1.8"/><circle cx="62" cy="60" r="1.4"/></g>` }),
   jelly: () => ({ hover: true, head: lightSvg() + `<path d="M83 28a11 11 0 0 1 22 0z" fill="#f2b8ff" opacity=".75"/><path d="M86 28q1 5 -1 8M92 28q1 5 -1 8M98 28q1 5 -1 8M103 28q1 5 -1 8" stroke="#c9f0ff" stroke-width="1.4" fill="none"/>`,

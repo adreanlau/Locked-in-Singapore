@@ -3,7 +3,7 @@
 import { THREE, PI, dispose, esc } from './core.js';
 import { ICON } from './icons.js';
 import { makeAvatar, cleanLook } from './avatar.js';
-import { SLOTS, SLOT_KEYS, ITEMS, FX_NAMES, PRICE, itemId, itemOf, SEASONS, seasonOpen } from './wardrobe.js';
+import { SLOTS, SLOT_KEYS, ITEMS, FX_NAMES, PRICE, itemId, itemOf, SEASONS, seasonOpen, SETS, setOf, setLook } from './wardrobe.js';
 import { Particles, trail, T } from './sparkle.js';
 import { makeScooter, SCOOTER_SVG, scooterSvg, DECK } from './scooter.js';
 
@@ -28,7 +28,7 @@ const SLOT_ICON = ICON;
 const FRAME = { pc: [1.42, 2.3], pe: [1.32, 1.7], pm: [1.2, 1.7], pr: [1.2, 2.1], pn: [1.0, 2.3], pt: [.82, 3.1], pp: [.55, 3.1], pb: [.8, 3.2], ps: [.22, 2.1], rs: [.6, 3.6] };
 const FX_EMOJI = { hearts: '💗', sparkle: '✨', stars: '⭐', petals: '🌸', bubbles: '🫧', rainbow: '🌈', fish: '🐟', puffs: '☁️', snow: '❄️', sakura: '🌸', sunflower: '🌻', ufo: '🛸' };
 
-const V = { open: false, ctx: null, tab: 'pc', sel: null, arm: 0, gift: null, rend: null, scene: null, cam: null, av: null, ps: null, pa: null, yaw: .4, drag: null, raf: 0, last: 0, thumbs: new Map(), tq: [], trend: null, tscene: null, tcam: null, zoom: false, burstT: 0 };
+const V = { open: false, ctx: null, tab: 'set', sel: null, arm: 0, gift: null, rend: null, scene: null, cam: null, av: null, ps: null, pa: null, yaw: .4, drag: null, raf: 0, last: 0, thumbs: new Map(), tq: [], trend: null, tscene: null, tcam: null, zoom: false, burstT: 0 };
 
 export function openVault(ctx) {
   V.ctx = ctx; V.open = true; V.sel = null; V.arm = 0; V.gift = null;
@@ -70,6 +70,7 @@ function initPreview() {
 // what the preview kitty wears: your outfit, plus whatever you are looking at
 function tryLook() {
   const l = cleanLook(V.ctx.look());
+  if (V.sel && V.sel.set) return cleanLook(setLook(l, V.sel));
   if (V.sel) l[V.sel.k] = V.sel.i;
   return l;
 }
@@ -91,7 +92,7 @@ function loop(now) {
   const sz = `${w}x${h}x${devicePixelRatio}`;
   if (sz !== V.sz) { V.sz = sz; V.rend.setPixelRatio(Math.min(2, devicePixelRatio)); V.rend.setSize(w, h, false); V.cam.aspect = w / Math.max(1, h); V.cam.updateProjectionMatrix(); }
   if (!V.drag) V.yaw += dt * .35;
-  const k = V.sel && V.zoom ? V.sel.k : null, F = k ? FRAME[k] : [.95, 4.6];
+  const k = V.sel && V.zoom && !V.sel.set ? V.sel.k : null, F = k ? FRAME[k] : [.95, 4.6];
   const ty = k ? F[0] * .85 + .15 : F[0], dist = (k ? F[1] * 1.55 : F[1]) * (V.cam.aspect < .8 ? 1.25 : 1);
   V.camY = V.camY === undefined ? ty : V.camY + (ty - V.camY) * Math.min(1, dt * 5); V.camD = V.camD === undefined ? dist : V.camD + (dist - V.camD) * Math.min(1, dt * 5);
   V.cam.position.set(Math.sin(V.yaw) * V.camD, V.camY + .25, Math.cos(V.yaw) * V.camD); V.cam.lookAt(0, V.camY, 0);
@@ -120,22 +121,23 @@ function thumbScene() {
 }
 function thumbNext() {
   const id = V.tq.shift(); if (!id || V.thumbs.has(id) || !thumbScene()) return;
-  const it = itemOf(id); const l = cleanLook(V.ctx.look()); for (const k of SLOT_KEYS) l[k] = 0; l[it.k] = it.i;
-  if (it.k !== 'pc' && l.hs < 8) l.hs = 8; // plain head so the item stands out
+  const st = setOf(id); let it = st || itemOf(id), l = cleanLook(V.ctx.look());
+  if (st) l = cleanLook(setLook(l, st)); else { for (const k of SLOT_KEYS) l[k] = 0; l[it.k] = it.i; }
+  if (!st && it.k !== 'pc' && l.hs < 8) l.hs = 8; // plain head so the item stands out
   const av = makeAvatar(l, { shells: 10, lowShells: 10 }); av.anim(0, .016); av.g.rotation.y = it.k === 'pb' ? .35 : it.k === 'pr' ? -.55 : -.3; V.tscene.add(av.g);
-  const [y, d] = FRAME[it.k]; V.tcam.position.set(0, y + (it.k === 'ps' ? .55 : .12), d); V.tcam.lookAt(0, y, 0);
+  const [y, d] = st ? [.98, 4.5] : FRAME[it.k]; V.tcam.position.set(0, y + (it.k === 'ps' ? .55 : .12), d); V.tcam.lookAt(0, y, 0);
   V.trend.render(V.tscene, V.tcam); const url = V.trend.domElement.toDataURL('image/png');
   V.tscene.remove(av.g); dispose(av.g); V.thumbs.set(id, url);
-  const im = document.querySelector(`#wvGrid [data-id="${id}"] img`); if (im) { im.src = url; im.classList.add('in'); }
+  document.querySelectorAll(`#wv [data-id="${id}"] img`).forEach(im => { im.src = url; im.classList.add('in'); });
 }
 
 // a bigger picture of one item for the Kitty Gacha card (scooters on their own, clothes on a plain kitty)
-export function itemThumb(id, look, size = 360) {
+export function itemThumb(id, look, size = 360, view = null) { // view: { y, d, ry } for a closer or different angle
   const it = itemOf(id); if (!it || !thumbScene()) return null;
   let obj, y, d;
   try {
     V.trend.setSize(size, size, false);
-    if (it.ride) { obj = makeScooter(it.i).g; obj.rotation.y = -.75; [y, d] = FRAME.rs; y = .5; d = 2.9; }
+    if (it.ride) { const sc = makeScooter(it.i); for (let i = 0; i < 40; i++) sc.update(.033, i * .033 + 2, 0); obj = sc.g; obj.position.set(0, 0, 0); obj.rotation.set(0, -.75, 0); [y, d] = FRAME.rs; y = .5; d = 2.9; if (view) { y = view.y; d = view.d; obj.rotation.y = view.ry; } }
     else {
       const l = cleanLook(look); for (const k of SLOT_KEYS) l[k] = 0; l[it.k] = it.i; if (it.k !== 'pc' && l.hs < 8) l.hs = 8;
       const av = makeAvatar(l, { shells: 14, lowShells: 14 }); av.anim(0, .016); obj = av.g; obj.rotation.y = it.k === 'pb' ? .35 : it.k === 'pr' ? -.55 : -.3; [y, d] = FRAME[it.k];
@@ -167,7 +169,7 @@ const tmpDays = id => (V.ctx.temp && V.ctx.temp(id)) || 0;
 const tmpTxt = d => `${d} day${d > 1 ? 's' : ''} left`;
 function balance() { const t = V.ctx.tokens(); $('#wvBal').innerHTML = `${fishSvg()}<b>${t === Infinity ? '∞' : t.toLocaleString()}</b>${V.ctx.tester && V.ctx.tester() ? '<i class="wvtest">Tester</i>' : ''}`; }
 function tabs() {
-  $('#wvTabs').innerHTML = SLOTS.map(s => `<button role="tab" data-tab="${s.k}" aria-selected="${V.tab === s.k}"><span aria-hidden="true">${SLOT_ICON[s.k]}</span>${esc(s.name)}</button>`).join('') + `<button role="tab" class="ride" data-tab="rs" aria-selected="${V.tab === 'rs'}"><span aria-hidden="true">${SCOOTER_SVG}</span>Rides</button><button role="tab" class="getf" data-tab="fish" aria-selected="${V.tab === 'fish'}"><span aria-hidden="true">${fishSvg()}</span>Get Fish</button>`;
+  $('#wvTabs').innerHTML = `<button role="tab" class="sets" data-tab="set" aria-selected="${V.tab === 'set'}"><span aria-hidden="true">${ICON.set}</span>Sets</button>` + SLOTS.map(s => `<button role="tab" data-tab="${s.k}" aria-selected="${V.tab === s.k}"><span aria-hidden="true">${SLOT_ICON[s.k]}</span>${esc(s.name)}</button>`).join('') + `<button role="tab" class="ride" data-tab="rs" aria-selected="${V.tab === 'rs'}"><span aria-hidden="true">${SCOOTER_SVG}</span>Rides</button><button role="tab" class="getf" data-tab="fish" aria-selected="${V.tab === 'fish'}"><span aria-hidden="true">${fishSvg()}</span>Get Fish</button>`;
   $('#wvTabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); };
 }
 function setTab(t) {
@@ -175,6 +177,7 @@ function setTab(t) {
   document.querySelectorAll('#wvTabs [data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
   if (t === 'fish') { V.sel = null; packs(); buildPreview(); detail(); return; }
   if (t === 'rs') { rides(); return; }
+  if (t === 'set') { sets(); return; }
   const look = V.ctx.look();
   // jump to what you are wearing in this slot, else the first item
   const cur = look[t] | 0; V.sel = itemOf(itemId(t, cur || 1));
@@ -192,7 +195,59 @@ function setTab(t) {
 function select(id) {
   V.sel = itemOf(id); V.arm = 0; V.gift = null; V.zoom = true;
   document.querySelectorAll('#wvGrid [data-id]').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === id));
-  buildPreview(); detail(); V.ctx.sfx('pick');
+  buildPreview(); detail(); V.ctx.sfx('pick'); seePreview();
+}
+// on a phone the preview and the buy button sit above the list: bring them back into view when something is picked
+function seePreview() { const cv = $('#wvCv'), r = cv.getBoundingClientRect(); if (r.bottom < 120 && getComputedStyle($('.wvw')).display === 'flex') $('#wv').scrollBy({ top: r.top - 12, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); }
+/* ---------- Sets: a whole outfit of one series, to wear in one tap ---------- */
+// what of a set you have, what you are wearing, and what the rest costs
+function setInfo(st) {
+  const look = V.ctx.look(), its = st.ids.map(itemOf), have = its.filter(it => V.ctx.owns(it.id)), miss = its.filter(it => !V.ctx.owns(it.id));
+  return { its, have, miss, full: !miss.length, on: have.length > 0 && have.every(it => (look[it.k] | 0) === it.i), cost: miss.reduce((a, it) => a + it.price, 0), shut: miss.some(it => !seasonOpen(it)) };
+}
+function sets() {
+  const cur = V.sel && V.sel.set ? V.sel.id : (SETS.find(s => { const q = setInfo(s); return q.full && q.on; }) || SETS[0]).id;
+  V.sel = setOf(cur); V.zoom = false; $('#wvGrid').className = 'wvgrid sets';
+  $('#wvGrid').innerHTML = SETS.map(s => {
+    const q = setInfo(s), th = V.thumbs.get(s.id);
+    return `<button class="wvc setc${s.premium ? ' fx prem' : ''}" data-id="${s.id}" aria-pressed="${s.id === cur}"><span class="th"><img alt="" ${th ? `src="${th}" class="in"` : ''}>${s.premium ? '<i class="fxb prem">✨ Premium</i>' : ''}${ssB(s)}${q.full && q.on ? '<i class="st wear">Wearing</i>' : q.full ? '<i class="st own">Complete</i>' : ''}</span>
+      <b>${s.icon} ${esc(s.name)}</b><small class="${q.full ? 'ok' : 'cnt'}">${q.full ? 'You have the whole set' : `${q.have.length} of ${q.its.length} pieces`}</small></button>`;
+  }).join('');
+  $('#wvGrid').onclick = e => { const b = e.target.closest('[data-id]'); if (!b) return; V.sel = setOf(b.dataset.id); V.arm = 0; setMark(); V.ctx.sfx('pick'); seePreview(); };
+  setMark();
+}
+function setMark() {
+  document.querySelectorAll('#wvGrid [data-id]').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === V.sel.id));
+  // the pieces of the set you are looking at first, then the other sets
+  V.tq = [...V.sel.ids, V.sel.id, ...SETS.map(s => s.id)].filter((id, i, a) => !V.thumbs.has(id) && a.indexOf(id) === i);
+  buildPreview(); detail();
+}
+function setDetail(st) {
+  const el = $('#wvDet'), q = setInfo(st), bal = V.ctx.tokens(), short = q.cost - bal, n = q.miss.length, look = V.ctx.look();
+  const wearB = !q.have.length ? '' : q.on ? '<button class="ghost light" id="wvOff">Take it off</button>' : `<button class="pri" id="wvWear">${q.full ? 'Wear the set' : `Wear my ${q.have.length} piece${q.have.length > 1 ? 's' : ''}`}</button>`;
+  const what = q.have.length ? `the other ${n}` : 'the whole set', price = `${fishSvg()}${q.cost.toLocaleString()}`;
+  const buyB = !n ? '' : q.shut ? `<button class="pri" disabled>${esc(SEASONS[st.season].back)}</button>` : short > 0 ? `<button class="pri" disabled>${price}</button><button class="ghost light" id="wvMore">Need ${short.toLocaleString()} more fish</button>`
+    : `<button class="pri" id="wvBuy">${V.arm ? `Spend ${q.cost.toLocaleString()} fish?` : `Get ${what} ${price}`}</button>${V.arm ? '<button class="ghost light" id="wvNo">Not yet</button>' : ''}`;
+  const rd = st.goes && itemOf(st.goes);
+  el.innerHTML = `<div class="dh"><h3>${st.icon} ${esc(st.name)}</h3><span class="fxtag${q.full ? '' : ' plain'}">${q.full ? 'Complete!' : `${q.have.length} of ${q.its.length}`}</span></div><p>${esc(st.desc)}</p>${seasonNote(st)}<div class="acts sa">${wearB}${buyB}</div>
+    <div class="wvset" role="group" aria-label="Pieces in this set">${q.its.map(it => { const own = V.ctx.owns(it.id), on = (look[it.k] | 0) === it.i, th = V.thumbs.get(it.id); return `<button data-id="${it.id}" class="${own ? 'own' : ''}" aria-label="${esc(it.name)}, ${own ? on ? 'wearing' : 'yours' : it.price + ' fish'}"><span class="th"><img alt="" ${th ? `src="${th}" class="in"` : ''}>${own ? `<i>${on ? '★' : '✓'}</i>` : ''}</span><b>${esc(it.name)}</b></button>`; }).join('')}</div>
+    ${rd ? `<button class="wvridel" id="wvRd"><span aria-hidden="true">${scooterSvg(rd.i)}</span><span>Goes with the <b>${esc(rd.name)}</b> ride${V.ctx.owns(rd.id) ? ' (yours!)' : ''}</span></button>` : ''}
+    <p class="wvnote">Tap a piece to see it on its own${n && !q.shut ? ', or to buy just that one' : ''}.</p>`;
+  const on = (id, f) => { const b = $(id); if (b) b.onclick = f; };
+  el.querySelectorAll('.wvset [data-id]').forEach(b => { b.onclick = () => { const it = itemOf(b.dataset.id); setTab(it.k); select(it.id); const c = document.querySelector(`#wvTabs [data-tab="${it.k}"]`); if (c) c.scrollIntoView({ block: 'nearest', inline: 'center' }); }; });
+  on('#wvRd', () => { V.sel = rd; setTab('rs'); const c = document.querySelector('#wvTabs [data-tab="rs"]'); if (c) c.scrollIntoView({ block: 'nearest', inline: 'center' }); });
+  // the full set replaces everything you have on; a few pieces go on over your own clothes
+  const put = () => { const p = {}; if (setInfo(st).full) for (const k of SLOT_KEYS) p[k] = 0; for (const it of setInfo(st).have) p[it.k] = it.i; V.ctx.wearAll(p); };
+  on('#wvWear', () => { put(); V.ctx.sfx('pop'); if (q.full) celebrate(); refresh(); });
+  on('#wvOff', () => { const p = {}; for (const it of q.have) p[it.k] = 0; V.ctx.wearAll(p); V.ctx.sfx('drop'); refresh(); });
+  on('#wvMore', () => setTab('fish'));
+  on('#wvNo', () => { V.arm = 0; detail(); });
+  on('#wvBuy', () => {
+    if (!V.arm) { V.arm = 1; detail(); $('#wvBuy') && $('#wvBuy').focus(); return; }
+    V.arm = 0; for (const it of q.miss) { const r = V.ctx.buy(it); if (!r.ok) { V.ctx.toast(esc(r.msg || 'Could not buy that.')); refresh(); return; } }
+    put(); V.ctx.sfx('buy'); celebrate(); refresh();
+    V.ctx.toast(`<b>${esc(st.name)}</b> is complete! You are wearing the whole set now.`);
+  });
 }
 function rides() {
   // keep the scooter you were looking at; else the one you ride, else the first
@@ -237,6 +292,7 @@ const tmpNote = d => `From the daily reward: it goes back in ${tmpTxt(d).replace
 const keepB = (it, short) => short > 0 ? `<button class="ghost light" disabled>Keep forever: ${fishSvg()}${it.price.toLocaleString()}</button>` : `<button class="ghost light" id="wvBuy">${V.arm ? `Spend ${it.price.toLocaleString()} fish?` : `Keep forever ${fishSvg()}${it.price.toLocaleString()}`}</button>${V.arm ? '<button class="ghost light" id="wvNo">Not yet</button>' : ''}`;
 function detail() {
   const el = $('#wvDet');
+  if (V.sel && V.sel.set) return setDetail(V.sel);
   if (V.sel && V.sel.ride && !V.gift) return rideDetail(V.sel);
   if (!V.sel) { el.innerHTML = V.tab === 'fish' ? `<h3>Top up golden fish</h3><p>Fish from escape rooms and fish you buy here spend the same way. Your rank only counts fish you earned in missions.</p>` : ''; return; }
   const it = V.sel, own = V.ctx.owns(it.id), wear = (V.ctx.look()[it.k] | 0) === it.i, bal = V.ctx.tokens(), short = it.price - bal, td = tmpDays(it.id);
@@ -301,7 +357,7 @@ function giftPanel(it) {
     V.ctx.toast(`${ICON.gift} <b>${esc(it.name)}</b> is on its way to <b>${esc(G.to.ign)}</b>!`);
   });
 }
-function refresh() { balance(); if (V.tab === 'rs') { rides(); return; } const keep = V.sel; setTab(V.tab); if (keep) { V.sel = keep; document.querySelectorAll('#wvGrid [data-id]').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === keep.id)); buildPreview(); detail(); } }
+function refresh() { balance(); if (V.tab === 'rs') { rides(); return; } if (V.tab === 'set') { V.arm = 0; sets(); return; } const keep = V.sel; setTab(V.tab); if (keep) { V.sel = keep; document.querySelectorAll('#wvGrid [data-id]').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === keep.id)); buildPreview(); detail(); } }
 // fish packs (and going ad-free), shared by the Wonder Vault's Fish tab and the quick shop on the fish counter
 export function packsHtml(ctx) {
   const cfg = !!(window.LOCKEDIN_CONFIG && window.LOCKEDIN_CONFIG.payments), signed = ctx.signedIn();

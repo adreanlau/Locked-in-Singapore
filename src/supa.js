@@ -58,7 +58,7 @@ export const sendReset = email => wrap(sb.auth.resetPasswordForEmail(email, { re
 export const setPassword = password => wrap(sb.auth.updateUser({ password }));
 export const currentSession = async () => { const r = await wrap(sb.auth.getSession()); return r.data ? r.data.session : null; };
 
-const COLS = 'id,ign,look,tokens,progress';
+const COLS = 'id,ign,look,tokens,progress,created_at';
 export const getProfile = uid => wrap(sb.from('profiles').select(COLS).eq('id', uid).maybeSingle());
 export async function ignTaken(ign, uid) {
   const like = ign.replace(/[\\%_]/g, m => '\\' + m); // match the name exactly, ignoring case

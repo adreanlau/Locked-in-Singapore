@@ -418,3 +418,30 @@ export function dress(P, L) {
   for (const k of SLOT_KEYS) { const i = L[k] | 0; const item = i && ITEMS[k][i - 1]; if (!item) continue; P.slot = k; try { item.build(P); } catch (e) { console.error('wardrobe', k, i, e); } }
   P.slot = null; return ups;
 }
+
+/* ---------- sets: whole outfits from one series, for the Sets tab of the Wonder Vault ---------- */
+// pieces are listed by name, so nothing here breaks when new items are added; `ride` is the scooter that goes with it
+const SET_LIST = [
+  ['xmas', 'Christmas Kitty', '🎄', 'Santa hat, jumper, elf boots and a gingerbread hug. Snow follows you all through December!', { pc: 'Santa Hat', pe: 'Snowflake Specs', pm: 'Candy Cane', pb: 'Gingerbread Bolster', ps: 'Elf Boots', pt: 'Christmas Sweater', pp: 'Santa Skirt', pn: 'Fairy Light Necklace', pr: 'Bauble Earrings' }],
+  ['sakura', 'Sakura Princess', '🌸', 'Cherry blossoms from ears to toes. Pink petals rain down wherever you walk.', { pc: 'Sakura Crown', pe: 'Sakura Shades', pm: 'Sakura Branch', pb: 'Sakura Bolster', ps: 'Sakura Slippers', pt: 'Sakura Kimono Top', pp: 'Sakura Skirt', pn: 'Sakura Necklace', pr: 'Sakura Drops' }, 'Sakura Blossom'],
+  ['sun', 'Sunflower Field', '🌻', 'Sunny yellow all over, with sunflowers and golden petals showering around you.', { pc: 'Sunflower Sun Hat', pe: 'Sunflower Shades', pm: 'Sunflower Stem', pb: 'Sunflower Bolster', ps: 'Sunflower Sandals', pt: 'Sunflower Tee', pp: 'Sunflower Skirt', pn: 'Sunflower Pendant', pr: 'Sunflower Studs' }, 'Sunflower'],
+  ['ufo', 'UFO Explorer', '🛸', 'A shiny space suit and blinking saucers. Little UFOs zoom around you.', { pc: 'UFO Hat', pe: 'UFO Goggles', pm: 'Mini UFO Lolly', pb: 'UFO Bolster', ps: 'UFO Hover Shoes', pt: 'Alien Space Suit', pp: 'Space Cadet Skirt', pn: 'UFO Pendant', pr: 'UFO Earrings' }, 'UFO Saucer'],
+  ['rainbow', 'Rainbow Party', '🌈', 'Every colour at once, with a rainbow trail behind you.', { pc: 'Propeller Cap', pe: 'Rainbow Shield Shades', pm: 'Swirl Lollipop', pb: 'Pastel Rainbow Bolster', ps: 'Light-up Sneakers', pt: 'Rainbow Cardigan', pp: 'Rainbow Tutu', pn: 'Rainbow Beads', pr: 'Rainbow Arcs' }, 'Rainbow Unicorn'],
+  ['love', 'Love Love Kitty', '💗', 'Hearts, hearts and more hearts. They float after you everywhere.', { pe: 'Heart Shades', pm: 'Heart Lollipop', pb: 'Love Bolster', ps: 'Heart Slippers', pt: 'Love Sweater', pp: 'Heart Bloomers', pn: 'Heart Locket', pr: 'Heart Dangles' }],
+  ['star', 'Starry Night', '⭐', 'Dressed like the night sky, with stars twinkling around you.', { pc: 'Starlight Tiara', pe: 'Star Shades', pb: 'Starry Night Bolster', ps: 'Moon Boots', pt: 'Star Jersey', pp: 'Starry Night Skirt', pn: 'Star Pendant', pr: 'Star Dangles' }, 'Galaxy Star'],
+  ['cloud', 'Cloud Nine', '☁️', 'Soft, white and very sleepy. Cloud puffs follow every step.', { pc: 'Cloud Hat', pe: 'Sleepy Eye Mask', pm: 'Cotton Candy', pb: 'Cloud Bolster', ps: 'Cloud Walkers', pp: 'Cloud Skirt', pn: 'Pearl Necklace', pr: 'Pearl Drops' }, 'Cloud Bunny'],
+  ['sea', 'Under the Sea', '🫧', 'A mermaid kitty with a snorkel, seashells and a stream of bubbles.', { pe: 'Snorkel Mask', pm: 'Bubble Wand', pb: 'Bubble Bolster', pp: 'Mermaid Tail Skirt', pn: 'Seashell Necklace', pr: 'Bubble Drops' }, 'Shark Splash'],
+  ['kopi', 'Kopitiam Uncle', '☕', 'Singlet, slippers, satay and a kaya toast bolster. Shiok ah!', { pc: 'Kopitiam Chef Hat', pm: 'Satay Stick', pb: 'Kaya Toast Bolster', ps: 'Beach Slippers', pt: 'Kopitiam Singlet', pp: 'Cargo Shorts' }],
+  ['nonya', 'Peranakan Nonya', '🌺', 'A kebaya with a batik sarong, orchids on top and a kueh lapis to hug.', { pc: 'Orchid Crown', pb: 'Kueh Lapis Bolster', ps: 'Ballet Flats', pt: 'Kebaya Blouse', pp: 'Batik Sarong', pn: 'Pearl Necklace', pr: 'Gold Hoops' }],
+  ['beach', 'Beach Holiday', '🏖️', 'Straw hat, flower lei and a big slice of watermelon. East Coast Park, here we come!', { pc: 'Beach Sun Hat', pe: 'Pilot Shades', pb: 'Watermelon Bolster', ps: 'Beach Slippers', pt: 'Hawaiian Shirt', pp: 'Hula Grass Skirt', pn: 'Flower Lei', pr: 'Monstera Leaves' }, 'Watermelon Splash'],
+  ['picnic', 'Strawberry Picnic', '🍓', 'A strawberry beret and pink gingham, ready for a mat at the Botanic Gardens.', { pc: 'Strawberry Beret', pb: 'Gingham Picnic Bolster', ps: 'Ballet Flats', pt: 'Denim Overalls', pp: 'Gingham Skirt', pn: 'Daisy Chain', pr: 'Strawberry Drops' }],
+  ['wild', 'Wild Leopard', '🐆', 'Leopard print and a chunky gold chain. Fierce, but still cuddly.', { pe: 'Cat-eye Glasses', pm: 'Little Fangs', pb: 'Leopard Bolster', ps: 'Big Paw Slippers', pt: 'Leopard Jacket', pp: 'Leopard Skirt', pn: 'Chunky Gold Chain', pr: 'Gold Hoops' }],
+];
+const byName = (k, n) => { const i = ITEMS[k].findIndex(x => x.name === n); if (i < 0) console.error('set piece missing', k, n); return i + 1; };
+export const SETS = SET_LIST.map(([key, name, icon, desc, parts, ride]) => {
+  const ids = SLOT_KEYS.filter(k => parts[k]).map(k => itemId(k, byName(k, parts[k]))).filter(id => itemOf(id));
+  return { id: 'set:' + key, set: true, name, icon, desc, ids, season: ids.map(itemOf).map(x => x.season).find(Boolean) || null, premium: ids.every(id => itemOf(id).premium), goes: ride && byName('rs', ride) ? itemId('rs', byName('rs', ride)) : null };
+});
+export const setOf = id => SETS.find(s => s.id === id) || null;
+// the look of a kitty wearing a whole set (every other clothes slot empty)
+export const setLook = (look, set) => { const l = Object.assign({}, look); for (const k of SLOT_KEYS) l[k] = 0; for (const id of set.ids) { const it = itemOf(id); l[it.k] = it.i; } return l; };

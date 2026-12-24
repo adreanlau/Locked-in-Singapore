@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="817f2fc063"><head><meta charset="utf-8">
+<html lang="en" data-build="e2b99ab926"><head><meta charset="utf-8">
 <script>
 // www.lockedinsg.com and lockedinsg.com are two addresses, each with its own saves. Google sign-in always comes back to
 // the one without www, so play there from the start and take the guest save along (once, or its fish could be moved twice).
@@ -600,6 +600,19 @@ svg.fish{width:28px;height:28px;flex:none;vertical-align:middle}
 .wvtabs [aria-selected=true]{background:linear-gradient(#ff9cc4,#ff5c96);color:#fff;border-color:#e0457f;box-shadow:0 3px 0 #e0457f}
 .wvtabs .getf{border-color:#ffd36a;color:#a8602a;box-shadow:0 3px 0 #f2c04a}
 .wvtabs .getf[aria-selected=true]{background:linear-gradient(#ffe07a,#ffb63a);color:#5b3550;border-color:#e29a1a}
+.wvtabs .sets{border-color:#b9a2f2;color:#6d4fc0;box-shadow:0 3px 0 #cdbcf6}
+.wvtabs .sets[aria-selected=true]{background:linear-gradient(#b79bff,#8a6ad8);color:#fff;border-color:#7453c4;box-shadow:0 3px 0 #7453c4}
+.wvgrid.sets{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}.wvc small.cnt{color:var(--mute)}
+.wvdet .acts.sa{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}.th:has(.st) .ssb{bottom:30px}
+.wvset{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}
+.wvset button{display:grid;gap:2px;align-content:start;justify-items:center;padding:3px 2px 5px;border:2px solid #f6d2e2;border-radius:14px;background:#fff;text-align:center;cursor:pointer;min-width:0}
+.wvset button:hover,.wvset button:focus-visible{border-color:var(--acc)}
+.wvset .th{position:relative;display:block;width:100%;max-width:76px;aspect-ratio:1;border-radius:10px;background:radial-gradient(circle at 50% 45%,#fff,#ffe6f0);overflow:hidden}
+.wvset img{width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .3s}.wvset img.in{opacity:1}
+.wvset button:not(.own) img.in{opacity:.62}
+.wvset .th i{position:absolute;right:3px;bottom:3px;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;background:#5cb884;color:#fff;font:800 11px/1 Nunito,sans-serif;border:1.5px solid #fff}
+.wvset b{font:700 12px/1.15 Nunito,sans-serif;color:var(--ink);overflow-wrap:anywhere}
+.wvridel{display:flex;align-items:center;gap:8px;width:100%;border:2px dashed #ffd36a;background:#fffaf0;border-radius:14px;padding:4px 10px;font:600 14px/1.25 Nunito,sans-serif;color:#8a5a10;text-align:left;cursor:pointer;min-height:44px}.wvridel svg{width:44px;height:36px;display:block}
 .wvgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
 .wvc{display:grid;gap:4px;align-content:start;text-align:left;background:#fff;border:2px solid #f6d2e2;border-radius:18px;padding:8px 8px 10px;box-shadow:0 4px 0 #f6d2e2;transition:transform .12s}
 .wvc:hover{transform:translateY(-2px)}
@@ -746,6 +759,15 @@ ul.pocket .pi.svg{width:40px;height:40px;display:grid;place-items:center;flex:no
 #pkDay .icn{width:20px;height:20px;vertical-align:-4px;margin-right:4px}
 .garc small.tmp{display:block;font-size:11px;color:#c0507e;font-weight:800}
 .daily .dsub{color:var(--mute);margin:4px 0 10px}.daily .dwait{white-space:nowrap}
+.dshare{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:8px 12px;border-radius:16px;background:#eefaf2;border:2px solid #a9e2bf;text-align:left;font:600 14px/1.3 Nunito,sans-serif}.dshare>.icn{width:30px;height:30px;flex:none}.dshare span{flex:1;min-width:0}.dshare b{display:block;color:#2f8a5a}.dshare .pri{flex:none;white-space:nowrap;display:inline-flex;align-items:center;gap:4px}.dshare .tick{font-style:normal;flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#5cb884;color:#fff;font-weight:800}
+.egift{text-align:center}.egift h3{font-size:clamp(21px,5.6vw,28px)!important;line-height:1.15;padding:0 34px;margin:0 0 4px}.egift p{margin:6px 0}.egift .big{font-size:18px;padding:12px 22px}.egift .acts{justify-content:center}
+.gopen{display:block;margin:2px auto;padding:0;border:0;background:none;cursor:pointer;min-height:0;box-shadow:none}.gbox{width:150px;height:150px;display:block;animation:gbob 1.6s ease-in-out infinite;transform-origin:50% 90%}
+.gopen.shake .gbox{animation:gshk .28s linear infinite}@keyframes gbob{50%{transform:translateY(-6px) rotate(-2deg)}}@keyframes gshk{25%{transform:rotate(-5deg)}75%{transform:rotate(5deg)}}
+.eg{list-style:none;margin:8px 0 12px;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}.eg li{grid-column:span 2;display:grid;gap:3px;justify-items:center;align-content:start;animation:pop .5s backwards}.eg li:nth-child(n+4){grid-column:span 2}.eg li:nth-child(4){grid-column:2/span 2}.eg li:nth-child(2){animation-delay:.12s}.eg li:nth-child(3){animation-delay:.24s}.eg li:nth-child(4){animation-delay:.36s}.eg li:nth-child(5){animation-delay:.48s}
+.egp{width:96px;height:96px;border-radius:24px;display:grid;place-items:center;overflow:hidden;background:radial-gradient(circle at 50% 42%,#fff,#ffe3a8);box-shadow:inset 0 0 0 3px #ffd36a}.egp svg{width:64px;height:64px}.egp svg.fish{width:58px;height:58px}.egp.rd svg{width:88px;height:auto}.egp img{width:100%;height:100%;object-fit:cover}
+.eg b{font:600 14.5px/1.15 Fredoka,sans-serif}.eg small{font-weight:800;font-size:12px;color:#b0701a}.eg small.sp{color:#2f9a6a}
+.egad{display:flex;gap:10px;align-items:center;text-align:left;margin:0 0 12px;padding:8px 14px 8px 8px;border-radius:18px;background:linear-gradient(100deg,#fff3c4,#ffe0ee);border:2px solid #ffd36a}.egad .gbox{width:72px;height:72px;flex:none}.egad b{color:var(--ink)}.egad>div>b{display:block;font:600 17px/1.2 Fredoka,sans-serif;color:#d1417c}.egad p{margin:2px 0 0;font:600 14px/1.35 Nunito,sans-serif;color:var(--ink)}
+@media(max-width:400px){.egp{width:82px;height:82px}}@media(max-height:500px) and (min-width:500px){.egift h3{font-size:21px!important}.egp svg.fish{width:44px;height:44px}.egift p{font-size:15px;margin:3px 0}.gbox{width:96px;height:96px}.eg{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:4px 0 6px}.eg li,.eg li:nth-child(n+4),.eg li:nth-child(4){grid-column:auto}.egp{width:70px;height:70px;border-radius:18px}.egift .acts{margin-top:4px}}@media(prefers-reduced-motion:reduce){.gbox,.gopen.shake .gbox,.eg li{animation:none}}
 .dgrid{list-style:none;padding:0;margin:6px 0 12px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
 .dd{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px 9px;border-radius:16px;background:#fff4f8;border:2px solid #ffd3e4;text-align:center;line-height:1.15}
 .dd .dn{font-size:12px;font-weight:900;color:#c0507e}.dd b{font-size:13px}.dd small{font-size:11px;color:var(--mute);font-weight:700}
@@ -810,7 +832,7 @@ ul.pocket{list-style:none;padding:0;margin:8px 0}ul.pocket li{display:flex;align
 @media(max-height:500px) and (min-width:500px){.gstage{width:96px;height:96px}.gprize svg{width:60px;height:60px}.godds td{padding:4px 6px}.gall ul{max-height:120px}}
 @media(prefers-reduced-motion:reduce){.gcap{display:none}.gprize,.grev,.gnew{animation-delay:0s!important;animation-duration:.01s!important}}
 /* Wonder Vault: a soft sparkle while the 3D preview gets ready */
-#wv .wvv{position:relative}#wv.warming .wvv:before{content:'';position:absolute;left:50%;top:22%;width:54px;height:54px;margin-left:-27px;border-radius:50%;border:5px solid #ffd6e6;border-top-color:#ff5c96;animation:wvSpin .8s linear infinite;z-index:1}
+#wv.warming .wvv:before{content:'';position:absolute;left:50%;top:22%;width:54px;height:54px;margin-left:-27px;border-radius:50%;border:5px solid #ffd6e6;border-top-color:#ff5c96;animation:wvSpin .8s linear infinite;z-index:1}
 @keyframes wvSpin{to{transform:rotate(360deg)}}
 .gmyth{display:flex;gap:10px;align-items:center;padding:8px 12px;border-radius:16px;margin:4px 0 8px;background:linear-gradient(120deg,#fff0fb,#f1e8ff,#e6f7ff);border:2px solid transparent;background-clip:padding-box;box-shadow:0 0 0 2px #ff9ae6,0 6px 18px -10px #b05ad8}
 .gmyth .gms{width:70px;flex:none}.gmyth .gms svg{width:70px;height:54px}.gmyth b{display:block;font:800 16px Fredoka,Nunito,sans-serif;background:linear-gradient(90deg,#ff5a5a,#ffb020,#3fc27a,#3fa8ff,#9a5cff,#ff4fd8);-webkit-background-clip:text;background-clip:text;color:transparent}.gmyth small{color:var(--mute);font-size:12.5px;line-height:1.3;display:block}
@@ -1033,7 +1055,7 @@ if (location.hostname === 'adreanlau.github.io' || /\.workers\.dev$/.test(locati
     <div><b style="font-size:14px">Help us improve</b><button class="ghost" id="fbB" type="button" style="width:100%;margin-top:4px">Feedback / Report a problem</button></div>
     <div id="setAcct" hidden><b style="font-size:14px">Account</b><p class="verl" id="setWho" style="margin:2px 0 0"></p><div id="gbSet" class="oauth" hidden></div><button class="ghost" id="setOut" type="button" style="width:100%;margin-top:4px">Sign out</button></div>
     <p class="verl"><a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a></p>
-    <p class="verl">Locked In: Singapore <span class="ver" data-ver="long">Version 3.24.0 · build 817f2fc</span></p>
+    <p class="verl">Locked In: Singapore <span class="ver" data-ver="long">Version 3.25.0 · build e2b99ab</span></p>
     <button class="pri" id="setDone">Done</button>
   </div>
   <div id="help" hidden><div class="glass"><h3>How to play</h3><ul id="helpList"></ul><button class="pri" id="helpOk">Let's go</button></div></div>
@@ -1044,6 +1066,7 @@ if (location.hostname === 'adreanlau.github.io' || /\.workers\.dev$/.test(locati
   <h1>Locked In: <span>Singapore</span></h1>
   <p>Walk around Singapore with everyone else who's online. Find the glowing golden fish, step inside, and escape room after room. Harder missions mean more rooms, a countdown and bigger rewards.</p>
   <div class="glass who">
+    <div id="egStart" hidden></div>
     <div id="vAuth" hidden>
       <div class="tabs" role="tablist"><button role="tab" id="tabIn" aria-selected="true">Sign in</button><button role="tab" id="tabUp" aria-selected="false">Create account</button></div>
       <div id="oauthRow" class="oauth" hidden>
@@ -1072,7 +1095,7 @@ if (location.hostname === 'adreanlau.github.io' || /\.workers\.dev$/.test(locati
     </div>
   </div>
   <div class="rankp" id="rankp"></div>
-  <p class="copy">© 2026 ZYNTEX. All rights reserved. · <a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a> · <span class="ver" data-ver="short">v3.24.0</span></p>
+  <p class="copy">© 2026 ZYNTEX. All rights reserved. · <a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a> · <span class="ver" data-ver="short">v3.25.0</span></p>
 </div></section>
 
 <section id="wv" hidden role="dialog" aria-modal="true" aria-labelledby="wvT"><div class="wvw">
