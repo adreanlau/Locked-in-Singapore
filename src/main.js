@@ -11,7 +11,7 @@ import { sunSetup, sunFollow, thinCasters, updateShadows, hideShadows, watchSpee
 import { POEMS, QITEM, QICON, QUEST_FISH, questModel } from './quest.js';
 import * as P from './tex.js';
 import { DIFF, MISSIONS, ITEMS, itemModel, buildMissionRoom, hintFor, roomsFor, removeIt, refreshCol, light, anim, morseAt, warmRoom } from './rooms.js';
-import { connectSupabase, cleanWorld } from './net.js';
+import { connectSupabase, cleanWorld, ahead, LEAD } from './net.js';
 import { cleanLook, packLook, OPTS, TOP_COLS } from './avatar.js';
 import { SLOTS, SLOT_KEYS, itemId, itemOf, RIDE_IDS, ITEMS as WITEMS, SEASONS, seasonOpen } from './wardrobe.js';
 import { Particles, trail, T as PT_ } from './sparkle.js';
@@ -124,12 +124,12 @@ const saveNow = () => { clearTimeout(saveT); try { localStorage.setItem(KEY, JSO
 addEventListener('pagehide', saveNow); document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
 let saveT; const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }, 250); };
 // graphics settings. dpr: how sharp, lod: how soon kitties far away lose their fur, cull: how far things are drawn, wx: rain and snow,
-// fur: layers in your own coat, sh: 0 real sun shadows, 1 kitty shadows only, 2 just a soft spot under the paws
+// full: other players drawn with fur, crowd: most players drawn at once, fur: layers in your own coat, sh: 0 real sun shadows, 1 kitty shadows only, 2 just a soft spot under the paws
 const GQ = {
-  fast: { dpr: 1, lod: 3.2, cull: .6, wx: .45, fur: 6, sh: 2, t: 'Lightest picture. The smoothest play and the least work for your phone.' },
-  lite: { dpr: 1.25, lod: 1.7, cull: .8, wx: .7, fur: 8, sh: 1, t: 'A simpler picture with light shadows. Easier on the battery.' },
-  mid: { dpr: 1.5, lod: 1, cull: 1, wx: 1, fur: 10, sh: 0, t: 'A nice picture with real shadows. Good for most phones.' },
-  high: { dpr: 2, lod: 1, cull: 1, wx: 1, fur: 10, sh: 0, t: 'The best picture. Makes your phone work the hardest.' }
+  fast: { dpr: 1, lod: 3.2, cull: .6, wx: .45, fur: 6, sh: 2, full: 2, crowd: 16, t: 'Lightest picture. The smoothest play and the least work for your phone.' },
+  lite: { dpr: 1.25, lod: 1.7, cull: .8, wx: .7, fur: 8, sh: 1, full: 3, crowd: 24, t: 'A simpler picture with light shadows. Easier on the battery.' },
+  mid: { dpr: 1.5, lod: 1, cull: 1, wx: 1, fur: 10, sh: 0, full: 4, crowd: 40, t: 'A nice picture with real shadows. Good for most phones.' },
+  high: { dpr: 2, lod: 1, cull: 1, wx: 1, fur: 10, sh: 0, full: 12, crowd: 60, t: 'The best picture. Makes your phone work the hardest.' }
 };
 if (!GQ[S.q]) S.q = 'mid'; // before 3.26 there were two settings, and 'low' looked like Mid does now
 const gq = () => GQ[S.q];
@@ -1376,7 +1376,11 @@ function cullRestore() { for (const o of CULL.out) { const f = CULL.info.get(o);
 function lodTick() {
   const Z = WORLD.Z; if (!Z || window.__noCull) return; const cx = camera.position.x, cz = camera.position.z; // (__noCull: tools/pano.js photographs whole zones)
   const lodAv = av => { if (av && av.lod) av.lod(Math.hypot(av.g.position.x - cx, av.g.position.z - cz) * gq().lod); };
-  for (const n of Z.npcs) lodAv(n.av); for (const o of PEERS.values()) lodAv(o.av); for (const m of Z.showroom || []) lodAv(m);
+  for (const n of Z.npcs) lodAv(n.av); for (const m of Z.showroom || []) lodAv(m);
+  // other players: the nearest few with their fur, the rest in the simple version (a handful of draws each); friends in your party first
+  const near = []; for (const o of PEERS.values()) if (o.at && o.z === S.zone && !o.m) near.push([Math.hypot(o.tgt.x - WP.pos.x, o.tgt.z - WP.pos.z) * (o.av && !o.av.plain ? .85 : 1) * (inMyParty(o.u) ? .5 : 1), o]);
+  near.sort((a, b) => a[0] - b[0]); let built = 0;
+  near.forEach(([, o], i) => { o.hide = i >= gq().crowd; if (!o.av) return; const r = Math.hypot(o.av.g.position.x - cx, o.av.g.position.z - cz), d = r * gq().lod, s = i >= gq().full || d > 17; if (s && !o.av.hasPlain && built++) return; o.av.simple(s, r < 13); if (!s) o.av.lod(d); });
   if (CULL.z !== Z) { // new zone: measure everything once; big groups that spread over the zone are looked inside
     CULL.z = Z; wxQuality(); CULL.info.clear(); CULL.out.clear(); const box = new THREE.Box3(), sp = new THREE.Sphere(), wp = new THREE.Vector3(); Z.group.updateMatrixWorld(true);
     const scan = (par, depth) => { for (const o of par.children) { if (o.isLight || o.isCamera || o.userData.noCull || o.userData.fur) continue; box.setFromObject(o); if (box.isEmpty()) continue; box.getBoundingSphere(sp);
@@ -2403,10 +2407,21 @@ function sendChat() {
   const v = $('#chatIn').value.replace(BADCH, '').trim().slice(0, 80); $('#chatIn').value = ''; $('#chatIn').blur(); wantLock();
   if (!v) return; chatMine = { text: v, until: performance.now() / 1000 + 7, at: Date.now() }; chatLine(myName(), v); sfx.talk(); mpPush(true);
 }
+// how fast the kitty is really going over the ground (0 when it walks against a wall), so others can carry it on between two messages
+const VEL = { x: 0, z: 0, t: 0, w: 0, a: null, o: 0 };
+function myVel(now) {
+  const dt = (now - VEL.t) / 1000; if (dt >= .1) {
+    const vx = (WP.pos.x - VEL.x) / dt, vz = (WP.pos.z - VEL.z) / dt, v = Math.hypot(vx, vz), r = n => Math.round(n * 5) / 5; VEL.x = WP.pos.x; VEL.z = WP.pos.z; VEL.t = now;
+    if (dt < 1 && WP.speed > .3 && !WP.sit && !WP.slideA && v > .3 && v < 30) { // a turn counts once it has gone the same way twice
+      const a = Math.atan2(vx, vz), o = VEL.a == null ? 0 : (((a - VEL.a + PI * 3) % (PI * 2)) - PI) / dt, k = o * VEL.o > 0 ? Math.sign(o) * Math.min(3, Math.abs(o), Math.abs(VEL.o)) : 0; VEL.a = a; VEL.o = o; VEL.w = [r(vx), r(vz)]; if (Math.abs(k) > .15) VEL.w.push(Math.round(k * 10) / 10);
+    } else { VEL.w = 0; VEL.a = null; VEL.o = 0; }
+  }
+  return VEL.w && WP.speed > .3 && (VEL.w[0] || VEL.w[1]) ? VEL.w : 0;
+}
 function mpPush(force) {
   if (!ROOM) return; const now = performance.now(); if (!force && now - lastPush < 120) return;
   const inRoom = MODE === 'room' && MS;
-  const st = { v: 4, u: AUTH.user ? AUTH.user.id : '', n: myName().slice(0, 16), L: packLook(myLook()), z: playing ? S.zone : '', m: inRoom ? MISSIONS[MS.mid].name : null, p: [Math.round(WP.pos.x * 10) / 10, Math.round(WP.pos.z * 10) / 10, Math.round(WP.ry * 100) / 100], mv: WP.speed > .3 ? 1 : 0, si: WP.sit ? (WP.sit.y != null ? 2 : 1) : WP.slideA && (WP.slideA.ph === 'sit' || WP.slideA.ph === 'slide') ? 2 : 0, sy: WP.slideA ? Math.round((WP.slideY || 0) * 10) / 10 : 0, ss: WP.sit && WP.sit.seesaw ? [WP.sit.idx, SG ? SG.hits : 0] : 0, s: chatMine ? chatMine.text : null, st: chatMine ? chatMine.at : 0, fw: FW.mine && FW.mine.z === S.zone && Date.now() - FW.mine.at < 20000 ? [FW.mine.id, FW.mine.at] : 0, wi: WISH.mine && WISH.mine.z === S.zone && Date.now() - WISH.mine.at < 8000 ? [WISH.mine.id, WISH.mine.at, WISH.mine.b] : 0, sb: SB.out.length && Date.now() - SB.out[SB.out.length - 1][7] < 2500 ? SB.out : 0, rd: RIDE.on && MODE === 'world' && RIDE.sc ? RIDE.sc.design : 0 };
+  const st = { v: 4, u: AUTH.user ? AUTH.user.id : '', n: myName().slice(0, 16), L: packLook(myLook()), z: playing ? S.zone : '', m: inRoom ? MISSIONS[MS.mid].name : null, p: [Math.round(WP.pos.x * 10) / 10, Math.round(WP.pos.z * 10) / 10, Math.round(WP.ry * 100) / 100], w: myVel(now), mv: WP.speed > .3 ? 1 : 0, si: WP.sit ? (WP.sit.y != null ? 2 : 1) : WP.slideA && (WP.slideA.ph === 'sit' || WP.slideA.ph === 'slide') ? 2 : 0, sy: WP.slideA ? Math.round((WP.slideY || 0) * 10) / 10 : 0, ss: WP.sit && WP.sit.seesaw ? [WP.sit.idx, SG ? SG.hits : 0] : 0, s: chatMine ? chatMine.text : null, st: chatMine ? chatMine.at : 0, fw: FW.mine && FW.mine.z === S.zone && Date.now() - FW.mine.at < 20000 ? [FW.mine.id, FW.mine.at] : 0, wi: WISH.mine && WISH.mine.z === S.zone && Date.now() - WISH.mine.at < 8000 ? [WISH.mine.id, WISH.mine.at, WISH.mine.b] : 0, sb: SB.out.length && Date.now() - SB.out[SB.out.length - 1][7] < 2500 ? SB.out : 0, rd: RIDE.on && MODE === 'world' && RIDE.sc ? RIDE.sc.design : 0 };
   const sig = JSON.stringify(st); if (sig === lastSig) return; lastSig = sig; lastPush = now;
   ROOM.presence(st).catch(() => { });
 }
@@ -2424,7 +2439,13 @@ function peersChanged(list) {
     if (!o) { o = { name, look, lk, av: null, tgt: new V3(), ry: 0, mv: 0, say: null, sayUntil: 0, st: 0, z: '', m: null, guest: !!p.guest }; PEERS.set(p.peer, o); }
     if (o.av && o.lk !== lk) { scene.remove(o.av.g); dispose(o.av.g); o.av = null; }
     o.name = name; o.look = look; o.lk = lk; o.u = safeStr(pr.u, 64); o.z = safeStr(pr.z, 12); o.m = pr.m ? safeStr(pr.m, 60) : null;
-    const pp = Array.isArray(pr.p) ? pr.p : [0, 0, 0]; o.tgt.set(fin(pp[0], -500, 500), 0, fin(pp[1], -500, 500)); o.ry = fin(pp[2], -100, 100); o.mv = pr.mv ? 1 : 0; o.si = pr.si === 2 ? 2 : pr.si ? 1 : 0; o.ss = Array.isArray(pr.ss) && (pr.ss[0] === 0 || pr.ss[0] === 1) ? [pr.ss[0], Math.round(fin(pr.ss[1], 0, 999))] : null; if (!o.ss) o.ssLast = null; if (o.si) o.tgt.y = o.si === 2 ? .09 : SEAT_Y; o.tgt.y += fin(pr.sy || 0, 0, 6); o.rd = Number.isInteger(pr.rd) && pr.rd >= 1 && pr.rd <= DESIGNS.length && !o.si ? pr.rd : 0;
+    const pp = Array.isArray(pr.p) ? pr.p : [0, 0, 0], key = pr._t || pp.join();
+    if (Array.isArray(pr.p) && key !== o.key) { // news: carry on from there, and let the kitty glide over from where it is drawn now
+      const w = Array.isArray(pr.w) ? pr.w : [0, 0]; const was = o.at; o.key = key; o.at = performance.now(); o.p0 = [fin(pp[0], -500, 500), fin(pp[1], -500, 500)]; o.v0 = pr.mv && !pr.si ? [fin(w[0], -30, 30), fin(w[1], -30, 30), fin(w[2], -3, 3)] : [0, 0, 0];
+      const q = peerAt(o); if (o.av && o.off && was) { o.off[0] = o.av.g.position.x - q[0]; o.off[1] = o.av.g.position.z - q[1]; if (Math.hypot(o.off[0], o.off[1]) > 18) o.off = [0, 0]; } else o.off = [0, 0];
+      o.tgt.set(q[0], 0, q[1]);
+    } else if (!Array.isArray(pr.p)) o.at = 0; // here, but not heard from in this area yet
+    o.tgt.y = 0; o.ry = fin(pp[2], -100, 100); o.mv = pr.mv ? 1 : 0; o.si = pr.si === 2 ? 2 : pr.si ? 1 : 0; o.ss = Array.isArray(pr.ss) && (pr.ss[0] === 0 || pr.ss[0] === 1) ? [pr.ss[0], Math.round(fin(pr.ss[1], 0, 999))] : null; if (!o.ss) o.ssLast = null; if (o.si) o.tgt.y = o.si === 2 ? .09 : SEAT_Y; o.tgt.y += fin(pr.sy || 0, 0, 6); o.rd = Number.isInteger(pr.rd) && pr.rd >= 1 && pr.rd <= DESIGNS.length && !o.si ? pr.rd : 0;
     if (Array.isArray(pr.wi) && o.z === S.zone && !o.m && MODE === 'world') { const id = safeStr(pr.wi[0], 24), at = fin(pr.wi[1], 0, 1e15), bi = Math.floor(fin(pr.wi[2], 0, BLESS.length - 1)); const sp = WORLD.Z && WORLD.Z.spots.find(s => s.kind === 'wish'); if (id && sp && !WISH.seen.has(id) && Math.abs(Date.now() - at) < 10000) { WISH.seen.add(id); wishShow(sp, BLESS[bi] || BLESS[0], safeStr(pr.n, 16)); } }
     if (Array.isArray(pr.fw) && o.z === S.zone && !o.m) { const id = safeStr(pr.fw[0], 24), at = fin(pr.fw[1], 0, 1e15); if (id && !FW.seen.has(id) && Math.abs(Date.now() - at) < 25000 && startShow(id, at)) { const hol = holidayAt(at); chatSys(`${o.name} launched ${hol ? hol.name + " " : ""}fireworks!`); } }
     if (Array.isArray(pr.sb) && o.z === S.zone && !o.m) for (const e of pr.sb.slice(0, 4)) remoteSnowball(o, e);
@@ -2434,26 +2455,30 @@ function peersChanged(list) {
   $('#onlTxt').textContent = ROOM && ROOM.connected() ? `${Math.max(1, online)} online` : 'Offline';
   $('#onl').classList.toggle('off', !(ROOM && ROOM.connected()));
 }
+// where to draw them: a blink behind the news, so a kitty that stops doesn't shoot past the spot
+const peerAt = o => ahead(o.p0, o.v0, (performance.now() - o.at) / 1000 - .15);
+let peerMade = 0;
 function updatePeers(dt) {
+  peerMade = 0;
   for (const [k, o] of PEERS) {
-    const show = MODE === 'world' && playing && o.z === S.zone && !o.m;
-    if (show && !o.av) { o.av = makeAvatar(o.look, { shells: 16, lowShells: 8 }); o.av.g.position.copy(o.tgt); scene.add(o.av.g); }
+    const show = MODE === 'world' && playing && o.z === S.zone && !o.m && !!o.at && !o.hide;
+    if (show && !o.av) { if (peerMade++) continue; o.av = makeAvatar(o.look, { shells: 16, lowShells: 8 }); o.off = [0, 0]; o.av.g.position.copy(o.tgt); scene.add(o.av.g); lodT = 1; } // one new kitty a frame, so a crowd doesn't freeze the picture
     if (!o.av) continue; o.av.g.visible = show; if (o.sc && !show) o.sc.g.visible = false; if (!show) continue;
-    const g = o.av.g, d = g.position.distanceTo(o.tgt);
-    if (d > 25) g.position.copy(o.tgt); else g.position.lerp(o.tgt, Math.min(1, dt * 8));
-    let dr = ((o.ry - g.rotation.y + PI * 3) % (PI * 2)) - PI; g.rotation.y += dr * Math.min(1, dt * 8);
+    const g = o.av.g, q = peerAt(o), going = performance.now() - o.at < LEAD * 1000 + 150 ? Math.hypot(o.v0[0], o.v0[1]) : 0, d = Math.hypot(o.off[0], o.off[1]), ease = Math.exp(-dt * (going ? 5 : 4));
+    o.off[0] *= ease; o.off[1] *= ease; o.tgt.x = q[0]; o.tgt.z = q[1]; g.position.set(q[0] + o.off[0], g.position.y + (o.tgt.y - g.position.y) * Math.min(1, dt * 8), q[1] + o.off[1]);
+    const face = o.ry + (o.v0[2] || 0) * clamp((performance.now() - o.at) / 1000 - .15, 0, LEAD); let dr = ((face - g.rotation.y + PI * 3) % (PI * 2)) - PI; g.rotation.y += dr * Math.min(1, dt * 8);
     o.av.seated = !!o.si; o.av.ground = o.si === 2;
     const SSq = WORLD.Z && WORLD.Z.seesaw; if (o.ss && SSq) { const st = SSq.seats[o.ss[0]]; st.obj.getWorldPosition(SV); g.position.set(SV.x, SV.y - .1, SV.z); g.rotation.set(st.tilt(), st.ry, 0, 'YXZ'); } else if (g.rotation.x) g.rotation.x = 0;
     if (o.rd) { // riding: stand on their scooter, which lights up and sparks like mine
       if (o.sc && o.sc.design !== o.rd) { scene.remove(o.sc.g); o.sc.dispose(); o.sc = null; } if (!o.sc) { o.sc = makeScooter(o.rd); scene.add(o.sc.g); } o.sc.g.visible = true; o.sc.g.position.copy(g.position); o.sc.g.rotation.y = g.rotation.y; g.position.y = DECK;
-      const spd = Math.hypot(g.position.x - o.tgt.x, g.position.z - o.tgt.z) * 8; o.av.anim(0, dt, true); o.av.armL.rotation.x = o.av.armR.rotation.x = -1.35; const c = o.sc.update(dt, performance.now() / 1000, Math.min(21, spd)); phoenixEmbers(o.sc, dt, spd);
+      const spd = going || d * 3; o.av.anim(0, dt, true); o.av.armL.rotation.x = o.av.armR.rotation.x = -1.35; const c = o.sc.update(dt, performance.now() / 1000, Math.min(21, spd)); phoenixEmbers(o.sc, dt, spd);
       if (spd > 2 && PS.add && !RM && Math.random() < dt * 10) PS.add.emit({ x: g.position.x - Math.sin(g.rotation.y) * .6, y: .12, z: g.position.z - Math.cos(g.rotation.y) * .6, vx: (Math.random() - .5) * 1.5, vy: 1 + Math.random(), vz: (Math.random() - .5) * 1.5, g: 5, drag: .8, life: .5, size: .06, color: c.clone(), tile: PT_.sparkle, spin: 4, flicker: .5 });
-    } else { if (o.sc) o.sc.g.visible = false; o.av.anim(o.mv || d > .15 ? 4.5 : 0, dt); }
+    } else { if (o.sc) o.sc.g.visible = false; o.av.anim(going || d > .25 ? 4.5 : 0, dt); }
     const pw = WORLD.Z && !o.si && g.position.y < .4 && onWater(WORLD.Z, g.position.x, g.position.z);
     const pr = WORLD.Z && trackFeet(WORLD.Z, o, g.position.x, g.position.z, g.rotation.y, !o.si && !o.rd && !pw && g.position.y < .05);
     if (pr && PS.soft) (pr === 'sand' ? sandPuff : snowPuff)(g.position.x, g.position.z, 2);
     if (o.rd && o.sc && WORLD.Z) trackRide(WORLD.Z, o, g.position.x, g.position.z, g.rotation.y, o.sc.marks, !pw && g.position.y < .05);
-    if (pw) { if (!o.rd) g.position.y = -wadeY(WORLD.Z, g.position.x, g.position.z); if ((o.mv || d > .15) && (o.spl = (o.spl || 0) + dt) > (o.rd ? .2 : .4)) { o.spl = 0; splash(g.position.x, g.position.z, o.rd ? 5 : 4); ripple(g.position.x, g.position.z); } }
+    if (pw) { if (!o.rd) g.position.y = -wadeY(WORLD.Z, g.position.x, g.position.z); if ((going || d > .25) && (o.spl = (o.spl || 0) + dt) > (o.rd ? .2 : .4)) { o.spl = 0; splash(g.position.x, g.position.z, o.rd ? 5 : 4); ripple(g.position.x, g.position.z); } }
   }
 }
 function hidePeers() { for (const o of PEERS.values()) if (o.av) o.av.g.visible = false; }
@@ -2903,12 +2928,12 @@ function partyPos(p) {
 }
 function updatePartyRoom(dt) {
   if (!SOC.party || !MS || !MS.party) return;
-  // send where I am: up to 5 times a second while moving, every 2 s when standing still (keeps well inside Supabase's message limits)
+  // send where I am: up to 4 times a second while moving, every 2 s when standing still, less often in a bigger party (keeps well inside Supabase's message limits)
   const now = performance.now(), since = (now - posT) / 1000; const x = Math.round(PL.pos.x * 100) / 100, z = Math.round(PL.pos.z * 100) / 100, y = Math.round(PL.yaw * 20) / 20, sig = x + ',' + z + ',' + y + ',' + MS.idx;
-  if (since > 2 || (since > .2 && sig !== lastPos)) { posT = now; lastPos = sig; SOC.party.send({ k: 'pos', s: MS.seed, r: MS.idx, u: AUTH.user.id, n: AUTH.profile.ign, x, z, y, L: packLook(myLook()) }); }
+  if (since > 2 || (since > Math.max(.25, .13 * SOC.members.length) && sig !== lastPos)) { posT = now; lastPos = sig; SOC.party.send({ k: 'pos', s: MS.seed, r: MS.idx, u: AUTH.user.id, n: AUTH.profile.ign, x, z, y, L: packLook(myLook()) }); }
   for (const [u, o] of PAV) {
     const show = MODE === 'room' && o.r === MS.idx && performance.now() - o.t < 6000 && Math.hypot(o.tgt.x - PL.pos.x, o.tgt.z - PL.pos.z) > .6; o.av.g.visible = show; if (!show) continue; // hidden when standing inside the camera
-    const g = o.av.g, dd = g.position.distanceTo(o.tgt); if (dd > 3) g.position.copy(o.tgt); else g.position.lerp(o.tgt, Math.min(1, dt * 10));
+    const g = o.av.g, dd = g.position.distanceTo(o.tgt); if (dd > 3) g.position.copy(o.tgt); else g.position.lerp(o.tgt, Math.min(1, dt * 6));
     const tr = o.ry + PI; let dr = ((tr - g.rotation.y + PI * 3) % (PI * 2)) - PI; g.rotation.y += dr * Math.min(1, dt * 10); o.av.anim(dd > .03 ? 3 : 0, dt);
   }
 }

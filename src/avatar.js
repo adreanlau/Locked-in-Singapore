@@ -7,6 +7,35 @@ import { furify } from './fur.js';
 import { HEAD } from './gen/kittyhead.js';
 import { furDetail, irisImage } from './art.js';
 
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+// Join the parts of a kitty that move together (one piece for the head, one for each paw...), so a crowd costs a few draws each
+// instead of a hundred. Plain-coloured parts go into one mesh with the colours in it; parts with a picture on them are left as they are.
+// limbs: the groups that move. skip: parts that aren't shown in the simple version. tiny: small parts (eye sparkles, mouth, toe beans...),
+// joined separately so they can be left out further away. Returns { low: the new pieces, fine: the small parts, src: what they replace }.
+function joinParts(g, limbs, skip, tiny) {
+  g.updateMatrixWorld(true); const by = new Map(), byT = new Map(), low = [], fine = [], src = [], inv = new THREE.Matrix4(), mx = new THREE.Matrix4(), c = new THREE.Color();
+  const plainM = m => m && !Array.isArray(m) && (m.isMeshStandardMaterial || (m.isMeshBasicMaterial && m.blending === THREE.NormalBlending)) && !m.map && !m.alphaMap && !m.transparent && !m.vertexColors && !Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile') && m.visible;
+  g.traverse(o => {
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || skip.has(o) || !plainM(o.material) || o.children.some(k => !skip.has(k) && !tiny.has(k))) return;
+    for (let q = o; q && q !== g; q = q.parent) if (!q.visible) return;
+    let l = o; while (l && !limbs.includes(l)) l = l.parent; if (!l || l === o) return;
+    const B = tiny.has(o) ? byT : by; if (!B.has(l)) B.set(l, []); B.get(l).push(o);
+  });
+  for (const B of [by, byT]) for (const [l, os] of B) {
+    if (os.length < 2 && B === by) continue; inv.copy(l.matrixWorld).invert(); let cast = false;
+    const geos = os.map(o => {
+      const s = o.geometry, n = s.attributes.position.count, q = new THREE.BufferGeometry(); q.setAttribute('position', s.attributes.position.clone()); if (s.attributes.normal) q.setAttribute('normal', s.attributes.normal.clone()); else { q.setIndex(s.index); q.computeVertexNormals(); }
+      const ix = s.index ? Array.from(s.index.array) : Array.from({ length: n }, (_, i) => i); mx.multiplyMatrices(inv, o.matrixWorld); if (mx.determinant() < 0) for (let i = 0; i < ix.length; i += 3) { const t = ix[i]; ix[i] = ix[i + 1]; ix[i + 1] = t; }
+      q.setIndex(ix); q.applyMatrix4(mx); const m = o.material; c.copy(m.color); if (m.emissive) { const k = Math.min(1, m.emissiveIntensity) * .8; c.r += m.emissive.r * k; c.g += m.emissive.g * k; c.b += m.emissive.b * k; }
+      const col = new Float32Array(n * 3); for (let i = 0; i < n; i++) { col[i * 3] = Math.min(1, c.r); col[i * 3 + 1] = Math.min(1, c.g); col[i * 3 + 2] = Math.min(1, c.b); } q.setAttribute('color', new THREE.BufferAttribute(col, 3)); if (o.castShadow) cast = true; return q;
+    });
+    const geo = mergeGeometries(geos, false); geos.forEach(q => q.dispose()); if (!geo) continue;
+    const me = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .75, side: THREE.DoubleSide })); me.castShadow = cast; me.receiveShadow = true; me.visible = false; l.add(me); if (B === by) { low.push(me); src.push(...os); } else { me.castShadow = false; fine.push(me); }
+  }
+  return { low, fine, src };
+}
+
 export const FURS = ['#f7b25c', '#f6e3c4', '#fbf6ee', '#b9bcc6', '#4a3f44', '#b07a52', '#ee8f4d', '#d9c2a3'];
 export const PATTERNS = ['Tabby stripes', 'Plain', 'White socks', 'Calico patches', 'Spots', 'Tuxedo'];
 export const HOODS = ['Strawberry', 'Peach', 'Watermelon', 'Lemon', 'Grape', 'Avocado', 'Bunny', 'Froggy', 'No hood'];
@@ -325,6 +354,16 @@ export function makeAvatar(look = {}, opt = {}) {
   const sm = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
   const av = {
     lod(d) { const f = d < 16, k = d < 26; if (f !== av._lf) { av._lf = f; for (const o of lodFur) o.visible = f; } if (k !== av._lk) { av._lk = k; for (const o of lodTiny) o.visible = k; } },
+    // simple version for a crowd: the parts of each limb joined into one piece, no fur and no tiny bits
+    plain: false, hasPlain: false,
+    simple(on, near) {
+      if (on !== av.plain) {
+        av.plain = on; if (!on && !av.hasPlain) return;
+        if (on && !av.hasPlain) { av.lod(5); av.hasPlain = true; av._pl = joinParts(g, [head, armL, armR, legL, legR, tail, body, rig], new Set([...lodFur, tongue]), new Set(lodTiny)); }
+        if (on) av.lod(99); for (const o of av._pl.low) o.visible = on; for (const o of av._pl.src) o.visible = !on; av._pf = null;
+      }
+      if (av.hasPlain && av._pf !== (on && near)) { av._pf = on && near; for (const o of av._pl.fine) o.visible = av._pf; }
+    },
     g, head, armL, armR, legL, legR, fx: fxOf(L), phase: Math.random() * 6, idle: { still: 0, next: 1.5 + Math.random() * 3, act: null, u: 0, last: '' },
     anim(speed, dt, busy) {
       av.phase += dt * (4 + speed * 2) * (speed > .05 ? 1 : 0); const t = performance.now() / 1000; av.speed = speed;
