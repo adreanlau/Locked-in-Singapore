@@ -1,4 +1,5 @@
 // Open world: five stylised Singapore places, avatars, walking NPCs.
+import { sunSetup } from './shadow.js';
 import { THREE, CTX, PI, V3, TX, M, mesh, box, cyl, sph, grp, plane, fx, glowSprite, mkRng, clamp, goldFish } from './core.js';
 import * as P from './tex.js';
 import * as A from './art.js';
@@ -160,7 +161,7 @@ function lights({ hemi, sun, amb = 0 }) {
   Z.hemi = new THREE.HemisphereLight(hemi[0], hemi[1], hemi[2]); Z.group.add(Z.hemi);
   if (amb) Z.group.add(new THREE.AmbientLight('#ffffff', amb));
   const d = new THREE.DirectionalLight(sun.col, sun.int); Z.sunDir = new V3(...sun.dir).normalize();
-  if (CTX.q === 'high') { d.castShadow = true; d.shadow.mapSize.set(2048, 2048); const c = d.shadow.camera; c.left = c.bottom = -45; c.right = c.top = 45; c.near = 1; c.far = 260; d.shadow.bias = -.0004; d.shadow.normalBias = .04; }
+  sunSetup(d);
   Z.group.add(d); Z.group.add(d.target); Z.sun = d;
 }
 function building(o) {

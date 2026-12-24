@@ -56,7 +56,7 @@ function initPreview() {
   V.rend.outputColorSpace = THREE.SRGBColorSpace; V.rend.toneMapping = THREE.NeutralToneMapping; V.rend.shadowMap.enabled = true;
   V.scene = new THREE.Scene(); V.cam = new THREE.PerspectiveCamera(30, 1, .05, 60);
   V.scene.add(new THREE.HemisphereLight('#fff6f0', '#d8b8d0', 1.9));
-  const d = new THREE.DirectionalLight('#ffffff', 2.4); d.position.set(2, 4, 3); d.castShadow = true; d.shadow.mapSize.set(1024, 1024); V.scene.add(d);
+  const d = new THREE.DirectionalLight('#ffffff', 2.4); d.position.set(2, 4, 3); d.castShadow = true; d.shadow.mapSize.set(1024, 1024); { const c = d.shadow.camera; c.left = c.bottom = -2.4; c.right = c.top = 2.4; c.near = 1; c.far = 12; } d.shadow.bias = -.0006; d.shadow.normalBias = .02; V.scene.add(d);
   const f = new THREE.DirectionalLight('#ffd9a0', 1); f.position.set(-3, 2, -2); V.scene.add(f);
   // golden pedestal
   const gold = new THREE.MeshStandardMaterial({ color: '#f2c04a', metalness: .8, roughness: .3 });

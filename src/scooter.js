@@ -69,7 +69,7 @@ export const DECK = .2;
 export function makeScooter(n = 1) {
   const D = DESIGNS[n - 1] || DESIGNS[0];
   const g = new THREE.Group(); g.userData.noSnow = true;
-  const add = (geo, m, x, y, z, p = g) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; };
+  const add = (geo, m, x, y, z, p = g) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; p.add(o); return o; };
   const body = D.pearl ? new THREE.MeshPhysicalMaterial({ color: D.body, roughness: .16, metalness: .05, clearcoat: 1, clearcoatRoughness: .08, iridescence: 1, iridescenceIOR: 1.7, iridescenceThicknessRange: [180, 820], sheen: .6, sheenColor: new THREE.Color('#ffc0e6') })
     : std(D.body, { roughness: D.rough ?? .35, metalness: D.metal ?? .15, map: D.map ? starTex() : null });
   const trim = D.trimGlow ? glowM(D.trim) : std(D.trim, D.trimMetal ? { metalness: .55, roughness: .26, emissive: D.trim, emissiveIntensity: .15 } : { roughness: .4 });

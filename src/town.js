@@ -493,8 +493,10 @@ export function dressTown(H) {
     const sm = K(new THREE.MeshStandardMaterial({ color: '#f6f9ff', roughness: .85, emissive: '#c8d6ff', emissiveIntensity: .08 }));
     const geo = new THREE.SphereGeometry(1, 18, 8, 0, PI * 2, 0, PI / 2);
     const im = new THREE.InstancedMesh(geo, sm, spots2.length * 2), mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
-    let k = 0; for (const [x, z] of spots2) for (let j = 0; j < 2; j++) { const s = .5 + RND() * .9, a = RND() * PI * 2; e.set(0, a, 0); q.setFromEuler(e);
-      mtx.compose(new THREE.Vector3(x + (j ? Math.cos(a) * s * .8 : 0), 0, z + (j ? Math.sin(a) * s * .8 : 0)), q, new THREE.Vector3(s * 1.5, s * (.22 + RND() * .12), s)); im.setMatrixAt(k++, mtx); }
+    const heaps = []; let k = 0; for (const [x, z] of spots2) for (let j = 0; j < 2; j++) { const s = .5 + RND() * .9, a = RND() * PI * 2; e.set(0, a, 0); q.setFromEuler(e);
+      mtx.compose(new THREE.Vector3(x + (j ? Math.cos(a) * s * .8 : 0), 0, z + (j ? Math.sin(a) * s * .8 : 0)), q, new THREE.Vector3(s * 1.5, s * (.22 + RND() * .12), s)); im.setMatrixAt(k++, mtx); const E = mtx.elements; heaps.push([E[12], E[14], Math.cos(a), Math.sin(a), s * 1.5, E[5], s]); }
+    // how high the snow is heaped at x, z (shadows lie on top of it)
+    Z.heapY = (x, z) => { if (!im.visible) return 0; let y = 0; for (const [hx, hz, c, n, a, h, b] of heaps) { const dx = x - hx, dz = z - hz; if (dx * dx + dz * dz > a * a) continue; const u = (dx * c - dz * n) / a, v = (dx * n + dz * c) / b, r = 1 - u * u - v * v; if (r > 0) y = Math.max(y, h * Math.sqrt(r) * im.scale.y); } return y; };
     im.count = k; im.receiveShadow = true; im.userData.noSnow = true; im.visible = false; Z.group.add(im);
     const fam = []; for (let i = 0; i < 3; i++) { const p = lot(.9, [8, 26]); if (p) fam.push(miniSnowman(p[0], p[1], .38 + i * .08)); }
     (Z.winter = Z.winter || []).push(v => { im.visible = v > .02; im.scale.y = Math.min(1, v * 1.2); const f = Math.max(0, Math.min(1, (v - .55) / .35)); for (const g of fam) { g.visible = f > .01; g.scale.setScalar(g.userData.s * (.2 + .8 * f)); } });

@@ -7,6 +7,7 @@ import { condAt, updateWeather, condLabel } from './weather.js';
 import { SNOWU, trackFeet, trackRide, onWater } from './snow.js';
 import { treatModel } from './town.js';
 import { guide, hideGuide, chipIcon } from './guide.js';
+import { sunSetup, sunFollow, thinCasters, updateShadows, hideShadows, watchSpeed, shadowState } from './shadow.js';
 import { POEMS, QITEM, QICON, QUEST_FISH, questModel } from './quest.js';
 import * as P from './tex.js';
 import { DIFF, MISSIONS, ITEMS, itemModel, buildMissionRoom, hintFor, roomsFor, removeIt, refreshCol, light, anim, morseAt, warmRoom } from './rooms.js';
@@ -158,8 +159,7 @@ function applyQuality() {
   if (!renderer) return; CTX.q = S.q;
   const hi = S.q === 'high';
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, hi ? 2 : 1.5)); // sharper on phones: 1 looked pixelated
-  if (renderer.shadowMap.enabled !== hi) { renderer.shadowMap.enabled = hi; scene && scene.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.needsUpdate = true); }); }
-  if (WORLD.Z && WORLD.Z.sun) WORLD.Z.sun.castShadow = hi;
+  if (WORLD.Z && WORLD.Z.sun) sunSetup(WORLD.Z.sun);
   resize();
 }
 function resize() { if (!renderer) return; const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
@@ -370,7 +370,7 @@ function updateWorld(dt, t) {
   WP.camD += (cw - WP.camD) * Math.min(1, dt * (cw < WP.camD ? 20 : 2.5)); dist = WP.camD;
   camera.position.copy(tgt).addScaledVector(dir, dist); if (camera.position.y < .3) camera.position.y = .3;
   camera.lookAt(tgt.x, tgt.y + .1 + Math.max(0, -dir.y - .1) * 4, tgt.z); // looking up: aim above the head so the sky is clear
-  if (Z.sun) { Z.sun.position.copy(WP.pos).addScaledVector(Z.sunDir, 120); Z.sun.target.position.copy(WP.pos); }
+  camera.updateMatrixWorld(); sunFollow(Z, WP.pos, camera);
   if (Z.sky) Z.sky.position.set(camera.position.x, 0, camera.position.z);
   wxTick(Z, dt);
   // nearest thing to interact with
@@ -753,7 +753,7 @@ function useGate(g) {
   transition(ZONES[to].name, `${RIDE.on ? 'Scooting' : 'Walking'} over from ${ZONES[from].name}`, () => { enterZone(to, 'from:' + from); NAV.armed = false;
     if (NAV.to === to) { chatSys(`You made it to ${ZONES[to].name}!`); NAV.to = null; } navHud(); });
 }
-function clearSnowballs() { for (const s of SB.list) scene.remove(s.m); SB.list.length = 0; $('#sbB').hidden = true; $('#rideB').hidden = true; hideGuide(); $('#navChip').hidden = true; if (RIDE.sc && MODE !== 'world') scene.remove(RIDE.sc.g); }
+function clearSnowballs() { hideShadows(); for (const s of SB.list) scene.remove(s.m); SB.list.length = 0; $('#sbB').hidden = true; $('#rideB').hidden = true; hideGuide(); $('#navChip').hidden = true; if (RIDE.sc && MODE !== 'world') scene.remove(RIDE.sc.g); }
 
 let wxBow = 0;
 function wxTick(Z, dt) {
@@ -982,7 +982,7 @@ function launchFireworks(sp) {
 }
 function updateFireworks(dt) {
   for (let i = FW.shows.length - 1; i >= 0; i--) { FW.shows[i].update(dt); if (FW.shows[i].done) FW.shows.splice(i, 1); }
-  if (FW.light) FW.light.intensity *= Math.exp(-dt * 7);
+  if (FW.light && FW.shows.length) FW.light.intensity *= Math.exp(-dt * 7); // between shows it is the lamp light on your kitty (shadow.js)
   const Z = WORLD.Z, sp = Z && Z.spots.find(s => s.kind === 'fw'); if (sp) sp.cool = fwCool();
 }
 
@@ -2051,7 +2051,7 @@ function ccInit() {
   CC.rend.outputColorSpace = THREE.SRGBColorSpace; CC.rend.toneMapping = THREE.NeutralToneMapping; CC.rend.shadowMap.enabled = true;
   CC.scene = new THREE.Scene(); CC.cam = new THREE.PerspectiveCamera(30, 1, .05, 50);
   CC.scene.add(new THREE.HemisphereLight('#fff6f0', '#d8b8d0', 1.9));
-  const d = new THREE.DirectionalLight('#ffffff', 2.4); d.position.set(2, 4, 3); d.castShadow = true; CC.scene.add(d);
+  const d = new THREE.DirectionalLight('#ffffff', 2.4); d.position.set(2, 4, 3); d.castShadow = true; d.shadow.mapSize.set(1024, 1024); { const c = d.shadow.camera; c.left = c.bottom = -2.4; c.right = c.top = 2.4; c.near = 1; c.far = 12; } d.shadow.bias = -.0006; d.shadow.normalBias = .02; CC.scene.add(d);
   const f = new THREE.DirectionalLight('#9ac8ff', .8); f.position.set(-3, 2, -2); CC.scene.add(f);
   const fl = new THREE.Mesh(new THREE.CircleGeometry(1.2, 40), new THREE.MeshStandardMaterial({ color: '#ffd3e2', roughness: .9 })); fl.rotation.x = -PI / 2; fl.receiveShadow = true; CC.scene.add(fl);
   CC.camY = 1.0; CC.camD = 4.6;
@@ -2976,15 +2976,25 @@ let last = performance.now();
 let lobbyT = 0;
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(.05, (now - last) / 1000); last = now; const t = now / 1000;
-  if (MODE === 'world') { updateWorld(dt, t); updatePeers(dt); miniT += dt; if (miniT > .1) { miniT = 0; drawMini(); } lodT += dt; if (lodT > .25) { lodT = 0; lodTick(); } }
+  const last0 = last, dt = Math.min(.05, (now - last) / 1000); last = now; const t = now / 1000;
+  if (MODE === 'world') { updateWorld(dt, t); updatePeers(dt); miniT += dt; if (miniT > .1) { miniT = 0; drawMini(); } lodT += dt; if (lodT > .25) { lodT = 0; lodTick(); if (WORLD.Z) thinCasters(WORLD.Z, WP.pos); } }
   else if (MODE === 'room') updateRoom(dt, t);
-  if (MODE === 'world') updateFireworks(dt);
+  if (MODE === 'world') { updateFireworks(dt); shadeTick(dt, now); watchSpeed((now - last0) / 1000, WORLD.Z); }
   updateFx(dt);
   updateLabels(t);
   if (MODE === 'world' && playing) mpPush(false);
   lobbyT += dt; if (lobbyT > 1) { lobbyT = 0; lobbyPush(); layoutHud(); }
   if (MODE !== 'none' && !GL_LOST && !GCH.show && !vaultOpen()) render(); // the gacha show and the Wonder Vault cover the whole screen
+}
+
+// kitties nearby and their scooters: shadows from the street lamps, and right under their paws and wheels
+const SHW = [];
+function shadeTick(dt, now) {
+  const Z = WORLD.Z; if (!Z || !renderer) return; if (GL_LOST || GCH.show || vaultOpen()) return; SHW.length = 0;
+  if (WP.av) SHW.push({ g: WP.av.g, ride: RIDE.on && RIDE.sc ? RIDE.sc.g : null, me: true });
+  for (const o of PEERS.values()) if (o.av && o.av.g.visible) SHW.push({ g: o.av.g, ride: o.rd && o.sc ? o.sc.g : null });
+  for (const n of Z.npcs) if (n.av && n.av.g.parent) SHW.push({ g: n.av.g, ride: null });
+  updateShadows(renderer, scene, camera, Z, SHW, FW.shows.length ? null : FW.light, now, dt);
 }
 
 // Wonder Vault effect trails (hearts, sparkles...) for everyone nearby, then the particle sim
@@ -3015,4 +3025,4 @@ async function boot() {
 boot();
 
 // test hooks (harmless in play)
-window.__lockedIn = { trackState, blockedW, openShop, openGacha, gachaDraw, sellSpare, V3, get camera() { return camera; }, get renderer() { return renderer; }, trackSeek, openDaily, claimDaily, expireTemps, openBag: () => openPocket(), _build: (mid, idx, seed, cond) => { const r = buildMissionRoom(mid, idx, seed, cond ? { cond } : {}); const out = r.steps.map(s => s.res.mod + ":" + s.res.kind + ":" + s.res.ans); dispose(r.group); CTX.R = R; return out; }, MISSIONS, enterZone, openMission, startMission, act, drop, equip, hint, worldAct, newQuest, openPocket, sitOn, standUp, condAt, get calls() { return renderer.info.render.calls; }, get R() { return R; }, get MS() { return MS; }, finishMission, get Z() { return WORLD.Z; }, get MODE() { return MODE; }, PL, WP, S: () => S, SB, throwSnowball, PEERS, RIDE, setRide, NAV, setNav, owns, openMyGifts, tryInteract: id => { const it = R && R.inter.find(x => x.id === id); if (it) tryInteract(it); return !!it; }, play: () => $('#playB').click(), backToWorld, SOC, PAV, openMap, BMV };
+window.__lockedIn = { shadowState, trackState, blockedW, openShop, openGacha, gachaDraw, sellSpare, V3, get camera() { return camera; }, get renderer() { return renderer; }, trackSeek, openDaily, claimDaily, expireTemps, openBag: () => openPocket(), _build: (mid, idx, seed, cond) => { const r = buildMissionRoom(mid, idx, seed, cond ? { cond } : {}); const out = r.steps.map(s => s.res.mod + ":" + s.res.kind + ":" + s.res.ans); dispose(r.group); CTX.R = R; return out; }, MISSIONS, enterZone, openMission, startMission, act, drop, equip, hint, worldAct, newQuest, openPocket, sitOn, standUp, condAt, get calls() { return renderer.info.render.calls; }, get R() { return R; }, get MS() { return MS; }, finishMission, get Z() { return WORLD.Z; }, get MODE() { return MODE; }, PL, WP, S: () => S, SB, throwSnowball, PEERS, RIDE, setRide, NAV, setNav, owns, openMyGifts, tryInteract: id => { const it = R && R.inter.find(x => x.id === id); if (it) tryInteract(it); return !!it; }, play: () => $('#playB').click(), backToWorld, SOC, PAV, openMap, BMV };

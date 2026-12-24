@@ -138,7 +138,7 @@ export class Show {
     // flash
     const fc = (k.cp || PAL[k.pal])[0];
     o.add.emit({ x: p.x, y: p.y, z: p.z, life: .35, size: 14 * s, color: fc, to: [0, 0, 0], tile: T.glow, alpha: .9 });
-    if (o.light) { o.light.position.copy(p); o.light.color.copy(fc).multiplyScalar(.6); o.light.intensity = 900; }
+    if (o.light) { o.light.distance = 220; o.light.position.copy(p); o.light.color.copy(fc).multiplyScalar(.6); o.light.intensity = 900; }
     o.sound('fwBoom', p, 0); if (k.kind === 'crackle' || k.kind === 'willow') o.sound('fwCrackle', p, 0);
   }
 }

@@ -1,5 +1,6 @@
 // Player and NPC characters: chubby plush kitties in fruit hoods. A "look" is a small object of option indexes,
 // so it can be saved to a profile, sent to other players, and checked cheaply. makeAvatar builds the 3D kitty.
+import { castAll } from './shadow.js';
 import { THREE, M, PI, CTX } from './core.js';
 import { SLOT_KEYS, SIZES as WSIZES, ITEMS as WITEMS, dress, fxOf } from './wardrobe.js';
 import { furify } from './fur.js';
@@ -392,5 +393,6 @@ export function makeAvatar(look = {}, opt = {}) {
       }
     }
   };
+  castAll(g); // hat, clothes and wings throw a shadow too
   return av;
 }
