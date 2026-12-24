@@ -29,6 +29,7 @@ function friendly(error) {
   if (/invalid login/i.test(m)) return 'Wrong email or password.';
   if (/not confirmed/i.test(m)) return 'Please confirm your email first. Check your inbox (and spam) for the link.';
   if (/already registered|already exists/i.test(m)) return 'That email already has an account. Sign in instead.';
+  if (/manual linking/i.test(m)) return "Linking isn't switched on yet. Please try again another day.";
   if (/rate limit|too many/i.test(m)) return 'Too many tries. Please wait a few minutes and try again.';
   if (/password/i.test(m) && /weak|short|character|should/i.test(m)) return 'That password is too weak. Use 8+ characters with a letter, a number and a special character.';
   if (/failed to fetch|network/i.test(m)) return "Can't reach the game server. Check your internet connection.";
@@ -39,10 +40,16 @@ const wrap = async p => { try { const r = await p; if (r.error) return { error: 
 export const signUp = (email, password) => wrap(sb.auth.signUp({ email, password, options: { emailRedirectTo: here() } }));
 export const signIn = (email, password) => wrap(sb.auth.signInWithPassword({ email, password }));
 // Google / Facebook: goes to the provider's page and comes back here signed in
-export const signInWith = provider => wrap(sb.auth.signInWithOAuth({ provider, options: { redirectTo: here() } }));
+export const signInWith = provider => wrap(sb.auth.signInWithOAuth({ provider, options: { redirectTo: here(), queryParams: provider === 'google' ? { prompt: 'select_account' } : {} } }));
+// add one of those to the account that is signed in now, even if its email is different (needs "Allow manual linking" on in Supabase)
+export const linkWith = provider => wrap(sb.auth.linkIdentity({ provider, options: { redirectTo: here(), queryParams: provider === 'google' ? { prompt: 'select_account' } : {} } }));
+export const myLogins = async () => { const r = await wrap(sb.auth.getUserIdentities()); return r.data ? (r.data.identities || []).map(i => i.provider) : null; };
+// someone tapped Google by mistake and backed out before picking a name: remove that empty account, so the Google login is free to be
+// linked to their real one (supabase/signin-tidy.sql; it never touches an account with a kitty)
+export const dropEmpty = () => wrap(sb.rpc('drop_empty_account'));
 // which of those are switched on in Supabase (Authentication -> Sign In / Providers). Only those get a button.
 export async function loginProviders(cfg) {
-  try { const r = await fetch(cfg.supabaseUrl + '/auth/v1/settings', { headers: { apikey: cfg.supabaseKey } }); const j = await r.json(); const e = j.external || {}; return ['google', 'facebook'].filter(k => e[k]); } catch (e) { return []; }
+  try { const r = await fetch(cfg.supabaseUrl + '/auth/v1/settings', { headers: { apikey: cfg.supabaseKey } }); const j = await r.json(); const e = j.external || {}; return ['google', 'facebook', 'discord'].filter(k => e[k]); } catch (e) { return []; }
 }
 export const signOut = () => wrap(sb.auth.signOut());
 // sign out on this device only (signOut() above ends the account's sessions everywhere)

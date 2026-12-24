@@ -1,5 +1,16 @@
 <!DOCTYPE html>
-<html lang="en" data-build="ffeda3eb94"><head><meta charset="utf-8">
+<html lang="en" data-build="3916fe0b5d"><head><meta charset="utf-8">
+<script>
+// www.lockedinsg.com and lockedinsg.com are two addresses, each with its own saves. Google sign-in always comes back to
+// the one without www, so play there from the start and take the guest save along (once, or its fish could be moved twice).
+(function () { try {
+  if (location.hostname !== 'www.lockedinsg.com' || /access_token=|error=/.test(location.hash) || navigator.standalone || matchMedia('(display-mode: standalone)').matches) return;
+  if (localStorage.getItem('lockedin.auth')) return; // signed in here: the account already keeps everything
+  var K = 'lockedin.v3', s = localStorage.getItem(K), u = 'https://lockedinsg.com' + location.pathname + location.search;
+  if (s) { u += '#carry=' + btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); localStorage.setItem(K + '.moved', s); localStorage.removeItem(K); }
+  location.replace(u);
+} catch (e) {} })();
+</script>
 <script>
 // moving house: the old address sends a player's saved progress along in the link (#carry=...), because each
 // web address keeps its own saves. Take it only if this address has no save yet, or a smaller one; keep a backup.
@@ -116,6 +127,10 @@ body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,
 .lvopt{display:grid;gap:10px;margin-top:12px}.lvopt button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 14px;font-size:17px}.lvopt small{font:600 12.5px/1.3 Nunito,sans-serif;opacity:.85}
 .lvquit{background:#fff;color:#c0392b;border:2px solid #f2a2a2;border-radius:16px;font-weight:800;cursor:pointer}
 .oauth{display:grid;gap:8px;margin:4px 0 2px}.ob{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:11px 14px;border-radius:14px;font:800 16px Nunito,sans-serif;cursor:pointer;border:1.5px solid transparent}.ob svg{width:20px;height:20px;flex:none}.ob[hidden]{display:none}
+.gbind{margin-top:10px}#setAcct .oauth{margin-top:6px}#setAcct .ob{font-size:14px;padding:9px 8px;gap:8px}.lvopt .ob{flex-direction:row;gap:10px}.obD{background:#5865f2;color:#fff}
+.oblk{display:flex;align-items:center;gap:8px;justify-content:center;font:700 13px Nunito,sans-serif;color:#2f8f4a}.oblk svg{width:16px;height:16px}.oblk svg path[fill="#fff"]{fill:currentColor}
+body.setopen #nbBtn{visibility:hidden}
+#setp{max-height:calc(100vh - max(10px,env(safe-area-inset-top)) - 68px);max-height:calc(100dvh - max(10px,env(safe-area-inset-top)) - 68px - env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;box-sizing:border-box}
 .obG{background:#fff;color:#3c4043;border-color:#dadce0}.obF{background:#1877f2;color:#fff}
 .gwarn{margin:8px 0 0;padding:9px 12px;border-radius:12px;background:#fff4d6;border:1.5px solid #ffd27a;color:#6a4a10;font:600 13.5px/1.4 Nunito,sans-serif}.gwarn .linkb{font-weight:800;display:inline;padding:0;margin:0;min-height:0;font-size:inherit;line-height:inherit;vertical-align:baseline}
 .gmv{list-style:none;padding:0;margin:8px 0;display:grid;gap:6px}.gmv li{display:flex;align-items:center;gap:8px;font-size:16px}.gmv svg{width:22px;height:22px}
@@ -929,6 +944,7 @@ if (location.hostname === 'adreanlau.github.io' || /\.workers\.dev$/.test(locati
 (function () {
   var box = document.getElementById('intro'), v = document.getElementById('introV'), par = document.getElementById('introP'), done = false, safety, started = false, touched = false;
   if (navigator.webdriver && !/[?&]intro=1/.test(location.search)) { box.remove(); window.__introDone = true; return; } // automated tests skip it
+  if (/access_token=|error_description=/.test(location.hash) || /[?&]error=/.test(location.search)) { box.remove(); window.__introDone = true; return; } // back from Google sign-in
   if (/[?&]paid=/.test(location.search)) { box.remove(); window.__introDone = true; return; } // back from the payment page: straight back into the game
   function finish() { if (done) return; done = true; clearTimeout(safety); try { v.pause(); } catch (e) {} box.classList.add('out'); window.__introDone = true; window.dispatchEvent(new Event('introdone')); setTimeout(function () { box.remove(); }, 550); }
   function arm(ms) { clearTimeout(safety); safety = setTimeout(finish, ms); }
@@ -1012,9 +1028,9 @@ if (location.hostname === 'adreanlau.github.io' || /\.workers\.dev$/.test(locati
     <div><b style="font-size:14px">Graphics</b><div class="seg" id="qSeg"><button data-q="high">High</button><button data-q="low">Fast</button></div></div>
     <div><b style="font-size:14px">Stuck somewhere?</b><button class="ghost" id="unstuckB" type="button" style="width:100%;margin-top:4px">Unstuck me</button></div>
     <div><b style="font-size:14px">Help us improve</b><button class="ghost" id="fbB" type="button" style="width:100%;margin-top:4px">Feedback / Report a problem</button></div>
-    <div id="setAcct" hidden><b style="font-size:14px">Account</b><p class="verl" id="setWho" style="margin:2px 0 0"></p><button class="ghost" id="setOut" type="button" style="width:100%;margin-top:4px">Sign out</button></div>
+    <div id="setAcct" hidden><b style="font-size:14px">Account</b><p class="verl" id="setWho" style="margin:2px 0 0"></p><div id="gbSet" class="oauth" hidden></div><button class="ghost" id="setOut" type="button" style="width:100%;margin-top:4px">Sign out</button></div>
     <p class="verl"><a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a></p>
-    <p class="verl">Locked In: Singapore <span class="ver" data-ver="long">Version 3.20.0 · build ffeda3e</span></p>
+    <p class="verl">Locked In: Singapore <span class="ver" data-ver="long">Version 3.21.0 · build 3916fe0</span></p>
     <button class="pri" id="setDone">Done</button>
   </div>
   <div id="help" hidden><div class="glass"><h3>How to play</h3><ul id="helpList"></ul><button class="pri" id="helpOk">Let's go</button></div></div>
@@ -1030,6 +1046,7 @@ if (location.hostname === 'adreanlau.github.io' || /\.workers\.dev$/.test(locati
       <div id="oauthRow" class="oauth" hidden>
         <button type="button" class="ob obG" data-prov="google" data-name="Google" hidden><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Continue with Google</button>
         <button type="button" class="ob obF" data-prov="facebook" data-name="Facebook" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M24 12a12 12 0 1 0-13.9 11.9v-8.4H7.1V12h3V9.4c0-3 1.8-4.7 4.5-4.7 1.3 0 2.7.2 2.7.2v3h-1.5c-1.5 0-2 .9-2 1.9V12h3.4l-.5 3.5h-2.9v8.4A12 12 0 0 0 24 12z"/></svg>Continue with Facebook</button>
+        <button type="button" class="ob obD" data-prov="discord" data-name="Discord" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></svg>Continue with Discord</button>
         <div class="or"><span>or use email</span></div>
       </div>
       <form id="authF" novalidate>
@@ -1046,13 +1063,13 @@ if (location.hostname === 'adreanlau.github.io' || /\.workers\.dev$/.test(locati
     </div>
     <div id="vReady" hidden>
       <div class="hello"><div><small id="helloSub">Signed in</small><h2 id="helloName"></h2></div><button class="ghost light sm" id="lookB">Dress up my kitty</button></div>
-      <div id="guestRow" class="col" hidden><label for="pname">Your name</label><input id="pname" maxlength="16" placeholder="Pick a name" autocomplete="nickname"><p class="gwarn">⚠️ <b>Guest progress is saved only on this device.</b> Clear your browser or switch phones and your fish and items could go missing. <button class="linkb" id="toAuth">Create a free account or sign in</button> to keep them safe (everything you have comes with you) and play online with friends.</p></div>
+      <div id="guestRow" class="col" hidden><label for="pname">Your name</label><input id="pname" maxlength="16" placeholder="Pick a name" autocomplete="nickname"><div id="gbStart" class="oauth gbind" hidden></div><p class="gwarn">⚠️ <b>Guest progress is saved only on this device.</b> Clear your browser or switch phones and your fish and items could go missing. <button class="linkb" id="toAuth">Create a free account or sign in</button> to keep them safe (everything you have comes with you) and play online with friends.</p></div>
       <div id="wrow" hidden><label for="wcode">World code</label><input id="wcode" maxlength="24" placeholder="public" autocomplete="off" autocapitalize="none" spellcheck="false"><p class="wnote">Pick the same code as your friends to play together, like <b>lau-family</b>. Leave it as <b>public</b> to meet everyone.</p></div>
       <div class="row" style="margin-top:6px"><button class="pri go" id="playB">Play</button><button class="ghost light" id="howB">How missions work</button></div>
     </div>
   </div>
   <div class="rankp" id="rankp"></div>
-  <p class="copy">© 2026 ZYNTEX. All rights reserved. · <a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a> · <span class="ver" data-ver="short">v3.20.0</span></p>
+  <p class="copy">© 2026 ZYNTEX. All rights reserved. · <a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a> · <span class="ver" data-ver="short">v3.21.0</span></p>
 </div></section>
 
 <section id="wv" hidden role="dialog" aria-modal="true" aria-labelledby="wvT"><div class="wvw">
@@ -1068,6 +1085,7 @@ if (location.hostname === 'adreanlau.github.io' || /\.workers\.dev$/.test(locati
   <div class="ccp">
     <h2 id="ccT">Your kitty</h2>
     <p class="ccnote" id="ccNote" hidden>Everyone in Locked In is a plush kitty now! Your name, golden fish, ranks and missions are all safe. Just pick your new look.</p>
+    <p class="ccnote" id="ccHave" hidden></p>
     <div id="ignRow" class="col"><label for="ign">In-game name <small>(what other players see)</small></label><input id="ign" maxlength="16" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="e.g. Kopi_Max"><p class="wnote" id="ignMsg">3 to 16 letters, numbers or _</p></div>
     <div id="ccOpts"></div>
     <p id="ccMsg" class="amsg" role="alert"></p>

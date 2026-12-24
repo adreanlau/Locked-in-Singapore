@@ -22,7 +22,7 @@ import { Show, COOLDOWN, holidayAt } from './fireworks.js';
 import { ICON } from './icons.js';
 import { GACHA_PRICE, TEN, TEN_PRICE, PITY, RANK, TIERS, tierOf, itemPct, sellOf, fmtPct, roll, poolOf, featured, FEATURED } from './gacha.js';
 import { joinLobby, joinParty, newPartyId, PARTY_MAX, loadFriends, findPlayer, sendRequest, acceptRequest, removeFriendship, giftsFor, sendGiftRow, openGifts, sentTo, ownedBy, namesOf, isTester, topPlayers, aheadOf, LB_TOP, startCheckout, myPurchases, collectPurchase, guardAccount } from './social.js';
-import { sb, initSupa, pwChecks, pwOK, emailOK, IGN_RE, signUp, signIn, signInWith, loginProviders, signOut, signOutHere, sendFeedback, sendReset, setPassword, currentSession, getProfile, ignTaken, createProfile, updateProfile } from './supa.js';
+import { sb, initSupa, pwChecks, pwOK, emailOK, IGN_RE, signUp, signIn, signInWith, linkWith, myLogins, dropEmpty, loginProviders, signOut, signOutHere, sendFeedback, sendReset, setPassword, currentSession, getProfile, ignTaken, createProfile, updateProfile } from './supa.js';
 import { ZONES, buildZone, blockedW, makeAvatar, SHIRTS, randomLook, updateNPCs, npcTalk, ROADS, routeTo } from './world.js';
 import * as WORLD from './world.js';
 
@@ -1769,7 +1769,7 @@ function showStart() {
     $('#toAuth').closest('.gwarn').hidden = !NETCFG;
     $('#wrow').hidden = !online(); $('#wcode').value = S.world; 
   }
-  $('#rankp').innerHTML = rankPanel();
+  $('#rankp').innerHTML = rankPanel(); bindBtns();
   updLockMsg();
 }
 function setTab(t) {
@@ -1806,9 +1806,64 @@ $('#aForgot').onclick = async () => {
   authMsg(r.error || `If ${email} has an account, a reset link is on its way. Open it on this device.`, !r.error);
 };
 $('#guestB').onclick = () => { AUTH.guest = true; showStart(); };
-$$('#oauthRow [data-prov]').forEach(b => b.onclick = async () => { if (AUTH.busy) return; AUTH.busy = true; saveNow(); authMsg('Opening ' + b.dataset.name + '…', true); const r = await signInWith(b.dataset.prov); AUTH.busy = false; if (r.error) authMsg(r.error); });
+// ---- Google / Facebook / Discord sign-in: the page goes there and comes back here, signed in ----
+let LOGINS = []; // which buttons are switched on in Supabase
+const PROV = Object.fromEntries($$('#oauthRow [data-prov]').map(b => [b.dataset.prov, { name: b.dataset.name, cls: b.className, svg: b.querySelector('svg').outerHTML }]));
+const canBind = () => LOGINS.length > 0 && !online();
+const provBtns = verb => LOGINS.map(k => `<button type="button" class="${PROV[k].cls}" data-bp="${k}">${PROV[k].svg}<span>${verb} ${PROV[k].name}</span></button>`).join('');
+const OAUTH = (() => { // how we got here: 'ok' (signed in), 'no' (cancelled or failed) or ''
+  try {
+    const h = new URLSearchParams(location.hash.slice(1)), u = new URL(location.href), err = h.get('error') || u.searchParams.get('error');
+    if (h.get('access_token')) return { got: 'ok' };
+    if (!err) return { got: '' };
+    const why = (h.get('error_description') || u.searchParams.get('error_description') || err).slice(0, 200);
+    for (const k of ['error', 'error_code', 'error_description']) u.searchParams.delete(k); u.hash = ''; history.replaceState(null, '', u.pathname + u.search);
+    return { got: 'no', cancel: /access_denied/.test(err) && !/expired|invalid/i.test(why), link: /expired|invalid/i.test(why), dup: /already linked/i.test(why) };
+  } catch (e) { return { got: '' }; }
+})();
+// Google refuses to sign people in inside the little browsers of other apps
+const IN_APP = /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|TikTok|musical_ly|Bytedance|Snapchat|; wv\)/i.test(navigator.userAgent);
+const LINKING = (() => { try { const k = sessionStorage.getItem('lis-link'); sessionStorage.removeItem('lis-link'); return OAUTH.got && PROV[k] ? k : ''; } catch (e) { return ''; } })(); // came back from adding a login to this account
+async function oauthGo(prov, name, say) {
+  if (AUTH.busy) return;
+  if (IN_APP) {
+    modal(`<h3>Open the game in your browser</h3><p>${esc(name)} doesn't allow sign-in inside another app's browser. Tap the <b>⋯</b> or share button and choose <b>Open in browser</b>, then sign in there.</p><p>Been playing as a guest here? Create an account with your <b>email</b> instead, right here, and everything you have comes with you.</p><div class="lvopt"><button class="pri" id="iaMail">Use my email</button><button class="ghost" data-close>Close</button></div>`);
+    $('#iaMail').onclick = () => { closeModal(); AUTH.guest = false; AUTH.tab = 'up'; showStart(); }; return;
+  }
+  AUTH.busy = true; keepPlace(); saveNow(); say('Opening ' + name + '…', true);
+  let r;
+  if (online()) {
+    clearTimeout(progT); progT = 0; await updateProfile(AUTH.user.id, progressRow()); // nothing is lost while the player is away
+    try { sessionStorage.setItem('lis-link', prov); } catch (e) { }
+    r = await linkWith(prov);
+  } else r = await signInWith(prov);
+  AUTH.busy = false; if (r.error) { try { sessionStorage.removeItem('lis-link'); } catch (e) { } say(r.error); }
+}
+$$('#oauthRow [data-prov]').forEach(b => b.onclick = () => oauthGo(b.dataset.prov, b.dataset.name, authMsg));
+// a guest's one-tap way to an account: everything they have comes along when they get back. Signed in: adds that login to the account
+function bindWith(prov) {
+  closeModal(); if (!$('#setp').hidden) setToggle();
+  if (MODE === 'room') { toast(`Finish (or give up) this room first, then ${online() ? 'link' : 'bind'} it from Settings.`, [], 5000); return; }
+  oauthGo(prov, PROV[prov].name, (t, good) => toast(esc(t), [], good ? 3000 : 6000));
+}
+for (const id of ['#gbStart', '#gbSet']) $(id).onclick = e => { const b = e.target.closest('[data-bp]'); if (b) bindWith(b.dataset.bp); };
+function bindBtns() {
+  const g = $('#gbStart'), h = $('#gbSet'); g.hidden = !canBind(); h.hidden = !LOGINS.length;
+  g.innerHTML = canBind() ? provBtns('Bind account with') : '';
+  if (!online()) { h.innerHTML = g.innerHTML; return; }
+  const draw = ids => { h.innerHTML = LOGINS.map(k => ids.includes(k) ? `<div class="oblk">${PROV[k].svg}<span>${PROV[k].name} linked ✓</span></div>` : `<button type="button" class="${PROV[k].cls}" data-bp="${k}">${PROV[k].svg}<span>Link ${PROV[k].name}</span></button>`).join(''); };
+  h.innerHTML = ''; const u = AUTH.user; myLogins().then(ids => { if (ids && online() && AUTH.user === u) draw(ids); });
+}
+// back from linking: say how it went (a moment later, once the place has loaded)
+function linkResult() {
+  if (!LINKING || !online()) return; const n = PROV[LINKING].name;
+  const t = OAUTH.got === 'ok' ? `<b>${n} is linked!</b> Next time you can sign in with ${n} and get this same kitty. ✨` : OAUTH.cancel ? `Linking ${n} was cancelled. Nothing changed.`
+    : OAUTH.dup ? `That ${n} account already opens a different kitty, so it can't be linked here. Email support@lockedinsg.com and we'll sort it out.` : `Linking ${n} didn't work this time. Please try again.`;
+  setTimeout(() => toast(t, [], 9000), 1500);
+}
+addEventListener('pageshow', e => { if (e.persisted) { AUTH.busy = false; authMsg(''); } }); // pressed Back on Google's page
 $('#toAuth').onclick = () => { AUTH.guest = false; showStart(); };
-$('#setOut').onclick = async () => { if (!online()) { if (!$('#setp').hidden) setToggle(); openBind('settings'); return; } const b = $('#setOut'); if (!b.dataset.arm) { b.dataset.arm = 1; b.textContent = 'Tap again to sign out'; b.className = 'pri sure'; return; }
+$('#setOut').onclick = async () => { if (!online()) { if (!$('#setp').hidden) setToggle(); if (canBind()) bindEmail('up'); else openBind('settings'); return; } const b = $('#setOut'); if (!b.dataset.arm) { b.dataset.arm = 1; b.textContent = 'Tap again to sign out'; b.className = 'pri sure'; return; }
   if ($('#setp').hidden === false) setToggle(); closeModal(); await flushProgress(); await signOut(); onSignedOut(); };
 $('#pname').oninput = e => { S.name = e.target.value.replace(BADCH, '').slice(0, 16); save(); $('#helloName').textContent = S.name || 'Guest'; };
 $('#wcode').onchange = e => { e.target.value = cleanWorld(e.target.value); };
@@ -1863,12 +1918,12 @@ async function buyPack(pack) {
   saveNow(); clearTimeout(progT); await updateProfile(AUTH.user.id, progressRow()); // nothing is lost while the player is on the payment page
   const r = await startCheckout(pack);
   if (r.error) { toast(esc(r.error), [], 6000); return; }
-  // remember where the kitty stands, so coming back from the payment page drops the player right back here
-  try { sessionStorage.setItem('lis-resume', JSON.stringify({ zone: S.zone, x: WP.pos.x, z: WP.pos.z, yaw: WP.yaw, ry: WP.ry, at: Date.now() })); } catch (e) { }
-  location.assign(r.url);
+  keepPlace(); location.assign(r.url);
 }
+// remember where the kitty stands, so coming back from the payment or Google page drops the player right back here
+function keepPlace() { try { if (playing && MODE === 'world') sessionStorage.setItem('lis-resume', JSON.stringify({ zone: S.zone, x: WP.pos.x, z: WP.pos.z, yaw: WP.yaw, ry: WP.ry, at: Date.now() })); else sessionStorage.removeItem('lis-resume'); } catch (e) { } }
 // back from Stripe: skip the start screen and put the player where they were (the intro is skipped in index.html)
-const CAME_BACK = PURCH.back !== null;
+const CAME_BACK = PURCH.back !== null || !!OAUTH.got;
 function resumeAfterPay() {
   if (!CAME_BACK) return; let r = null; try { r = JSON.parse(sessionStorage.getItem('lis-resume')); sessionStorage.removeItem('lis-resume'); } catch (e) { }
   if (!r || Date.now() - r.at > 2 * 3600e3 || $('#start').hidden || needsMakeover() || !ZONES[r.zone]) return;
@@ -1943,6 +1998,19 @@ function openCreator(mode = false) {
   $('#ccSave').textContent = first ? 'Start playing' : mk ? 'Save my kitty' : 'Save kitty';
   ccOpts(); ccInit(); ccBuild(); cancelAnimationFrame(CC.raf); CC.raf = requestAnimationFrame(ccLoop);
   (first ? $('#ign') : $('#ccSave')).focus();
+  const via = first && AUTH.user && PROV[(AUTH.user.app_metadata || {}).provider]; $('#ccHave').hidden = !via;
+  if (via) $('#ccHave').innerHTML = `<b>Already have a kitty?</b> Tap <b>Sign out</b> below, sign in the way you did before, then open Settings and tap <b>Link ${via.name}</b>. Otherwise, pick a name and you're in!`;
+  if (first) suggestIgn();
+}
+// first time: fill in a free name (the guest's own if it works), so one tap on Start playing is enough
+async function suggestIgn() {
+  const el = $('#ign'), base = (S.name || '').trim().replace(/\s+/g, '_').replace(/[^A-Za-z0-9_]/g, '').slice(0, 16), ok = IGN_RE.test(base), num = () => String(100 + Math.floor(Math.random() * 9900));
+  el.blur(); // no keyboard over the kitty: the name is filled in already
+  for (let i = 0; i < 5; i++) {
+    const n = i ? num() : '', name = ok && (i || !/^Player\d+$/.test(base)) ? base.slice(0, 16 - n.length) + n : 'Kitty_' + num();
+    const t = await ignTaken(name, AUTH.user ? AUTH.user.id : ''); if (!CC.open || !CC.first || el.value) return; // they typed their own
+    if (t.error) return; if (!t.data) { el.value = name; $('#ignMsg').textContent = 'Here is a free name. Keep it or type your own (3 to 16 letters, numbers or _).'; return; }
+  }
 }
 function closeCreator() { CC.open = false; $('#cc').hidden = true; cancelAnimationFrame(CC.raf); if (CC.av) { CC.scene.remove(CC.av.g); dispose(CC.av.g); CC.av = null; } if (CC.rend) { CC.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); CC.rend.dispose(); CC.rend.forceContextLoss(); CC.rend = CC.scene = null; } }
 function ccOpts() {
@@ -1998,7 +2066,7 @@ $('#ign').oninput = () => {
   m.textContent = 'Checking…'; m.className = 'wnote';
   ignT = setTimeout(async () => { const r = await ignTaken(v, AUTH.user && AUTH.user.id); if ($('#ign').value.trim() !== v) return; if (r.error) { m.textContent = ''; return; } m.textContent = r.data ? `"${v}" is taken. Try another.` : `"${v}" is available!`; m.className = 'amsg' + (r.data ? '' : ' good'); }, 400);
 };
-$('#ccCancel').onclick = async () => { if (CC.first) { closeCreator(); await signOut(); onSignedOut(); return; } if (CC.mk) CC.later = true; closeCreator(); if (CC.thenPlay) { CC.thenPlay = false; $('#playB').click(); } };
+$('#ccCancel').onclick = async () => { if (CC.first) { closeCreator(); if (PROV[((AUTH.user || {}).app_metadata || {}).provider]) await dropEmpty(); await signOutHere(); if (AUTH.user) onSignedOut(); return; } if (CC.mk) CC.later = true; closeCreator(); if (CC.thenPlay) { CC.thenPlay = false; $('#playB').click(); } };
 $('#ccSave').onclick = async () => {
   const msg = t => { $('#ccMsg').textContent = t; };
   const look = ownedOnly(cleanLook(CC.look));
@@ -2047,6 +2115,7 @@ function guestNudge() {
   nudgeAt = Date.now(); openBind('nudge');
 }
 // Bind account: a guest makes an account (or signs in to theirs) and everything they have moves into it
+function bindEmail(tab) { closeModal(); if (MODE === 'room') { toast('Finish (or give up) this room first, then bind your account from Settings.', [], 5000); return; } AUTH.guest = false; AUTH.tab = tab; showStart(); }
 function openBind(why) {
   if (online()) return;
   if (vaultOpen()) closeVault();
@@ -2056,8 +2125,9 @@ function openBind(why) {
   modal(`<h3>${head}</h3>${lead}
     <p>Bind an account and all of this comes with you:</p>
     <ul class="gmv"><li>${coinSvg()} <b>${(S.tokens | 0).toLocaleString()}</b> golden fish</li>${n ? `<li>🎁 <b>${n}</b> item${n > 1 ? 's' : ''}</li>` : ''}${rooms ? `<li>⭐ <b>${rooms}</b> room${rooms > 1 ? 's' : ''} cleared</li>` : ''}<li>🐱 your kitty's look</li></ul>
-    <div class="lvopt"><button class="pri" id="bdUp">Create free account</button><button class="ghost" id="bdIn">I already have an account</button><button class="linkb" id="bdLater">Later</button></div>`);
-  const go = tab => { closeModal(); if (MODE === 'room') { toast('Finish (or give up) this room first, then bind your account from Settings.', [], 5000); return; } AUTH.guest = false; AUTH.tab = tab; showStart(); };
+    <div class="lvopt">${canBind() ? provBtns('Bind account with') : ''}<button class="${canBind() ? 'ghost' : 'pri'}" id="bdUp">${canBind() ? 'Use email instead' : 'Create free account'}</button><button class="ghost" id="bdIn">I already have an account</button><button class="linkb" id="bdLater">Later</button></div>`);
+  const go = bindEmail;
+  $$('#mdBody [data-bp]').forEach((b, i) => { b.onclick = () => bindWith(b.dataset.bp); if (!i) b.focus(); });
   $('#bdUp').onclick = () => go('up'); $('#bdIn').onclick = () => go('in'); $('#bdLater').onclick = closeModal;
 }
 setInterval(guestNudge, 60000); // checks every minute; guestNudge itself waits 10 minutes between reminders
@@ -2083,14 +2153,22 @@ function passwordRecovery() {
 async function authInit() {
   if (!NETCFG) return;
   initSupa(NETCFG);
-  loginProviders(NETCFG).then(list => { for (const b of $$('#oauthRow [data-prov]')) b.hidden = !list.includes(b.dataset.prov); $('#oauthRow').hidden = !list.length; });
+  loginProviders(NETCFG).then(list => { LOGINS = list; bindBtns(); for (const b of $$('#oauthRow [data-prov]')) b.hidden = !list.includes(b.dataset.prov); $('#oauthRow').hidden = !list.length; });
   sb.auth.onAuthStateChange((ev, session) => {
     if (ev === 'PASSWORD_RECOVERY') setTimeout(passwordRecovery, 300);
     if (ev === 'SIGNED_OUT' && AUTH.user) onSignedOut();
   });
   const s = await currentSession();
-  if (s && s.user) { authMsg('Signing you in…', true); await afterSignIn(s.user); }
-  else if (S.guestSave) { restoreGuest(); rebuildMe(); }
+  if (s && s.user) { authMsg('Signing you in…', true); await afterSignIn(s.user); linkResult(); }
+  else {
+    if (S.guestSave) { restoreGuest(); rebuildMe(); }
+    if (OAUTH.got) { // came back without an account: say so, and carry on as before
+      if (OAUTH.link) { showStart(); authMsg('That link has expired or was already used. Please try again.'); return; }
+      AUTH.guest = guestHas(S) || !!S.name; showStart(); resumeAfterPay();
+      const t = OAUTH.cancel ? 'Sign-in was cancelled. Nothing changed.' : "Sign-in didn't work this time. Please try again.";
+      if (AUTH.guest) setTimeout(() => toast(t, [], 8000), 1500); else authMsg(t);
+    }
+  }
 }
 
 /* ================= settings / mute ================= */
@@ -2126,7 +2204,7 @@ $('#mute').onclick = toggleMute; $('#wmute').onclick = toggleMute; updMute();
 const setToggle = () => { const h = $('#setp').hidden = !$('#setp').hidden;
   if (!h) { const on = online(), b = $('#setOut'); $('#setAcct').hidden = !on && !NETCFG; delete b.dataset.arm;
     if (on) { $('#setWho').textContent = `Signed in as ${myName()}`; b.textContent = 'Sign out'; b.className = 'ghost'; }
-    else { $('#setWho').innerHTML = '⚠️ Playing as a <b>guest</b>: your progress is saved only on this device.'; b.textContent = 'Bind account'; b.className = 'pri'; } } $('#setb').setAttribute('aria-expanded', !h); $('#wset').setAttribute('aria-expanded', !h); };
+    else { $('#setWho').innerHTML = '⚠️ Playing as a <b>guest</b>: your progress is saved only on this device.'; b.textContent = canBind() ? 'Use email instead' : 'Bind account'; b.className = canBind() ? 'ghost' : 'pri'; } bindBtns(); } document.body.classList.toggle('setopen', !h); $('#setb').setAttribute('aria-expanded', !h); $('#wset').setAttribute('aria-expanded', !h); };
 // any tap outside the settings panel (or its own Done button) closes it
 document.addEventListener('pointerdown', e => { if ($('#setp').hidden) return; if (e.target.closest('#setp,#setb,#wset')) return; setToggle(); }, { capture: true });
 $('#help').addEventListener('click', e => { if (e.target === $('#help')) $('#helpOk').click(); });
