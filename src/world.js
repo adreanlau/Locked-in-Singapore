@@ -37,7 +37,7 @@ export { makeAvatar, randomLook, SHIRTS };
 const PT = (c, rx, ry) => TX(c.__art ? c : P.pastel(c, .24), rx, ry);
 // a surface is either a painted canvas or (Blender art) a function (repeatX, repeatY) -> material
 const GRASS = tint => Object.assign(rx => A.grassMat(tint, rx * 1.7), { kind: 'grass' });
-const PAVE = (a, b, grout = '#f4f0ec', n = 8) => Object.assign((rx, ry) => A.paverMat(a, b, grout, rx * n / 8, ry * n / 8), { kind: 'path', col: a });
+const PAVE = (a, b, grout = '#f4f0ec', n = 8, soft = 0) => Object.assign((rx, ry) => A.paverMat(a, b, grout, rx * n / 8, ry * n / 8, soft), { kind: 'path', col: a });
 const PAVING = (a, b, n = 8) => PAVE(a, b, '#8a8278', n);
 const SAND = Object.assign((rx, ry) => A.sandMat(rx * 3, ry * 2.5), { kind: 'sand' });
 // what a surface is, for the maps: road, path (paving), sand, deck (planks), grass
@@ -60,7 +60,7 @@ function clouds(n, col = '#ffffff', hi = [60, 110]) {
   const m = new THREE.MeshStandardMaterial({ color: col, roughness: 1, emissive: col, emissiveIntensity: .35, fog: false }); m.userData.keep = true;
   const all = [];
   for (let i = 0; i < n; i++) {
-    const a = RND() * PI * 2, d = 170 + RND() * 160, c = grp(Math.cos(a) * d, hi[0] + RND() * (hi[1] - hi[0]), Math.sin(a) * d);
+    const a = RND() * PI * 2, d = 170 + RND() * 160, c = grp(Math.cos(a) * d, hi[0] + RND() * (hi[1] - hi[0]), Math.sin(a) * d); c.userData.cloud = true;
     const s = 7 + RND() * 9; for (let k = 0; k < 6; k++) { const b = sph(s * (.5 + RND() * .5), m, (k - 2.5) * s * .55, RND() * s * .3, (RND() - .5) * s * .6, c, 14, 10); b.castShadow = b.receiveShadow = false; b.scale.y = .7; }
     all.push({ c, sp: .6 + RND() * 1.2 });
   }
@@ -178,6 +178,7 @@ function hdb(x, z, ry, col, floors = 14, night = false, s = 1) {
   const g = grp(x, 0, z, ry);
   const t = TX(P.cuteFacade(new THREE.Color(col).lerp(new THREE.Color('#ffffff'), .62).getStyle(), '#ffffff', '#bfe6ff', 4, 12, s), 4, floors / 12);
   const fm = M('#fff', { map: t, roughness: .8 }); if (night) { fm.emissive = new THREE.Color('#fff'); fm.emissiveMap = PT(P.hdbFace(col, s, .35, true), 4, floors / 12); fm.emissiveIntensity = .35; }
+  else { if (!Z.litT) Z.litT = TX(P.emissiveWindows({ cols: 4, rows: 12, lit: .45, s: 7 }), 1, 1); const e = Z.litT.clone(); e.needsUpdate = true; e.repeat.copy(t.repeat); e.offset.set((s % 4) * .25, (s % 5) / 12); fm.emissive = new THREE.Color('#ffd9a0'); fm.emissiveMap = e; fm.emissiveIntensity = 0; (Z.nightWin = Z.nightWin || []).push(fm); } // people switch their lights on after dark (weather.js)
   const side = M('#fff6f0', { roughness: .85 }), roofM = M(col, { roughness: .7 });
   const b = box(w, h - 3, d, [side, side, roofM, side, fm, fm], 0, 3, 0, g); Z.camBlock.push(b);
   box(w + .6, .6, d + .6, roofM, 0, h, 0, g);
@@ -409,10 +410,11 @@ const BUILD = {
     lights({ hemi: ['#e6f2ff', '#f0d8e0', .75], sun: { col: '#fff4e0', int: 1.8, dir: [.4, .9, .5] } });
     Z.fog = ['#dcecf8', 90, 430];
     ground(PAVE('#ffe2c8', '#fff8ee', '#ffffff', 12), 60);
-    patch(A.asphaltCanvas(), 0, 0, 12, 200, [1, 12], .025); patch(A.asphaltCanvas(), -20, 0, 12, 240, [1, 14], .026, PI / 2); // the cross road carries on out of town to the east
+    patch(A.asphaltCanvas(), 0, 37, 12, 126, [1, 7.6], .025); /* the main road ends in a T-junction in front of AMK Hub */ patch(A.asphaltCanvas(), -20, 0, 12, 240, [1, 14], .026, PI / 2); // the cross road carries on out of town to the east
     Z.gatePref = { punggol: [73, 15, 1, 0] }; Z.standAt = [[-16, 27.5], [-15.5, 25], [-17, 23.5], [-16, 30], [-19, 27], [-14, 22]]; // welcome stand on the pavement just ahead of where you arrive // the Punggol gate stands beside the road where it leaves town
     // AMK Hub mall
     const mall = building({ x: 0, z: -45, w: 64, d: 32, h: 18, face: P.cuteFacade('#ffd6e6', '#ffffff', '#c6e8ff', 10, 4, 7), rep: [3, 1], roof: '#ffb3cf' });
+    { const fm = mall.children[0].material[4], e = TX(P.emissiveWindows({ cols: 10, rows: 4, lit: .6, s: 5 }), 3, 1); fm.emissive = new THREE.Color('#ffd9a0'); fm.emissiveMap = e; fm.emissiveIntensity = 0; (Z.nightWin = Z.nightWin || []).push(fm); }
     signBoard('AMK HUB', 0, 19.6, -28.9, 0, 14, 3, '#ff6f9f', '#fff', 1);
     box(66, .4, 6, M('#d0cdc6'), 0, 5.4, -27); for (const x of [-30, -15, 0, 15, 30]) cyl(.25, .25, 5.4, M('#aaa'), x, 0, -24.5, null, 10), addCirc(x, -24.5, .3);
     missionDoor('cinema', 26, -29.1, 0, '#3a1420');
@@ -424,6 +426,10 @@ const BUILD = {
     for (let i = 0; i < 6; i++) { const tx = -46 + (i % 3) * 8, tz = 18 + Math.floor(i / 3) * 8; cyl(.9, .9, .06, M('#e9e3d6'), tx, .75, tz, null, 16); cyl(.1, .1, .75, M('#888'), tx, 0, tz, null, 8); for (let k = 0; k < 4; k++) { const a = k * PI / 2; cyl(.2, .2, .45, M('#d84a3a'), tx + Math.cos(a) * 1.3, 0, tz + Math.sin(a) * 1.3, null, 10); } addCirc(tx, tz, 1.1); }
     box(22, 4.7, 2, M('#e2ddd2'), -38, 0, 14 - 1); addBox(-38, 13, 22, 2); // stall wall: stall signs on the front, the back-kitchen door and its sign on the back
     for (let i = 0; i < 5; i++) signBoard(['CHICKEN RICE', 'CHAR KWAY TEOW', 'LAKSA', 'KOPI · TEH', 'SATAY'][i], -46 + i * 4, 2.9, 14.06, 0, 3.6, .7, ['#c8322b', '#1f4f8f', '#e07a1a', '#3a2a1a', '#2f6b3a'][i], '#fff', .8);
+    // paper lanterns over the tables, lit after dark
+    ['#ff9ec4', '#ffd98a', '#9fdcf0', '#c9b2ff', '#9be3a8', '#ffb38a'].forEach((c, i) => { const x = -46 + (i % 3) * 8, z = 18 + Math.floor(i / 3) * 8, lm = new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: .5, roughness: .7 }); lm.userData.keep = true;
+      cyl(.015, .015, 1.1, M('#6a5a60'), x, 4.9, z, null, 5); const b = sph(.42, lm, x, 4.6, z, null, 18, 12); b.scale.y = .85; b.castShadow = false; for (const dy of [.34, -.36]) cyl(.17, .17, .07, M('#c2503a'), x, 4.6 + dy, z, null, 12);
+      (Z.lamps = Z.lamps || []).push({ x, z, h: 4.6 }); (Z.lampFx = Z.lampFx || []).push({ bulb: lm, glow: glowSprite('#ffd9a0', 2.6, x, 4.6, z) }); });
     signBoard('HAWKER CENTRE', -38, 6.9, 30.1, PI, 8, 1.2, '#7a2a1a', '#ffe9b0');
     missionDoor('kitchen', -38, 12.0 + 0, PI, '#8a8f94');
     // HDB around
@@ -467,16 +473,31 @@ const BUILD = {
     sky([[0, '#5a4aa8'], [.36, '#b08ad8'], [.46, '#ffa8b8'], [.5, '#ffd8b0'], [.53, '#d8a8c8'], [1, '#7a6a9a']], true, { col: '#ffc8a0', size: 60, dir: [1, .08, .3] }, 12, '#ffe8f0');
     lights({ hemi: ['#f0d0ff', '#d8b0c8', .9], sun: { col: '#ffc0a0', int: 1.6, dir: [1, .35, .3] }, amb: .1 });
     Z.fog = ['#d8b8d8', 90, 460];
-    ground(A.asphaltCanvas(false), 80, '#ffffff');
-    patch(PAVING('#d8cfc4', '#c8bfb4', 10), 0, -13, 200, 26, [20, 3], .02);
+    ground(Object.assign(PAVE('#e3daf6', '#f7e2ee', '#b7a8d6', 6, .85), { kind: 'tarmac' }), 60); // the apron: big pastel slabs, lilac and pink
+    patch(PAVE('#ffe9d6', '#fff6ea', '#e2c4b4', 10, .8), 0, -13, 200, 26, [20, 3], .02);
     patch(A.asphaltCanvas(true), 0, -22.6, 170, 6, [17, 1], .025);
     dressChangi({ Z, RND, addBox, addCirc, signBoard, lamp, palm, bench });
     missionDoor('baggage', -30, -34.1, 0, '#7a8a96');
     missionDoor('control', 48, 11.2, 0, '#5a6a7a');
     for (const fx0 of [-62, -38, 46, 66]) flowers(fx0, -14, 2.2, 14);
     pawPath(0, 22, 0, -20, 14, '#ffb3cf');
+    airfield();
   }
 };
+// Changi, past where kitties can walk: grass round the apron and the runway, trees, hangars and the sea, so the
+// view over the fence (and from the control tower's windows) is a real airfield
+function airfield() {
+  const GR = GRASS('#8fd69a');
+  patch(GR, 0, 117, 600, 66, [60, 7]); for (const s of [-1, 1]) patch(GR, s * 200, -2, 196, 120, [20, 12]); patch(GR, 0, -182, 600, 236, [60, 24]);
+  water(0, 300, 640, 300, '#3a9fe0', .2);
+  const far = grp(0, 0, 0), wall = M('#f6f1fb', { roughness: .7 }), dark = M('#7d8bb8', { roughness: .5 }), yl = M('#ffd23a', { roughness: .8 }); for (const m of [wall, dark, yl]) m.userData.keep = true;
+  const pal = ['#ffb3d0', '#c9b2ff', '#9fdcf0', '#ffd98a'], prev = CTX.g;
+  [[-118, 128], [-84, 128], [-50, 128], [64, 130], [98, 130]].forEach(([x, z], i) => { const rm = M(pal[i % 4], { roughness: .6 }); rm.userData.keep = true; // hangars with round roofs, doors to the runway
+    box(26, 7, 18, wall, x, 0, z, far); const rf = mesh(new THREE.CylinderGeometry(13, 13, 18.6, 28, 1, false, -PI / 2, PI), rm, x, 7, z, far); rf.rotation.x = -PI / 2; rf.scale.z = .42; box(18, 6, .3, dark, x, 0, z - 9.1, far); for (const d of [-4.5, 0, 4.5]) box(.25, 6, .1, wall, x + d, 0, z - 9.3, far);
+    signBoard('HANGAR ' + (i + 1), x, 7.6, z - 9.35, PI, 6, 1.3, pal[i % 4], '#fff', .5, far); });
+  CTX.g = far; for (const [x, z, w, d] of [[-18, 52, .3, 14], [25, 54, .3, 10], [-60, 55, .3, 8]]) box(w, .02, d, yl, x, .05, z); CTX.g = prev; // lead-in lines from the stands
+  CTX.g = Z.group; for (let i = 0; i < 16; i++) { const x = -150 + i * 20 + RND() * 8; if (x > -30 && x < 50) rainTree(x, 118 + RND() * 24, 1.3 + RND() * .5); } for (let i = 0; i < 10; i++) rainTree(-135 + i * 30 + RND() * 12, -72 - RND() * 14, 1.4 + RND() * .5); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) rainTree(s * (106 + RND() * 30), -20 + i * 18 + RND() * 8, 1.2 + RND() * .4); CTX.g = prev;
+}
 
 /* ================= NPCs ================= */
 const NAMES = ['Uncle Tan', 'Auntie Mei', 'Ravi', 'Siti', 'Jun Hao', 'Priya', 'Ah Boy', 'Mr Lim', 'Nurul', 'Wei Ling', 'Kumar', 'Farah', 'Marcus', 'Jia Hui', 'Ah Ma', 'Darren', 'Aisyah', 'Mr Goh'];

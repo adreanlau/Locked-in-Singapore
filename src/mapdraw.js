@@ -18,7 +18,7 @@ export function drawLayers(g, Z, k) {
   // water with a darker shore line
   for (const w of Z.wet || []) { g.fillStyle = MC.water; g.fillRect(w[0], w[2], w[1] - w[0], w[3] - w[2]); g.strokeStyle = MC.waterEdge; g.lineWidth = 2 * px; g.strokeRect(w[0], w[2], w[1] - w[0], w[3] - w[2]); }
   const P = Z.paths || [], D = Z.discs || [];
-  for (const p of P) if (p.kind === 'sand') { g.fillStyle = MC.sand; rectPath(g, p); g.fill(); }
+  for (const p of P) if (p.kind === 'sand' || p.kind === 'grass') { g.fillStyle = p.kind === 'sand' ? MC.sand : MC.grass; rectPath(g, p); g.fill(); }
   // footpaths and plazas: light paving with a soft edge
   g.lineWidth = 1.6 * px; g.strokeStyle = MC.pathEdge;
   for (const d of D) if (d.kind !== 'road') { g.fillStyle = MC.path; g.beginPath(); g.arc(d.x, d.z, d.r, 0, 7); g.fill(); g.stroke(); }
@@ -42,6 +42,72 @@ export function drawLayers(g, Z, k) {
     g.fill(); g.stroke();
   }
   for (const c of Z.circs) { if (c.r < 1.5) continue; g.beginPath(); g.arc(c.x, c.z, c.r, 0, 7); g.fill(); g.stroke(); }
+}
+
+/* ---------- the picture maps: each zone drawn from above in the game's own world (tools/mapshot.js) ---------- */
+export const MAP_PAD = 60; // metres shown past the zone's bounds on every side (must match the tool)
+const PICS = {}, VER = 1;
+// kind 'map' leans buildings back so you see their fronts (big map); 'top' is straight down (the turning minimap)
+export function mapPic(zone, kind = 'map') {
+  const k = kind + '_' + zone; let p = PICS[k];
+  if (!p) { p = PICS[k] = { ok: false, img: new Image() }; p.img.onload = () => { p.ok = true; }; p.img.onerror = () => { setTimeout(() => { delete PICS[k]; }, 4000); }; p.img.src = `tex/maps/${k}.webp?v=${VER}`; }
+  return p.ok ? p.img : null;
+}
+// paints the picture in world metres; false while it is still loading (the caller draws the plain street map instead)
+export function drawPic(g, Z, kind) {
+  const im = mapPic(Z.id, kind); if (!im) return false; const b = Z.bounds, P = MAP_PAD;
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(im, b[0] - P, b[2] - P, b[1] - b[0] + P * 2, b[3] - b[2] + P * 2); return true;
+}
+
+/* ---------- pins: little pictures in round badges, with a tail to the exact spot ---------- */
+const INK = '#6e3b55', O = `stroke="${INK}" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"`;
+const GLYPH = {
+  vault: `<path d="M4 12a8 7.5 0 0 1 16 0z" fill="#ffb3d0" ${O}/><path d="M5 12h14v8H5z" fill="#fff4e0" ${O}/><path d="M9.5 20v-4a2.5 2.5 0 0 1 5 0v4z" fill="#ff8fb8" ${O}/><path d="M12 1.2l1.8 2.2L12 5.8l-1.8-2.4z" fill="#ffd84a" ${O}/>`,
+  fw: `<path d="M12 21v-6" fill="none" ${O}/><g fill="none" stroke-width="2.1" stroke-linecap="round"><path d="M12 9V3M12 9l4.5-4.5M12 9L7.5 4.5" stroke="#ff7ab0"/><path d="M12 9h6.5M12 9H5.5" stroke="#5ab8f0"/><path d="M12 9l4 4M12 9l-4 4" stroke="#f5b400"/></g><circle cx="12" cy="9" r="1.7" fill="#fff" ${O}/>`,
+  wish: `<path d="M3 15h18l-2.2 5H5.2z" fill="#dfe8f5" ${O}/><path d="M4.5 15h15" stroke="#5ab8f0" stroke-width="2.4" stroke-linecap="round"/><path d="M12 14V6.5M12 6.5C9 3.5 6.5 6 6.5 9.5M12 6.5c3-3 5.5-.5 5.5 3" fill="none" stroke="#4fb4ee" stroke-width="2" stroke-linecap="round"/>`,
+  treat: `<path d="M8 11.5L12 22l4-10.5z" fill="#ffcf8a" ${O}/><path d="M6.6 10.5a5.4 5.6 0 0 1 10.8 0q-1.4 2-2.8.4q-1.3 2-2.6 0q-1.3 2-2.6 0q-1.4 1.6-2.8-.4z" fill="#ff9cc4" ${O}/><circle cx="12" cy="3.8" r="1.6" fill="#ff4f6a" ${O}/>`,
+  snowman: `<circle cx="12" cy="16" r="5.6" fill="#fff" ${O}/><circle cx="12" cy="7.4" r="4" fill="#fff" ${O}/><circle cx="10.6" cy="6.8" r=".7" fill="${INK}"/><circle cx="13.4" cy="6.8" r=".7" fill="${INK}"/><path d="M12 8l2.6.8L12 9.4z" fill="#ff9a3d"/><path d="M8.2 11.4q3.8 1.8 7.6 0" stroke="#ff5f8a" stroke-width="2" fill="none" stroke-linecap="round"/>`,
+  gacha: `<circle cx="12" cy="9.5" r="7.2" fill="#dff2ff" ${O}/><circle cx="9.4" cy="11.6" r="2.1" fill="#ff8fb8"/><circle cx="13.6" cy="12.4" r="2.1" fill="#ffd84a"/><circle cx="13.2" cy="8" r="2" fill="#9b7af0"/><path d="M6.5 15.5h11l1 6h-13z" fill="#ff6f9f" ${O}/><circle cx="12" cy="18.6" r="1.4" fill="#fff"/>`,
+  slide: `<path d="M5 21V7h5v14M5 11h5M5 15h5" fill="none" stroke="#9b7af0" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 8c4 .5 4 10 10.500 11" fill="none" stroke="#ff7ab0" stroke-width="3" stroke-linecap="round"/>`,
+  lock: `<path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="${INK}" stroke-width="2.2"/><rect x="5" y="10.500" width="14" height="10.500" rx="3" fill="#ffe08a" ${O}/><circle cx="12" cy="14.800" r="1.700" fill="${INK}"/><path d="M12 15v3" stroke="${INK}" stroke-width="1.700" stroke-linecap="round"/>`,
+  done: `<rect x="4" y="4" width="16" height="16" rx="8" fill="#8fe0a8" ${O}/><path d="M8 12.400l2.800 2.800L16.200 9.600" fill="none" stroke="#fff" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/>`,
+  gate: `<path d="M4.500 21V11a7.500 7.500 0 0 1 15 0v10h-4V11.500a3.500 3.500 0 0 0-7 0V21z" fill="#b9a3ff" ${O}/><path d="M8.500 21v-9.500a3.500 3.500 0 0 1 7 0V21z" fill="#c8f2ff"/>`
+};
+const GI = {}; const glyph = k => { if (!GI[k]) { const i = new Image(); i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="72" height="72">${GLYPH[k]}</svg>`); GI[k] = i; } return GI[k]; };
+for (const k in GLYPH) if (typeof Image !== 'undefined') glyph(k);
+// pins: [{ x, y (screen), icon, col, t (name), sub, pri }]. Badges are nudged apart, then names are placed wherever
+// there is room next to their badge; a name that fits nowhere is left out until you zoom in. Fills in px, py.
+export function drawPins(g, pins, W, H, block = []) {
+  const R = 15, UP = 25;
+  for (const p of pins) { p.px = p.x; p.py = p.y - UP; }
+  for (let it = 0; it < 24; it++) for (let i = 0; i < pins.length; i++) { const a = pins[i];
+    for (let j = i + 1; j < pins.length; j++) { const b = pins[j]; let dx = b.px - a.px, dy = b.py - a.py, d = Math.hypot(dx, dy); if (d >= R * 2 + 3) continue; if (d < .01) { dx = 1; dy = .3; d = 1; } const m = (R * 2 + 3 - d) / 2; a.px -= dx / d * m; a.py -= dy / d * m; b.px += dx / d * m; b.py += dy / d * m; }
+    a.px += (a.x - a.px) * .04; a.py += (a.y - UP - a.py) * .04; }
+  const seen = pins.filter(p => p.px > -R && p.py > -R && p.px < W + R && p.py < H + R + UP);
+  const boxes = [...block, ...seen.map(p => [p.px - R - 1, p.py - R - 1, p.px + R + 1, p.py + R + 1])];
+  g.lineJoin = 'round';
+  for (const p of [...seen].sort((a, b) => a.py - b.py)) {
+    g.save(); g.shadowColor = 'rgba(70,30,60,.35)'; g.shadowBlur = 5; g.shadowOffsetY = 2; g.fillStyle = '#fff';
+    const a = Math.atan2(p.y - p.py, p.x - p.px), l = Math.hypot(p.y - p.py, p.x - p.px), w = 6; // the tail
+    if (l > R - 2) { g.beginPath(); g.moveTo(p.px + Math.cos(a + 1.57) * w, p.py + Math.sin(a + 1.57) * w); g.lineTo(p.x, p.y); g.lineTo(p.px + Math.cos(a - 1.57) * w, p.py + Math.sin(a - 1.57) * w); g.closePath(); g.fill(); }
+    g.beginPath(); g.arc(p.px, p.py, R, 0, 7); g.fill(); g.restore();
+    g.strokeStyle = p.col; g.lineWidth = 3; g.beginPath(); g.arc(p.px, p.py, R - 2, 0, 7); g.stroke();
+    const im = glyph(p.icon); if (im.complete && im.naturalWidth) g.drawImage(im, p.px - 9, p.py - 9, 18, 18);
+  }
+  const hit = r => r[0] < 3 || r[2] > W - 3 || r[1] < 3 || r[3] > H - 3 || boxes.some(q => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1]);
+  g.textBaseline = 'middle';
+  for (const p of [...seen].sort((a, b) => a.pri - b.pri)) {
+    if (!p.t) continue; g.font = '800 11.5px Nunito,sans-serif'; const w1 = g.measureText(p.t).width; g.font = '800 10px Nunito,sans-serif'; const w2 = p.sub ? g.measureText(p.sub).width + 11 : 0, w = Math.max(w1, w2) + 14, h = p.sub ? 31 : 19;
+    let best = null; for (const [dx, dy] of [[0, -R - 4 - h / 2], [R + 4 + w / 2, 0], [-R - 4 - w / 2, 0], [0, R + 5 + h / 2 + UP * .4], [w * .32, -R - 4 - h / 2], [-w * .32, -R - 4 - h / 2], [R + w / 2, -h * .8], [-R - w / 2, -h * .8], [R + w / 2, h * .8], [-R - w / 2, h * .8]]) { const cx = p.px + dx, cy = p.py + dy, r = [cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2]; if (!hit(r)) { best = r; break; } }
+    // missions always get their name: slide it along the edge, then try further above and below
+    if (!best && p.pri === 0 && p.px > -8 && p.px < W + 8 && p.py > 0 && p.py < H) for (const dy of [-R - 4 - h / 2, UP + 8 + h / 2, -R - 8 - h * 1.5, UP + 12 + h * 1.5, -R - 12 - h * 2.5, UP + 16 + h * 2.5]) { const cx = Math.max(w / 2 + 5, Math.min(W - w / 2 - 5, p.px)), cy = p.py + dy, r = [cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2]; if (!hit(r)) { best = r; break; } }
+    if (!best) continue; boxes.push(best); const [x0, y0] = best, cx = x0 + w / 2;
+    { const nx = Math.max(x0, Math.min(x0 + w, p.px)), ny = Math.max(y0, Math.min(y0 + h, p.py)), l = Math.hypot(nx - p.px, ny - p.py); if (l > R + 14) { g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(p.px + (nx - p.px) / l * (R + 1), p.py + (ny - p.py) / l * (R + 1)); g.lineTo(nx, ny); g.stroke(); } } // a name that had to move away stays tied to its pin
+    g.save(); g.shadowColor = 'rgba(70,30,60,.28)'; g.shadowBlur = 4; g.shadowOffsetY = 1.5; g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); g.roundRect(x0, y0, w, h, 9); g.fill(); g.restore();
+    g.textAlign = 'center'; g.font = '800 11.5px Nunito,sans-serif'; g.fillStyle = '#5b3550'; g.fillText(p.t, cx, y0 + (p.sub ? 10 : h / 2 + .5));
+    if (p.sub) { g.font = '800 10px Nunito,sans-serif'; const tw = g.measureText(p.sub).width; g.fillStyle = p.col; g.beginPath(); g.arc(cx - tw / 2 - 2, y0 + 22, 3.2, 0, 7); g.fill(); g.fillStyle = '#8a6a80'; g.fillText(p.sub, cx + 5, y0 + 22.5); }
+  }
+  g.textBaseline = 'alphabetic';
 }
 
 // the route line: white casing, orange line, little chevrons pointing the way
@@ -99,3 +165,16 @@ export function findRoute(Z, fx, fz, tx, tz) {
   for (let q = 1; q < cells.length - 1; q++) { const n = cells[q], m = cells[q + 1], d = (m % W - n % W) + ',' + ((m / W | 0) - (n / W | 0)); if (d !== pd) { pts.push([G.b[0] + (n % W + .5) * CELL, G.b[2] + ((n / W | 0) + .5) * CELL]); pd = d; } }
   pts.push([tx, tz]); return pts;
 }
+
+/* ---------- all of Singapore: a landmark picture for each place ---------- */
+const L1 = 'stroke="#6e3b55" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"';
+const tree = (x, y, h, c, t) => `<path d="M${x - 2.4} ${y}q1.600 ${-h * .5} -.6 ${-h}h6q-2.200 ${h * .5} -.6 ${h}z" fill="${t}" ${L1}/><path d="M${x - 9} ${y - h - 5}q9.500 -5 19 0l-6 7h-7z" fill="${c}" ${L1}/>`;
+const LANDMARK = {
+  gardens: `<path d="M4 54a15 13 0 0 1 28 0z" fill="#c9f3ea" ${L1}/><path d="M11 54q2-11 7-13q5 2 7 13M6.500 47.500h23" fill="none" stroke="#8fcfc4" stroke-width="1.300"/>${tree(27, 54, 27, '#ff9fd0', '#b98af0')}${tree(48, 54, 22, '#ffd98a', '#9b7af0')}${tree(38, 55, 38, '#c9a8ff', '#a06ee8')}`,
+  punggol: `<rect x="8" y="16" width="18" height="38" rx="2" fill="#fff3dd" ${L1}/><path d="M6 17l3-7 4 4h8l4-4 3 7z" fill="#ff9cc4" ${L1}/><rect x="35" y="24" width="18" height="30" rx="2" fill="#e6f1ff" ${L1}/><path d="M33 25l3-7 4 4h8l4-4 3 7z" fill="#7cc6f0" ${L1}/><g fill="#8ab4e8"><path d="M12 21h4v4h-4zM19 21h4v4h-4zM12 29h4v4h-4zM19 29h4v4h-4zM12 37h4v4h-4zM19 37h4v4h-4zM39 29h4v4h-4zM46 29h4v4h-4zM39 37h4v4h-4zM46 37h4v4h-4z"/></g><path d="M3 52q7-5 14 0t14 0t14 0t14 0v7H3z" fill="#6cc3f2" ${L1}/>`,
+  amk: `<rect x="7" y="28" width="50" height="27" rx="3" fill="#ffe3ee" ${L1}/><path d="M5 29l5-12h44l5 12z" fill="#ff7f8f" ${L1}/><path d="M5 29a5.400 5 0 0 0 10.800 0a5.400 5 0 0 0 10.800 0a5.400 5 0 0 0 10.800 0a5.400 5 0 0 0 10.800 0a5.400 5 0 0 0 10.800 0z" fill="#fff" ${L1}/><path d="M22 43h20c0 6-4 9-10 9s-10-3-10-9z" fill="#ffd36a" ${L1}/><path d="M26 39q-2-2.500 0-5M32 39q-2-2.500 0-5M38 39q-2-2.500 0-5" fill="none" stroke="#e59ab8" stroke-width="1.800" stroke-linecap="round"/>`,
+  ecp: `<path d="M3 52q29-13 58 0v5H3z" fill="#ffe6ae" ${L1}/><path d="M22 49q-3-16 4-28" fill="none" stroke="#6e3b55" stroke-width="6" stroke-linecap="round"/><path d="M22 49q-3-16 4-28" fill="none" stroke="#c98f5a" stroke-width="3.200" stroke-linecap="round"/><path d="M26 21q-12-9-18 3q10-5 18-3zM26 21q-6-14-16-9q10 1 16 9zM26 21q2-14 13-10q-9 1-13 10zM26 21q12-6 16 6q-8-7-16-6z" fill="#69c96f" ${L1}/><path d="M46 51V31" stroke="#6e3b55" stroke-width="2.200"/><path d="M34 36a12.500 11 0 0 1 25 0z" fill="#ff8fb8" ${L1}/><path d="M42 36a4.800 11 0 0 1 9 0z" fill="#fff" ${L1}/>`,
+  changi: `<path d="M44 55l2-27h8l2 27z" fill="#efe6ff" ${L1}/><path d="M40 20h20l-3 9H43z" fill="#8ed8f5" ${L1}/><path d="M42 20q8-9 16 0z" fill="#b98af0" ${L1}/><path d="M50 14V8" ${L1}/><g transform="rotate(-18 24 34)"><path d="M6 25l3 9H4z" fill="#ff5f9a" ${L1}/><path d="M4 35q3-6 22-6q14 0 17 6q-3 5-17 5q-19 0-22-5z" fill="#ffa9cd" ${L1}/><path d="M20 35l-7 12h6l12-12z" fill="#ff7ab0" ${L1}/><path d="M35 32.500q4 .5 5.500 2.500h-6z" fill="#dff6ff"/><circle cx="16" cy="33.500" r="1.300" fill="#fff"/><circle cx="21" cy="33.500" r="1.300" fill="#fff"/><circle cx="26" cy="33.500" r="1.300" fill="#fff"/></g>`
+};
+const LI = {}; for (const k in LANDMARK) if (typeof Image !== 'undefined') { const i = new Image(); i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="256" height="256">${LANDMARK[k]}</svg>`); LI[k] = i; }
+export const landmark = id => LI[id] && LI[id].complete && LI[id].naturalWidth ? LI[id] : null;

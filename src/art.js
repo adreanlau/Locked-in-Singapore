@@ -38,13 +38,14 @@ export function sandMat(rx, ry) {
   return MAT({ map: artTex('sand.jpg', rx, ry, { stand: '#e0c896' }), normalMap: artTex('sand_n.jpg', rx, ry, { srgb: false, stand: '#8080ff' }), normalScale: new THREE.Vector2(.7, .7) }, CTX.q === 'high' ? ANTI_TILE : null, 'artSand');
 }
 // two-tone stone pavers: the picture holds the stone's light and shade (red) and which stones are colour A (green) or B (blue)
-export function paverMat(a, b, grout, rx, ry) {
-  const U = { uPA: { value: new THREE.Color(a) }, uPB: { value: new THREE.Color(b) }, uPG: { value: new THREE.Color(grout) } };
+// soft (0..1): how far the dark gaps between the stones are lifted, for bright, freshly swept paving
+export function paverMat(a, b, grout, rx, ry, soft = 0) {
+  const U = { uSoft: { value: soft }, uPA: { value: new THREE.Color(a) }, uPB: { value: new THREE.Color(b) }, uPG: { value: new THREE.Color(grout) } };
   const pre = sh => {
     Object.assign(sh.uniforms, U);
-    sh.fragmentShader = 'uniform vec3 uPA, uPB, uPG;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#ifdef USE_MAP
+    sh.fragmentShader = 'uniform vec3 uPA, uPB, uPG; uniform float uSoft;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#ifdef USE_MAP
   vec4 ptx = texture2D(map, vMapUv); float pa = ptx.g, pb = ptx.b;
-  diffuseColor.rgb *= pow(ptx.r, 2.2) * 1.2 * (uPA * pa + uPB * pb + uPG * clamp(1. - pa - pb, 0., 1.));
+  diffuseColor.rgb *= mix(pow(ptx.r, 2.2) * 1.2, .96 + .34 * ptx.r, uSoft) * (uPA * pa + uPB * pb + uPG * clamp(1. - pa - pb, 0., 1.));
 #endif`);
   };
   return MAT({ map: artTex('pavers.jpg', rx, ry, { srgb: false, stand: '#d0d0d0' }), normalMap: artTex('pavers_n.jpg', rx, ry, { srgb: false, stand: '#8080ff' }), roughness: .82 }, pre, 'artPavers');

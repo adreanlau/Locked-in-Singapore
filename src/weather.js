@@ -163,6 +163,7 @@ export function updateWeather(Z, dt, cam) {
   { const want = clamp(1 - L * 1.7 + c.rain * .35, 0, 1), k = W.lampK < 0 ? want : W.lampK + (want - W.lampK) * f;
     if (Math.abs(k - W.lampK) > .002) { W.lampK = k;
       for (const o of Z.lampFx || []) { o.bulb.emissiveIntensity = .5 + 2.6 * k; o.glow.visible = k > .03; o.glow.material.opacity = k; const s = 2.4 + 1.8 * k; o.glow.scale.set(s, s, 1); }
+      for (const m of Z.nightWin || []) m.emissiveIntensity = 1.15 * k;
       if (W.pools) { W.pools.visible = k > .03; W.pools.material.opacity = .85 * k; } } }
   W.bowK += (c.bow - W.bowK) * Math.min(1, dt * .5);
   W.bow.visible = W.bowK > .01; if (W.bow.visible) { W.bow.position.set(cam.position.x, 0, cam.position.z); W.bow.material.uniforms.uK.value = W.bowK; }

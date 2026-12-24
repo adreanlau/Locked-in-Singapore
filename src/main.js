@@ -1,6 +1,6 @@
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { preloadArt, loadSkies, skyEnv } from './art.js';
-import { drawLayers, drawRoute, findRoute, MC } from './mapdraw.js';
+import { drawLayers, drawRoute, findRoute, drawPic, drawPins, landmark, MAP_PAD } from './mapdraw.js';
 import { THREE, CTX, api, PI, V3, clamp, ease, esc, mkRng, fx, dispose } from './core.js';
 import { A, audioInit, unlockAudio, trackState, trackSeek, setVol, playSong, startAmb, stopAmb, sfx, setWeather } from './audio.js';
 import { condAt, updateWeather, condLabel } from './weather.js';
@@ -8,7 +8,7 @@ import { SNOWU, trackFeet, trackRide, onWater } from './snow.js';
 import { treatModel } from './town.js';
 import { POEMS, QITEM, QICON, QUEST_FISH, questModel } from './quest.js';
 import * as P from './tex.js';
-import { DIFF, MISSIONS, ITEMS, itemModel, buildMissionRoom, hintFor, roomsFor, removeIt, refreshCol, light, anim, morseAt } from './rooms.js';
+import { DIFF, MISSIONS, ITEMS, itemModel, buildMissionRoom, hintFor, roomsFor, removeIt, refreshCol, light, anim, morseAt, warmRoom } from './rooms.js';
 import { connectSupabase, cleanWorld } from './net.js';
 import { cleanLook, packLook, OPTS, TOP_COLS } from './avatar.js';
 import { SLOTS, SLOT_KEYS, itemId, itemOf, RIDE_IDS, ITEMS as WITEMS, SEASONS, seasonOpen } from './wardrobe.js';
@@ -1292,7 +1292,7 @@ let CARP = null;
 let lodT = 0; const CULL = { z: null, info: new Map(), out: new Set() };
 function cullRestore() { for (const o of CULL.out) { const f = CULL.info.get(o); if (f) f.parent.add(o); } CULL.out.clear(); CULL.info.clear(); CULL.z = null; }
 function lodTick() {
-  const Z = WORLD.Z; if (!Z) return; const cx = camera.position.x, cz = camera.position.z;
+  const Z = WORLD.Z; if (!Z || window.__noCull) return; const cx = camera.position.x, cz = camera.position.z; // (__noCull: tools/pano.js photographs whole zones)
   const lodAv = av => { if (av && av.lod) av.lod(Math.hypot(av.g.position.x - cx, av.g.position.z - cz)); };
   for (const n of Z.npcs) lodAv(n.av); for (const o of PEERS.values()) lodAv(o.av); for (const m of Z.showroom || []) lodAv(m);
   if (CULL.z !== Z) { // new zone: measure everything once; big groups that spread over the zone are looked inside
@@ -1326,9 +1326,10 @@ function drawMini() {
   const tr = (x, z) => { const dx = x - WP.pos.x, dz = z - WP.pos.z; const rx = dx * cs - dz * sn, rz = dx * sn + dz * cs; return [c + rx * sc, c + rz * sc]; };
   // the street map, turned so the way you face is up
   mg.save(); mg.translate(c, c); mg.scale(sc, sc); mg.rotate(WP.yaw); mg.translate(-WP.pos.x, -WP.pos.z);
-  drawLayers(mg, Z, sc); drawRoute(mg, navRoute(), sc, performance.now() / 1000);
+  if (drawPic(mg, Z, 'top')) { mg.fillStyle = 'rgba(255,250,252,.16)'; mg.fillRect(WP.pos.x - 60, WP.pos.z - 60, 120, 120); } else drawLayers(mg, Z, sc);
+  drawRoute(mg, navRoute(), sc, performance.now() / 1000);
   mg.restore();
-  mg.fillStyle = '#b89cf0'; for (const n of Z.npcs) { const [x, y] = tr(n.av.g.position.x, n.av.g.position.z); mg.beginPath(); mg.arc(x, y, 3, 0, 7); mg.fill(); }
+  mg.fillStyle = '#a583f0'; mg.strokeStyle = '#fff'; mg.lineWidth = 1.5; for (const n of Z.npcs) { const [x, y] = tr(n.av.g.position.x, n.av.g.position.z); mg.beginPath(); mg.arc(x, y, 3.6, 0, 7); mg.fill(); mg.stroke(); }
   for (const p of PEERS.values()) if (p.av && p.av.g.visible) { const [x, y] = tr(p.av.g.position.x, p.av.g.position.z); mg.fillStyle = inMyParty(p.u) ? '#ffb03a' : '#3fd17a'; mg.beginPath(); mg.arc(x, y, inMyParty(p.u) ? 7 : 5, 0, 7); mg.fill(); }
   mg.restore();
   for (const m of Z.missions) { let [x, y] = tr(m.x, m.z); const dx = x - c, dy = y - c, l = Math.hypot(dx, dy); if (l > c - 12) { x = c + dx / l * (c - 12); y = c + dy / l * (c - 12); } mg.fillStyle = DIFF[MISSIONS[m.id].diff].color; mg.beginPath(); mg.arc(x, y, 9, 0, 7); mg.fill(); mg.strokeStyle = '#fff'; mg.lineWidth = 3; mg.stroke(); }
@@ -1354,6 +1355,7 @@ function rewardRows(d) {
 }
 function openMission(id) {
   const m = MISSIONS[id], d = DIFF[m.diff], st = S.ms[id], ru = rules(d); freeLock(); sfx.click();
+  warmRoom(id, S.run && S.run.mid === id ? S.run.idx : 0, S.run && S.run.mid === id && S.run.cond || condAt().cond);
   const run = S.run && S.run.mid === id ? S.run : null, pty = !!(SOC.party && SOC.members.length > 1);
   modal(`<div class="mcard"><span class="dtag" style="--dc:${d.color}">${d.name}</span><h3 style="margin-top:8px">${esc(m.name)}</h3>
   <p style="margin:0;color:var(--mute)">${esc(m.blurb)}</p>
@@ -1578,7 +1580,7 @@ function enterRoom(idx) {
   if (WORLD.Z) { scene.remove(WORLD.Z.group); }
   if (WP.av) WP.av.g.visible = false; clearLabels(); hidePeers();
   leaveRoomScene();
-  MS.idx = idx; R = buildMissionRoom(MS.mid, idx, MS.seed, { cond: MS.cond, quest: questFor(MS.mid) }); CTX.R = R; R.hintKey = ''; R.hintLvl = 0;
+  MS.idx = idx; R = buildMissionRoom(MS.mid, idx, MS.seed, { cond: MS.cond, quest: questFor(MS.mid) }); CTX.R = R; R.hintKey = ''; R.hintLvl = 0; { const nx = idx + 1, mid = MS.mid, cd = MS.cond; if (nx < MS.n) setTimeout(() => warmRoom(mid, nx, cd), 6000); }
   if (R.cond === 'night') { scene.environmentIntensity = .12; roomLamp = new THREE.PointLight('#ffd9a0', 4, 6.5, 1.5); roomLamp.position.set(.25, -.1, 0); camera.add(roomLamp); } // night: the kitty's lantern
   wxSnd = ''; setWeather(R.cond === 'rain' ? .7 : 0, R.cond === 'snow' ? .5 : 0);
   scene.add(R.group); scene.environment = ENV; scene.environmentIntensity = R.cond === 'night' ? .12 : .35;
@@ -2822,10 +2824,14 @@ function openMap(view) {
   if (!WORLD.Z) return; freeLock(); $('#bigmap').hidden = false; $('#mapPop').hidden = true; mapView(view || 'zone'); clearInterval(BMV.tick); BMV.tick = setInterval(() => { if ($('#bigmap').hidden) clearInterval(BMV.tick); else drawBig(); }, 400);
 }
 function closeMap() { $('#bigmap').hidden = true; clearInterval(BMV.tick); cvEl.focus({ preventScroll: true }); updLockMsg(); }
-function mapView(v) { BMV.view = v; BMV.zoom = 1; BMV.px = BMV.py = 0; $('#mvZone').setAttribute('aria-pressed', v === 'zone'); $('#mvSg').setAttribute('aria-pressed', v === 'sg'); $('#mapPop').hidden = true; drawBig(); }
+function mapView(v) { BMV.view = v; BMV.zoom = 1; BMV.px = BMV.py = 0; BMV.cx = WP.pos.x; BMV.cz = WP.pos.z; $('#mvZone').setAttribute('aria-pressed', v === 'zone'); $('#mvSg').setAttribute('aria-pressed', v === 'sg'); $('#mapPop').hidden = true; drawBig(); }
 $('#mini').onclick = () => openMap(); $('#mini').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openMap(); } }; $('#mapX').onclick = closeMap;
 $('#mvZone').onclick = () => mapView('zone'); $('#mvSg').onclick = () => mapView('sg');
-function mapZoom(k) { const z = clamp(BMV.zoom * k, .5, 4); if (BMV.view === 'zone' && z < .62 && k < 1) { mapView('sg'); return; } BMV.zoom = z; if (BMV.zoom <= 1) BMV.px = BMV.py = 0; $('#mapPop').hidden = true; drawBig(); }
+function mapZoom(k) {
+  if (BMV.view === 'zone') { const lo = BMV.lo || .6; if (k < 1 && BMV.zoom <= lo * 1.01) { if (k < .97) mapView('sg'); return; } BMV.zoom = clamp(BMV.zoom * k, lo, 4); } // all the way out: the whole island
+  else { const z0 = BMV.zoom; BMV.zoom = clamp(z0 * k, .8, 4); BMV.px *= BMV.zoom / z0; BMV.py *= BMV.zoom / z0; if (BMV.zoom < .99) BMV.px = BMV.py = 0; }
+  $('#mapPop').hidden = true; drawBig();
+}
 $('#mzIn').onclick = () => mapZoom(1.35); $('#mzOut').onclick = () => mapZoom(1 / 1.35);
 $('#bigmap').addEventListener('click', e => { if (e.target === $('#bigmap')) closeMap(); });
 { const cv = $('#bigCv');
@@ -2833,12 +2839,12 @@ $('#bigmap').addEventListener('click', e => { if (e.target === $('#bigmap')) clo
   cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); BMV.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); BMV.moved = 0; if (BMV.ptrs.size === 2) { const [a, b] = [...BMV.ptrs.values()]; BMV.pinch = Math.hypot(a.x - b.x, a.y - b.y); } });
   cv.addEventListener('pointermove', e => { const p = BMV.ptrs.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
     if (BMV.ptrs.size === 2) { const [a, b] = [...BMV.ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (BMV.pinch) mapZoom(d / BMV.pinch); BMV.pinch = d; BMV.moved = 99; return; }
-    BMV.moved += Math.abs(dx) + Math.abs(dy); if (BMV.zoom > 1.01) { BMV.px += dx; BMV.py += dy; drawBig(); } });
+    BMV.moved += Math.abs(dx) + Math.abs(dy); if (BMV.view === 'zone') { BMV.cx -= dx / BMV.sc; BMV.cz -= dy / BMV.sc; $('#mapPop').hidden = true; drawBig(); } else { BMV.px += dx; BMV.py += dy; $('#mapPop').hidden = true; drawBig(); } });
   const up = e => { const was = BMV.ptrs.size; BMV.ptrs.delete(e.pointerId); if (BMV.ptrs.size < 2) BMV.pinch = 0; if (was === 1 && BMV.moved < 8 && e.type === 'pointerup') mapTap(e); };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); }
 // tap a place (Singapore view) or a road gate (this area) to plan a drive there
 function mapTap(e) {
-  const r = $('#bigCv').getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, h = BMV.hit.find(q => Math.hypot(q.x - x, q.y - y) < q.r);
+  const r = $('#bigCv').getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, h = BMV.hit.map(q => ({ q, d: Math.hypot(q.x - x, q.y - y) })).filter(o => o.d < o.q.r).sort((a, b) => a.d - b.d).map(o => o.q)[0]; // the nearest pin
   const pop = $('#mapPop'); if (!h) { pop.hidden = true; return; }
   if (h.pt) { const far = Math.round(Math.hypot(h.pt.x - WP.pos.x, h.pt.z - WP.pos.z));
     pop.innerHTML = `<h4>${esc(h.pt.name)}</h4><p>${far} m away</p><div class="acts"><button class="pri" id="mpWay">Show me the way</button></div>`;
@@ -2857,59 +2863,73 @@ function drawBig() {
   cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
   const W2 = r.width, H2 = r.height; BMV.hit = [];
   if (BMV.view === 'sg') return drawSg(g, W2, H2);
-  const b = Z.bounds, sc = Math.min(W2 / (b[1] - b[0]), H2 / (b[3] - b[2])) * .94 * BMV.zoom;
-  const ox = W2 / 2 - (b[0] + b[1]) / 2 * sc + BMV.px, oz = H2 / 2 - (b[2] + b[3]) / 2 * sc + BMV.py, tr = (x, z) => [ox + x * sc, oz + z * sc];
-  g.fillStyle = '#fdeef5'; g.fillRect(0, 0, W2, H2);
-  g.save(); g.translate(ox, oz); g.scale(sc, sc); drawLayers(g, Z, sc); drawRoute(g, navRoute(), sc, performance.now() / 1000); g.restore();
-  g.strokeStyle = 'rgba(120,90,110,.35)'; g.lineWidth = 2; g.setLineDash([6, 5]); { const [bx, by] = tr(b[0], b[2]); g.strokeRect(bx, by, (b[1] - b[0]) * sc, (b[3] - b[2]) * sc); } g.setLineDash([]);
-  g.fillStyle = '#b89cf0'; for (const n of Z.npcs) { const [x, y] = tr(n.av.g.position.x, n.av.g.position.z); g.beginPath(); g.arc(x, y, 2.5, 0, 7); g.fill(); }
-  g.font = '800 12px Nunito,sans-serif'; g.textAlign = 'center';
-  // road gates, and the route line to the next one
-  const ng = navGate(), LBL = [];
-  const lab = (t, x, y, col, pri) => LBL.push({ t, x, y, col, pri });
-  for (const q of Z.gates || []) { const [x, y] = tr(q.x, q.z); g.fillStyle = q === ng ? '#ffb03a' : '#5ac8e8'; g.beginPath(); g.roundRect(x - 11, y - 11, 22, 22, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.stroke(); g.fillStyle = '#fff'; g.font = '800 14px Nunito'; g.fillText('➜', x, y + 5); lab('To ' + ZONES[q.to].name, x, y - 16, '#2a6a8a', 1); BMV.hit.push({ x, y, r: 22, id: q.to }); }
-  for (const p of PEERS.values()) if (p.av && p.av.g.visible) { const [x, y] = tr(p.av.g.position.x, p.av.g.position.z); const pt = inMyParty(p.u); g.fillStyle = pt ? '#ffb03a' : '#3fd17a'; g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill(); g.lineWidth = 3; g.strokeStyle = '#fff'; g.strokeText(p.name, x, y - 9); g.fillStyle = '#5b3550'; g.fillText(p.name, x, y - 9); }
+  // opens close enough to read, centred on you, and always filled with map right to the edges
+  const b = Z.bounds, bw = b[1] - b[0], bd = b[3] - b[2], P2 = MAP_PAD, fit = Math.min(W2 / bw, H2 / bd) * .94, fill = Math.max(W2 / (bw + P2 * 2), H2 / (bd + P2 * 2)), base = Math.max(fit, Math.min(fit * 1.6, Math.max(W2 / bw, H2 / bd)), fill);
+  BMV.lo = Math.min(1, Math.max(fill, fit) / base); BMV.zoom = Math.max(BMV.zoom, BMV.lo); const sc = BMV.sc = base * BMV.zoom, hw = W2 / 2 / sc, hd = H2 / 2 / sc;
+  const ex = clamp(hw - bw / 2, 8, P2), ez = clamp(hd - bd / 2, 8, P2); // just a strip of what lies past the edge, unless the screen needs more to be full
+  BMV.cx = clamp(BMV.cx, b[0] - ex + hw, Math.max(b[0] - ex + hw, b[1] + ex - hw)); BMV.cz = clamp(BMV.cz, b[2] - ez + hd, Math.max(b[2] - ez + hd, b[3] + ez - hd));
+  const ox = W2 / 2 - BMV.cx * sc, oz = H2 / 2 - BMV.cz * sc, tr = (x, z) => [ox + x * sc, oz + z * sc], wx = condAt();
+  g.save(); g.translate(ox, oz); g.scale(sc, sc); const pic = drawPic(g, Z, 'map'); if (!pic) drawLayers(g, Z, sc); g.restore();
+  if (pic && wx.ground > .3) { g.fillStyle = `rgba(244,248,255,${.42 * wx.ground})`; g.fillRect(0, 0, W2, H2); }              // a dusting of snow in winter
+  if (pic && wx.night) { g.globalCompositeOperation = 'multiply'; g.fillStyle = '#c0baf0'; g.fillRect(0, 0, W2, H2); g.globalCompositeOperation = 'source-over'; } // moonlight
+  // places you can't walk to are washed out, so the area itself stands out
+  { const [x0, y0] = tr(b[0], b[2]), [x1, y1] = tr(b[1], b[3]); g.fillStyle = 'rgba(255,240,247,.38)'; g.beginPath(); g.rect(0, 0, W2, H2); g.roundRect(x0, y0, x1 - x0, y1 - y0, 14); g.fill('evenodd'); g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 2.5; g.setLineDash([9, 7]); g.lineCap = 'round'; g.beginPath(); g.roundRect(x0, y0, x1 - x0, y1 - y0, 14); g.stroke(); g.setLineDash([]); }
+  g.save(); g.translate(ox, oz); g.scale(sc, sc); drawRoute(g, navRoute(), sc, performance.now() / 1000); g.restore();
+  g.strokeStyle = '#fff'; g.fillStyle = '#a583f0'; g.lineWidth = 1.5; for (const n of Z.npcs) { const [x, y] = tr(n.av.g.position.x, n.av.g.position.z); g.beginPath(); g.arc(x, y, 3.6, 0, 7); g.fill(); g.stroke(); }
+  const pins = [], ng = navGate(), add = (x, z, o) => { const [sx, sy] = tr(x, z); pins.push({ x: sx, y: sy, ...o }); };
+  for (const m of Z.missions) { const mm = MISSIONS[m.id], d = DIFF[mm.diff], won = S.ms[m.id]; add(m.x, m.z, { icon: won ? 'done' : 'lock', col: d.color, t: mm.name, sub: d.name + (won ? ' · escaped' : ''), pri: 0, pt: { x: m.x, z: m.z, name: mm.name } }); }
+  for (const q of Z.gates || []) add(q.x, q.z, { icon: 'gate', col: q === ng ? '#ff9d1f' : '#5ab8f0', t: 'To ' + ZONES[q.to].name, pri: 1, id: q.to });
   // places you can be guided to: tap one for a route along the paths
-  const SPOT = { vault: ['Wonder Vault', '#ffc23a', 'V'], fw: ['Fireworks', '#8a6ad8', '✦'], wish: ['Wishing fountain', '#5ac8e8', '✧'], treat: ['Snack stall', '#ff8f6a', '•'], snowman: ['Snowman', '#7fa8e8', '❄'], gacha: ['Kitty Gacha', '#ff5fa2', 'G'] };
-  const seenT = new Set();
-  for (const sp of Z.spots) { const k = SPOT[sp.kind]; if (!k || (sp.kind === 'treat' && seenT.size > 2) || (sp.kind === 'snowman' && !(Z.snowman && Z.snowman.g && Z.snowman.g.visible))) continue; if (sp.kind === 'treat') seenT.add(sp);
-    const [x, y] = tr(sp.cx, sp.cz); g.fillStyle = k[1]; g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.stroke(); g.fillStyle = '#fff'; g.font = '800 11px Nunito'; g.fillText(k[2], x, y + 4);
-    lab(k[0], x, y - 15, '#5b3550', sp.kind === 'treat' ? 4 : 2);
-    BMV.hit.push({ x, y, r: 18, pt: { x: sp.x, z: sp.z, name: k[0] } }); }
-  for (const m of Z.missions) { const [x, y] = tr(m.x, m.z), mm = MISSIONS[m.id], d = DIFF[mm.diff]; g.fillStyle = d.color; g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.stroke(); lab(`${mm.name} (${d.name})${S.ms[m.id] ? ' ✓' : ''}`, x, y + 22, '#5b3550', 0);
-    BMV.hit.push({ x, y, r: 20, pt: { x: m.x, z: m.z, name: mm.name } }); }
-  { g.font = '800 12px Nunito,sans-serif'; g.textAlign = 'center'; const done = [];
-    for (const L of LBL.sort((a, b) => a.pri - b.pri)) { const w = g.measureText(L.t).width + 8, x = Math.max(w / 2 + 2, Math.min(W2 - w / 2 - 2, L.x)), r = [x - w / 2, L.y - 12, x + w / 2, L.y + 4];
-      if (done.some(q => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1])) continue; done.push(r);
-      g.lineWidth = 3.5; g.strokeStyle = '#fff'; g.lineJoin = 'round'; g.strokeText(L.t, x, L.y); g.fillStyle = L.col; g.fillText(L.t, x, L.y); } }
-  if (NAV.pt) { const [x, y] = tr(NAV.pt.x, NAV.pt.z); g.fillStyle = MC.route; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 8, y - 14); g.arc(x, y - 18, 8, PI * .8, PI * .2); g.closePath(); g.fill(); g.stroke(); }
-  // a little key so the colours read at once
-  { const L = [['Road', MC.road], ['Footpath', MC.path], ['Building', MC.bld], ['Water', MC.water], ['Your route', MC.route]]; g.font = '800 11px Nunito,sans-serif'; g.textAlign = 'left';
-    let lx = 10; const ly = H2 - 14; g.fillStyle = 'rgba(255,255,255,.88)'; g.beginPath(); g.roundRect(4, ly - 13, Math.min(W2 - 8, 370), 22, 10); g.fill();
-    for (const [n, col] of L) { g.fillStyle = col; g.strokeStyle = '#b8a6b0'; g.lineWidth = 1; g.beginPath(); g.roundRect(lx, ly - 7, 12, 10, 3); g.fill(); g.stroke(); g.fillStyle = '#5b3550'; g.fillText(n, lx + 15, ly + 2); lx += g.measureText(n).width + 28; }
-    g.textAlign = 'center'; }
-  const [px, py] = tr(WP.pos.x, WP.pos.z); g.save(); g.translate(px, py); g.rotate(-WP.yaw); g.fillStyle = '#ff5c96'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, -11); g.lineTo(8, 9); g.lineTo(0, 4); g.lineTo(-8, 9); g.closePath(); g.stroke(); g.fill(); g.restore();
+  const SPOT = { vault: ['Wonder Vault', '#ffb400', 2], gacha: ['Kitty Gacha', '#ff5fa2', 3], fw: ['Fireworks', '#8a6ad8', 4], wish: ['Wishing fountain', '#4fb4ee', 4], snowman: ['Snowman', '#7fa8e8', 3], slide: ['Playground', '#5cc98a', 5], treat: ['Snack stall', '#ff8f6a', 6] };
+  for (const sp of Z.spots) { const k = SPOT[sp.kind]; if (!k || (sp.kind === 'snowman' && !(Z.snowman && Z.snowman.g && Z.snowman.g.visible))) continue; const nm = sp.kind === 'treat' && sp.item ? 'Snack stall' : k[0]; add(sp.cx, sp.cz, { icon: sp.kind, col: k[1], t: nm, pri: k[2], pt: { x: sp.x, z: sp.z, name: nm } }); }
+  const [px, py] = tr(WP.pos.x, WP.pos.z);
+  drawPins(g, pins, W2, H2, [[px - 13, py - 13, px + 13, py + 13], [W2 - 60, H2 - 112, W2, H2]]);
+  for (const p of pins) BMV.hit.push({ x: p.px, y: p.py, r: 19, ...(p.pt ? { pt: p.pt } : { id: p.id }) });
+  g.textAlign = 'center';
+  for (const p of PEERS.values()) if (p.av && p.av.g.visible) { const [x, y] = tr(p.av.g.position.x, p.av.g.position.z), pt = inMyParty(p.u); g.fillStyle = pt ? '#ffb03a' : '#3fd17a'; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill(); g.stroke(); g.font = '800 11.5px Nunito,sans-serif'; g.lineWidth = 3.5; g.lineJoin = 'round'; g.strokeText(p.name, x, y - 10); g.fillStyle = '#2a7a4e'; g.fillText(p.name, x, y - 10); }
+  if (NAV.pt) { const [x, y] = tr(NAV.pt.x, NAV.pt.z); g.strokeStyle = '#ff9d1f'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 9 + 2 * Math.sin(performance.now() / 250), 0, 7); g.stroke(); }
+  // you: a pink arrow in a soft halo
+  { const pu = .5 + .5 * Math.sin(performance.now() / 300); g.fillStyle = `rgba(255,92,150,${.18 + .14 * pu})`; g.beginPath(); g.arc(px, py, 17 + pu * 4, 0, 7); g.fill(); g.save(); g.translate(px, py); g.rotate(-WP.yaw); g.fillStyle = '#ff3f86'; g.strokeStyle = '#fff'; g.lineWidth = 3.5; g.lineJoin = 'round'; g.beginPath(); g.moveTo(0, -12); g.lineTo(9, 10); g.lineTo(0, 5); g.lineTo(-9, 10); g.closePath(); g.stroke(); g.fill(); g.restore(); }
   $('#mapT').textContent = ZONES[S.zone].name;
 }
 // all of Singapore: the island, the five places and the roads between them; your route glows gold
+// little trees and hills dotted over the island (map units), clear of the places and roads
+const SG_GREEN = [[14, 40], [19, 34], [23, 44], [28, 29], [31, 39], [36, 47], [39, 25], [42, 35], [45, 50], [47, 22], [64, 20], [69, 31], [72, 41], [78, 34], [92, 25], [97, 38], [55, 46], [50, 41], [76, 50], [33, 33], [26, 36], [98, 24], [66, 38], [113, 34]];
 function drawSg(g, W2, H2) {
-  const sc = Math.min(W2 / 120, H2 / 75) * BMV.zoom, ox = W2 / 2 - 60 * sc + BMV.px, oy = H2 / 2 - 37.5 * sc + BMV.py, tr = ([x, y]) => [ox + x * sc, oy + y * sc];
-  g.fillStyle = '#bfe0ef'; g.fillRect(0, 0, W2, H2);
-  for (let i = 0; i < 40; i++) { const x = (i * 97) % W2, y = (i * 61) % H2; g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 6, y - 3, x + 12, y); g.stroke(); }
-  g.save(); g.translate(ox, oy); g.scale(sc, sc); g.fillStyle = '#d6edc8'; g.strokeStyle = '#8fb58a'; g.lineWidth = .8 / Math.max(.6, BMV.zoom * .7); g.fill(ISLAND); g.stroke(ISLAND); g.fill(ISL2); g.fill(ISL3); g.restore();
-  g.font = `800 ${Math.round(11 + BMV.zoom * 2)}px Nunito,sans-serif`; g.textAlign = 'center'; g.fillStyle = 'rgba(90,122,138,.8)'; const [lx, ly] = tr([24, 35]); g.fillText('SINGAPORE', lx, ly);
+  // zoomed to where the places are on a phone, the whole island on a wide screen
+  const sc = BMV.sc = Math.max(Math.min(W2 / 120, H2 / 75), Math.min(W2 / 74, H2 / 80)) * BMV.zoom, t = performance.now() / 1000;
+  BMV.px = clamp(BMV.px, -45 * sc, 62 * sc); BMV.py = clamp(BMV.py, -28 * sc, 28 * sc);
+  const cx = Math.max(60, Math.min(83, 122 - W2 / 2 / sc)), ox = W2 / 2 - cx * sc + BMV.px, oy = H2 / 2 - 38.5 * sc + BMV.py, tr = ([x, y]) => [ox + x * sc, oy + y * sc], snow = condAt().ground;
+  const sea = g.createLinearGradient(0, 0, 0, H2); sea.addColorStop(0, '#a9dcf6'); sea.addColorStop(1, '#7cc3ee'); g.fillStyle = sea; g.fillRect(0, 0, W2, H2);
+  g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 1.8; g.lineCap = 'round'; for (let i = 0; i < 46; i++) { const [x, y] = tr([(i * 37) % 170 - 25, (i * 23.7) % 120 - 22]), m = Math.sin(t + i) * 2; g.beginPath(); g.moveTo(x + m, y); g.quadraticCurveTo(x + m + 5, y - 4, x + m + 10, y); g.quadraticCurveTo(x + m + 15, y - 4, x + m + 20, y); g.stroke(); }
+  // shallow water, beach, then grass
+  g.save(); g.translate(ox, oy); g.scale(sc, sc); g.lineJoin = 'round';
+  for (const [w, c] of [[9, 'rgba(214,243,255,.45)'], [5.5, 'rgba(224,248,255,.7)'], [2.6, '#ffe9bd']]) { g.strokeStyle = c; g.lineWidth = w; for (const i of [ISLAND, ISL2, ISL3]) g.stroke(i); }
+  g.fillStyle = snow > .3 ? '#eef5f4' : '#c3e8a6'; for (const i of [ISLAND, ISL2, ISL3]) g.fill(i);
+  g.clip(ISLAND); g.fillStyle = snow > .3 ? 'rgba(215,230,240,.7)' : 'rgba(160,214,130,.55)'; for (const [x, y, a, b2] of [[22, 40, 13, 8], [44, 32, 15, 9], [70, 22, 14, 6], [97, 34, 13, 8], [62, 47, 16, 6]]) { g.beginPath(); g.ellipse(x, y, a, b2, 0, 0, 7); g.fill(); }
+  g.restore();
+  g.lineWidth = 1.2; for (const [i, q] of SG_GREEN.entries()) { const [x, y] = tr(q), r2 = (1 + (i % 3) * .22) * Math.min(1.5 * sc, 11); g.fillStyle = '#a8764f'; g.fillRect(x - r2 * .16, y, r2 * .32, r2 * .9); g.fillStyle = snow > .3 ? '#f8fcff' : ['#86cf7c', '#6fc28a', '#ffb3d0', '#9bd66e'][i % 4]; g.strokeStyle = 'rgba(90,70,90,.35)'; g.beginPath(); g.arc(x, y - r2 * .3, r2 * .75, 0, 7); g.fill(); g.stroke(); }
+  // boats out at sea
+  for (const [x0, y0, c] of [[58, 66, '#ff8fb8'], [104, 58, '#ffd36a'], [30, 9, '#9b7af0'], [100, 7, '#5ab8f0'], [84, 68, '#7fd6a0']]) { const [x, y] = tr([x0 + Math.sin(t * .12 + x0) * 2, y0]); g.save(); g.translate(x, y + Math.sin(t * 1.6 + x0) * 1.2); g.strokeStyle = '#6e3b55'; g.lineWidth = 1.2; g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, -13); g.lineTo(8, -2); g.lineTo(0, -2); g.closePath(); g.fill(); g.stroke(); g.fillStyle = c; g.beginPath(); g.moveTo(-9, 0); g.lineTo(9, 0); g.lineTo(5, 5); g.lineTo(-6, 5); g.closePath(); g.fill(); g.stroke(); g.restore(); }
   const route = NAV.to ? routeTo(S.zone, NAV.to) : null, onRoute = (a, b) => route && route.some((z, i) => i && ((route[i - 1] === a && z === b) || (route[i - 1] === b && z === a)));
   for (const [a, b] of ROADS) { const [x0, y0] = tr(MAP[a]), [x1, y1] = tr(MAP[b]), mx = (x0 + x1) / 2 + (y1 - y0) * .12, my = (y0 + y1) / 2 - (x1 - x0) * .12, hot = onRoute(a, b);
     g.lineCap = 'round'; g.strokeStyle = '#fff'; g.lineWidth = 12; g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(mx, my, x1, y1); g.stroke();
-    g.strokeStyle = hot ? '#ffb03a' : '#9a95b8'; g.lineWidth = 8; g.stroke(); g.setLineDash([6, 7]); g.strokeStyle = hot ? '#fff3c4' : '#e8e2c8'; g.lineWidth = 1.8; g.stroke(); g.setLineDash([]); }
-  const t = performance.now() / 1000;
-  for (const [id, z] of Object.entries(ZONES)) { const [x, y] = tr(MAP[id]), here = id === S.zone, dest = id === NAV.to, n = [...PEERS.values()].filter(p => p.z === id && !p.m).length;
-    if (here) { g.fillStyle = `rgba(255,92,150,${.25 + .15 * Math.sin(t * 4)})`; g.beginPath(); g.arc(x, y, 24 + Math.sin(t * 4) * 3, 0, 7); g.fill(); }
-    g.fillStyle = dest ? '#ffb03a' : here ? '#ff5c96' : '#ffffff'; g.strokeStyle = here || dest ? '#fff' : '#ff8fb8'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 14, 0, 7); g.fill(); g.stroke();
-    g.fillStyle = here || dest ? '#fff' : '#ff5c96'; g.font = '800 13px Nunito'; g.fillText(here ? '★' : dest ? '⚑' : '●', x, y + 5);
-    g.font = '800 13px Nunito,sans-serif'; const hw = g.measureText(z.name).width / 2 + 6, lx2 = Math.max(hw, Math.min(W2 - hw, x)); g.lineWidth = 4; g.strokeStyle = '#fff'; g.strokeText(z.name, lx2, y + 31); g.fillStyle = '#5b3550'; g.fillText(z.name, lx2, y + 31);
-    if (n) { g.font = '700 11px Nunito,sans-serif'; g.fillStyle = '#2a8a5a'; g.fillText(`${n} player${n > 1 ? 's' : ''}`, lx2, y + 45); }
-    BMV.hit.push({ x, y, r: 26, id }); }
+    g.strokeStyle = hot ? '#ffa62e' : '#a59fc4'; g.lineWidth = 8; g.stroke(); g.setLineDash([6, 7]); g.lineDashOffset = hot ? -t * 18 : 0; g.strokeStyle = hot ? '#fff3c4' : '#f3eed8'; g.lineWidth = 1.8; g.stroke(); g.setLineDash([]); g.lineDashOffset = 0; }
+  g.textAlign = 'center'; g.textBaseline = 'middle'; const R2 = clamp(5.2 * sc, 21, 40), tags = [], spots = Object.keys(ZONES).map(id => tr(MAP[id]));
+  for (const [id, z] of Object.entries(ZONES).sort((a, b) => MAP[a[0]][1] - MAP[b[0]][1])) { const [x, y] = tr(MAP[id]), here = id === S.zone, dest = id === NAV.to, n = [...PEERS.values()].filter(p => p.z === id && !p.m).length, col = dest ? '#ffa62e' : here ? '#ff4f90' : '#ffb3d0';
+    if (here) { g.fillStyle = `rgba(255,92,150,${.22 + .14 * Math.sin(t * 4)})`; g.beginPath(); g.arc(x, y, R2 + 8 + Math.sin(t * 4) * 3, 0, 7); g.fill(); }
+    g.save(); g.shadowColor = 'rgba(70,30,60,.35)'; g.shadowBlur = 7; g.shadowOffsetY = 3; g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, R2, 0, 7); g.fill(); g.restore();
+    g.fillStyle = '#e2f5ff'; g.beginPath(); g.arc(x, y, R2 - 4, 0, 7); g.fill(); g.strokeStyle = col; g.lineWidth = 3.5; g.beginPath(); g.arc(x, y, R2 - 2.5, 0, 7); g.stroke();
+    const im = landmark(id), k = R2 * 1.36; if (im) g.drawImage(im, x - k / 2, y - k / 2 - 1, k, k);
+    const sub = here ? 'You are here' : dest ? 'Going here' : n ? `${n} player${n > 1 ? 's' : ''}` : ''; g.font = '800 12.5px Nunito,sans-serif'; const w1 = g.measureText(z.name).width; g.font = '800 10.5px Nunito,sans-serif'; const w = Math.max(w1, sub ? g.measureText(sub).width : 0) + 16, h = sub ? 32 : 20, lx = clamp(x, w / 2 + 4, W2 - w / 2 - 4);
+    // the name goes under its badge, or above it when a neighbour is in the way
+    const near = ly => spots.some(([bx, by]) => (bx !== x || by !== y) && bx + R2 > lx - w / 2 && bx - R2 < lx + w / 2 && by + R2 > ly && by - R2 < ly + h), lo = y + R2 + 4, hi = y - R2 - 4 - h, ly = near(lo) && !near(hi) ? hi : lo;
+    BMV.hit.push({ x, y, r: R2 + 6, id });
+    tags.push(() => {
+    g.save(); g.shadowColor = 'rgba(70,30,60,.3)'; g.shadowBlur = 4; g.shadowOffsetY = 1.5; g.fillStyle = 'rgba(255,255,255,.96)'; g.beginPath(); g.roundRect(lx - w / 2, ly, w, h, 10); g.fill(); g.restore();
+    g.font = '800 12.5px Nunito,sans-serif'; g.fillStyle = '#5b3550'; g.fillText(z.name, lx, ly + 10.5); if (sub) { g.font = '800 10.5px Nunito,sans-serif'; g.fillStyle = here ? '#e0357a' : dest ? '#c26a00' : '#2a8a5a'; g.fillText(sub, lx, ly + 23.5); } }); }
+  for (const f of tags) f();
+  g.textBaseline = 'alphabetic';
   $('#mapT').textContent = NAV.to ? `Route to ${ZONES[NAV.to].name}` : 'Singapore · tap a place';
 }
 

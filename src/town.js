@@ -72,10 +72,10 @@ export function dressTown(H) {
       const wt = mesh(new THREE.CircleGeometry(1.12, 30), water, 0, 1.8, 0, g); wt.rotation.x = -PI / 2;
       cyl(.12, .16, .5, trim, 0, 1.8, 0, g, 12); sph(.2, trim, 0, 2.4, 0, g, 14, 10);
       // water jets: droplets arc out of the top and fall into the basin
-      const n = CTX.q === 'high' ? 220 : 120, pos = new Float32Array(n * 3), st = []; for (let i = 0; i < n; i++) st.push({ a: RND() * PI * 2, v: 1.4 + RND() * .9, t: RND() * 1.2 });
+      const n = CTX.q === 'high' ? 220 : 120, pos = new Float32Array(n * 3), st = []; for (let i = 0; i < n; i++) st.push({ a: Math.random() * PI * 2, v: 1.4 + Math.random() * .9, t: Math.random() * 1.2 });
       const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       const pts = new THREE.Points(pg, new THREE.PointsMaterial({ size: .13, map: CTX.DOT, color: '#e6f8ff', transparent: true, depthWrite: false, opacity: .9 })); pts.position.set(x, 0, z); pts.frustumCulled = false; Z.group.add(pts);
-      Z.upd.push(dt => { for (let i = 0; i < n; i++) { const s = st[i]; s.t += dt; if (s.t > 1.15) { s.t = 0; s.a = RND() * PI * 2; s.v = 1.4 + RND() * .9; } const r = s.v * s.t, y = 2.45 + 3.2 * s.t - 4.9 * s.t * s.t; pos[i * 3] = Math.cos(s.a) * r; pos[i * 3 + 1] = Math.max(.5, y); pos[i * 3 + 2] = Math.sin(s.a) * r; } pg.attributes.position.needsUpdate = true; });
+      Z.upd.push(dt => { for (let i = 0; i < n; i++) { const s = st[i]; s.t += dt; if (s.t > 1.15) { s.t = 0; s.a = Math.random() * PI * 2; s.v = 1.4 + Math.random() * .9; } const r = s.v * s.t, y = 2.45 + 3.2 * s.t - 4.9 * s.t * s.t; pos[i * 3] = Math.cos(s.a) * r; pos[i * 3 + 1] = Math.max(.5, y); pos[i * 3 + 2] = Math.sin(s.a) * r; } pg.attributes.position.needsUpdate = true; });
       // LED rings: on the rim, round the upper bowl and along the base. Soft white twinkle when idle; after a wish
       // a rainbow chases round them, the pool and the jets glow in the same colours, then it fades back
       const rings = [[3.03, .8, 84], [1.27, 1.9, 36], [3.13, .14, 72]], nL = rings.reduce((a, r) => a + r[2], 0), lp = new Float32Array(nL * 3), lc = new Float32Array(nL * 3), la = new Float32Array(nL); let li = 0;
@@ -373,7 +373,7 @@ export function dressTown(H) {
   {
     const cs = (Z.flw || []).slice(); while (cs.length < 8) { const p = lot(.5, [6, 40]); if (!p) break; cs.push(p); }
     const n = CTX.q === 'high' ? 40 : 24, aC = new Float32Array(n * 3), aP = new Float32Array(n), aCol = new Float32Array(n * 3), cols = ['#ff8fb8', '#ffd84a', '#8fd0ff', '#ffffff', '#c7a6ff', '#ffb38a'].map(c => new THREE.Color(c));
-    for (let i = 0; i < n; i++) { const c = cs[i % cs.length]; aC[i * 3] = c[0] + (RND() - .5) * 2; aC[i * 3 + 1] = .9 + RND() * .8; aC[i * 3 + 2] = c[1] + (RND() - .5) * 2; aP[i] = RND() * 100; const k = cols[i % cols.length]; aCol[i * 3] = k.r; aCol[i * 3 + 1] = k.g; aCol[i * 3 + 2] = k.b; }
+    for (let i = 0; i < n; i++) { const c = cs[i % cs.length]; aC[i * 3] = c[0] + (Math.random() - .5) * 2; aC[i * 3 + 1] = .9 + Math.random() * .8; aC[i * 3 + 2] = c[1] + (Math.random() - .5) * 2; aP[i] = Math.random() * 100; const k = cols[i % cols.length]; aCol[i * 3] = k.r; aCol[i * 3 + 1] = k.g; aCol[i * 3 + 2] = k.b; }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(aC, 3)); g.setAttribute('aP', new THREE.BufferAttribute(aP, 1)); g.setAttribute('aCol', new THREE.BufferAttribute(aCol, 3));
     const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uT: { value: 0 }, uPx: { value: 1 } },
       vertexShader: `uniform float uT, uPx; attribute float aP; attribute vec3 aCol; varying vec3 vC; varying float vF;

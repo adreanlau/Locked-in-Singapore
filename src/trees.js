@@ -2,7 +2,7 @@
 // clusters with see-through edges, lit as one soft round mass), and coconut palms with curved trunks and
 // arching, V-folded fronds. Every tree shares a few materials so the zone can merge them into a handful of
 // draw calls (batchStatic) afterwards.
-import { THREE, CTX, PI, M } from './core.js';
+import { THREE, CTX, PI, M, mkRng } from './core.js';
 
 const C = {};
 const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
@@ -122,7 +122,7 @@ export function leafyTree(x, z, s = 1, R = Math.random, o = {}, parent) {
     const mid = new THREE.Vector3().lerpVectors(lean, end, .5); mid.y += .25 * s; limb(g, lean, mid, tr * .7, tr * .42, K.bark); limb(g, mid, end, tr * .42, tr * .16, K.bark); }
   const core = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), K.core[leaf]); core.position.set(lean.x, cy, lean.z); core.scale.set(spread * .62 * s, ry * .62 * s, spread * .62 * s); core.castShadow = true; g.add(core);
   const n = Math.round((kind === 'rain' ? 44 : kind === 'tall' ? 32 : 30) * (CTX.q === 'high' ? 1 : .8));
-  canopy(g, lean.x, cy, lean.z, spread * s, ry * s, spread * s, n, 2.1 * s, R, K.leaf[leaf]);
+  canopy(g, lean.x, cy, lean.z, spread * s, ry * s, spread * s, n, 2.1 * s, mkRng(R() * 1e9), K.leaf[leaf]); // its own dice: the leaf count depends on the graphics setting, and the rest of the town must not
   return g;
 }
 export function palmTree(x, z, s = 1, R = Math.random, parent) {

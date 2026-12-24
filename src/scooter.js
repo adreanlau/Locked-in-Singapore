@@ -256,8 +256,8 @@ export function makeScooter(n = 1) {
   };
   return {
     g, wheels, design: n, mythic: !!D.phoenix,
-    // what it leaves in snow and sand: tyre tracks, sleigh runner lines, or nothing for the hover rides
-    marks: D.phoenix || D.x === 'ufo' || D.x === 'jelly' ? null : D.x === 'sleigh' ? 'runner' : 'wheel',
+    // what it leaves in snow and sand: tyre tracks, sleigh runner lines, or one soft swept line under the hover rides
+    marks: D.x === 'ufo' || D.x === 'jelly' ? 'glide' : D.x === 'sleigh' ? 'runner' : 'wheel',
     // world positions of the wing tips (main.js sheds embers from them)
     tips: typeof tips === 'function' ? tips : tips ? () => tips.map(o => o.getWorldPosition(new THREE.Vector3())) : null, embers,
     // speed in m/s; t in seconds. Returns the current LED colour so effects can match it.

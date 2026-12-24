@@ -124,7 +124,7 @@ void main(){ float age = max(0., uT - aT), k = clamp(age / uLife, 0., 1.);
   vUv = (uv - .5) * (1. + k * .25) + .5;
   gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }`;
 const PF = `uniform sampler2D uMap; uniform float uL; varying vec2 vUv; varying float vA, vB;
-void main(){ vec4 t = texture2D(uMap, vUv, vB); float a = t.a * vA * smoothstep(.5, .36, length(vUv - .5)); if (a < .01) discard; gl_FragColor = vec4(t.rgb * uL, a); }`;
+void main(){ vec4 t = texture2D(uMap, vUv, vB); float a = t.a * vA * smoothstep(.5, .36, length(vUv - .5)); if (a < .01) discard; gl_FragColor = vec4(t.rgb * mix(vec3(1.25, 1.4, 2.2) * uL, vec3(1.), uL * uL), a); }`; // moonlit blue at night, not black
 
 // kind 'snow': prints in settled snow; 'sand': prints on a beach (they fade as snow covers the sand)
 export function makePrints(Z, n = 420, kind = 'snow') {
@@ -194,7 +194,7 @@ void main(){ float age = max(0., uT - aT), k = clamp(age / uLife, 0., 1.);
   vUv = vec2(.5 + (uv.x - .5) * (1. + k * .3), uv.y) * vec2(.5, 1.) + vec2(aK * .5, 0.);
   gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }`;
 const TF = `uniform sampler2D uMap; uniform float uL; varying vec2 vUv; varying float vA, vB;
-void main(){ vec4 t = texture2D(uMap, vUv, vB); float a = t.a * vA; if (a < .01) discard; gl_FragColor = vec4(t.rgb * uL, a); }`;
+void main(){ vec4 t = texture2D(uMap, vUv, vB); float a = t.a * vA; if (a < .01) discard; gl_FragColor = vec4(t.rgb * mix(vec3(1.25, 1.4, 2.2) * uL, vec3(1.), uL * uL), a); }`; // moonlit blue at night, not black
 export function makeTracks(Z, n = 1000, kind = 'snow') {
   const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
   const aT = new THREE.InstancedBufferAttribute(new Float32Array(n).fill(-999), 1), aK = new THREE.InstancedBufferAttribute(new Float32Array(n), 1);
@@ -207,9 +207,10 @@ export function makeTracks(Z, n = 1000, kind = 'snow') {
   return { kind, im, aT, aK, mat, n, i: 0, t: 0, who: new Map(), m4: new THREE.Matrix4(), q: new THREE.Quaternion(), v: new THREE.Vector3(), s: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0) };
 }
 // where each ride touches the ground, in its own space (x across, z forward): two wheels in a line
-// (the back wheel cuts inside the front one on a turn, like a real scooter), or a sleigh's two runners
-const CONTACT = { wheel: [[0, .5, 0, .15], [0, -.48, 0, .15]], runner: [[-.2, -.05, 1, .075], [.2, -.05, 1, .075]] };
-// call every frame for each rider. marks: 'wheel' | 'runner' | null (hover rides leave nothing).
+// (the back wheel cuts inside the front one on a turn, like a real scooter), a sleigh's two runners,
+// or the one wide smooth groove that floating rides (saucer, jellyfish) blow into the snow
+const CONTACT = { wheel: [[0, .5, 0, .15], [0, -.48, 0, .15]], runner: [[-.2, -.05, 1, .075], [.2, -.05, 1, .075]], glide: [[0, 0, 1, .3]] };
+// call every frame for each rider. marks: 'wheel' | 'runner' | 'glide'.
 // Returns 'snow' or 'sand' when it lays a new piece of track (for a little spray), else false.
 export function trackRide(Z, key, x, z, ry, marks, grounded) {
   const pts = CONTACT[marks]; if (!pts) return false;

@@ -4,7 +4,7 @@ import { THREE, CTX, api, PI, V3, TX, rep, M, BRASS, IRON, mesh, box, cyl, sph, 
 import * as P from './tex.js';
 import { sfx } from './audio.js';
 import { QITEM, questModel } from './quest.js';
-import { viewTex, fallTex, ceilTex, VIEW_H } from './views.js';
+import { viewScreen, fallTex, paneTex, ceilTex, preloadView } from './views.js';
 
 /* ================= difficulty + missions ================= */
 export const DIFF = {
@@ -35,9 +35,9 @@ export const MISSIONS = {
   cinema: { zone: 'amk', name: 'Old Cinema Projection Rooms', diff: 3, view: 'screen', blurb: 'Above the old cinema: projector rooms, film vaults and a clock that never stops ticking.', rooms: [
     { th: 'cinema', n: 'Projection Booth', say: 'The projection booth above the old cinema. The film is still playing down there.' },
     { th: 'store', n: 'Film Vault', say: 'The film vault. Rows of old reels in tins, and it is cold in here.', view: false, props: ['shelfboxes', 'reels', 'shelfboxes', 'boxes'] },
-    { th: 'archive', n: "Manager's Office", say: "The cinema manager's office. A clock that never stops ticking.", view: 'hdb', props: ['armchair', 'mapcab', 'poster', 'globe'] },
+    { th: 'archive', n: "Manager's Office", say: "The cinema manager's office. A clock that never stops ticking.", view: 'street', props: ['armchair', 'mapcab', 'poster', 'globe'] },
     { th: 'cinema', n: 'Rewind Room', say: 'The rewind room next to the second projector. Reels everywhere.' },
-    { th: 'archive', n: 'Old Ticket Office', say: 'The old ticket office downstairs. The way out is through here.', view: 'hdb', props: ['poster', 'mapcab', 'armchair', 'reels'] }] },
+    { th: 'archive', n: 'Old Ticket Office', say: 'The old ticket office downstairs. The way out is through here.', view: 'street', props: ['poster', 'mapcab', 'armchair', 'reels'] }] },
   tower: { zone: 'ecp', name: 'Lifeguard Tower', diff: 1, view: 'beach', blurb: 'The lifeguard went for satay and locked you in. Find the codes before sunset.', rooms: [
     { th: 'tower', n: 'Lookout Deck', say: 'The lifeguard tower. Sea breeze, sand on the floor, and the whole beach outside the windows.' },
     { th: 'tower', n: 'Lifeguard Room', say: "The lifeguard's room under the deck. Find the codes before sunset." }] },
@@ -192,24 +192,22 @@ function shell(th, wins = [], view = null, cond = 'day') {
     light(new THREE.PointLight(th.lamp, 1.6, 6, 1.8), x, H - .9, z);
   });
 }
-// frames, glass and the painted view behind each window wall (far enough out to shift as you walk past)
-const VIEW_K = { supertrees: 2.2, cloudforest: 2, waterway: 2.2, hdb: 2, hawker: 1.2, screen: 1.25, beach: 2.2, sea: 2, apron: 2.2, runway: 1.9 };
-const VIEW_UP = { hawker: 1.3 }; // lift the painting so the hatch looks across the tables
+const viewOf = (mis, idx) => { const rm = mis.rooms[idx % mis.rooms.length]; return rm.view === false ? null : (rm.view || mis.view); };
+// fetch the picture for a room's windows ahead of time (the mission card is open, or the room before it has begun)
+export const warmRoom = (mid, idx, cond) => { const v = viewOf(MISSIONS[mid], idx); if (v) preloadView(v, cond); };
+// frames, glass and the view behind each window wall
 const FRAME = { wood: ['#7a5532', .6, 0], steel: ['#9aa5ab', .4, .6], white: ['#f4f6f4', .35, .2], dark: ['#1a1214', .6, .2], concrete: ['#77746c', .95, 0] };
 function windowsOut(th, frames, view, cond, holes) {
   const [fc, fr, fm] = FRAME[th.frame] || FRAME.steel, fM = M(fc, { roughness: fr, metalness: fm });
-  const glass = new THREE.MeshStandardMaterial({ color: '#e4f4ff', transparent: true, opacity: cond === 'night' ? .16 : .1, roughness: .05, metalness: .6, depthWrite: false });
-  // the painting is shown at 1/k scale (mirrored past its edges, its sky and ground stretched up and down), so a
-  // window frames a whole scene instead of one huge close-up; its horizon sits at y 1.2, about the kitty's eye
-  const tex = viewTex(view, cond, R.seedV || 1), k = VIEW_K[view] || 2, ya = 1.2 + (VIEW_UP[view] || 0) - (1 - VIEW_H.hy) * 14 / k;
-  const mk = off => { const t = tex.clone(); t.needsUpdate = true; t.wrapS = THREE.MirroredRepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.repeat.set(k, k); t.offset.set(-(k - 1) / 2 + off, -k * (7 + ya) / 14); return t; };
-  const mat = t => new THREE.MeshBasicMaterial({ map: t, fog: false, toneMapped: false });
-  const back = (w, x, z, ry, t) => { const b = plane(w, 14, mat(t), x, 0, z, ry); b.userData.noRay = 1; b.receiveShadow = false; fx(b); };
-  if (holes.N.length) back(W + 18, 0, -D / 2 - 5.5, 0, mk(0));
-  if (holes.W.length) back(D + 18, -W / 2 - 5.5, 0, PI / 2, mk(-.35));
-  if (holes.E.length) back(D + 18, W / 2 + 5.5, 0, -PI / 2, mk(.35));
-  const fall = cond === 'rain' || cond === 'snow' ? fallTex(cond).clone() : null; if (fall) { fall.needsUpdate = true; fall.repeat.set(2, 2); R.upd.push(dt => { fall.offset.y += dt * (cond === 'rain' ? 1.4 : .12); fall.offset.x += cond === 'snow' ? dt * .03 : 0; }); }
+  const glass = new THREE.MeshBasicMaterial({ map: paneTex(cond), transparent: true, depthWrite: false, fog: false, toneMapped: false });
+  R.group.add(viewScreen(view, cond));
+  // rain or snow in the air: one sheet close to the glass, one further out, sliding at their own speeds
+  const outdoors = view !== 'screen' && view !== 'cloudforest' && (cond === 'rain' || cond === 'snow'), sheets = [];
+  const sheet = (w, h, z, far, y, g) => { const t = fallTex(cond).clone(); t.needsUpdate = true; const k = far ? .75 : 1.3; t.repeat.set(w * k, h * k); t.offset.set(far ? .37 : 0, 0); sheets.push([t, k, far]);
+    const p = plane(w, h, new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: far ? .75 : .9, depthWrite: false, fog: false, toneMapped: false }), 0, y, z, 0, g); p.userData.noRay = 1; fx(p); };
+  if (outdoors) { let T = 0; R.upd.push(dt => { T += dt; for (const [t, k, far] of sheets) { t.offset.y = (t.offset.y + dt * k * (cond === 'rain' ? (far ? 4.5 : 6) : (far ? .28 : .42))) % 1; if (cond === 'snow') t.offset.x = (far ? .37 : 0) + Math.sin(T * .5 + (far ? 2 : 0)) * .06; } }); }
   const lit = { day: ['#fff6e0', 2.6], rain: ['#c9d6e8', 1.4], snow: ['#eef4ff', 2.2], night: ['#7f8fd0', .5] }[cond] || ['#fff6e0', 2.6];
+  R.wins = frames.map(f => ({ x: f.sl.x, z: f.sl.z, ry: f.sl.ry, w: f.ww, y0: f.y0, h: f.hh }));
   for (const { sl, ww, y0, hh, open } of frames) {
     const g = grp(sl.x, 0, sl.z, sl.ry), dep = .3, cz = -dep / 2 + .06, t = .07;
     // jambs, head and sill with depth, so the opening looks like it goes through a real wall
@@ -220,7 +218,8 @@ function windowsOut(th, frames, view, cond, holes) {
       if (hh > 1.7) box(ww, .045, .05, fM, 0, y0 + hh * .62, -.06, g); // transom
       const gp = plane(ww, hh, glass, 0, y0 + hh / 2, -.07, 0, g); gp.userData.noRay = 1; fx(gp);
     }
-    if (fall) { const fp = plane(ww, hh, new THREE.MeshBasicMaterial({ map: fall, transparent: true, depthWrite: false, fog: false }), 0, y0 + hh / 2, -.16, 0, g); fp.userData.noRay = 1; fx(fp); }
+    if (outdoors) { sheet(ww, hh, -.24, false, y0 + hh / 2, g); sheet(ww + 1.6, hh + 1.2, -.95, true, y0 + hh / 2, g); }
+    if (outdoors && cond === 'snow') { const sm = M('#f7faff', { roughness: .9 }); for (let i = 0; i < 5; i++) { const b = sph(.12, sm, (i / 4 - .5) * (ww - .16), y0 + .005, -.2, g, 14, 8); b.scale.set(ww * 1.35, .5 + Math.abs(Math.sin(i * 2.3)) * .3, .55); } } // snow piled on the ledge
     // daylight coming in
     if (lit[1] > .6) light(new THREE.PointLight(lit[0], lit[1] * Math.min(1.4, ww * hh), 5.5, 1.6), sl.x + Math.sin(sl.ry) * .7, y0 + hh * .6, sl.z + Math.cos(sl.ry) * .7);
   }
@@ -739,7 +738,7 @@ export function buildMissionRoom(mid, idx, seed, opt = {}) {
   const rm = mis.rooms[idx % mis.rooms.length], themeId = rm.th, th = THEMES[themeId]; R.themeId = themeId; R.place = rm.n; R.bg = th.bg; R.seedV = seed % 97;
   W = 7.4 + ri(4) * .5; D = 6.4 + ri(3) * .5; H = 3.1; R.dims = { W, D, H };
   SL = makeSlots();
-  const view = rm.view === false ? null : (rm.view || mis.view);
+  const view = viewOf(mis, idx);
   shell(th, view ? (rm.win || th.win || []) : [], view, opt.cond || 'day');
   // center table
   table((RND() - .5) * 1.4, -.4 + (RND() - .5) * .6, (RND() - .5) * .3);

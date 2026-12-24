@@ -1,0 +1,109 @@
+{
+ "runway": {
+  "zone": "changi",
+  "pos": [
+   48,
+   30,
+   14
+  ],
+  "at": [
+   48,
+   16
+  ],
+  "yaw": 205
+ },
+ "apron": {
+  "zone": "changi",
+  "pos": [
+   -4,
+   4.5,
+   24
+  ],
+  "at": [
+   -4,
+   24
+  ],
+  "yaw": 180
+ },
+ "supertrees": {
+  "zone": "gardens",
+  "pos": [
+   -14,
+   3.4,
+   10
+  ],
+  "yaw": 36
+ },
+ "cloudforest": {
+  "zone": "changi",
+  "pos": [
+   -34.2,
+   3.4,
+   11.3
+  ],
+  "at": [
+   -34,
+   11
+  ],
+  "yaw": 296,
+  "within": [
+   -45,
+   6,
+   21
+  ]
+ },
+ "waterway": {
+  "zone": "punggol",
+  "pos": [
+   12.2,
+   2.6,
+   7
+  ],
+  "yaw": 290
+ },
+ "hdb": {
+  "zone": "punggol",
+  "pos": [
+   -18,
+   3.6,
+   -20
+  ],
+  "yaw": 90
+ },
+ "hawker": {
+  "zone": "amk",
+  "pos": [
+   -42,
+   2.3,
+   14.8
+  ],
+  "yaw": 180
+ },
+ "beach": {
+  "zone": "ecp",
+  "pos": [
+   18,
+   4.6,
+   37.5
+  ],
+  "yaw": 180
+ },
+ "sea": {
+  "zone": "ecp",
+  "pos": [
+   -14,
+   3.4,
+   40
+  ],
+  "yaw": 180
+ },
+ "street": {
+  "zone": "amk",
+  "pos": [
+   24,
+   4.5,
+   4
+  ],
+  "yaw": 10
+ }
+}
