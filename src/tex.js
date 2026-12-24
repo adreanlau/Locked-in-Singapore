@@ -456,7 +456,7 @@ export function phonePad() {
 // rows: { terms: [shape index...], ops: ['+', '×', '−'], res: number }
 export function shapeSums(rows) {
   const [c, g] = cv(512, 680); g.fillStyle = '#f3efe2'; g.fillRect(0, 0, 512, 680); g.textAlign = 'center';
-  g.fillStyle = '#222'; g.font = '800 42px Nunito'; g.fillText('SHAPE SUMS', 256, 64);
+  g.fillStyle = '#222'; g.font = '800 42px Nunito'; g.fillText('SHAPE SUMS', 256, 62); g.fillStyle = '#7a6a5a'; g.font = '700 25px Nunito'; g.fillText('each shape is a number, 1 to 9', 256, 98);
   rows.forEach((r, ri) => {
     const y = 170 + ri * 165, n = r.terms.length, w = n * 74 + (n - 1) * 44, x0 = 200 - w / 2;
     r.terms.forEach((k, i) => { const x = x0 + 37 + i * 118; shape(g, k, x, y, 34, SHAPE_COL[k]); if (i < n - 1) { g.fillStyle = '#222'; g.font = '800 48px Nunito'; g.fillText(r.ops[i], x + 59, y + 16); } });

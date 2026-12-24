@@ -581,15 +581,16 @@ const MOD = {
   },
   shapemath(c) {
     const s = slot('hi'); if (!s) return null;
-    const ks = shuffle([0, 1, 2, 3, 4, 5]).slice(0, 3), [ka, kb, kc] = ks, hard = c.diff >= 3;
-    let a = 1 + ri(4), b = 2 + ri(7), cc = 1 + ri(8); if (b === a) b = a + 1; if (cc >= b) cc = Math.max(0, b - 1 - ri(2));
+    // no 'cross' here: it looks just like a plus sign in the sums. Every number is 1 to 9, and the first is never 1 (1 x something gives nothing to work out)
+    const ks = shuffle([0, 1, 2, 3, 4]).slice(0, 3), [ka, kb, kc] = ks, hard = c.diff >= 3;
+    let a = 2 + ri(4), b = 3 + ri(7), cc = 1 + ri(8); if (b === a) b = a + 1; if (cc >= b) cc = Math.max(1, b - 1 - ri(2));
     const V = { [ka]: a, [kb]: b, [kc]: cc };
     const rows = hard
       ? [{ terms: [ka, ka, ka], ops: ['+', '+'], res: 3 * a }, { terms: [ka, kb], ops: ['×'], res: a * b }, { terms: [kb, kc], ops: ['−'], res: b - cc }]
       : [{ terms: [ka, ka], ops: ['+'], res: 2 * a }, { terms: [ka, kb], ops: ['+'], res: a + b }, { terms: [kb, kc], ops: ['−'], res: b - cc }];
     const seq = [kb, ka, kc, pick([ka, kb, kc])], ans = seq.map(k => V[k]).join(''), T = tName(c.target);
     plane(.6, .8, M('#fff', { map: TX(P.shapeSums(rows)), roughness: .8 }), 0, 1.95, .015, 0, s.g); const pst = s.g.children[s.g.children.length - 1];
-    inter(pst, 'shapesum', 'Poster: SHAPE SUMS', { on: () => api.say('Shape sums. Each shape is a secret number…') });
+    inter(pst, 'shapesum', 'Poster: SHAPE SUMS', { on: () => api.inspect('Shape sums', `<p style="margin:0 0 10px">Each shape is a secret number from 1 to 9. The same shape is always the same number.</p>${rows.map(r => `<div style="display:flex;align-items:center;justify-content:center;gap:10px;font:800 30px Nunito,sans-serif;padding:8px 0">${r.terms.map((k, i) => shapeSvg(k) + (r.ops[i] ? `<span>${r.ops[i]}</span>` : '')).join('')}<span>= ${r.res}</span></div>`).join('')}`, `SHAPE SUMS: ${rows.map(r => r.terms.map((k, i) => SHAPES[k] + (r.ops[i] ? ' ' + r.ops[i] + ' ' : '')).join('') + ' = ' + r.res).join('; ')}`) });
     return { kind: 'd', ans, ptr: { short: `${T.toUpperCase()}:`, canvas: () => P.symbolNote(seq, `${T}:`), html: `<p>${T}:</p><p>${seq.map(shapeSvg).join(' ')}</p>`, jot: `${T}: ${seq.map(k => SHAPES[k]).join(', ')} (use SHAPE SUMS)` },
       hints: [`The SHAPE SUMS poster on ${wallName(s)} is a little maths puzzle.`, `Start with the top line: it only uses the ${SHAPES[ka]}, so ${SHAPES[ka]} = ${a}. Use that to find the ${SHAPES[kb]}, then the ${SHAPES[kc]}.`, `${SHAPES[ka]} = ${a}, ${SHAPES[kb]} = ${b}, ${SHAPES[kc]} = ${cc}. Code ${ans}.`] };
   },

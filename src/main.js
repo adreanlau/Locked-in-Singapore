@@ -1493,6 +1493,8 @@ function updateHover() {
   const verb = R.eq && it.use && it.use[R.eq] ? `use ${ITEMS[R.eq].n.toLowerCase()}` : it.grab ? 'drag' : 'use';
   setTip(`${esc(it.label)} · <em>${far ? `${k} to walk over` : `${k} to ${verb}`}</em>`);
 }
+// the speech bubble sits just under the room buttons, however tall the title card is (10 rooms = an extra line of dots)
+if (window.ResizeObserver) new ResizeObserver(() => { const r = $('.hud-top').getBoundingClientRect(), st = document.documentElement.style; if (r.height) st.setProperty('--hudb', Math.round(r.bottom + 8) + 'px'); else st.removeProperty('--hudb'); }).observe($('.hud-top'));
 const updProg = () => { $('#rprog').innerHTML = Array.from({ length: MS.n }, (_, i) => `<i class="${i < MS.idx ? 'd' : i === MS.idx ? 'c' : ''}"></i>`).join(''); };
 
 /* ================= modals, locks, morse ================= */
