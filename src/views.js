@@ -11,14 +11,15 @@ function grad(g, y0, y1, stops) { const gr = g.createLinearGradient(0, y0, 0, y1
 const SKY = { day: ['#7cc4f4', '#bfe3fb', '#eef8ff'], night: ['#18214d', '#33407a', '#5c5c92'], rain: ['#7d8899', '#a3adbb', '#c9d0da'], snow: ['#b9c6d8', '#dbe3ee', '#f3f6fa'] };
 const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
 
-const SPAN = 240, UP = .8, DOWN = -.62, RAD = 30, EYE = 1.35, VER = 1; // must match tools/pano.js; EYE = the height the horizon sits at
+const SPAN = 240, UP = .8, DOWN = -.62, RAD = 30, EYE = 1.35, VER = 2; // must match tools/pano.js; EYE = the height the horizon sits at
+const LIFT = { sea: 2.8, hdb: 4.5 }; // rooms whose windows are high up: raise the picture so the water shows, not only sky
 export const viewUrl = (key, cond) => `tex/views/${key}_${key === 'screen' ? 'day' : cond}.webp?v=${VER}`;
 const WARM = new Map(); // fetched ahead (when the mission card opens), so the picture is there when the door shuts behind you
 export function preloadView(key, cond) { if (!key) return; const u = viewUrl(key, cond); if (WARM.has(u)) return; const i = new Image(); i.src = u; WARM.set(u, i); if (WARM.size > 2) WARM.delete(WARM.keys().next().value); }
 export function viewScreen(key, cond = 'day') {
   // straight sky or ground above and below the picture (its edge colours carry on)
   const N = 60, pos = [], uv = [], ix = [], rows = [[UP + 1.1, 1], [UP, 1], [DOWN, 0], [DOWN - .9, 0]];
-  for (const [t, v] of rows) for (let i = 0; i <= N; i++) { const a = (i / N - .5) * SPAN * PI / 180; pos.push(Math.sin(a) * RAD, EYE + t * RAD, -Math.cos(a) * RAD); uv.push(i / N, v); }
+  for (const [t, v] of rows) for (let i = 0; i <= N; i++) { const a = (i / N - .5) * SPAN * PI / 180; pos.push(Math.sin(a) * RAD, EYE + (LIFT[key] || 0) + t * RAD, -Math.cos(a) * RAD); uv.push(i / N, v); }
   for (let j = 0; j < 3; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i, b = a + 1, c = a + N + 1, d = c + 1; ix.push(a, c, b, b, c, d); }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(ix);
   const [c, g] = canvas(4, 64); g.fillStyle = key === 'screen' ? '#2a1428' : grad(g, 0, 64, SKY[cond] || SKY.day); g.fillRect(0, 0, 4, 64); // until the picture arrives: plain sky

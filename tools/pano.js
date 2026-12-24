@@ -28,6 +28,9 @@ const CAMS = JSON.parse(fs.readFileSync(__dirname + '/pano-cams.json', 'utf8'));
           const old = [r.domElement.width, r.domElement.height], vis = []; const hide = o => { if (o && o.visible) { o.visible = false; vis.push(o); } };
           hide(L.WP.av.g); hide(Z.wx.rain); hide(Z.wx.snow); for (const m of Z.missions) hide(m.tok); for (const n of c.hide || []) for (const o of Z[n] || []) hide(o.g || o);
           { const q = new V3(); scene.traverse(o => { if (o.isSprite && o.getWorldPosition(q).distanceTo(new V3(...c.pos)) < 16) hide(o); }); } // a big glow this near would show the joins between the strips
+          if (c.clear) scene.traverse(o => { // you are standing in it: leave out the tower the camera is in
+            if (!o.isMesh || o === Z.sky || o.isInstancedMesh) return; const bb = (o.geometry.boundingBox || (o.geometry.computeBoundingBox(), o.geometry.boundingBox)).clone().applyMatrix4(o.matrixWorld);
+            if (bb.max.y > c.pos[1] - 1 && bb.max.x - bb.min.x < 30 && bb.max.z - bb.min.z < 30 && bb.distanceToPoint(new V3(...c.pos)) < c.clear) hide(o); });
           if (c.within) scene.traverse(o => { // a dome of its own: leave out whatever stands outside it (another town's buildings)
             if (!o.isMesh && !o.isSprite && !o.isLine) return; if (o === Z.sky || o.isInstancedMesh) return; const bb = o.isSprite ? null : (o.geometry.boundingBox || (o.geometry.computeBoundingBox(), o.geometry.boundingBox)).clone().applyMatrix4(o.matrixWorld);
             const q = o.isSprite ? o.getWorldPosition(new V3()) : bb.clampPoint(new V3(c.within[0], 2, c.within[1]), new V3()), [x, z, r] = c.within; if (bb && bb.max.y < 1.2) return; if (bb && bb.max.y > 300) return; if (Math.hypot(q.x - x, q.z - z) > r) hide(o); });
