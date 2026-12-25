@@ -38,7 +38,7 @@ export function addTrack(H) {
   for (let u = d0 + 6; u < d1 - 4; u += 7.5) if (Math.abs(u - mid) > 3) bench(...at(u, FE + 2.2), face); // (kitties can sit here and watch)
   for (let u = d0 + 2; u <= d1 - 1; u += 13) lamp(...at(u, ED - 1)); for (const u of [d0 + 9, mid + 2.5, d1 - 7]) lamp(...at(u, FE + .5));
   // the way in, with a banner
-  { const [x, z] = at(mid, ED + .2), g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = away; g0.add(g); const post = M('#ffffff', { map: TX(P.stripes(T.acc, '#ffffff', 8), 1, 6), roughness: .5 }); for (const e of [-1, 1]) { cy(.2, .24, 4.6, post, e * 3.6, 0, 0, g); mesh(new THREE.SphereGeometry(.34, 16, 12), mat(T.acc2), e * 3.6, 4.7, 0, g); const [px, pz] = at(mid + e * 3.6, ED + .2); addCirc(px, pz, .35); }
+  { const gu = L.gate ?? mid, [x, z] = at(gu, ED + .2), g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = away; g0.add(g); const post = M('#ffffff', { map: TX(P.stripes(T.acc, '#ffffff', 8), 1, 6), roughness: .5 }); for (const e of [-1, 1]) { cy(.2, .24, 4.6, post, e * 3.6, 0, 0, g); mesh(new THREE.SphereGeometry(.34, 16, 12), mat(T.acc2), e * 3.6, 4.7, 0, g); const [px, pz] = at(gu + e * 3.6, ED + .2); addCirc(px, pz, .35); }
     rbox(7.2, 1.3, .3, .14, W, 0, 3.1, 0, g); const bm = M('#ffffff', { map: TX(bannerTex('RACE TRACK', T.acc, T.acc2, false)), roughness: .5 }); C.lit.push([bm, .75]); for (const e of [1, -1]) { const f = mesh(new THREE.PlaneGeometry(6.9, 1.06), bm, 0, 3.75, e * .165, g); if (e < 0) f.rotation.y = PI; f.castShadow = false; }
     for (const e of [-1, 1]) { const a = co(.62, .95, W, e * 2.3, 4.35, 0, g, 4); a.rotation.y = PI / 4; a.scale.z = .45; const b = co(.36, .6, mat('#ffb3cf'), e * 2.3, 4.38, .1, g, 4); b.rotation.y = PI / 4; b.scale.z = .4; } batchStatic(g); }
   // the place to join in: a round pad with a chequered flag by the fence
@@ -110,5 +110,5 @@ export function addTrack(H) {
     for (const r of KARTS.values()) move(r, dt, t, cam);
     if ((scT += dt) > .8 && near) { scT = 0; if (!live.length) screen(C.name, [], '3 laps · Come and race!'); else { const l = [...KARTS.values()].sort((a, b) => b.k.prog - a.k.prog); screen(l.some(r => r.ph === 1) ? 'LIVE RACE' : l.some(r => r.ph === 2) ? 'FINISH!' : 'GET READY', l.map(r => ({ name: r.name, col: r.col, t: r.ph === 0 ? 'Ready' : r.k.prog >= LEN * 3 ? 'Finished' : 'Lap ' + clamp(Math.floor(r.k.prog / LEN) + 1, 1, 3) }))); } }
   }
-  return { C, update, screen, karts: KARTS, mid, at, deck: [d0, d1], ED, FE, uv, clear() { for (const k of [...KARTS.keys()]) drop(k); } };
+  return { C, update, screen, karts: KARTS, mid, gate: L.gate ?? mid, at, deck: [d0, d1], ED, FE, uv, clear() { for (const k of [...KARTS.keys()]) drop(k); } };
 }

@@ -240,7 +240,9 @@ export function dressChangi(H) {
   const LIV = ['#ff7eb6', '#6fb0ff', '#9a2a45'], coneM = K(M('#ff7a3a', { roughness: .6 })), wM = K(M('#ffffff', { roughness: .5 })), yM = K(M('#ffd23a', { roughness: .6 }));
   const local = (x, z, ry, lx, lz) => [x + Math.cos(ry) * lx + Math.sin(ry) * lz, z - Math.sin(ry) * lx + Math.cos(ry) * lz];
   for (const [x, z, ry, liv] of [[-18, 40, .3, LIV[0]], [25, 44, -.4, LIV[1]], [-60, 47, .5, LIV[2]]]) { jet(x, z, ry, liv, 1, st, true);
-    addBox(...local(x, z, ry, 0, -2), 7, 27, ry); addBox(...local(x, z, ry, 0, -1), 24, 6, ry); addCirc(...local(x, z, ry, 0, -14), 2.2);
+    // only what really is down there is solid: the low belly, the engines and the wheels. The wings and the tail are high enough to walk under (the camera ducks under the wing too)
+    addBox(...local(x, z, ry, 0, -1), 4.2, 20, ry); for (const e of [-1, 1]) { addBox(...local(x, z, ry, e * 6, .1), 2.7, 4.6, ry); addCirc(...local(x, z, ry, e * 2.3, -1), .7); }
+    { const wg = grp(x, 0, z, ry); Z.camBlock.push(box(23, 1.3, 5.6, K(new THREE.MeshBasicMaterial({ visible: false })), 0, 2.5, -1, wg)); }
     addBox(...local(x, z, ry, -6.8, DZ), 6.6, 2.1, ry); // the air stairs
     for (let k = 0; k < 4; k++) { const [cx, cz] = local(x, z, ry, 3.5, -17.5 + k * 1.4); cyl(.02, .28, .7, coneM, cx, 0, cz, null, 10); cyl(.18, .23, .12, wM, cx, .3, cz, null, 10); } }
   // a kitty jet: taxis to the end of the runway, waits while the edge lights sweep down the runway like a slide, then rolls and takes off

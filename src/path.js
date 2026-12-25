@@ -57,9 +57,9 @@ export const SKI = {
 };
 const KS = 1.42, SS = 1.25, HALF = 7.6; // how much bigger than the drawings above the tracks are built, and half the width of the road
 // where each track lies on its map, right beside the edge kitties can walk to. m turns the drawing (x, z) into metres on the map;
-// at: the middle of the start line; n: the way to the map from there; edge: where the old map stops; deck: the viewing deck along the start straight; stand: how long the stands are; stop: where a town road ends in front of the track (u, v, how wide)
+// at: the middle of the start line; n: the way to the map from there; edge: where the old map stops; deck: the viewing deck along the start straight; stand: how long the stands are; gate: where the banner over the way in stands (else the middle of the deck); stop: where a town road ends in front of the track (u, v, how wide)
 export const PLACE = {
-  gardens: { m: [1, 0, 0, -1], at: [0, 117], n: [0, -1], edge: 90, deck: [-34, 30], tint: '#7fcf8f' },
+  gardens: { m: [1, 0, 0, -1], at: [0, 117], n: [0, -1], edge: 90, deck: [-34, 30], gate: 0, tint: '#7fcf8f' },
   punggol: { m: [1, 0, 0, 1], at: [30, 107], n: [0, -1], edge: 80, deck: [-16, 38], tint: '#8fd69a' },
   amk: { m: [1, 0, 0, -1], at: [0, 102], n: [0, -1], edge: 75, deck: [-60, -9], stop: [0, 17, 10], tint: '#94da8e', more: [700, 400, 0, 380] },
   ecp: { m: [1, 0, 0, 1], at: [0, -77], n: [0, 1], edge: -50, deck: [-34, 30], tint: '#94da8e' },

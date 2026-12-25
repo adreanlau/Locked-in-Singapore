@@ -303,7 +303,7 @@ const BUILD = {
     Z.fog = ['#c8b0e8', 80, 430];
     ground(GRASS('#7fcf8f'), 120);
     disc(PAVE('#ffc6dc', '#fff1f6'), 0, -12, 34, 14);
-    patch(PAVE('#d8c8ff', '#fff6fb'), 0, 48, 6, 60, [1, 10]);
+    patch(PAVE('#d8c8ff', '#fff6fb'), 0, 54, 6, 72, [1, 12]); // (all the way to the race track's viewing deck)
     patch(PAVE('#d8c8ff', '#fff6fb'), -30, 22, 60, 5, [10, 1], .021);
     pawPath(0, 76, 0, 22, 22, '#ff9ec4');
     water(0, -150, 600, 170, '#3a9fe0', .18); box(600, .6, 1, M('#4a4a52'), 0, 0, -63);
@@ -379,7 +379,6 @@ const BUILD = {
     for (let i = 0; i < 14; i++) flowers(-60 + RND() * 120, 10 + RND() * 70, 3, 22);
     for (let i = 0; i < 6; i++) { const x = (RND() < .5 ? -1 : 1) * (10 + RND() * 30), z = 30 + RND() * 45; if (Math.abs(x) > 7) (i % 2 ? mushroom : strawberry)(x, z, .7 + RND() * .6); }
     for (let i = 0; i < 14; i++) { const x = (RND() < .5 ? -1 : 1) * (40 + RND() * 40), z = -40 + RND() * 120; if (Math.hypot(x + 55, z - 22) > 26 && Math.hypot(x + 28, z - 62) > 21) rainTree(x, z, 1 + RND() * .4); }
-    addBox(0, 78.3, 9.5, .6);
   },
   punggol() {
     Z.bounds = [-80, 80, -80, 80]; Z.spawn = [20, 40, 0];

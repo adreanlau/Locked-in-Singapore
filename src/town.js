@@ -64,6 +64,13 @@ export function dressTown(H) {
     }
     return null;
   };
+  // small street things (bins, the postbox) stand right beside a lamp and off the path, never alone in the open where you walk into them
+  const usedLamp = new Set(), byLamp = (p, r) => {
+    const L = (Z.lamps || []).map((l, i) => [Math.hypot(l.x - p[0], l.z - p[1]), i, l]).sort((a, b) => a[0] - b[0]);
+    for (const [, i, l] of L) { if (usedLamp.has(i)) continue; for (let k = 0; k < 12; k++) { const a = k / 12 * PI * 2, x = l.x + Math.cos(a) * (r + .14), z = l.z + Math.sin(a) * (r + .14);
+      if (!inB(x, z, 3) || onPath(x, z, r + .25) || Z.circs.some(c => Math.hypot(c.x - l.x, c.z - l.z) > .05 && Math.hypot(c.x - x, c.z - z) < c.r + r + 1.3) || Z.boxes.some(b => x > b.x0 - r - 1.3 && x < b.x1 + r + 1.3 && z > b.z0 - r - 1.3 && z < b.z1 + r + 1.3) || spots.some(s => Math.hypot(s.x - x, s.z - z) < s.r + 1.2) || Z.missions.some(m => Math.hypot(m.x - x, m.z - z) < 4)) continue;
+      usedLamp.add(i); return [x, z]; } }
+    return p; };
   const face = (x, z) => Math.atan2(sx - x, sz - z); // turn a thing to face the spawn point
   const spots = Z.spots; setUpd(Z.upd);
 
@@ -354,9 +361,9 @@ export function dressTown(H) {
     addBox(x, z, 1, .8, ry); const [fx, fz] = rot(x, z, ry, 0, 1.05); spots.push({ kind: 'gacha', x: fx, z: fz, cx: x, cz: z, r: 1.4, ry });
   }
   {
-    const p = lot(.6, [8, 30]); if (p) { const [x, z] = p, ry = face(x, z), g = grp(x, 0, z, ry); const red = mat('#e8384f', { roughness: .45 }); box(.55, .95, .45, red, 0, 0, 0, g); const tp = mesh(new THREE.CylinderGeometry(.275, .275, .45, 18, 1, false, 0, PI), red, 0, .95, 0, g); tp.rotation.z = PI / 2; tp.rotation.y = PI / 2; box(.32, .04, .05, mat('#2a2230'), 0, .72, .23, g); addCirc(x, z, .4); }
+    const p = lot(.6, [8, 30]); if (p) { const [x, z] = byLamp(p, .4), ry = face(x, z), g = grp(x, 0, z, ry); const red = mat('#e8384f', { roughness: .45 }); box(.55, .95, .45, red, 0, 0, 0, g); const tp = mesh(new THREE.CylinderGeometry(.275, .275, .45, 18, 1, false, 0, PI), red, 0, .95, 0, g); tp.rotation.z = PI / 2; tp.rotation.y = PI / 2; box(.32, .04, .05, mat('#2a2230'), 0, .72, .23, g); addCirc(x, z, .4); }
   }
-  for (let i = 0; i < 3; i++) { const p = lot(.5, [6, 40]); if (!p) continue; const g = grp(p[0], 0, p[1], 0); cyl(.26, .22, .8, mat('#7fcf8f', { roughness: .5 }), 0, 0, 0, g, 14); cyl(.29, .29, .08, mat('#5ab06a'), 0, .8, 0, g, 14); addCirc(p[0], p[1], .3); }
+  for (let i = 0; i < 3; i++) { let p = lot(.5, [6, 40]); if (!p) continue; p = byLamp(p, .3); const g = grp(p[0], 0, p[1], 0); cyl(.26, .22, .8, mat('#7fcf8f', { roughness: .5 }), 0, 0, 0, g, 14); cyl(.29, .29, .08, mat('#5ab06a'), 0, .8, 0, g, 14); addCirc(p[0], p[1], .3); }
 
   /* ---------- bunting between neighbouring lamps ---------- */
   {
