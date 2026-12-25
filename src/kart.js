@@ -65,7 +65,7 @@ export function makeKart(i = 0) {
       beam.visible = beamK > .05;
       for (const w of wh) { w.sp.rotation.x += v * dt / w.r; if (w.front) w.st.rotation.y = -steer * .42; }
       wheel.rotation.z = steer * .9; body.rotation.z = steer * .05 + slip * .07; body.rotation.x = 0; body.position.y = Math.sin(t * 31 + i) * .006 * Math.min(1, v / 8);
-      for (const c of fl) { c.visible = boost > 0; if (boost) c.scale.set(1, .75 + Math.random() * .6, 1); } }
+      for (const c of fl) { c.visible = boost > 0; if (boost) { const b = v > 33 ? 1.5 : 1; c.scale.set(b, (.75 + Math.random() * .6) * b, b); } } }
   };
 }
 

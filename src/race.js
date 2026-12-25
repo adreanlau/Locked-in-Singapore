@@ -14,7 +14,7 @@ const wrap = a => angN(a), G = 20, HILL = .4; // HILL: uphill is a little slower
 export const nth = n => n + (['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'th');
 export const clock = s => { s = Math.max(0, s); const m = Math.floor(s / 60); return m + ':' + (s - m * 60).toFixed(1).padStart(4, '0'); };
 const BOTS = ['Mochi', 'Boba', 'Kaya', 'Pandan', 'Milo', 'Tofu', 'Cookie', 'Peanut', 'Dumpling', 'Sesame', 'Latte', 'Biscuit'];
-const TOP = 22, BTOP = 31, STEP = 1 / 60;
+const TOP = 22, BTOP = 31, B2TOP = 39, STEP = 1 / 60;
 const SEND = 420; // ms between messages in a race with friends (the free server counts every message)
 
 /* ---------- driving ---------- */
@@ -46,10 +46,13 @@ export function stepKart(k, I, dt, C) {
   if (!k.dr && brake && Math.abs(st) > .3 && k.v > 12) { k.dr = Math.sign(st); k.ch = 0; k.ev.push(['drift']); }
   if (k.dr && (!I.brake || k.v < 8 || st * k.dr < -.55)) { if (k.ch > .55) { k.turbo = Math.max(k.turbo, Math.min(1.7, k.ch * .8)); k.e = Math.min(1, k.e + Math.min(.34, k.ch * .16)); k.ev.push(['turbo', k.ch]); } k.dr = 0; k.ch = 0; }
   if (k.dr && !k.air) k.ch = Math.min(2.4, k.ch + dt * (.65 + .45 * Math.abs(s)));
-  k.turbo = Math.max(0, k.turbo - dt); const using = !!I.boost && k.e > .015 && !k.dr; if (using) k.e = Math.max(0, k.e - dt / 1.9); else k.e = Math.min(1, k.e + dt * .028); k.boost = using || k.turbo > 0 ? 1 : 0;
+  // two kinds of boost that add up: the turbo you get (floor arrows, a drift, a super start) and the one from your own button. Both at once is faster still, and the turbo lasts twice as long
+  if (!I.boost || k.e > .1) k.dry = false; else if (k.e <= .015) k.dry = true; // empty: let it fill up a little first (no stuttering)
+  const using = !!I.boost && !k.dry && !k.dr; k.turbo = Math.max(0, k.turbo - dt * (using ? .5 : 1)); if (using) k.e = Math.max(0, k.e - dt / 1.9); else k.e = Math.min(1, k.e + dt * .028);
+  k.boost = (using ? 1 : 0) + (k.turbo > 0 ? 1 : 0); if (!k.turbo) k.dbl = false; else if (k.boost === 2 && !k.dbl) { k.dbl = true; k.v += 2.5; k.ev.push(['double']); } // (a push you can feel, once for each turbo)
   const off = Math.abs(k.d) > C.path.half + .3, o = C.path.at(k.s, k.o || (k.o = {})), slope = (C.path.at(k.s + 1.5, k.q || (k.q = {})).y - C.path.at(k.s - 1.5, k.q2 || (k.q2 = {})).y) / 3;
-  let top = (k.boost ? BTOP : TOP) * (off && !k.boost ? .62 : off ? .8 : 1) * (k.dr ? .95 : 1) * (1 - .06 * Math.abs(s)) * (1 - clamp(slope, -.3, .3) * HILL);
-  if (brake && !k.dr) k.v = Math.max(0, k.v - 25 * dt); else if (k.v < top) k.v += (k.boost ? 20 : 11.5) * Math.max(.12, 1 - k.v / top * .8) * dt; else k.v += (top - k.v) * Math.min(1, dt * 1.7);
+  let top = (k.boost > 1 ? B2TOP : k.boost ? BTOP : TOP) * (off && !k.boost ? .62 : off ? .8 : 1) * (k.dr ? .95 : 1) * (1 - .06 * Math.abs(s)) * (1 - clamp(slope, -.3, .3) * HILL);
+  if (brake && !k.dr) k.v = Math.max(0, k.v - 25 * dt); else if (k.v < top) k.v += (k.boost > 1 ? 32 : k.boost ? 20 : 11.5) * Math.max(.12, 1 - k.v / top * .8) * dt; else k.v += (top - k.v) * Math.min(1, dt * 1.7);
   if (!k.air) k.v = Math.max(0, k.v - slope * 5 * dt);
   const grip = Math.min(1, k.v / 9), rate = k.dr ? k.dr * (1.02 + .85 * s * k.dr) : s * 1.5; if (!k.air) k.a -= rate * grip * dt; else k.a -= rate * .35 * dt;
   k.a += o.k * k.v * dt * (k.dr ? .35 : .6); k.a += wrap(o.ang - k.a) * dt * 1.5 * (1 - Math.min(1, Math.abs(s) * 1.4));     // the kart helps you round bends, so it's fun on a phone
@@ -150,7 +153,7 @@ export function makeRace(H, o) {
   el.innerHTML = `<div class="rb"><h4>${ski ? 'Ski race' : 'Kart race'}<span></span></h4><div class="rl"></div></div><div class="rt"><b></b><span></span></div><canvas class="rm" width="248" height="248" aria-hidden="true"></canvas><button class="rx" type="button">Leave</button><div class="big" aria-live="assertive"></div><div class="tip"></div>`
     + (ski ? (T ? '<div class="st l"><i>L</i></div><div class="st r"><i>R</i></div>' : '') : `<button class="bt bo" type="button" aria-label="Boost"><span>Boost</span></button><button class="bt bk" type="button" aria-label="Brake and drift">Brake<br>Drift</button>`);
   H.el.append(el); const $ = s => el.querySelector(s), BO = $('.bo') ? holdBtn($('.bo')) : { on: false }, BK = $('.bk') ? holdBtn($('.bk')) : { on: false }, SL = $('.st.l') ? stick($('.st.l')) : null, SR = $('.st.r') ? stick($('.st.r')) : null, big = $('.big'), tip = $('.tip');
-  const shout = (t, sm) => { big.textContent = t; big.className = 'big' + (sm ? ' sm' : ''); void big.offsetWidth; big.classList.add('go'); };
+  let dblT = -9999; const shout = (t, sm) => { big.textContent = t; big.className = 'big' + (sm ? ' sm' : ''); void big.offsetWidth; big.classList.add('go'); };
   tip.innerHTML = ski ? (T ? '<b>Both sticks up</b>: go faster. <b>Both down</b>: slow down. Pull <b>one stick down</b> (or lean both) to turn that way.' : '<b>W</b> / <b>S</b> is your left stick, <b>↑</b> / <b>↓</b> your right one. Both up: faster. One down: turn that way. <b>A</b> / <b>D</b> leans too.')
     : (T ? 'The kart drives by itself. <b>Steer</b> with the left stick. Hold <b>Brake</b> in a bend to <b>drift</b>, let go for a turbo!' : '<b>A</b> / <b>D</b> steer, <b>Space</b> boost, <b>S</b> brake. Hold brake in a bend to <b>drift</b>, let go for a turbo!');
   const TIP = tip.innerHTML;
@@ -174,7 +177,7 @@ export function makeRace(H, o) {
   function events() {
     for (const [e, v] of K.ev) {
       if (e === 'star') { if (!K.st1) { K.st1 = 1; tip.innerHTML = ski ? '<b>Milk tea!</b> Each cup gives you a quick burst of speed.' : '<b>Milk tea!</b> Each cup fills up your <b>Boost</b>.'; tip.style.opacity = 1; tipT = 4; } S.xylo(K.combS = ((K.combS || 0) + 1) % 6); puff(v.x, v.y + .5, v.z, 8, PNK, PT.heart, .3, 4); }
-      else if (e === 'pad') { S.gWhoosh(); puff(K.x, K.y + .3, K.z, 8, PNK, PT.heart, .3, 4); } else if (e === 'turbo') { S.scootOn(); puff(K.x, K.y + .3, K.z, 12, YEL, PT.sparkle, .35, 5); }
+      else if (e === 'double') { if (performance.now() - dblT > 2500) { dblT = performance.now(); shout('Double boost!', 1); } S.scootOn(); puff(K.x, K.y + .5, K.z, 14, YEL, PT.heart, .36, 5); } else if (e === 'pad') { S.gWhoosh(); puff(K.x, K.y + .3, K.z, 8, PNK, PT.heart, .3, 4); } else if (e === 'turbo') { S.scootOn(); puff(K.x, K.y + .3, K.z, 12, YEL, PT.sparkle, .35, 5); }
       else if (e === 'bump') { S.pomf(); shake = Math.min(.35, v * .4); puff(K.x, K.y + .6, K.z, 5, WHT, PT.puff, .4, 2); } else if (e === 'gate') { S.xylo(Math.min(5, v)); if (v > 2) shout(v + ' gates in a row!', 1); puff(K.x, K.y + 1, K.z, 7, YEL, PT.sparkle, .3, 4); }
       else if (e === 'crash') { S.pomf(); S.glass(); shake = .4; puff(K.x, K.y + .6, K.z, 18, WHT, PT.puff, .45, 5); }
     } K.ev.length = 0;
@@ -222,7 +225,7 @@ export function makeRace(H, o) {
     else camI = 1;
     camY += (K.y - camY) * (1 - Math.exp(-(Math.abs(K.y - camY) > 4 ? 30 : 9) * dt)); cp.set(K.x - Math.sin(a) * back, camY + h, K.z - Math.cos(a) * back); { const f = P.find(cp.x, cp.z, K.s - back), gy = C.groundY(cp.x, cp.z); cp.y = Math.max(cp.y, gy + 1.1, P.at(f.s).y + 1.6); }
     shake = Math.max(0, shake - dt); cam.position.copy(cp); if (shake && !H.calm) cam.position.y += Math.sin(t * 60) * shake * .16; const ah = P.at(K.s + 7); look.set(K.x + Math.sin(a) * 5, camY + 1.15 + (ph === 'race' ? clamp((ah.y - K.y) * .3, -1.4, 1.2) : 0), K.z + Math.cos(a) * 5); if (ph === 'done') look.set(K.x, camY + 1.1, K.z); cam.lookAt(look);
-    const f = (port ? 78 : 64) + (H.calm ? 0 : clamp((K.v - TOP) / 9, 0, 1) * 9); fov += (f - fov) * Math.min(1, dt * 4); if (Math.abs(cam.fov - fov) > .05) { cam.fov = fov; cam.updateProjectionMatrix(); }
+    const f = (port ? 78 : 64) + (H.calm ? 0 : clamp((K.v - TOP) / 9, 0, 1.7) * 9); fov += (f - fov) * Math.min(1, dt * 4); if (Math.abs(cam.fov - fov) > .05) { cam.fov = fov; cam.updateProjectionMatrix(); }
     if (TK) H.sun(K.x, K.y, K.z); else if (!shadowState.off) { const px = C.sun.shadow.camera.right * 2 / C.sun.shadow.mapSize.x, tx = Math.round((K.x + Math.sin(a) * 8) / (px * 8)) * px * 8, tz = Math.round((K.z + Math.cos(a) * 8) / (px * 8)) * px * 8, ty = Math.round(K.y); C.sun.target.position.set(tx, ty, tz); C.sun.position.set(tx, ty, tz).addScaledVector(C.sunDir, 90); }
   }
   function board() {
@@ -250,7 +253,7 @@ export function makeRace(H, o) {
     gather(ps) { if (ph !== 'lobby') return; const had = new Set(racers.map(r => r.id)); grid(ps, 0, 1); setRows(); camY = K.y; for (const r of racers) { pose(r, .016, 0); if (!had.has(r.id)) { S.pop(); puff(r.k.x, r.k.y + 1.2, r.k.z, 12, PNK, PT.heart, .35, 4); } } },
     ready(ps, bots, seed) { if (ph !== 'lobby') return; grid(ps, bots, seed); setRows(); ph = 'wait'; el.classList.remove('lob'); camA = P.at(K.s).ang; camY = K.y; camI = 0; for (const r of racers) pose(r, .016, 0); board(); screen(ranking()); },
     wait(t) { if (ph === 'wait') { tip.innerHTML = t; } },
-    msg(m) { const r = racers.find(q => q.net && q.id === m.i); if (!r || ![m.p, m.d, m.v].every(Number.isFinite)) return; const p = clamp(m.p, -60, FIN + 60); r.gone = false; r.g.visible = true; r.tp = { p, d: clamp(m.d, -C.limit, C.limit), v: clamp(m.v, 0, 40), f: m.f | 0, at: performance.now() - (Number.isFinite(m.e) && ph !== 'wait' ? clamp(elapsed() - m.e, 0, 1.5) * 1000 : 0) }; if (m.t > 0 && !r.fin && p >= FIN - 20) r.fin = clamp(m.t, 1, 3600); },
+    msg(m) { const r = racers.find(q => q.net && q.id === m.i); if (!r || ![m.p, m.d, m.v].every(Number.isFinite)) return; const p = clamp(m.p, -60, FIN + 60); r.gone = false; r.g.visible = true; r.tp = { p, d: clamp(m.d, -C.limit, C.limit), v: clamp(m.v, 0, 50), f: m.f | 0, at: performance.now() - (Number.isFinite(m.e) && ph !== 'wait' ? clamp(elapsed() - m.e, 0, 1.5) * 1000 : 0) }; if (m.t > 0 && !r.fin && p >= FIN - 20) r.fin = clamp(m.t, 1, 3600); },
     left(id) { const r = racers.find(q => q.net && q.id === id); if (r && !r.gone) { r.gone = true; if (!r.fin) { r.g.visible = r.sh.visible = false; if (r.tg) r.tg.visible = false; if (ph !== 'wait' && ph !== 'lobby') shout(r.name + ' left', 1); } } },
     back(id) { const r = racers.find(q => q.net && q.id === id); if (r && r.gone) { r.gone = false; r.g.visible = r.sh.visible = true; } },
     update(t) {
