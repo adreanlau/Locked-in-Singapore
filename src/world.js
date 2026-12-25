@@ -77,7 +77,7 @@ function strawberry(x, z, s = 1, p) {
   const leaf = M('#7cc95a', { roughness: .8 }); leaf.userData.keep = true;
   for (let i = 0; i < 6; i++) { const l = sph(.5 * s, leaf, Math.cos(i) * .45 * s, 2.15 * s, Math.sin(i) * .45 * s, g, 10, 6); l.scale.set(1, .2, .55); l.rotation.y = -i; }
   cyl(.07 * s, .1 * s, .45 * s, leaf, 0, 2.15 * s, 0, g, 8);
-  if (!p) addCirc(x, z, 1 * s);
+  if (!p) { addCirc(x, z, 1 * s); if (s > .75) camCyl(x, z, .9 * s, 2.1 * s); }
   return g;
 }
 function mushroom(x, z, s = 1) {
@@ -102,6 +102,12 @@ function addBox(x, z, w, d, ry = 0) {
   Z.boxes.push({ x0: x - ex, x1: x + ex, z0: z - ez, z1: z + ez, o: { x, z, c, s, hw: w / 2, hd: d / 2 } });
 }
 function addCirc(x, z, r) { Z.circs.push({ x, z, r }); }
+// walls the camera can't go through: an unseen shape the size of the building (every solid building needs one,
+// or the camera ends up inside it when you stand with your back to it, e.g. right after leaving an escape room)
+const camM = new THREE.MeshBasicMaterial({ visible: false }); camM.userData.keep = true;
+function camWall(geo, x, y, z, ry = 0) { const b = new THREE.Mesh(geo, camM); b.position.set(x, y, z); b.rotation.y = ry; Z.group.add(b); Z.camBlock.push(b); }
+const camBox = (x, z, w, h, d, ry = 0, y = 0) => camWall(new THREE.BoxGeometry(w, h, d), x, y + h / 2, z, ry);
+const camCyl = (x, z, rad, h, y = 0) => camWall(new THREE.CylinderGeometry(rad, rad, h, 24), x, y + h / 2, z);
 export function blockedW(x, z, r = .35, noCars = false) {
   const b = Z.bounds, e = Z.apron; if ((x < b[0] + r || x > b[1] - r || z < b[2] + r || z > b[3] - r) && !(e && x > e[0] + r && x < e[1] - r && z > e[2] + r && z < e[3] - r)) return true; // apron: the viewing deck beside the race track
   for (const c of Z.boxes) {
@@ -191,6 +197,7 @@ function hdb(x, z, ry, col, floors = 14, night = false, s = 1) {
   for (let i = -3; i <= 3; i++) for (const zz of [-d / 2 + .6, d / 2 - .6]) box(.6, 3, .6, side, i * 4.6, 0, zz, g);
   box(w - 2, 3, .3, M('#d9d2c3'), 0, 0, 0, g);
   const tx = TX(P.sign(`BLK ${100 + (s * 37) % 600}`, col, '#fff', 256, 96, 48)); plane(3, 1.1, M('#fff', { map: tx }), w / 2 - 3, h - 2, d / 2 + .02, 0, g);
+  camBox(x, z, w, 3.1, d, ry); // the void deck: its pillars and centre wall
   addBox(x, z, w, d, ry);
   return g;
 }
@@ -289,7 +296,7 @@ function missionDoor(id, x, z, ry, doorCol = '#5b3a22', signZ = .16) {
   glowSprite(col, 3, 0, 0, 0, tok);
   const beam = mesh(new THREE.CylinderGeometry(.35, .6, 60, 16, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .12, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }), 0, 30, 0, tok); fx(beam);
   const pad = mesh(new THREE.RingGeometry(.9, 1.3, 32), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .55, depthWrite: false }), 0, .05, 1.4, g); pad.rotation.x = -PI / 2;
-  const wp = new V3(0, 0, 1.6).applyAxisAngle(new V3(0, 1, 0), ry);
+  const wp = new V3(0, 0, 1.6).applyAxisAngle(new V3(0, 1, 0), ry); camBox(x, z, 1.9, 4.4, .32, ry); // the door frame and its name sign
   Z.missions.push({ id, x: x + wp.x, z: z + wp.z, ry, tok, coin });
   Z.upd.push((dt, t) => { tok.rotation.y = t * 1.6; tok.position.y = 5.8 + Math.sin(t * 2) * .15; fish.tail.rotation.y = Math.sin(t * 9) * .45; fish.g.rotation.z = Math.sin(t * 2) * .12; pad.material.opacity = .35 + Math.sin(t * 3) * .2; });
 }
@@ -318,7 +325,7 @@ const BUILD = {
       const can = mesh(new THREE.CylinderGeometry(h * .27, 1.0, 4, 20, 1, true), cm, x, h + 2, z); can.castShadow = true;
       for (let k = 0; k < 18; k++) { const a = k / 18 * PI * 2; pts.push(x + Math.cos(a) * h * .27, h + 4, z + Math.sin(a) * h * .27); }
       for (let k = 0; k < 6; k++) { const a = k / 6 * PI * 2; pts.push(x + Math.cos(a) * 1.4, h * .55, z + Math.sin(a) * 1.4); }
-      addCirc(x, z, 2.3); Z.st = Z.st || []; Z.st.push({ cm, i });
+      addCirc(x, z, 2.3); camCyl(x, z, 2.05, 9); Z.st = Z.st || []; Z.st.push({ cm, i });
     });
     const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); const pm = new THREE.PointsMaterial({ size: .7, map: CTX.DOT, color: '#ffe6ff', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }); const pp = new THREE.Points(pg, pm); Z.group.add(pp);
     Z.upd.push((dt, t) => { Z.st.forEach(({ cm, i }) => { const h = (t * .05 + i * .11) % 1; cm.emissive.setHSL(h, .8, .7); cm.emissiveIntensity = 1 + Math.sin(t * 2 + i) * .4; }); pm.size = .6 + Math.sin(t * 5) * .15; });
@@ -342,7 +349,7 @@ const BUILD = {
     const roof = M('#fff', { map: TX(P.berry(10), 2, 1), roughness: .6 }); roof.userData.keep = true; const rf = mesh(new THREE.SphereGeometry(3.6, 32, 18, 0, PI * 2, 0, PI / 2), roof, 0, 3, 0, hut); rf.scale.y = 1.05;
     const lf = M('#7cc95a', { roughness: .8 }); lf.userData.keep = true; for (let i = 0; i < 7; i++) { const l = sph(1.3, lf, Math.cos(i * .9) * 1.1, 6.6, Math.sin(i * .9) * 1.1, hut, 12, 8); l.scale.set(1, .22, .5); l.rotation.y = -i * .9; } cyl(.15, .2, 1, lf, 0, 6.6, 0, hut, 8);
     for (const a of [.9, 2.4, 4]) { const w = mesh(new THREE.CircleGeometry(.45, 20), M('#bfe6ff', { roughness: .2 }), Math.sin(a) * 3.02, 1.7, Math.cos(a) * 3.02, hut); w.rotation.y = a; }
-    addCirc(20, 8, 3.3); strawberry(26, 3, .8); strawberry(14.5, 13.5, .55); mushroom(24, 14, 1.1); mushroom(11, 4, .8);
+    addCirc(20, 8, 3.3); camCyl(20, 8, 3.1, 3); camCyl(20, 8, 3.6, 3.8, 3); strawberry(26, 3, .8); strawberry(14.5, 13.5, .55); mushroom(24, 14, 1.1); mushroom(11, 4, .8);
     missionDoor('hut', 20 + Math.sin(-.6) * 3.15, 8 + Math.cos(-.6) * 3.15, -.6, '#ff8fb8', .62); // the round roof bulges out: the sign floats in front of it
     // Marina Bay skyline
     const mbs = grp(70, 0, -120, -.25); const twr = ['#ffd6e6', '#e2d6ff', '#d6f0ff'];
@@ -394,12 +401,12 @@ const BUILD = {
     for (let i = 0; i < 8; i++) (i % 2 ? mushroom : strawberry)(-24 - RND() * 8, -40 + i * 11, .7 + RND() * .4);
     [[-40, -50, 0], [-45, -10, PI / 2], [-40, 35, 0], [45, -45, 0], [50, -5, PI / 2], [38, 62, 0]].forEach(([x, z, ry], i) => hdb(x, z, ry, cols[i], 12 + ri(6), false, i + 3));
     // LRT viaduct + train
-    for (let x = -78; x <= 78; x += 12) { box(1.4, 8, 1.4, M('#c9c4b8'), x, 0, -66); addCirc(x, -66, 1); }
+    for (let x = -78; x <= 78; x += 12) { box(1.4, 8, 1.4, M('#c9c4b8'), x, 0, -66); addCirc(x, -66, 1); camBox(x, -66, 1.4, 8, 1.4); }
     box(160, .8, 4, M('#d8d2c4'), 0, 8, -66);
     const tr = grp(-70, 8.8, -66); box(14, 3, 2.8, M('#f4f4f4', { roughness: .4 }), 0, 0, 0, tr); box(14, 1, 2.85, M('#2fb3a6'), 0, .6, 0, tr); box(13, .9, 2.9, M('#1a2a3a', { roughness: .2, metalness: .5 }), 0, 1.6, 0, tr);
     Z.upd.push((dt, t) => { const k = (t * .06) % 2, u = k < 1 ? k : 2 - k; tr.position.x = -70 + u * 140; });
     // boathouse (easy) + storeroom door at block (mid)
-    const bh = grp(17, 0, 14, -PI / 2); box(7, 3.2, 5, M('#fff', { map: PT(P.planks('#4f6170'), 2, 1), roughness: .8 }), 0, 0, 0, bh); box(7.6, .4, 5.6, M('#2a3a48'), 0, 3.2, 0, bh); addBox(17, 14, 5.4, 7.4);
+    const bh = grp(17, 0, 14, -PI / 2); box(7, 3.2, 5, M('#fff', { map: PT(P.planks('#4f6170'), 2, 1), roughness: .8 }), 0, 0, 0, bh); box(7.6, .4, 5.6, M('#2a3a48'), 0, 3.2, 0, bh); addBox(17, 14, 5.4, 7.4); camBox(17, 14, 7.2, 3.6, 5.2, -PI / 2);
     missionDoor('boat', 17 + 2.6, 14, PI / 2, '#3c4a55');
     missionDoor('store', -39.7, -4, PI / 2, '#7a8a96');
     for (let i = 0; i < 12; i++) lamp(-12.5, -70 + i * 13, '#ffe0b0'), lamp(12.5, -64 + i * 13, '#ffe0b0');
@@ -427,7 +434,7 @@ const BUILD = {
     const hc = grp(-38, 0, 22); box(24, .5, 16, M('#c95a3a', { roughness: .7 }), 0, 6, 0, hc); const rf = mesh(new THREE.ConeGeometry(15, 3, 4), M('#b04a2e', { roughness: .7 }), 0, 7.9, 0, hc); rf.rotation.y = PI / 4; rf.scale.set(1.15, 1, .78);
     for (const x of [-11, -3.5, 3.5, 11]) for (const z of [-7.5, 7.5]) { cyl(.3, .3, 6, M('#d8d0c0'), x, 0, z, hc, 10); addCirc(-38 + x, 22 + z, .35); }
     for (let i = 0; i < 6; i++) { const tx = -46 + (i % 3) * 8, tz = 18 + Math.floor(i / 3) * 8; cyl(.9, .9, .06, M('#e9e3d6'), tx, .75, tz, null, 16); cyl(.1, .1, .75, M('#888'), tx, 0, tz, null, 8); for (let k = 0; k < 4; k++) { const a = k * PI / 2; cyl(.2, .2, .45, M('#d84a3a'), tx + Math.cos(a) * 1.3, 0, tz + Math.sin(a) * 1.3, null, 10); } addCirc(tx, tz, 1.1); }
-    box(22, 4.7, 2, M('#e2ddd2'), -38, 0, 14 - 1); addBox(-38, 13, 22, 2); // stall wall: stall signs on the front, the back-kitchen door and its sign on the back
+    box(22, 4.7, 2, M('#e2ddd2'), -38, 0, 14 - 1); addBox(-38, 13, 22, 2); camBox(-38, 13, 22, 4.7, 2); // stall wall: stall signs on the front, the back-kitchen door and its sign on the back
     for (let i = 0; i < 5; i++) signBoard(['CHICKEN RICE', 'CHAR KWAY TEOW', 'LAKSA', 'KOPI · TEH', 'SATAY'][i], -46 + i * 4, 2.9, 14.06, 0, 3.6, .7, ['#c8322b', '#1f4f8f', '#e07a1a', '#3a2a1a', '#2f6b3a'][i], '#fff', .8);
     // paper lanterns over the tables, lit after dark
     ['#ff9ec4', '#ffd98a', '#9fdcf0', '#c9b2ff', '#9be3a8', '#ffb38a'].forEach((c, i) => { const x = -46 + (i % 3) * 8, z = 18 + Math.floor(i / 3) * 8, lm = new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: .5, roughness: .7 }); lm.userData.keep = true;
@@ -460,10 +467,10 @@ const BUILD = {
     const lt = grp(18, 0, 34); for (const x of [-1.6, 1.6]) for (const z of [-1.6, 1.6]) box(.25, 3, .25, M('#b08a5a'), x, 0, z, lt);
     box(4.2, 2.6, 4.2, M('#fff', { map: PT(P.planks('#e04a3a'), 2, 1) }), 0, 3, 0, lt); box(3.2, 2.6, 3.2, M('#fff', { map: PT(P.planks('#f4f4f4'), 2, 1) }), 0, 0, 0, lt); const rf = mesh(new THREE.ConeGeometry(3.5, 1.2, 4), M('#f4f4f4'), 0, 6.2, 0, lt); rf.rotation.y = PI / 4;
     signBoard('LIFEGUARD', 18, 6.0, 31.85, PI, 3.2, .7, '#c8322b', '#fff');
-    addBox(18, 34, 4, 4);
+    addBox(18, 34, 4, 4); camBox(18, 34, 3.2, 3, 3.2); camBox(18, 34, 4.3, 4, 4.3, 0, 2.6);
     missionDoor('tower', 18, 32.3, PI, '#e04a3a', .66); // its name sign sits on the front of the hut, not hidden inside it
     // bunker in the dunes
-    const bk = grp(-42, 0, -18); const bm = mesh(new THREE.SphereGeometry(9, 24, 10, 0, PI * 2, 0, PI / 2), M('#6f8a4a', { roughness: 1 }), 0, 0, 0, bk); bm.scale.y = .45; box(7, 3.4, 3, M('#fff', { map: PT(P.concrete('#8a877e'), 2, 1) }), 0, 0, 7.2, bk); addCirc(-42, -18, 8.6);
+    const bk = grp(-42, 0, -18); const bm = mesh(new THREE.SphereGeometry(9, 24, 10, 0, PI * 2, 0, PI / 2), M('#6f8a4a', { roughness: 1 }), 0, 0, 0, bk); bm.scale.y = .45; box(7, 3.4, 3, M('#fff', { map: PT(P.concrete('#8a877e'), 2, 1) }), 0, 0, 7.2, bk); addCirc(-42, -18, 8.6); camBox(-42, -10.8, 7, 3.4, 3); camCyl(-42, -18, 8.4, 1.6); camCyl(-42, -18, 7, 1.2, 1.6);
     missionDoor('bunker', -42, -18 + 8.75, 0, '#4a4a42');
 
     for (let i = 0; i < 9; i++) bench(-60 + i * 15, -8, 0);
@@ -764,7 +771,7 @@ function busPark(cx, cz) {
   for (let i = 0; i < 4; i++) bench(cx - W / 2 + 4.4 + i * 6.4, sz - .6, 0);
   signBoard('AMK BUS INTERCHANGE', cx, 3.92, sz + 1.95, 0, 9.5, .9, '#4fb98a', '#fff', .9);
   // three kitty buses parked nose-out in bays 1, 2 and 4
-  [['#ffb3cf', 0], ['#9fe3c8', 1], ['#c9b3ff', 3]].forEach(([col, b]) => kittyBus(cx - W / 2 + 5 + b * 6, cz - .9, 0, col));
+  [['#ffb3cf', 0], ['#9fe3c8', 1], ['#c9b3ff', 3]].forEach(([col, b]) => { kittyBus(cx - W / 2 + 5 + b * 6, cz - .9, 0, col); camBox(cx - W / 2 + 5 + b * 6, cz - .9, 2.7, 3.5, 11.2); });
   (Z.noLot = Z.noLot || []).push([cx, cz - 2, 17]);
 }
 function roadGates(id) {
@@ -826,6 +833,7 @@ function wonderVault(x, z) {
     for (const o of fishes) { const a = o.a + t * .45; o.t.position.set(Math.sin(a) * 4.3, 6.2 + Math.sin(t * 1.3 + o.a) * .5, Math.cos(a) * 4.3); o.t.rotation.y = a + PI / 2; o.f.tail.rotation.y = Math.sin(t * 9 + o.a) * .45; }
     wheel.rotation.z = Math.sin(t * .6) * .4;
   });
+  camCyl(x, z, 3.5, 8); { const [ex, ez] = L(0, 3.2); camBox(ex, ez, 4.7, 6.2, 1.9, ry); }
   addCirc(x, z, 4.3); const [px, pz] = L(0, 3.3); addCirc(px, pz, 2.4);
   // display pedestals for the showroom kitties (dressed after the zone is styled)
   const peds = [];

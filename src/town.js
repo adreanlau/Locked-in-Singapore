@@ -358,6 +358,7 @@ export function dressTown(H) {
     const sc = document.createElement('canvas'); sc.width = 256; sc.height = 64; const sx2 = sc.getContext('2d'); sx2.fillStyle = '#ff5fa2'; sx2.beginPath(); sx2.roundRect(4, 4, 248, 56, 26); sx2.fill();
     sx2.fillStyle = '#fff'; sx2.font = 'bold 38px sans-serif'; sx2.textAlign = 'center'; sx2.textBaseline = 'middle'; sx2.fillText('★ GACHA ★', 128, 34);
     const st = new THREE.CanvasTexture(sc); st.colorSpace = THREE.SRGBColorSpace; plane(.9, .225, K(new THREE.MeshStandardMaterial({ map: st, emissive: '#ffffff', emissiveMap: st, emissiveIntensity: .7, roughness: .4, transparent: true })), 0, 2.12, .2, 0, g);
+    { const cb = box(1, 2.4, .8, K(new THREE.MeshBasicMaterial({ visible: false })), 0, 0, 0, g); Z.camBlock.push(cb); } // the camera stays in front of it too
     addBox(x, z, 1, .8, ry); const [fx, fz] = rot(x, z, ry, 0, 1.05); spots.push({ kind: 'gacha', x: fx, z: fz, cx: x, cz: z, r: 1.4, ry });
   }
   {

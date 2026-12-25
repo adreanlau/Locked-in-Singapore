@@ -1713,7 +1713,7 @@ function startMission(mid, resume, opts = {}) {
   const d = DIFF[MISSIONS[mid].diff];
   if (resume) MS = Object.assign({}, resume, { jamUntil: 0, streak: 0 });
   else { const seed = Number.isInteger(opts.seed) ? opts.seed : (Math.random() * 1e9) >>> 0; MS = { party: opts.party || null, cond: COND_OK.includes(opts.cond) ? opts.cond : condAt().cond, queue: [], mid, seed, idx: 0, n: roomsFor(mid, seed), elapsed: 0, pen: 0, hints: 0, coins: 0, wrong: 0, streak: 0, jamUntil: 0, returnZone: S.zone, returnAt: null }; }
-  const Z = WORLD.Z, m = Z && Z.missions.find(x => x.id === mid); if (m) MS.returnAt = [m.x, m.z, m.ry + PI];
+  const Z = WORLD.Z, m = Z && Z.missions.find(x => x.id === mid); if (m) { let q = 0; const sx = Math.sin(m.ry), sz = Math.cos(m.ry); while (q < 3.4 && !blockedW(m.x + sx * (q + .4), m.z + sz * (q + .4), .5)) q += .4; MS.returnAt = [m.x + sx * q, m.z + sz * q, m.ry + PI]; } // come out a few steps from the door, so the camera has room behind you
   MS.returnZone = MS.returnZone || S.zone;
   transition(MISSIONS[mid].name, `${d.name} · Room ${MS.idx + 1} of ${MS.n}`, () => enterRoom(MS.idx));
 }
