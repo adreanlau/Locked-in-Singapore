@@ -4,6 +4,7 @@
 //  - a bouncing kitty pin in a pillar of soft light over the place itself
 import { THREE, PI, fx } from './core.js';
 import { groundY } from './snow.js';
+import { angN } from './ang.js';
 
 const N = 13, STEP = 1.15, INK = '#8c2456';
 const canvas = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
@@ -88,7 +89,7 @@ export function guide(scene, camera, Z, { pts, aim, at, t, dt, bar = 0 }) {
   /* the badge: which way to go as you see it, on a card leaning back from the camera */
   const e = camera.matrixWorld.elements; G.R.set(e[0], e[1], e[2]); G.U.set(e[4], e[5], e[6]); G.B.set(e[8], e[9], e[10]);
   const rl = Math.hypot(e[0], e[2]) || 1, rx = e[0] / rl, rz = e[2] / rl, fx0 = aim.x - at.x, fz0 = aim.z - at.z, want = Math.atan2(fx0 * rx + fz0 * rz, fx0 * rz - fz0 * rx);
-  if (G.ang == null) G.ang = want; let df = ((want - G.ang + PI * 3) % (PI * 2) + PI * 2) % (PI * 2) - PI; G.ang += df * Math.min(1, dt * 9); const a = G.ang, ahead = Math.cos(a) > .93;
+  if (G.ang == null) G.ang = want; let df = angN(want - G.ang); G.ang += df * Math.min(1, dt * 9); const a = G.ang, ahead = Math.cos(a) > .93;
   G.badge.position.set(at.x, at.y + 2.75 + Math.sin(t * 3) * .05, at.z);
   if (bar) { // small phones: slide the badge down the screen until all of it is clear of the route bar
     G.v.copy(G.badge.position).applyMatrix4(camera.matrixWorldInverse); const f = camera.projectionMatrix.elements[5] / -G.v.z, top = .8 * (.46 + .52 * Math.max(0, Math.cos(a)));

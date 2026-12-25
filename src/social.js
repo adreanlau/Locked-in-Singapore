@@ -69,7 +69,8 @@ export function joinParty(pid, me, tab, on) {
 // ---------- races ----------
 // a waiting room at a kart garage or ski hut, or one race: who is in it, and short messages
 export function joinRace(name, key, meta, on) {
-  const topic = 'lockedin-race-' + name; let c = null, shut = false, m = meta, n = 0;
+  const topic = 'lockedin-race2-' + name; // (2: from 3.29 on; older copies of the game can't mix in)
+   let c = null, shut = false, m = meta, n = 0;
   const open = () => { // leaving and coming straight back: wait until the old connection has let go
     if (shut) return; if (n++ < 40 && sb.getChannels().some(q => q.topic === 'realtime:' + topic)) return setTimeout(open, 100);
     c = chan(topic, key.slice(0, 48), list => { if (!shut) on.list(list.map(q => q.meta).filter(q => okId(q.u))); }, (ev, p) => { if (!shut) on.ev(p); }, ['ev']); c.track(m);

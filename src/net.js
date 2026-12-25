@@ -6,6 +6,7 @@
 // kitty only says something when the others would otherwise draw it in the wrong place: everybody carries a kitty on along its last
 // known direction (see `ahead`), and the more kitties are about, the longer the pause between two messages.
 // Nothing is stored in a database: no tables, no rows.
+import { angN } from './ang.js';
 
 export const cleanWorld = w => (String(w || '').toLowerCase().trim().replace(/[\s_]+/g, '-').replace(/[^a-z0-9-]/g, '').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 24)) || 'public';
 
@@ -41,7 +42,7 @@ export function connectSupabase(client, world, me) {
   const synced = () => {
     const ps = ch.presenceState();
     for (const k of Object.keys(live)) if (!ps[k] && now() - live[k]._t > 8000) delete live[k];
-    for (const k of Object.keys(ps)) { const m = metaOf(ps, k), j = JSON.stringify([m.L, m.z, m.m, m.n]); if (metas[k] === j) continue; metas[k] = j; const l = live[k]; if (!l) continue; delete l.L; if (m.z !== zone || m.m) delete live[k]; }
+    for (const k of Object.keys(ps)) { const m = metaOf(ps, k), j = JSON.stringify([m.L, m.z, m.m, m.n, m.rc]); if (metas[k] === j) continue; metas[k] = j; const l = live[k]; if (!l) continue; delete l.L; if (m.z !== zone || m.m) delete live[k]; }
     for (const k of Object.keys(metas)) if (!ps[k]) delete metas[k];
     emit();
   };
@@ -50,7 +51,7 @@ export function connectSupabase(client, world, me) {
   let ident = '', trackT = null; const tracks = [];
   const track = () => {
     if (!state || !isUp || trackT) return;
-    const s = state, id = { v: s.v, n: s.n, u: s.u, L: s.L, z: s.z, m: s.m }, j = JSON.stringify(id); if (j === ident) return;
+    const s = state, id = { v: s.v, n: s.n, u: s.u, L: s.L, z: s.z, m: s.m, rc: s.rc || undefined }, j = JSON.stringify(id); if (j === ident) return;
     const t = now(); while (tracks.length && t - tracks[0] > 30500) tracks.shift();
     if (tracks.length >= 4) { trackT = setTimeout(() => { trackT = null; track(); }, tracks[0] + 30600 - t); return; }
     tracks.push(t); ident = j; Promise.resolve(ch.track(id)).catch(() => { ident = ''; });
@@ -81,7 +82,7 @@ export function connectSupabase(client, world, me) {
     if (!state || !zUp) return; if (!last) return send(true);
     const s = state, dt = now() - lastT;
     if (sig(s) !== sig(last)) { const g = Math.min(700, Math.max(150, gap() * .27)); if (dt >= g) send(); else later(g - dt); return; } // started, stopped, sat down, chatted...: (nearly) right away
-    const w = last.w || [0, 0], q = ahead(last.p, w, dt / 1000), err = Math.hypot(s.p[0] - q[0], s.p[1] - q[1]), turn = Math.abs(((s.p[2] - last.p[2] - (w[2] || 0) * Math.min(LEAD, dt / 1000) + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+    const w = last.w || [0, 0], q = ahead(last.p, w, dt / 1000), err = Math.hypot(s.p[0] - q[0], s.p[1] - q[1]), turn = Math.abs(angN(s.p[2] - last.p[2] - (w[2] || 0) * Math.min(LEAD, dt / 1000)));
     // (the further off, the sooner)
     const off = err > .25 + .06 * Math.hypot(w[0], w[1]) || s.sy !== last.sy || (s.mv && dt > (LEAD - .3) * 1000), g = off ? Math.max(GAP_MIN, gap() * Math.min(1.2, Math.max(.45, 1.5 / Math.max(.1, err)))) : turn > .5 ? gap() * 1.5 : 0;
     if (g) { if (dt >= g) send(); else later(g - dt); }

@@ -21,15 +21,15 @@ export function initMini(G) {
   const $ = G.$, S = () => G.S(); let run = null, lob = null, net = null, kind = '', zone = '', back = null, leaving = false, look = null, party = null;
   const meta = () => ({ u: G.uid(), n: G.name().slice(0, 16), l: packLook(G.look()) }), clean = m => ({ id: m.u, name: G.safe(m.n, 16) || 'Kitty', look: cleanLook(m.l), j: +m.j || 0 });
   const courseName = (k, z) => ((k === 'ski' ? SKI : KART)[z] || {}).name || '', open = () => G.winter();
-  const best = (k, z) => ((S().race || {})[k + '-' + z]) || 0;
+  const best = (k, z) => ((S().race || {})[k + '2-' + z]) || 0; // the 2: times on the bigger tracks (3.29)
   const wait = () => { const c = Date.now() % CYC; return Math.max(1, Math.ceil((CYC - c) / 60000)); };
 
   /* ---------- the card at each place ---------- */
   function card(k) {
     kind = k; zone = S().zone; sfx.click(); const b = best(k, zone), shut = k === 'ski' && !open();
     const H = { fish: ['Shoot bubbles at the fish swimming past. Every fish is <b>5 points</b>, but a rubber duck costs you 5.', `<b>Full marks</b> (all 20 fish) wins <b>${FULL_FISH} golden fish</b>!`],
-      kart: ['<b>3 laps</b> with hills, jumps and boosts. Drift round the bends for a turbo, and catch the <b>stars</b> to fill your Boost.', G.touch ? 'Left stick: steer. Right side: <b>Boost</b> and <b>Brake</b>.' : '<b>A</b> <b>D</b> steer, <b>Space</b> boost, <b>S</b> brake and drift.'],
-      ski: ['Race down the mountain through the gates, over the jumps and round the trees. Each <b>star</b> gives you a quick burst of speed.', G.touch ? 'Two sticks, one for each ski pole: <b>both up</b> to go faster, <b>one down</b> to turn.' : '<b>W</b> <b>S</b> is the left pole, <b>↑</b> <b>↓</b> the right one. Both up to go faster, one down to turn.'] }[k];
+      kart: ['<b>3 laps</b> of a big track, up and down the hills. Drift round the bends for a turbo, and grab the <b>milk teas</b> to fill your Boost.', G.touch ? 'Left stick: steer. Right side: <b>Boost</b> and <b>Brake</b>.' : '<b>A</b> <b>D</b> steer, <b>Space</b> boost, <b>S</b> brake and drift.'],
+      ski: ['Race down the mountain through the gates, over the jumps and round the trees. Each <b>milk tea</b> gives you a quick burst of speed.', G.touch ? 'Two sticks, one for each ski pole: <b>both up</b> to go faster, <b>one down</b> to turn.' : '<b>W</b> <b>S</b> is the left pole, <b>↑</b> <b>↓</b> the right one. Both up to go faster, one down to turn.'] }[k];
     G.modal(`<div class="mgame"><div class="mgart ${k}">${ART[k]}</div><h3>${GAMES[k]}</h3>${k === 'fish' ? '' : `<p class="mgsub">${esc(courseName(k, zone))}</p>`}<p>${H[0]}</p><p>${H[1]}</p>${b ? `<p class="mgbest">Your best time: <b>${clock(b)}</b></p>` : ''}
     ${shut ? `<p class="mgshut">❄️ The slope opens when it snows. Next snow in about <b>${wait()} minutes</b>.</p><div class="acts"><button class="pri" data-close>OK</button></div>`
       : `<div class="acts">${k === 'fish' ? '<button class="ghost" data-close>Not now</button><button class="pri" id="mgGo">Play</button>' : `<button class="ghost" id="mgFr">${G.online() ? 'Race with friends' : 'Race with friends (sign in)'}</button><button class="pri" id="mgGo">Race the kitties</button>`}</div>`}</div>`);
@@ -38,9 +38,9 @@ export function initMini(G) {
 
   /* ---------- in and out ---------- */
   function enter(title, sub, build) { back = back || [G.WP.pos.x, G.WP.pos.z, G.WP.yaw]; leaving = false; G.transition(title, sub, () => { drop(); try { build(); } catch (e) { console.error(e); G.toast('That game could not start. Please try again.'); run = { update() { }, dispose() { }, fake: 1 }; exit(); } }); }
-  function drop() { if (run) { const r = run; run = null; r.dispose(); } }
+  function drop() { closeLobby(); if (run) { const r = run; run = null; r.dispose(); } }
   function exit(then) {
-    if (leaving) return; leaving = true; if (net) { net.close(); net = null; } const at = back, z = zone; back = null; setMotor(0);
+    if (leaving) return; leaving = true; closeLobby(); if (net) { net.close(); net = null; } const at = back, z = zone; back = null; setMotor(0);
     G.closeModal(); G.goBack(z, at, () => { drop(); look = null; }, () => { leaving = false; if (then) then(); });
   }
   const askLeave = () => { if (leaving) return; if (!run || run.kind === undefined || run.phase !== 'race') return exit(); G.modal(`<h3>Leave the race?</h3><p>${net ? 'Your friends will carry on without you.' : 'This race will not count.'}</p><div class="acts"><button class="ghost" id="mgQ">Leave</button><button class="pri" data-close>Keep racing</button></div>`); $('#mgQ').onclick = () => exit(); };
@@ -50,63 +50,90 @@ export function initMini(G) {
     function start() { run = makeShoot({ scene: G.scene, camera: G.camera, canvas: G.canvas, el: G.el, PS: G.PS, sfx, paused, fishIcon: G.coin(), onExit: () => exit(), onAgain: () => { drop(); G.canvas.focus({ preventScroll: true }); start(); }, onFull: () => { G.addFish(FULL_FISH); return FULL_FISH; } }, { zone, look: G.look() }); }
   }
   function H(onAgain, onExit) { return { scene: G.scene, camera: G.camera, el: G.el, PS: G.PS, sfx, motor: setMotor, joy: G.joy, keys: G.keys, touch: G.touch, q: G.q(), calm: G.calm, paused, onExit, onAgain }; }
-  const record = (k, z) => (place, time) => { const s = S(), r = run; setTimeout(() => { if (run === r) $('#joy').hidden = true; }, 2200); s.race = s.race || {}; const q = k + '-' + z; if (!s.race[q] || time < s.race[q]) { if (s.race[q]) setTimeout(() => G.toast(`New best time on <b>${esc(courseName(k, z))}</b>: <b>${clock(time)}</b>!`, [], 6000), 2600); s.race[q] = +time.toFixed(2); G.save(); } };
-  function race(mp) {
-    const k = kind, z = zone, go = first => { G.stage(k); const me = { id: mp ? G.uid() : 'me', name: G.name(), look: G.look() };
-      run = makeRace(H(() => { if (mp) return exit(() => lobby(k)); drop(); G.canvas.focus({ preventScroll: true }); go(false); }, fin => fin ? exit() : askLeave()), mp ? { kind: k, zone: z, me, friends: mp.ps.filter(p => p.id !== me.id), order: mp.ps.map(p => p.id), bots: Math.max(0, RACE_MAX - mp.ps.length), seed: mp.seed, send: m => net && net.send(m), onFinish: record(k, z) } : { kind: k, zone: z, me, bots: 5, seed: (Math.random() * 1e6) | 0, onFinish: record(k, z) });
-      G.fog(run.C.fog); if (mp) ready(mp); else run.start(first ? 4.7 : 3.4); };
-    if (mp) link(mp); enter(courseName(k, z), k === 'kart' ? '3 laps · ready?' : 'Ready? Skis on!', () => go(true));
+  const record = (k, z) => (place, time) => { const s = S(), r = run; setTimeout(() => { if (run === r) $('#joy').hidden = true; }, 2200); s.race = s.race || {}; const q = k + '2-' + z; if (!s.race[q] || time < s.race[q]) { if (s.race[q]) setTimeout(() => G.toast(`New best time on <b>${esc(courseName(k, z))}</b>: <b>${clock(time)}</b>!`, [], 6000), 2600); s.race[q] = +time.toFixed(2); G.save(); } };
+  function race() {
+    const k = kind, z = zone, go = first => { G.stage(k); run = makeRace(H(() => { drop(); G.canvas.focus({ preventScroll: true }); go(false); }, fin => fin ? exit() : askLeave()), { kind: k, zone: z, me: { id: 'me', name: G.name(), look: G.look() }, bots: 5, seed: (Math.random() * 1e6) | 0, onFinish: record(k, z) }); G.fog(run.C.fog); run.start(first ? 4.7 : 3.4); };
+    enter(courseName(k, z), k === 'kart' ? '3 laps · ready?' : 'Ready? Skis on!', () => go(true));
   }
 
-  /* ---------- a race with friends: everyone joins one channel, and starts together once all are there ---------- */
+  /* ---------- a race with friends ----------
+     Everyone goes to the track first and gathers on the start line, so all the phones have loaded it before the race
+     begins. When the leader taps Start they join the race's own channel, compare clocks (quick there-and-back
+     messages, keeping the fastest), and the first in the list gives one moment for GO that every phone counts down to. */
+  const now = () => performance.now();
+  let fr = 0, frL = 0; // smooth frames in a row: only then is this phone really ready
   function link(mp) {
-    const me = G.uid(); mp.here = new Map(); mp.t0 = performance.now(); mp.started = 0; mp.gone = {};
+    const me = G.uid(); mp.here = new Map(); mp.t0 = now(); mp.at = 0; mp.gone = {}; mp.seen = {}; mp.ok = {}; mp.clk = {}; fr = 0; party = mp;
     net = joinRace('r-' + mp.id, me, { ...meta(), ok: 0 }, {
-      list(l) { mp.here = new Map(l.map(m => [m.u, m])); const n = performance.now(); for (const p of mp.ps) if (p.id !== me) { if (mp.here.has(p.id)) { mp.gone[p.id] = 0; if (run && run.back) run.back(p.id); } else if (mp.seen && mp.seen[p.id] && !mp.gone[p.id]) mp.gone[p.id] = n; } mp.seen = mp.seen || {}; for (const u of mp.here.keys()) mp.seen[u] = 1;
-        if (mp.started && host(mp)) net && net.send({ k: 's', e: +((n - mp.started) / 1000).toFixed(2) }); }, // someone arrived late: tell them how long we have been going
-      ev(p) { if (!run || !run.msg) { if (p.k === 's') mp.early = [p, performance.now()]; return; } if (p.k === 's') begin(mp, p.e, 0); else if (typeof p.i === 'string') run.msg(p); }
-    }); party = mp;
+      list(l) { mp.here = new Map(l.map(m => [m.u, m])); const n = now(); for (const p of mp.ps) if (p.id !== me) { if (mp.here.has(p.id)) { mp.gone[p.id] = 0; if (mp.here.get(p.id).ok) mp.ok[p.id] = 1; if (run && run.back) run.back(p.id); } else if (mp.seen[p.id] && !mp.gone[p.id]) mp.gone[p.id] = n; } for (const u of mp.here.keys()) mp.seen[u] = 1; if (mp.at && host(mp)) tell(mp); }, // someone arrived late: tell them when we started
+      ev(p) {
+        if (party !== mp || !run || !run.msg) return;
+        if (p.k === 't') { if (p.to === me && typeof p.i === 'string') net.send({ k: 'u', to: p.i, h: me, a: p.a, b: now() }); }
+        else if (p.k === 'u') { if (p.to === me && typeof p.h === 'string' && Number.isFinite(p.a) && Number.isFinite(p.b)) { const n = now(), rtt = n - p.a, c = mp.clk[p.h]; if (rtt >= 0 && rtt < 4000) { const q = mp.clk[p.h] = { n: ((c && c.n) || 0) + 1, rtt: c ? c.rtt : 1e9, off: c ? c.off : 0 }; if (rtt < q.rtt) { q.rtt = rtt; q.off = p.b + rtt / 2 - n; } } } }
+        else if (p.k === 'ok') { if (typeof p.i === 'string') mp.ok[p.i] = 1; }
+        else if (p.k === 'q') { if (mp.at && host(mp)) tell(mp); }
+        else if (p.k === 's') { if (Number.isFinite(p.at) && Number.isFinite(p.b) && typeof p.h === 'string' && mp.ps.some(q => q.id === p.h)) { const c = mp.clk[p.h], at = c ? p.at - c.off : now() - 60 + (p.at - p.b); go1(mp, at); } }
+        else if (typeof p.i === 'string') { run.msg(p); if (!mp.at && now() - (mp.ask || 0) > 1000) { mp.ask = now(); net.send({ k: 'q' }); } } // they are racing already: when did it start?
+      }
+    });
   }
   const host = mp => { const f = mp.ps.find(p => mp.here.has(p.id)); return !!f && f.id === G.uid(); };
-  function begin(mp, e, tell) { if (mp.started || !run || !run.start) return; const s = Number.isFinite(e) ? Math.max(0, Math.min(600, e)) : 0; mp.started = performance.now() - s * 1000; run.start(3.6 - s); if (tell && net) net.send({ k: 's', e: s }); }
-  function ready(mp) { mp.ready = performance.now(); if (net) net.track({ ok: 1 }); if (mp.early) begin(mp, (mp.early[0].e || 0) + (performance.now() - mp.early[1]) / 1000, 0); }
+  const tell = mp => net && net.send({ k: 's', h: G.uid(), at: mp.at, b: now() });
+  function go1(mp, at) { const n = now(); if (!run || !run.startAt) return; at = Math.max(n - 600000, Math.min(n + 12000, at)); if (!mp.at || run.phase === 'count') { mp.at = at; run.startAt(at); } }
   function tickNet() {
-    const mp = party; if (!net || !mp || !run || !run.msg) return; const n = performance.now();
-    if (!mp.started && mp.ready) { const i = mp.ps.findIndex(p => p.id === G.uid()), miss = mp.ps.filter(p => !(mp.here.get(p.id) || {}).ok), w = (n - mp.t0) / 1000;
-      const txt = miss.filter(p => p.id !== G.uid()).map(p => esc(p.name)).join(', '); if (txt !== mp.txt) { mp.txt = txt; run.wait(txt ? `Waiting for <b>${txt}</b>…` : 'Everyone is here. Get ready!'); }
-      if (n - mp.ready > 1100 && ((!miss.length && host(mp)) || w > 13 + i * 3)) { begin(mp, 0, 1); for (const p of miss) if (p.id !== G.uid()) run.left(p.id); } }
+    const mp = party, me = G.uid(); if (!net || !mp || !run || !run.msg || run.phase === 'lobby') return; const n = now(), dt = n - frL; frL = n;
+    if (!mp.at) {
+      fr = dt < 260 ? fr + 1 : Math.max(0, fr - 3); const w = (n - mp.t0) / 1000, h = mp.ps.find(p => mp.here.has(p.id)), mine = h && h.id === me, ck = h && mp.clk[h.id];
+      if (!mp.ok[me] && net.up() && (fr > 10 || w > 7) && (mine || (ck && ck.n >= 3) || w > 7)) { mp.ok[me] = 1; net.track({ ok: 1 }); }
+      if (n - (mp.pt || 0) > 420 && net.up()) { mp.pt = n; if (h && !mine && !(ck && ck.n > 7)) net.send({ k: 't', i: me, to: h.id, a: now() }); if (mp.ok[me] && n - (mp.okT || 0) > 1200) { mp.okT = n; net.send({ k: 'ok', i: me }); } }
+      const miss = mp.ps.filter(p => !mp.ok[p.id] && p.id !== me), txt = miss.map(p => esc(p.name)).join(', '); if (txt !== mp.txt) { mp.txt = txt; run.wait(txt ? `Waiting for <b>${txt}</b>…` : 'Everyone is here. Get ready!'); }
+      // only the first in the list says GO; the others wait for it (if they are all gone, race on alone)
+      if ((mine && mp.ok[me] && (!miss.length || w > 20)) || (w > 34 && mp.ok[me])) { go1(mp, n + 4600); tell(mp); mp.rep = 0; for (const p of miss) run.left(p.id); }
+    } else if (host(mp) && (mp.rep || 0) < 4 && n - (mp.repT || 0) > 700) { mp.repT = n; mp.rep = (mp.rep || 0) + 1; tell(mp); }
     for (const p of mp.ps) if (mp.gone[p.id] && n - mp.gone[p.id] > 4000 && mp.gone[p.id] !== 1) { mp.gone[p.id] = 1; run.left(p.id); }
   }
 
-  /* ---------- the waiting room ---------- */
+  /* ---------- the waiting room is the start line itself ---------- */
   function lobby(k) {
-    kind = k; zone = S().zone; if (k === 'ski' && !open()) return card(k); closeLobby(); const j = Date.now(), L = lob = { k, z: zone, list: [], sent: {}, h: '' };
-    L.c = joinRace([S().world, k, zone].join('-'), G.uid() + '~' + G.tab, { ...meta(), j }, {
-      list(l) { if (lob !== L) return; const by = new Map(); for (const m of l) if (!by.has(m.u)) by.set(m.u, clean(m)); const n = [...by.values()].sort((a, b) => a.j - b.j || (a.id < b.id ? -1 : 1)); if (n.length > L.list.length && L.list.length && n[n.length - 1].id !== G.uid()) sfx.pop(); L.list = n; L.got = 1; draw(); },
-      ev(p) { if (lob !== L || p.k !== 'go' || !Array.isArray(p.ps) || typeof p.id !== 'string' || !/^[a-z0-9]{6,20}$/.test(p.id) || !Number.isInteger(p.seed)) return; if (!L.list[0] || p.by !== L.list[0].id) return; const ps = p.ps.slice(0, RACE_MAX).filter(m => m && typeof m.u === 'string' && m.u.length <= 64).map(clean); if (ps.length < 2) return; if (!ps.some(q => q.id === G.uid())) return G.toast('This race is full. You are in the next one!'); go(L, { id: p.id, seed: p.seed, ps }); }
+    kind = k; const z = zone = S().zone; if (k === 'ski' && !open()) return card(k); if (net) { net.close(); net = null; } G.closeModal();
+    enter(courseName(k, z), 'Race with friends', () => {
+      G.stage(k); const me = { id: G.uid(), name: G.name(), look: G.look() }; $('#joy').hidden = true;
+      run = makeRace(H(() => lobby(k), fin => fin ? exit() : askLeave()), { kind: k, zone: z, me, lobby: true, seed: 1, send: m => net && net.send(m), onFinish: record(k, z) }); G.fog(run.C.fog);
+      const d = document.createElement('div'); d.className = 'lobp mgame'; d.innerHTML = `<h3>Race with friends</h3><p class="mgsub">${GAMES[k]} · ${esc(courseName(k, z))}</p><div id="mgL"></div>`; run.el.append(d); room(k, z);
     });
-    G.modal(`<div class="mgame"><div class="mgart ${k} s">${ART[k]}</div><h3>Race with friends</h3><p class="mgsub">${GAMES[k]} · ${esc(courseName(k, zone))}</p><div id="mgL"></div></div>`); draw();
   }
-  function go(L, mp) { lob = null; L.c.close(); G.closeModal(); race(mp); }
+  function room(k, z) {
+    const j = Date.now(), L = lob = { k, z, list: [], sent: {}, h: '', ok: 0, f: 0, t: 0 };
+    L.c = joinRace([S().world, k, z].join('-'), G.uid() + '~' + G.tab, { ...meta(), j, ok: 0 }, {
+      list(l) { if (lob !== L) return; const by = new Map(); for (const m of l) if (!by.has(m.u)) by.set(m.u, { ...clean(m), ok: !!m.ok }); L.list = [...by.values()].sort((a, b) => a.j - b.j || (a.id < b.id ? -1 : 1)); L.got = 1; gather(L); draw(); },
+      ev(p) { if (lob !== L || p.k !== 'go' || !Array.isArray(p.ps) || typeof p.id !== 'string' || !/^[a-z0-9]{6,20}$/.test(p.id) || !Number.isInteger(p.seed)) return; if (!L.list[0] || p.by !== L.list[0].id) return; const ps = p.ps.slice(0, RACE_MAX).filter(m => m && typeof m.u === 'string' && m.u.length <= 64).map(clean); if (ps.length < 2) return; if (!ps.some(q => q.id === G.uid())) return G.toast('This race is full. You are in the next one!'); go(L, { id: p.id, seed: p.seed, ps }); }
+    }); draw();
+  }
+  // show whoever is here on the track (you are always there, also when five people are waiting)
+  function gather(L) { const me = G.uid(); let ps = L.list.slice(0, RACE_MAX); if (!ps.some(p => p.id === me)) ps = [...ps.slice(0, RACE_MAX - 1), { id: me }]; const key = JSON.stringify(ps.map(p => [p.id, p.name, p.look])); if (key === L.key || !run || !run.gather) return; L.key = key; run.gather(ps); }
+  function go(L, mp) { if (lob !== L) return; lob = null; L.c.close(); const p = run && run.el.querySelector('.lobp'); if (!p || run.phase !== 'lobby') return; p.remove(); if (kind === 'kart') $('#joy').hidden = !G.touch; run.ready(mp.ps, Math.max(0, RACE_MAX - mp.ps.length), mp.seed); run.wait('Getting ready…'); G.canvas.focus({ preventScroll: true }); link(mp); }
   function closeLobby() { if (lob) { lob.c.close(); lob = null; } }
   function draw() {
     const L = lob, box = $('#mgL'); if (!L || !box) return; const me = G.uid(), l = L.list, h = l[0], mine = h && h.id === me, inIt = new Set(l.map(p => p.id));
     const inv = G.friends().filter(f => !inIt.has(f.id)).slice(0, 12);
-    const html = `<div class="mgslots">${Array.from({ length: RACE_MAX }, (_, i) => { const p = l[i]; return p ? `<div class="mgp${p.id === me ? ' me' : ''}"><b>${esc(p.id === me ? 'You' : p.name)}</b><small>${i ? 'Ready!' : 'Starts the race'}</small></div>` : `<div class="mgp no"><b>Free spot</b><small>A kitty fills it</small></div>`; }).join('')}</div>
+    const html = `<div class="mgslots">${Array.from({ length: RACE_MAX }, (_, i) => { const p = l[i]; return p ? `<div class="mgp${p.id === me ? ' me' : ''}"><b>${esc(p.id === me ? 'You' : p.name)}</b><small>${!p.ok ? 'Loading…' : i ? 'Ready!' : 'Starts the race'}</small></div>` : `<div class="mgp no"><b>Free spot</b><small>A kitty fills it</small></div>`; }).join('')}</div>
     ${l.length > RACE_MAX ? `<p class="mgsub">${l.length - RACE_MAX} more waiting for the next race</p>` : ''}
-    <h4>Invite someone who is online</h4>${inv.length ? `<div class="mginv">${inv.map(f => `<div class="frow"><i class="dot on"></i><span><b>${esc(f.name)}</b><small>${f.where}</small></span><button class="pri sm" data-u="${esc(f.id)}" ${L.sent[f.id] ? 'disabled' : ''}>${L.sent[f.id] ? 'Invited' : 'Invite'}</button></div>`).join('')}</div>` : '<p class="mgsub">Nobody else is online right now. Friends can also walk up here and tap “Race with friends”.</p>'}
-    <div class="acts"><button class="ghost" data-close>Leave</button>${!L.got ? '<button class="pri" disabled>Connecting…</button>' : mine ? (l.length > 1 ? `<button class="pri" id="mgS">Start the race (${Math.min(RACE_MAX, l.length)})</button>` : '<button class="pri" disabled>Waiting for a friend…</button>') : `<button class="pri" disabled>${h ? esc(h.name) : 'Someone'} starts the race</button>`}</div>`;
+    <div class="acts"><button class="ghost" id="mgX">Leave</button>${!L.got ? '<button class="pri" disabled>Connecting…</button>' : mine ? (l.length > 1 ? `<button class="pri" id="mgS">Start (${Math.min(RACE_MAX, l.length)})</button>` : '<button class="pri" disabled>Waiting for a friend…</button>') : `<button class="pri" disabled>${h ? esc(h.name) : 'Someone'} starts</button>`}</div>
+    <h4>Invite someone who is online</h4>${inv.length ? `<div class="mginv">${inv.map(f => `<div class="frow"><i class="dot on"></i><span><b>${esc(f.name)}</b><small>${f.where}</small></span><button class="pri sm" data-u="${esc(f.id)}" ${L.sent[f.id] ? 'disabled' : ''}>${L.sent[f.id] ? 'Invited' : 'Invite'}</button></div>`).join('')}</div>` : '<p class="mgsub">Nobody else is online right now. Friends can also walk up to the garage and tap “Race with friends”.</p>'}`;
     if (html === L.h) return; L.h = html; box.innerHTML = html;
-    box.onclick = e => { const b = e.target.closest('[data-u]'); if (b && !L.sent[b.dataset.u]) { L.sent[b.dataset.u] = 1; G.dm(b.dataset.u, { k: 'race_inv', n: G.name(), w: S().world, z: L.z, g: L.k }); draw(); return; }
-      if (e.target.closest('#mgS')) { const ps = L.list.slice(0, RACE_MAX); if (ps.length < 2) return; const mp = { id: newPartyId(), seed: (Math.random() * 1e6) | 0, ps }; if (!L.c.send({ k: 'go', by: me, id: mp.id, seed: mp.seed, ps: ps.map(p => ({ u: p.id, n: p.name, l: packLook(p.look), j: p.j })) })) return G.toast('Still connecting. Try again in a moment.'); setTimeout(() => go(L, mp), 250); L.list = []; e.target.disabled = true; } };
+    box.onclick = e => { if (e.target.closest('#mgX')) return exit(); const b = e.target.closest('[data-u]'); if (b && !L.sent[b.dataset.u]) { L.sent[b.dataset.u] = 1; G.dm(b.dataset.u, { k: 'race_inv', n: G.name(), w: S().world, z: L.z, g: L.k }); draw(); return; }
+      if (e.target.closest('#mgS')) { const ps = L.list.slice(0, RACE_MAX); if (ps.length < 2 || L.go) return; const mp = { id: newPartyId(), seed: (Math.random() * 1e6) | 0, ps }, m = { k: 'go', by: me, id: mp.id, seed: mp.seed, ps: ps.map(p => ({ u: p.id, n: p.name, l: packLook(p.look), j: p.j })) }; if (!L.c.send(m)) return G.toast('Still connecting. Try again in a moment.'); L.go = 1; e.target.disabled = true; setTimeout(() => L.c.send(m), 180); setTimeout(() => go(L, mp), 420); } };
   }
-  let inT = 0;
+  let inT = 0, lv = {};
   return {
     card, lobby, exit, askLeave, get kind() { return kind; }, get run() { return run; }, get net() { return net; }, get lob() { return lob; }, get party() { return party; },
     name: () => GAMES[kind] || '',
+    // for the live mini track on the map: [0 start line / 1 racing / 2 finished, laps done x100, laps a second x10000]. It only changes every half lap: others work out the rest
+    live() { if (!run || !run.racers || run.kind !== 'kart') return 0; const p = run.phase, L = run.C.path.len, laps = Math.max(0, run.K.prog / L), k = p === 'race' ? 'r' + Math.floor(laps * 2) : p === 'done' ? 'd' : 'w'; if (lv.k !== k || lv.run !== run) lv = { k, run, v: p === 'race' ? [1, Math.round(laps * 100), Math.round((laps > .3 ? laps / Math.max(5, run.elapsed()) : 21 / L) * 1e4)] : [p === 'done' ? 2 : 0, 0, 0] }; return lv.v; },
     // an invite from a friend: go to their world and area, then open the waiting room there
     join(k, w, z) { G.travel(w, z, k, () => lobby(k)); },
     update(t) { if (run) run.update(t); if (net) tickNet(); },
-    tick() { if (lob) { if (!$('#mgL') || $('#md').hidden) closeLobby(); else if (performance.now() - inT > 2500) { inT = performance.now(); draw(); } } }
+    tick() { if (!lob) return; if (!run || !run.gather) return closeLobby(); const n = now(), dt = n - lob.t; lob.t = n; if (!lob.ok) { lob.f = dt < 260 ? lob.f + 1 : 0; if (lob.f > 10 && lob.got) { lob.ok = 1; lob.c.track({ ok: 1 }); } } // (loaded and running smoothly)
+      if (n - inT > 2500) { inT = n; draw(); } }
   };
 }

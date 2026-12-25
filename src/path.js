@@ -1,15 +1,18 @@
 // The line a race follows: a smooth 3D curve cut into equal steps, with "where along it am I?" lookups.
 // Used by the kart tracks (closed loops) and the ski slopes (open, top to bottom). No pictures here, just the numbers.
 import { CatmullRomCurve3, Vector3 } from 'three';
+import { angN } from './ang.js';
 
-const PI = Math.PI, wrap = a => ((a + PI * 3) % (PI * 2)) - PI;
+const PI = Math.PI, wrap = a => angN(a);
 // pts: [[x, z, height], ...]. ramps: [{ s, len, h, w, d }] little jumps on the road (d: how far right of the middle).
-export function makePath(pts, { closed = true, step = 1.3, half = 6, ramps = [] } = {}) {
+export function makePath(pts, { closed = true, step = 1.3, half = 6, ramps = [], hills = [] } = {}) {
   const cur = new CatmullRomCurve3(pts.map(p => new Vector3(p[0], p[2] || 0, p[1])), closed, 'centripetal'); cur.arcLengthDivisions = 3000;
   const len = cur.getLength(), N = Math.round(len / step), n = closed ? N : N + 1, st = len / N;
   const X = new Float32Array(n), Y = new Float32Array(n), Zz = new Float32Array(n), TX = new Float32Array(n), TZ = new Float32Array(n), K = new Float32Array(n);
   const v = new Vector3(); for (let i = 0; i < n; i++) { cur.getPointAt(Math.min(1, i / N), v); X[i] = v.x; Y[i] = v.y; Zz[i] = v.z; }
   const ix = i => closed ? ((i % n) + n) % n : Math.max(0, Math.min(n - 1, i));
+  // extra hills and dips on top: [where (0..1 of the way round), how long in metres, how high (minus = a dip)]
+  for (const [f, L, h] of hills) { const c = f * len; for (let i = 0; i < n; i++) { let q = i * st - c; if (closed) { if (q > len / 2) q -= len; if (q < -len / 2) q += len; } if (Math.abs(q) < L / 2) Y[i] += h * (.5 + .5 * Math.cos(q / L * PI * 2)); } }
   // hills: rounded off a little so nothing jerks
   for (let k = 0; k < 6; k++) { const o = Y.slice(); for (let i = 0; i < n; i++) Y[i] = (o[ix(i - 2)] + o[ix(i - 1)] * 2 + o[i] * 2 + o[ix(i + 1)] * 2 + o[ix(i + 2)]) / 8; }
   for (let i = 0; i < n; i++) { const a = ix(i - 1), b = ix(i + 1), dx = X[b] - X[a], dz = Zz[b] - Zz[a], l = Math.hypot(dx, dz) || 1; TX[i] = dx / l; TZ[i] = dz / l; }
@@ -37,11 +40,11 @@ export function makePath(pts, { closed = true, step = 1.3, half = 6, ramps = [] 
 
 /* ---------- the five kart tracks ---------- (start line at the first point; metres; height last) */
 export const KART = {
-  gardens: { name: 'Supertree Loop', pts: [[0, 0, 0], [48, 0, 0], [92, -8, 1], [122, -40, 5], [120, -86, 9], [86, -112, 11], [44, -98, 8], [22, -62, 5], [-12, -48, 4], [-44, -66, 6], [-62, -104, 9], [-104, -112, 7], [-134, -78, 3], [-128, -32, 1], [-92, -4, 0], [-48, 0, 0]], ramps: [[.17, 0], [.63, 0]], tunnel: [.36, .43] },
-  punggol: { name: 'Waterway Dash', pts: [[0, 0, 0], [52, 2, 0], [100, 14, 1], [136, 46, 3], [130, 92, 6], [92, 112, 8], [52, 94, 5], [16, 72, 2], [-24, 82, 1], [-58, 112, 3], [-104, 116, 6], [-136, 84, 8], [-128, 40, 5], [-96, 10, 1], [-50, 0, 0]], ramps: [[.24, 0], [.70, 0]], tunnel: [.44, .50] },
-  amk: { name: 'Kopitiam Circuit', pts: [[0, 0, 0], [50, 0, 0], [94, -4, 0], [118, -36, 3], [96, -70, 6], [62, -84, 7], [58, -120, 5], [18, -146, 2], [-24, -138, 1], [-44, -102, 3], [-84, -88, 6], [-122, -106, 8], [-152, -76, 6], [-142, -32, 2], [-104, -4, 0], [-52, 0, 0]], ramps: [[.10, 0], [.52, 0]], tunnel: [.80, .86] },
-  ecp: { name: 'Seaside Sprint', pts: [[0, 0, 0], [56, -2, 0], [112, -10, 1], [152, -38, 4], [146, -80, 8], [106, -92, 7], [70, -66, 3], [28, -54, 1], [-6, -80, 3], [-34, -112, 7], [-78, -108, 9], [-98, -70, 6], [-134, -52, 2], [-146, -18, 0], [-112, 6, 0], [-56, 4, 0]], ramps: [[.30, 0], [.66, 0]], tunnel: [.53, .58] },
-  changi: { name: 'Runway Rush', pts: [[0, 0, 0], [64, 0, 0], [128, 0, 0], [168, -26, 2], [170, -70, 5], [130, -92, 8], [84, -74, 8], [38, -66, 5], [2, -92, 3], [-4, -134, 4], [-46, -154, 7], [-86, -130, 9], [-92, -86, 6], [-130, -60, 3], [-146, -22, 0], [-112, 0, 0], [-60, 0, 0]], ramps: [[.13, 0], [.47, 0]], tunnel: [.36, .42] }
+  gardens: { name: 'Supertree Loop', pts: [[0, 0, 0], [48, 0, 0], [92, -8, 1], [122, -40, 5], [120, -86, 9], [86, -112, 11], [44, -98, 8], [22, -62, 5], [-12, -48, 4], [-44, -66, 6], [-62, -104, 9], [-104, -112, 7], [-134, -78, 3], [-128, -32, 1], [-92, -4, 0], [-48, 0, 0]], hills: [[.10, 90, 6], [.27, 84, 7], [.47, 100, -6], [.56, 46, 3], [.605, 46, 3], [.74, 96, 7], [.86, 84, 5]], ramps: [[.17, 0], [.63, 0]], tunnel: [.36, .43] },
+  punggol: { name: 'Waterway Dash', pts: [[0, 0, 0], [52, 2, 0], [100, 14, 1], [136, 46, 3], [130, 92, 6], [92, 112, 8], [52, 94, 5], [16, 72, 2], [-24, 82, 1], [-58, 112, 3], [-104, 116, 6], [-136, 84, 8], [-128, 40, 5], [-96, 10, 1], [-50, 0, 0]], hills: [[.09, 90, 6], [.18, 76, -3], [.33, 96, 7], [.58, 48, 3.2], [.63, 48, 3.2], [.79, 100, 7], [.90, 70, 4]], ramps: [[.24, 0], [.70, 0]], tunnel: [.44, .50] },
+  amk: { name: 'Kopitiam Circuit', pts: [[0, 0, 0], [50, 0, 0], [94, -4, 0], [118, -36, 3], [96, -70, 6], [62, -84, 7], [58, -120, 5], [18, -146, 2], [-24, -138, 1], [-44, -102, 3], [-84, -88, 6], [-122, -106, 8], [-152, -76, 6], [-142, -32, 2], [-104, -4, 0], [-52, 0, 0]], hills: [[.05, 60, 3], [.20, 96, 7], [.32, 90, -5], [.43, 90, 7], [.60, 48, 3.2], [.645, 48, 3.2], [.74, 92, 6], [.92, 76, 5]], ramps: [[.10, 0], [.52, 0]], tunnel: [.80, .86] },
+  ecp: { name: 'Seaside Sprint', pts: [[0, 0, 0], [56, -2, 0], [112, -10, 1], [152, -38, 4], [146, -80, 8], [106, -92, 7], [70, -66, 3], [28, -54, 1], [-6, -80, 3], [-34, -112, 7], [-78, -108, 9], [-98, -70, 6], [-134, -52, 2], [-146, -18, 0], [-112, 6, 0], [-56, 4, 0]], hills: [[.08, 90, 6], [.17, 50, 3], [.215, 50, 3], [.42, 100, 7], [.50, 80, -3], [.75, 96, 7], [.87, 84, 5]], ramps: [[.30, 0], [.66, 0]], tunnel: [.53, .58] },
+  changi: { name: 'Runway Rush', pts: [[0, 0, 0], [64, 0, 0], [128, 0, 0], [168, -26, 2], [170, -70, 5], [130, -92, 8], [84, -74, 8], [38, -66, 5], [2, -92, 3], [-4, -134, 4], [-46, -154, 7], [-86, -130, 9], [-92, -86, 6], [-130, -60, 3], [-146, -22, 0], [-112, 0, 0], [-60, 0, 0]], hills: [[.065, 84, 6], [.21, 96, 7], [.30, 84, -4], [.57, 96, 7], [.67, 48, 3.2], [.71, 48, 3.2], [.82, 96, 7], [.92, 64, 4]], ramps: [[.13, 0], [.47, 0]], tunnel: [.36, .42] }
 };
 /* ---------- the five ski runs ---------- (start gate at the top, finish at the bottom) */
 export const SKI = {
@@ -51,5 +54,6 @@ export const SKI = {
   ecp: { name: 'Snow Beach Run', pts: [[0, 0, 94], [0, -42, 89], [-20, -98, 79], [10, -152, 68], [40, -206, 58], [14, -262, 48], [-28, -314, 38], [-34, -374, 28], [2, -430, 19], [22, -488, 10], [4, -542, 4], [2, -600, 1], [2, -650, 0]] },
   changi: { name: 'Runway Snow Dive', pts: [[0, 0, 108], [0, -46, 102], [24, -100, 90], [-10, -156, 78], [-42, -210, 66], [-20, -268, 55], [24, -320, 45], [36, -380, 34], [0, -436, 23], [-22, -492, 13], [-2, -548, 5], [0, -604, 1], [0, -656, 0]] }
 };
-export const kartPath = z => { const D = KART[z], up = D.pts.map(q => [q[0], q[1], q[2] * 1.55]), p0 = makePath(up), ramps = D.ramps.map(([f, d]) => ({ s: f * p0.len, len: 6.5, h: 1.15, w: 6.4, d })); return makePath(up, { ramps }); };
-export const skiPath = z => { const p0 = makePath(SKI[z].pts, { closed: false, half: 10 }); return makePath(SKI[z].pts, { closed: false, half: 10, ramps: [.27, .52, .74].map((f, i) => ({ s: f * p0.len, len: 6, h: 1.3, w: 7, d: [-2.5, 2.5, 0][i] })) }); };
+const KS = 1.42, SS = 1.25, HALF = 7.6; // how much bigger than the drawings above the tracks are built, and half the width of the road
+export const kartPath = z => { const D = KART[z], up = D.pts.map(q => [q[0] * KS, q[1] * KS, q[2] * 1.75]), o = { half: HALF, hills: D.hills }, p0 = makePath(up, o), ramps = D.ramps.map(([f, d]) => ({ s: f * p0.len, len: 7.5, h: 1.35, w: 7.6, d })); return makePath(up, { ...o, ramps }); };
+export const skiPath = z => { const up = SKI[z].pts.map(q => [q[0] * SS, q[1] * SS, q[2] * SS]), o = { closed: false, half: 11, hills: [[.2, 60, 2.2], [.42, 56, 2.4], [.63, 60, 2.2], [.8, 50, 1.4]] }, p0 = makePath(up, o); return makePath(up, { ...o, ramps: [.27, .52, .74].map((f, i) => ({ s: f * p0.len, len: 6, h: 1.3, w: 7.5, d: [-2.5, 2.5, 0][i] })) }); };

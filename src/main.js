@@ -28,6 +28,7 @@ import { joinLobby, joinParty, newPartyId, PARTY_MAX, loadFriends, findPlayer, s
 import { sb, initSupa, pwChecks, pwOK, emailOK, IGN_RE, signUp, signIn, signInWith, linkWith, myLogins, dropEmpty, loginProviders, signOut, signOutHere, sendFeedback, sendReset, setPassword, currentSession, getProfile, ignTaken, createProfile, updateProfile } from './supa.js';
 import { ZONES, buildZone, blockedW, makeAvatar, SHIRTS, randomLook, updateNPCs, npcTalk, ROADS, routeTo } from './world.js';
 import * as WORLD from './world.js';
+import { angN } from './ang.js';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -259,7 +260,7 @@ tapBtn($('#actB'), () => { audioInit(); primary(0, 0); });
 tapBtn($('#jumpB'), () => jump());
 tapBtn($('#sbB'), () => throwSnowball());
 tapBtn($('#eatB'), () => eatTreat());
-$('#prompt').addEventListener('click', () => worldAct());
+tapBtn($('#prompt'), () => { audioInit(); worldAct(); }); // works with a thumb on the joystick too
 // joystick
 const JOY = { x: 0, y: 0 };
 { const j = $('#joy'), k = j.querySelector('i'); let id = null;
@@ -267,7 +268,8 @@ const JOY = { x: 0, y: 0 };
   j.addEventListener('pointerdown', e => { id = e.pointerId; j.setPointerCapture(id); mv(e); audioInit(); });
   j.addEventListener('pointermove', e => { if (e.pointerId === id) mv(e); });
   const end = e => { if (e.pointerId !== id) return; id = null; JOY.x = JOY.y = 0; k.style.transform = ''; };
-  j.addEventListener('pointerup', end); j.addEventListener('pointercancel', end); }
+  j.addEventListener('pointerup', end); j.addEventListener('pointercancel', end); j.addEventListener('lostpointercapture', end); // also when the stick is hidden under a thumb: never keep steering by itself
+  const let0 = () => { id = null; JOY.x = JOY.y = 0; k.style.transform = ''; }; addEventListener('blur', let0); document.addEventListener('visibilitychange', let0); }
 function moveInput() { let f = 0, s = 0; if (keys.KeyW || keys.ArrowUp) f += 1; if (keys.KeyS || keys.ArrowDown) f -= 1; if (keys.KeyA) s -= 1; if (keys.KeyD) s += 1; f -= JOY.y; s += JOY.x; const l = Math.hypot(f, s); if (l > 1) { f /= l; s /= l; } return [f, s]; }
 function overlayOpen() { return !!GCH.show || !$('#wv').hidden || !$('#md').hidden || !$('#bigmap').hidden || !$('#nb').hidden || !$('#help').hidden || !$('#start').hidden || $('#fade').classList.contains('on'); }
 
@@ -341,7 +343,7 @@ function updateWorld(dt, t) {
     const nx = WP.pos.x + mv.x * sp * dt; if (!blockedW(nx, WP.pos.z)) WP.pos.x = nx;
     const nz = WP.pos.z + mv.z * sp * dt; if (!blockedW(WP.pos.x, nz)) WP.pos.z = nz;
     moved = Math.hypot(WP.pos.x - ox, WP.pos.z - oz) / dt;
-    const ty = Math.atan2(mv.x, mv.z); let dr = ((ty - WP.ry + PI * 3) % (PI * 2)) - PI; WP.ry += dr * Math.min(1, dt * (RIDE.on ? 6 : 10));
+    const ty = Math.atan2(mv.x, mv.z); let dr = angN(ty - WP.ry); WP.ry += dr * Math.min(1, dt * (RIDE.on ? 6 : 10));
   }
   WP.speed = moved;
   WP.vy -= 16 * dt; WP.y = Math.max(0, WP.y + WP.vy * dt); if (WP.y === 0) WP.vy = 0;
@@ -352,7 +354,7 @@ function updateWorld(dt, t) {
     const st = WP.sit, F = WP.sitFrom || { x: st.x, z: st.z, ry: st.ry }; WP.sitT = Math.min(1, (WP.sitT ?? 1) + dt / .45); const k = ease(WP.sitT);
     let sx = st.x, sz = st.z, sy = st.y ?? SEAT_Y; if (st.obj) { st.obj.getWorldPosition(SV); sx = SV.x; sz = SV.z; sy = SV.y - .1; tilt = st.tilt() * k; }
     WP.pos.set(F.x + (sx - F.x) * k, 0, F.z + (sz - F.z) * k); seatY = sy * k + Math.sin(k * PI) * (st.y != null ? .08 : .2);
-    WP.ry = F.ry + (((st.ry - F.ry + PI * 3) % (PI * 2)) - PI) * k; WP.seatY = sy;
+    WP.ry = F.ry + (angN(st.ry - F.ry)) * k; WP.seatY = sy;
   } else if (WP.unsit) {
     const U = WP.unsit; U.t = Math.min(1, U.t + dt / .35); const k = ease(U.t);
     WP.pos.set(U.x0 + (U.x1 - U.x0) * k, 0, U.z0 + (U.z1 - U.z0) * k); seatY = U.y0 * (1 - k) + Math.sin(k * PI) * .12; if (U.t >= 1) WP.unsit = null;
@@ -364,7 +366,7 @@ function updateWorld(dt, t) {
     if (A.ph === 'slide') { av.armL.rotation.x = av.armR.rotation.x = -2.7; av.armL.rotation.z = .5; av.armR.rotation.z = -.5; } }
   else if (RIDE.on) { av.anim(0, dt, true); av.armL.rotation.x = av.armR.rotation.x = -1.35; av.legL.rotation.x = .12; av.legR.rotation.x = -.2; } else av.anim(WP.y > 0 ? 0 : moved, dt, WP.y > 0);
   eatTick(dt);
-  updateRide(dt, t, moved, ((((WP.ry - ry0 + PI * 3) % (PI * 2)) - PI) / Math.max(dt, .001)) * .1); updateNav(dt, t);
+  updateRide(dt, t, moved, ((angN(WP.ry - ry0)) / Math.max(dt, .001)) * .1); updateNav(dt, t);
   const snowy = SNOWU.uSnow.value > .3;
   const wet = !WP.sit && onWater(Z, WP.pos.x, WP.pos.z);
   if (moved > .5 && WP.y === 0 && !RIDE.on) { WP.stepAcc += moved * dt; if (WP.stepAcc > (run ? 1.3 : .9)) { WP.stepAcc = 0; wet ? sfx.wade() : snowy ? sfx.crunch() : sfx.step(); } }
@@ -374,6 +376,7 @@ function updateWorld(dt, t) {
     if (tr && PS.soft && Math.random() < .45) (tr === 'sand' ? sandPuff : snowPuff)(WP.pos.x - Math.sin(WP.ry) * .5, WP.pos.z - Math.cos(WP.ry) * .5, 1); }
   wadeFx(Z, dt, wet, moved, run);
   updateSnowballs(Z, dt, t); rideBtn();
+  if (Z.mini && Math.hypot(Z.mini.x - WP.pos.x, Z.mini.z - WP.pos.z) < 45) { const l = []; for (const [k, o] of PEERS) if (o.rc && o.m && o.z === S.zone) l.push({ key: k, name: o.name, ph: o.rc[0], p: o.rc[1], v: o.rc[2], age: (performance.now() - o.rcAt) / 1000 }); Z.mini.update(dt, l); } // who is racing now
   // camera
   const tgt = new V3(WP.pos.x, WP.y + (WP.slideY || 0) + 1.65, WP.pos.z);
   const dir = new V3(Math.sin(WP.yaw) * Math.cos(WP.pitch), Math.sin(WP.pitch), Math.cos(WP.yaw) * Math.cos(WP.pitch));
@@ -383,9 +386,11 @@ function updateWorld(dt, t) {
   // then glide there instead of jumping: in quickly, back out gently
   let cw = dist; const crt = CAMR.r.set(dir.z, 0, -dir.x).normalize();
   for (const off of CAMR.offs) { CAMR.o.copy(tgt).addScaledVector(crt, off); camRay.set(CAMR.o, dir); camRay.far = dist; const hit = camRay.intersectObjects(Z.camBlock, false)[0]; if (hit) cw = Math.min(cw, Math.max(.8, hit.distance - .3)); }
+  // not inside a tree or a bush either: come in to just in front of it
+  for (const [a, b, c, r] of Z.crowns || []) { const px = tgt.x + dir.x * cw - a, pz = tgt.z + dir.z * cw - c; if (px * px + pz * pz > r * r) continue; const py = tgt.y + dir.y * cw - b; if (px * px + py * py + pz * pz > r * r) continue; const ox = tgt.x - a, oy = tgt.y - b, oz = tgt.z - c, h = ox * dir.x + oy * dir.y + oz * dir.z, q = h * h - (ox * ox + oy * oy + oz * oz - r * r); if (q > 0) { const e = -h - Math.sqrt(q); if (e > 0) cw = Math.min(cw, Math.max(1.6, e)); } }
   if (!(WP.camD > 0) || WP.camZ !== Z) { WP.camD = cw; WP.camZ = Z; }
   WP.camD += (cw - WP.camD) * Math.min(1, dt * (cw < WP.camD ? 20 : 2.5)); dist = WP.camD;
-  camera.position.copy(tgt).addScaledVector(dir, dist); if (camera.position.y < .3) camera.position.y = .3;
+  camera.position.copy(tgt).addScaledVector(dir, dist); if (dir.y > -.05) camera.position.y += clamp(3.4 - dist, 0, 2) * .62; if (camera.position.y < .3) camera.position.y = .3;
   camera.lookAt(tgt.x, tgt.y + .1 + Math.max(0, -dir.y - .1) * 4, tgt.z); // looking up: aim above the head so the sky is clear
   camera.updateMatrixWorld(); sunFollow(Z, WP.pos, camera);
   if (Z.sky) Z.sky.position.set(camera.position.x, 0, camera.position.z);
@@ -404,9 +409,9 @@ let promptKey = '';
 function setPrompt(n) {
   const k = n ? (n.kind === 'mission' ? 'm' + n.m.id : n.kind === 'vault' ? 'vault' : n.kind === 'fw' ? 'fw' + Math.ceil(fwCool()) : n.kind === 'seat' ? 'seat' + (n.st.label || (n.st.swing ? 'sw' : '')) : n.kind === 'stand' ? n.kind : n.kind === 'snowman' ? 'sm' + smState() + (S.quest ? S.quest.k : '') : n.kind === 'wish' ? 'wish' : n.kind === 'fish' || n.kind === 'kart' ? n.kind : n.kind === 'ski' ? 'ski' + condAt().winter : n.kind === 'treat' ? 't' + n.sp.item : n.kind === 'cat' ? 'c' + n.sp.name : n.kind === 'gacha' ? 'gacha' : n.kind === 'slide' ? 'slide' : n.kind === 'ssTap' ? 'ssTap' : 'n' + n.n.name) : '';
   if (k === promptKey) return; promptKey = k; const p = $('#prompt');
-  const ab = $('#actB'), word = n ? { mission: 'Enter', vault: 'Shop', fw: 'Launch', npc: 'Talk', seat: 'Sit', stand: 'Stand', ssTap: 'Tap!', wish: 'Wish', treat: 'Get', cat: 'Pet', fish: 'Play', kart: 'Race', ski: condAt().winter ? 'Ski' : 'Look', gacha: 'Gacha', snowman: { give: 'Give', take: 'Take out' }[smState()] || 'Talk' }[n.kind] : ''; ab.textContent = word || 'E'; ab.classList.toggle('word', !!word); ab.setAttribute('aria-label', word || 'Interact');
-  if (!n || overlayOpen()) { p.hidden = true; return; }
-  p.hidden = false; $('#pKey').textContent = TOUCH ? 'Tap' : 'E';
+  const ab = $('#actB'), word = n ? { mission: 'Enter', vault: 'Shop', fw: 'Launch', npc: 'Talk', seat: 'Sit', stand: 'Stand', ssTap: 'Tap!', wish: 'Wish', treat: 'Get', cat: 'Pet', fish: 'Play', slide: 'Slide', kart: 'Race', ski: condAt().winter ? 'Ski' : 'Look', gacha: 'Gacha', snowman: { give: 'Give', take: 'Take out' }[smState()] || 'Talk' }[n.kind] : ''; ab.textContent = word || 'E'; ab.classList.toggle('word', !!word); ab.setAttribute('aria-label', word || 'Interact');
+  if (!n || overlayOpen()) { p.hidden = true; if (n) promptKey = '-'; placePrompt(); return; } // under a popup: look again once it is closed
+  p.hidden = false; setTimeout(placePrompt); $('#pKey').textContent = TOUCH ? 'Tap' : 'E';
   if (n.kind === 'mission') { const m = MISSIONS[n.m.id], d = DIFF[m.diff]; $('#pTxt').textContent = 'Enter the room'; $('#pSub').textContent = `${m.name} · ${d.name} · ${roomRange(d)}`; }
   else if (n.kind === 'vault') { $('#pTxt').textContent = 'Enter the Wonder Vault'; $('#pSub').textContent = 'Premium outfits for golden fish'; }
   else if (n.kind === 'fw') { const c = Math.ceil(fwCool()); $('#pTxt').textContent = c ? `Fireworks recharging… ${c}s` : 'Launch the fireworks!'; $('#pSub').textContent = online() ? `Everyone in ${ZONES[S.zone].name} will see it` : 'Sign in so other players can see your show'; }
@@ -454,7 +459,7 @@ function slideGo() {
 }
 function slideTick(dt) {
   const A = WP.slideA, SL = WORLD.Z && WORLD.Z.slide; if (!SL) { WP.slideA = null; WP.slideY = 0; return { y: 0, tilt: 0 }; }
-  A.t += dt; const H = SL.H, D = SL.D, sm = k => k * k * (3 - 2 * k), turn = (a, b, k) => a + (((b - a + PI * 3) % (PI * 2)) - PI) * k;
+  A.t += dt; const H = SL.H, D = SL.D, sm = k => k * k * (3 - 2 * k), turn = (a, b, k) => a + (angN(b - a)) * k;
   const z0 = SL.zb - .35, z1 = -D + .15;
   // height on the stairs: flat on each tread, a quick smooth step up at each riser
   const stairY = lz => { const f = clamp((lz - SL.zb + .12) / SL.tread, 0, SL.NS + 1), n = Math.floor(f), fr = f - n, up = clamp((fr - .7) / .3, 0, 1); return Math.min(H, SL.rise * (n + sm(up))); };
@@ -1350,7 +1355,7 @@ function place(o, x, y, z, maxD = 60) {
     }
     if (!moved) break;
   }
-  if (bub) sy = Math.max(sy, h + 4);
+  if (bub || (sy > 0 && o.el.classList.contains('tokchip'))) sy = Math.max(sy, h + 4); o.sx = sx; o.sy = sy;
   if (o.op !== op) { o.op = op; o.el.style.opacity = op < 1 ? op.toFixed(2) : ''; o.el.style.visibility = op < .05 ? 'hidden' : ''; }
   o.el.style.transform = `translate(${sx}px,${sy}px) translate(-50%,-100%)`; return true;
 }
@@ -1365,12 +1370,12 @@ function updateLabels(t) {
   lblFrame++; if (lblFrame % 10 === 1 || AVOID.dirty) { AVOID.dirty = false; measureAvoid(); }
   const Z = WORLD.Z;
   if (MODE === 'world' && Z && playing) {
-    for (const m of Z.missions) {
+    const nA = AVOID.length; for (const m of [...Z.missions].sort((a, b) => Math.hypot(a.x - WP.pos.x, a.z - WP.pos.z) - Math.hypot(b.x - WP.pos.x, b.z - WP.pos.z))) { // nearest first; one further away fades instead of lying on top
       const mm = MISSIONS[m.id], d = DIFF[mm.diff], st = S.ms[m.id];
       const o = lab('tok' + m.id, 'tokchip', (el) => { el.style.setProperty('--dc', d.color); el.addEventListener('click', () => openMission(m.id)); });
       const ns = starsOf(m.id, st), txt = `${coinSvg()}<span><small>${d.name}</small> ${starRow(ns)}<br>${esc(mm.name)}${st ? `<em>Best ${fmt(st.best)}</em>` : ''}</span>`; if (o.txt !== txt) { o.el.innerHTML = txt; o.txt = txt; o.el.classList.toggle('done', !!st); o.el.setAttribute('aria-label', `${mm.name}, ${d.name}, ${ns} of 3 stars${st ? `, best time ${fmt(st.best)}` : ''}. Open mission`); }
-      const wp = new V3(); m.tok.getWorldPosition(wp); place(o, wp.x, wp.y + .9, wp.z, 75);
-    }
+      const wp = new V3(); m.tok.getWorldPosition(wp); if (place(o, wp.x, wp.y + .9, wp.z, 75) && (o.op == null || o.op > .3)) AVOID.push({ l: o.sx - o.mw / 2, r: o.sx + o.mw / 2, t: o.sy - o.mh, b: o.sy });
+    } AVOID.length = nA;
     // a blessing popping up over the wishing fountain
     const wp2 = Z.wishPop; if (wp2) { const age = performance.now() / 1000 - wp2.t0; if (age < 4.2) { const o = lab('wish' + wp2.n, 'wpop'); const txt = (wp2.who ? `<small>${esc(wp2.who)} made a wish</small>` : '') + esc(wp2.text); if (o.txt !== txt) { o.el.innerHTML = `<span>${txt}</span>`; o.txt = txt; } place(o, wp2.x, 2.7 + Math.min(1, age) * .5, wp2.z, 70); } else Z.wishPop = null; }
     for (const n of Z.npcs) {
@@ -1378,6 +1383,7 @@ function updateLabels(t) {
       const o = lab('npc' + n.name, 'bub'); if (o.txt !== n.bubble) { o.el.replaceChildren(); const b = document.createElement('b'); b.textContent = n.name; o.el.append(b, document.createTextNode(n.bubble)); o.txt = n.bubble; }
       place(o, p.x, 2.25, p.z, 26);
     }
+    if (Z.mini && Math.hypot(Z.mini.x - WP.pos.x, Z.mini.z - WP.pos.z) < 13) for (const [k, n, x, y, z] of Z.mini.tags) { const o = lab('mt' + k, 'lbl'); if (o.txt !== n) { o.el.textContent = n; o.txt = n; } place(o, x, y, z, 20); }
     if (chatMine && t < chatMine.until) { const o = lab('me-bub', 'bub'); if (o.txt !== chatMine.text) { o.el.replaceChildren(); const b = document.createElement('b'); b.textContent = myName(); o.el.append(b, document.createTextNode(chatMine.text)); o.txt = chatMine.text; } place(o, WP.pos.x, WP.y + 2.3, WP.pos.z, 40); }
     for (const [k, p] of PEERS) {
       if (!p.av || !p.av.g.visible) continue; const g = p.av.g.position;
@@ -1490,7 +1496,18 @@ function blocked(x, z) {
   for (const c of R.cols) { if (R.held && c.o === R.held.obj) continue; const cx = clamp(x, c.x0, c.x1), cz = clamp(z, c.z0, c.z1); if ((x - cx) ** 2 + (z - cz) ** 2 < RAD * RAD) return true; }
   return false;
 }
+// The free floor of this room: every spot you can really walk to (flood fill on a fine grid, starting at the door side).
+// Party members each get their own free spot, and anyone who ever ends up inside furniture is moved to the nearest one.
+function freeFloor(R0 = R) {
+  const G = .15, b = R0.bounds.rect || [R0.dims.W / 2, R0.dims.D / 2], nx = Math.floor(b[0] / G), nz = Math.floor(b[1] / G), key = (i, j) => (i + nx) * (nz * 2 + 1) + j + nz, open = new Uint8Array((nx * 2 + 1) * (nz * 2 + 1)); let best = [];
+  for (let i = -nx; i <= nx; i++) for (let j = -nz; j <= nz; j++) if (!blocked(i * G, j * G)) open[key(i, j)] = 1;
+  for (let i = -nx; i <= nx; i++) for (let j = -nz; j <= nz; j++) if (open[key(i, j)] === 1) { const q = [[i, j]]; open[key(i, j)] = 2; for (let n = 0; n < q.length; n++) { const [a, c] = q[n]; for (const [e, g] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const p = a + e, r = c + g; if (Math.abs(p) > nx || Math.abs(r) > nz || open[key(p, r)] !== 1) continue; open[key(p, r)] = 2; q.push([p, r]); } } if (q.length > best.length) best = q; }
+  return best.map(([i, j]) => [i * G, j * G]);
+}
+function freeSpot(x, z, floor = freeFloor(), taken = []) { let bp = null, bd = 1e9; for (const p of floor) { const d = Math.hypot(p[0] - x, p[1] - z); if (d < bd && !taken.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < .62)) { bd = d; bp = p; } } return bp || floor[0] || [x, z]; }
+function spawnSpots(n) { const f = freeFloor(), sp = R.spawn, out = []; for (let i = 0; i < n; i++) { const off = [0, .9, -.9, 1.8][i] || 0; out.push(freeSpot(sp.x + Math.cos(sp.yaw) * off, sp.z - Math.sin(sp.yaw) * off, f, out)); } return out; }
 function updatePlayer(dt) {
+  if (blocked(PL.pos.x, PL.pos.z)) { const [x, z] = freeSpot(PL.pos.x, PL.pos.z); PL.pos.x = x; PL.pos.z = z; } // never stuck inside something
   if (overlayOpen()) { PL.goto = null; } else {
     const [f, s] = moveInput();
     if (keys.ArrowLeft) PL.yaw += 1.9 * dt; if (keys.ArrowRight) PL.yaw -= 1.9 * dt;
@@ -1697,7 +1714,7 @@ function enterRoom(idx) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   camera.near = .05; camera.far = 60; camera.fov = 70; camera.updateProjectionMatrix();
   PL.pos.set(R.spawn.x, 0, R.spawn.z); PL.yaw = R.spawn.yaw; PL.pitch = -.05; PL.goto = null; PL.phase = 0;
-  if (MS.party && SOC.party) { const i = Math.max(0, SOC.members.findIndex(m => m.u === AUTH.user.id)), off = [0, .9, -.9, 1.8][i] || 0; PL.pos.x += Math.cos(PL.yaw) * off; PL.pos.z -= Math.sin(PL.yaw) * off; } // party members stand side by side
+  { const i = MS.party && SOC.party ? clamp(SOC.members.findIndex(m => m.u === AUTH.user.id), 0, 3) : 0, p = spawnSpots(i + 1)[i]; PL.pos.x = p[0]; PL.pos.z = p[1]; } // party members stand side by side, each on free floor
   MODE = 'room'; clearSnowballs(); showHud();
   const mis = MISSIONS[MS.mid], d = DIFF[mis.diff];
   $('#rname').textContent = mis.name; $('#rroom').textContent = `${d.name} · Room ${idx + 1}/${MS.n}${R.place ? ' · ' + R.place : ''}`; updProg();
@@ -2334,7 +2351,7 @@ function unstuck() {
   if (MODE === 'world' && WORLD.Z) {
     if (WP.sit) standUp(); WP.sit = null; WP.unsit = null; if (RIDE.on) setRide(false); if (SG) ssEnd();
     const sp = WORLD.Z.spawn; WP.pos.set(sp[0], 0, sp[1]); WP.yaw = sp[2]; WP.ry = sp[2] + PI; WP.vy = 0; WP.y = 0; WP.pitch = .3; AVOID.dirty = true;
-  } else if (MODE === 'room' && R) { PL.pos.set(R.spawn.x, 0, R.spawn.z); PL.yaw = R.spawn.yaw; PL.pitch = -.05; PL.goto = null; }
+  } else if (MODE === 'room' && R) { { const p = spawnSpots(1)[0]; PL.pos.set(p[0], 0, p[1]); } PL.yaw = R.spawn.yaw; PL.pitch = -.05; PL.goto = null; }
   else return;
   if (!$('#setp').hidden) setToggle(); toast('Back on your paws! Moved you to a safe spot.'); mpPush(true);
 }
@@ -2439,7 +2456,7 @@ function myVel(now) {
   const dt = (now - VEL.t) / 1000; if (dt >= .1) {
     const vx = (WP.pos.x - VEL.x) / dt, vz = (WP.pos.z - VEL.z) / dt, v = Math.hypot(vx, vz), r = n => Math.round(n * 5) / 5; VEL.x = WP.pos.x; VEL.z = WP.pos.z; VEL.t = now;
     if (dt < 1 && WP.speed > .3 && !WP.sit && !WP.slideA && v > .3 && v < 30) { // a turn counts once it has gone the same way twice
-      const a = Math.atan2(vx, vz), o = VEL.a == null ? 0 : (((a - VEL.a + PI * 3) % (PI * 2)) - PI) / dt, k = o * VEL.o > 0 ? Math.sign(o) * Math.min(3, Math.abs(o), Math.abs(VEL.o)) : 0; VEL.a = a; VEL.o = o; VEL.w = [r(vx), r(vz)]; if (Math.abs(k) > .15) VEL.w.push(Math.round(k * 10) / 10);
+      const a = Math.atan2(vx, vz), o = VEL.a == null ? 0 : (angN(a - VEL.a)) / dt, k = o * VEL.o > 0 ? Math.sign(o) * Math.min(3, Math.abs(o), Math.abs(VEL.o)) : 0; VEL.a = a; VEL.o = o; VEL.w = [r(vx), r(vz)]; if (Math.abs(k) > .15) VEL.w.push(Math.round(k * 10) / 10);
     } else { VEL.w = 0; VEL.a = null; VEL.o = 0; }
   }
   return VEL.w && WP.speed > .3 && (VEL.w[0] || VEL.w[1]) ? VEL.w : 0;
@@ -2447,7 +2464,7 @@ function myVel(now) {
 function mpPush(force) {
   if (!ROOM) return; const now = performance.now(); if (!force && now - lastPush < 120) return;
   const inRoom = MODE === 'room' && MS;
-  const st = { v: 4, u: AUTH.user ? AUTH.user.id : '', n: myName().slice(0, 16), L: packLook(myLook()), z: playing ? S.zone : '', m: inRoom ? MISSIONS[MS.mid].name : MODE === 'mini' ? MINI.name() : null, p: [Math.round(WP.pos.x * 10) / 10, Math.round(WP.pos.z * 10) / 10, Math.round(WP.ry * 100) / 100], w: myVel(now), mv: WP.speed > .3 ? 1 : 0, si: WP.sit ? (WP.sit.y != null ? 2 : 1) : WP.slideA && (WP.slideA.ph === 'sit' || WP.slideA.ph === 'slide') ? 2 : 0, sy: WP.slideA ? Math.round((WP.slideY || 0) * 10) / 10 : 0, ss: WP.sit && WP.sit.seesaw ? [WP.sit.idx, SG ? SG.hits : 0] : 0, s: chatMine ? chatMine.text : null, st: chatMine ? chatMine.at : 0, fw: FW.mine && FW.mine.z === S.zone && Date.now() - FW.mine.at < 20000 ? [FW.mine.id, FW.mine.at] : 0, wi: WISH.mine && WISH.mine.z === S.zone && Date.now() - WISH.mine.at < 8000 ? [WISH.mine.id, WISH.mine.at, WISH.mine.b] : 0, sb: SB.out.length && Date.now() - SB.out[SB.out.length - 1][7] < 2500 ? SB.out : 0, rd: RIDE.on && MODE === 'world' && RIDE.sc ? RIDE.sc.design : 0, tr: WP.treat ? [WP.treatK === 'boba' ? 2 : 1, WP.treatN, WP.eatId] : 0 };
+  const st = { v: 4, u: AUTH.user ? AUTH.user.id : '', n: myName().slice(0, 16), L: packLook(myLook()), z: playing ? S.zone : '', m: inRoom ? MISSIONS[MS.mid].name : MODE === 'mini' ? MINI.name() : null, rc: MODE === 'mini' ? MINI.live() : 0, p: [Math.round(WP.pos.x * 10) / 10, Math.round(WP.pos.z * 10) / 10, Math.round(WP.ry * 100) / 100], w: myVel(now), mv: WP.speed > .3 ? 1 : 0, si: WP.sit ? (WP.sit.y != null ? 2 : 1) : WP.slideA && (WP.slideA.ph === 'sit' || WP.slideA.ph === 'slide') ? 2 : 0, sy: WP.slideA ? Math.round((WP.slideY || 0) * 10) / 10 : 0, ss: WP.sit && WP.sit.seesaw ? [WP.sit.idx, SG ? SG.hits : 0] : 0, s: chatMine ? chatMine.text : null, st: chatMine ? chatMine.at : 0, fw: FW.mine && FW.mine.z === S.zone && Date.now() - FW.mine.at < 20000 ? [FW.mine.id, FW.mine.at] : 0, wi: WISH.mine && WISH.mine.z === S.zone && Date.now() - WISH.mine.at < 8000 ? [WISH.mine.id, WISH.mine.at, WISH.mine.b] : 0, sb: SB.out.length && Date.now() - SB.out[SB.out.length - 1][7] < 2500 ? SB.out : 0, rd: RIDE.on && MODE === 'world' && RIDE.sc ? RIDE.sc.design : 0, tr: WP.treat ? [WP.treatK === 'boba' ? 2 : 1, WP.treatN, WP.eatId] : 0 };
   const sig = JSON.stringify(st); if (sig === lastSig) return; lastSig = sig; lastPush = now;
   ROOM.presence(st).catch(() => { });
 }
@@ -2464,7 +2481,7 @@ function peersChanged(list) {
     const name = safeStr(pr.n, 16) || 'Player', look = cleanLook(pr.L), lk = packLook(look).join(',');
     if (!o) { o = { name, look, lk, av: null, tgt: new V3(), ry: 0, mv: 0, say: null, sayUntil: 0, st: 0, z: '', m: null, guest: !!p.guest }; PEERS.set(p.peer, o); }
     if (o.av && o.lk !== lk) { scene.remove(o.av.g); dispose(o.av.g); o.av = null; o.trG = o.eat = o.eo = null; }
-    o.name = name; o.look = look; o.lk = lk; o.u = safeStr(pr.u, 64); o.z = safeStr(pr.z, 12); o.m = pr.m ? safeStr(pr.m, 60) : null;
+    o.name = name; o.look = look; o.lk = lk; o.u = safeStr(pr.u, 64); o.z = safeStr(pr.z, 12); o.m = pr.m ? safeStr(pr.m, 60) : null; { const q = Array.isArray(pr.rc) && pr.rc.length === 3 && pr.rc.every(v => Number.isFinite(v)) ? pr.rc : null, j = q ? q.join() : ''; if (j !== (o.rcj || '')) { o.rcj = j; o.rc = q && [clamp(q[0] | 0, 0, 2), clamp(q[1] / 100, 0, 3), clamp(q[2] / 1e4, 0, .08)]; o.rcAt = performance.now(); } } // racing a kart: where on the track
     const pp = Array.isArray(pr.p) ? pr.p : [0, 0, 0], key = pr._t || pp.join();
     if (Array.isArray(pr.p) && key !== o.key) { // news: carry on from there, and let the kitty glide over from where it is drawn now
       const w = Array.isArray(pr.w) ? pr.w : [0, 0]; const was = o.at; o.key = key; o.at = performance.now(); o.p0 = [fin(pp[0], -500, 500), fin(pp[1], -500, 500)]; o.v0 = pr.mv && !pr.si ? [fin(w[0], -30, 30), fin(w[1], -30, 30), fin(w[2], -3, 3)] : [0, 0, 0];
@@ -2495,7 +2512,7 @@ function updatePeers(dt) {
     if (o.eo) { o.av.g.rotation.y -= o.eo[0]; o.av.g.position.y -= o.eo[1]; o.eo = null; }
     const g = o.av.g, q = peerAt(o), going = performance.now() - o.at < LEAD * 1000 + 150 ? Math.hypot(o.v0[0], o.v0[1]) : 0, d = Math.hypot(o.off[0], o.off[1]), ease = Math.exp(-dt * (going ? 5 : 4));
     o.off[0] *= ease; o.off[1] *= ease; o.tgt.x = q[0]; o.tgt.z = q[1]; g.position.set(q[0] + o.off[0], g.position.y + (o.tgt.y - g.position.y) * Math.min(1, dt * 8), q[1] + o.off[1]);
-    const face = o.ry + (o.v0[2] || 0) * clamp((performance.now() - o.at) / 1000 - .15, 0, LEAD); let dr = ((face - g.rotation.y + PI * 3) % (PI * 2)) - PI; g.rotation.y += dr * Math.min(1, dt * 8);
+    const face = o.ry + (o.v0[2] || 0) * clamp((performance.now() - o.at) / 1000 - .15, 0, LEAD); let dr = angN(face - g.rotation.y); g.rotation.y += dr * Math.min(1, dt * 8);
     o.av.seated = !!o.si; o.av.ground = o.si === 2;
     const SSq = WORLD.Z && WORLD.Z.seesaw; if (o.ss && SSq) { const st = SSq.seats[o.ss[0]]; st.obj.getWorldPosition(SV); g.position.set(SV.x, SV.y - .1, SV.z); g.rotation.set(st.tilt(), st.ry, 0, 'YXZ'); } else if (g.rotation.x) g.rotation.x = 0;
     if (o.rd) { // riding: stand on their scooter, which lights up and sparks like mine
@@ -2914,17 +2931,22 @@ function layoutHud() {
   hrEl.classList.remove('ico'); if (!small && [...hrEl.children].some(b => !b.hidden && b.scrollWidth > b.clientWidth + 1)) hrEl.classList.add('ico');
   const hr = hrEl.getBoundingClientRect(), hl = $('#whud .hud-l').getBoundingClientRect();
   const pb = $('#partyBar'), mini = $('#mini'), tip = $('#miniTip');
-  if (small) { const top = Math.round(hr.bottom + 8); mini.style.top = top + 'px'; tip.style.top = (top + mini.offsetHeight + 4) + 'px'; pb.style.top = top + 'px'; const nc = $('#navChip'); nc.style.top = top + 'px'; const y2 = nc.hidden ? top : top + nc.offsetHeight + 10; pb.style.top = y2 + 'px'; $('#prompt').style.top = y2 + 'px'; $('#prompt').style.bottom = 'auto'; }
+  if (small) { const top = Math.round(hr.bottom + 8); mini.style.top = top + 'px'; tip.style.top = (top + mini.offsetHeight + 4) + 'px'; pb.style.top = top + 'px'; const nc = $('#navChip'); nc.style.top = top + 'px'; const y2 = nc.hidden ? top : top + nc.offsetHeight + 10; pb.style.top = y2 + 'px'; $('#prompt').style.bottom = 'auto'; }
   else { mini.style.top = tip.style.top = $('#navChip').style.top = ''; pb.style.top = Math.round(hl.bottom + 8) + 'px'; $('#prompt').style.top = $('#prompt').style.bottom = ''; }
-  navBar(); AVOID.dirty = true;
+  placePrompt(); navBar(); AVOID.dirty = true;
+}
+// phones: the "Tap" button always sits just under the party bar (however many friends are in it), and messages go under the button
+function placePrompt() {
+  const p = $('#prompt'), pb = $('#partyBar'), ts = $('#toasts'); if (MODE !== 'world' || $('#whud').hidden || !(innerWidth <= 720 || innerHeight <= 500)) { ts.style.top = ''; return; }
+  const top = pb.hidden ? parseFloat(pb.style.top) || 0 : Math.round(pb.getBoundingClientRect().bottom) + 8; if (top) p.style.top = top + 'px'; ts.style.top = p.hidden ? '' : Math.round(p.getBoundingClientRect().bottom + 8) + 'px'; AVOID.dirty = true;
 }
 addEventListener('resize', layoutHud);
 // some phones report the new size a moment after turning: lay out again once it settles
 addEventListener('orientationchange', () => setTimeout(() => { resize(); layoutHud(); AVOID.dirty = true; }, 350));
 if (window.visualViewport) visualViewport.addEventListener('resize', () => { AVOID.dirty = true; });
 function partyBar() {
-  const el = $('#partyBar'); layoutHud(); if (!SOC.party || SOC.members.length < 2) { el.hidden = true; return; }
-  el.hidden = false; el.innerHTML = `<b>Party</b>${SOC.members.map((m, i) => `<span class="pm${m.u === AUTH.user.id ? ' me' : ''}">${i === 0 ? '<i aria-label="leader">★</i>' : ''}${esc(safeStr(m.n, 16))}</span>`).join('')}`;
+  const el = $('#partyBar'); layoutHud(); if (!SOC.party || SOC.members.length < 2) { el.hidden = true; placePrompt(); return; }
+  el.hidden = false; el.innerHTML = `<b>Party</b>${SOC.members.map((m, i) => `<span class="pm${m.u === (AUTH.user || {}).id ? ' me' : ''}">${i === 0 ? '<i aria-label="leader">★</i>' : ''}${esc(safeStr(m.n, 16))}</span>`).join('')}`; placePrompt();
 }
 // leader starts a mission for everyone
 function partyStart(mid) {
@@ -2980,7 +3002,7 @@ function updatePartyRoom(dt) {
   for (const [u, o] of PAV) {
     const show = MODE === 'room' && o.r === MS.idx && performance.now() - o.t < 6000 && Math.hypot(o.tgt.x - PL.pos.x, o.tgt.z - PL.pos.z) > .6; o.av.g.visible = show; if (!show) continue; // hidden when standing inside the camera
     const g = o.av.g, dd = g.position.distanceTo(o.tgt); if (dd > 3) g.position.copy(o.tgt); else g.position.lerp(o.tgt, Math.min(1, dt * 6));
-    const tr = o.ry + PI; let dr = ((tr - g.rotation.y + PI * 3) % (PI * 2)) - PI; g.rotation.y += dr * Math.min(1, dt * 10); o.av.anim(dd > .03 ? 3 : 0, dt);
+    const tr = o.ry + PI; let dr = angN(tr - g.rotation.y); g.rotation.y += dr * Math.min(1, dt * 10); o.av.anim(dd > .03 ? 3 : 0, dt);
   }
 }
 function removePartyAvatar(u) { const o = PAV.get(u); if (o) { scene.remove(o.av.g); dispose(o.av.g); PAV.delete(u); } }
@@ -3144,7 +3166,7 @@ function frame(now) {
   const last0 = last, dt = Math.min(.05, (now - last) / 1000); last = now; const t = now / 1000;
   if (MODE === 'world') { updateWorld(dt, t); updatePeers(dt); miniT += dt; if (miniT > .1) { miniT = 0; drawMini(); } lodT += dt; if (lodT > .25) { lodT = 0; lodTick(); if (WORLD.Z) thinCasters(WORLD.Z, WP.pos); } }
   else if (MODE === 'room') updateRoom(dt, t);
-  else if (MODE === 'mini') MINI.update(t);
+  else if (MODE === 'mini') { MINI.update(t); mpPush(); }
   MINI.tick();
   if (MODE === 'world') { updateFireworks(dt); shadeTick(dt, now); watchSpeed((now - last0) / 1000, WORLD.Z); }
   updateFx(dt);
@@ -3210,4 +3232,4 @@ async function boot() {
 boot();
 
 // test hooks (harmless in play)
-window.__lockedIn = { itemThumb, shadowState, trackState, blockedW, openShop, openGacha, gachaDraw, sellSpare, V3, get camera() { return camera; }, get renderer() { return renderer; }, trackSeek, MINI, eatTreat, getTreat, PEERS_: PEERS, SOC_: SOC, onDM_: onDM, openDaily, claimDaily, openEarly, earlyDue, earlyWin, openBind, shareDone, canShare, wearAll, expireTemps, openBag: () => openPocket(), _build: (mid, idx, seed, cond) => { const r = buildMissionRoom(mid, idx, seed, cond ? { cond } : {}); const out = r.steps.map(s => s.res.mod + ":" + s.res.kind + ":" + s.res.ans); dispose(r.group); CTX.R = R; return out; }, MISSIONS, enterZone, openMission, startMission, act, drop, equip, hint, worldAct, newQuest, openPocket, sitOn, standUp, condAt, get calls() { return renderer.info.render.calls; }, get R() { return R; }, get MS() { return MS; }, finishMission, get Z() { return WORLD.Z; }, get MODE() { return MODE; }, PL, WP, S: () => S, SB, throwSnowball, PEERS, RIDE, setRide, NAV, setNav, owns, openMyGifts, tryInteract: id => { const it = R && R.inter.find(x => x.id === id); if (it) tryInteract(it); return !!it; }, play: () => $('#playB').click(), backToWorld, SOC, PAV, openMap, BMV };
+window.__lockedIn = { itemThumb, shadowState, trackState, blockedW, openShop, openGacha, gachaDraw, sellSpare, V3, get camera() { return camera; }, get renderer() { return renderer; }, trackSeek, MINI, eatTreat, getTreat, PEERS_: PEERS, SOC_: SOC, onDM_: onDM, openDaily, claimDaily, openEarly, earlyDue, earlyWin, openBind, shareDone, canShare, wearAll, expireTemps, openBag: () => openPocket(), _party: () => partyBar(), _spots: (mid, idx, seed) => { const R0 = R; R = buildMissionRoom(mid, idx, seed, {}); const old = [0, .9, -.9, 1.8].map(o => blocked(R.spawn.x + o, R.spawn.z)), nw = spawnSpots(4), f = freeFloor(), out = { old, now: nw.map(p => blocked(p[0], p[1])), at: nw.map(p => +Math.hypot(p[0] - R.spawn.x, p[1] - R.spawn.z).toFixed(1)), floor: f.length }; dispose(R.group); R = R0; CTX.R = R; return out; }, _build: (mid, idx, seed, cond) => { const r = buildMissionRoom(mid, idx, seed, cond ? { cond } : {}); const out = r.steps.map(s => s.res.mod + ":" + s.res.kind + ":" + s.res.ans); dispose(r.group); CTX.R = R; return out; }, MISSIONS, enterZone, openMission, startMission, act, drop, equip, hint, worldAct, newQuest, openPocket, sitOn, standUp, condAt, get calls() { return renderer.info.render.calls; }, get R() { return R; }, get MS() { return MS; }, finishMission, get Z() { return WORLD.Z; }, get MODE() { return MODE; }, PL, WP, S: () => S, SB, throwSnowball, PEERS, RIDE, setRide, NAV, setNav, owns, openMyGifts, tryInteract: id => { const it = R && R.inter.find(x => x.id === id); if (it) tryInteract(it); return !!it; }, play: () => $('#playB').click(), backToWorld, SOC, PAV, openMap, BMV };

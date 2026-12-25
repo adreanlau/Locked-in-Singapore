@@ -31,6 +31,7 @@ let RND = Math.random; const ri = n => Math.floor(RND() * n), pick = a => a[ri(a
 /* ================= avatars (see avatar.js) ================= */
 import { makeAvatar, randomLook, SHIRTS } from './avatar.js';
 import { makeBirds } from './birds.js';
+import { angN } from './ang.js';
 export { makeAvatar, randomLook, SHIRTS };
 
 /* ================= cute style ================= */
@@ -530,7 +531,7 @@ export function updateNPCs(dt, t, px, pz) {
       if (d < .6 || dP < 1.2) { if (d < .6) { n.tgt = null; n.wait = 2 + RND() * 6; } }
       else { const nx = p.x + dx / d * n.speed * dt, nz = p.z + dz / d * n.speed * dt; if (blockedW(nx, nz, .35)) { n.tgt = null; n.wait = .5; } else { p.x = nx; p.z = nz; sp = n.speed; } n.ry = Math.atan2(dx, dz); }
     }
-    let dr = ((n.ry - n.av.g.rotation.y + PI * 3) % (PI * 2)) - PI; n.av.g.rotation.y += dr * Math.min(1, dt * 6);
+    let dr = angN(n.ry - n.av.g.rotation.y); n.av.g.rotation.y += dr * Math.min(1, dt * 6);
     n.av.anim(sp, dt);
     n.talkT -= dt; if (n.talkT < 0) { n.talkT = 14 + RND() * 25; if (dP < 22) { n.bubble = pick(n.lines); n.bubbleT = t + 5; } }
     if (n.bubble && t > n.bubbleT) n.bubble = null;
@@ -924,6 +925,8 @@ export function buildZone(id) {
   const town = dressTown({ Z, RND, lotClear, addBox, addCirc, flowers, id });
   cutify(Z.group);
   addVenues({ Z, lotClear, addBox, addCirc, blockedW, onRoad, town, id });
+  // how big and where every tree crown and bush is, so the camera never sits inside the leaves
+  Z.crowns = Z.crowns || []; { const bb = new THREE.Box3(); for (const g of [Z.treeG, Z.flowerG]) if (g) { g.updateMatrixWorld(true); for (const o of g.children) { bb.setFromObject(o); const w = Math.min(bb.max.x - bb.min.x, bb.max.z - bb.min.z), h = bb.max.y - bb.min.y; if (!(w > .9 && w < 14 && h > .7)) continue; const r = Math.min(w, h) * .47; Z.crowns.push([(bb.min.x + bb.max.x) / 2, bb.max.y - r, (bb.min.z + bb.max.z) / 2, r + .25]); } } }
   batchStatic(Z.flowerG); batchStatic(Z.treeG); batchStatic(town);
   dressShowroom();
   makeNPCs(id, CTX.q === 'high' ? 15 : 12);

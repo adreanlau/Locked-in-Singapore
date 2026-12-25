@@ -2,6 +2,7 @@
 // walk up, and a sea eagle soaring over East Coast. Wings have an inner and outer joint so the flap bends like
 // a real wing; birds flap in bursts, glide in between, bank into turns and pitch with climbs.
 import * as THREE from 'three';
+import { angN } from './ang.js';
 
 const PI = Math.PI, V3 = THREE.Vector3;
 
@@ -127,7 +128,7 @@ export function makeBirds(Z, id, rnd, freePoint) {
   function flyPose(bd, pos, v, dt, wantFlap) {
     const sp = v.length(); if (sp < 1e-4) return;
     const yaw = Math.atan2(v.x, v.z), pitch = -Math.atan2(v.y, Math.hypot(v.x, v.z));
-    let dy = yaw - (bd.yaw ?? yaw); dy = ((dy + PI * 3) % (PI * 2)) - PI; bd.yaw = yaw;
+    let dy = yaw - (bd.yaw ?? yaw); dy = angN(dy); bd.yaw = yaw;
     const roll = THREE.MathUtils.clamp(dy / Math.max(dt, 1e-3) * .6, -.6, .6); bd.roll = (bd.roll || 0) + (roll - (bd.roll || 0)) * Math.min(1, dt * 3);
     bd.g.position.copy(pos); bd.g.rotation.set(0, 0, 0); e.set(pitch * .8, yaw, 0, 'YXZ'); bd.g.quaternion.setFromEuler(e); bd.rig.rotation.set(0, 0, bd.roll);
     // flap in bursts, glide between; climbing forces flapping
@@ -174,7 +175,7 @@ export function makeBirds(Z, id, rnd, freePoint) {
         if (gr.wait > 0) gr.wait -= dt;
         else if (!gr.tgt) { const a = Math.random() * PI * 2, r = .5 + Math.random() * 1.5; gr.tgt = [gr.x + Math.cos(a) * r, gr.z + Math.sin(a) * r]; if (Math.hypot(gr.tgt[0] - gr.home[0], gr.tgt[1] - gr.home[1]) > 4) gr.tgt = [gr.home[0] + (Math.random() - .5) * 2, gr.home[1] + (Math.random() - .5) * 2]; }
         let walking = false;
-        if (gr.tgt && gr.wait <= 0) { const dx = gr.tgt[0] - gr.x, dz = gr.tgt[1] - gr.z, d = Math.hypot(dx, dz); if (d < .05) { gr.tgt = null; gr.wait = .6 + Math.random() * 2.5; gr.peck = 0; } else { const s = Math.min(d, dt * .9); gr.x += dx / d * s; gr.z += dz / d * s; walking = true; let dr = Math.atan2(dx, dz) - gr.ry; dr = ((dr + PI * 3) % (PI * 2)) - PI; gr.ry += dr * Math.min(1, dt * 8); } }
+        if (gr.tgt && gr.wait <= 0) { const dx = gr.tgt[0] - gr.x, dz = gr.tgt[1] - gr.z, d = Math.hypot(dx, dz); if (d < .05) { gr.tgt = null; gr.wait = .6 + Math.random() * 2.5; gr.peck = 0; } else { const s = Math.min(d, dt * .9); gr.x += dx / d * s; gr.z += dz / d * s; walking = true; let dr = Math.atan2(dx, dz) - gr.ry; dr = angN(dr); gr.ry += dr * Math.min(1, dt * 8); } }
         gr.walk += dt * (walking ? 9 : 0); gr.peck += dt;
         bd.g.position.set(gr.x, sy(bd.sp) + (walking ? Math.abs(Math.sin(gr.walk)) * .015 : 0), gr.z); bd.g.quaternion.setFromEuler(e.set(0, gr.ry, 0));
         bd.rig.rotation.set(-.12, 0, 0);
