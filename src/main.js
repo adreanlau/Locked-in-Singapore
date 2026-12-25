@@ -3244,6 +3244,8 @@ const MINI = initMini({
 /* ================= boot ================= */
 async function boot() {
   const bar = $('#loadBar'), msg = $('#loadSub');
+  // signs are painted once, so the fonts must be here first. The font list itself loads late (media=print), and asking before it arrives finds nothing
+  try { const fl = document.querySelector('link[rel=stylesheet][href*="fonts.googleapis"]'), t0 = Date.now(); while (fl && fl.media === 'print' && Date.now() - t0 < 3500) await new Promise(r => setTimeout(r, 40)); } catch (e) { }
   try { await Promise.race([Promise.all(['700 40px Caveat', '600 40px Caveat', '40px "Special Elite"', '700 40px Fredoka', '600 40px Fredoka', '800 20px Nunito'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 2500))]); } catch (e) { }
   CTX.DOT = new THREE.CanvasTexture(P.dot());
   initGL();

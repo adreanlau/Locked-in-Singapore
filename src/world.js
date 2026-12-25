@@ -346,7 +346,7 @@ const BUILD = {
     missionDoor('dome', -28 + 17.4, 58, PI / 2, '#2f5d8a');
     // maintenance hut
     const hut = grp(20, 0, 8, -.6); const wall = M('#fff4e8', { roughness: .85 }); wall.userData.keep = true; cyl(2.9, 3.1, 3, wall, 0, 0, 0, hut, 28);
-    const roof = M('#fff', { map: TX(P.berry(10), 2, 1), roughness: .6 }); roof.userData.keep = true; const rf = mesh(new THREE.SphereGeometry(3.6, 32, 18, 0, PI * 2, 0, PI / 2), roof, 0, 3, 0, hut); rf.scale.y = 1.05;
+    const roof = M('#fff', { map: TX(P.berry(10), 2, 1), roughness: .6 }); roof.userData.keep = true; const rf = mesh(new THREE.SphereGeometry(3.6, 32, 18, 0, PI * 2, 0, PI / 2), roof, 0, 3, 0, hut); rf.scale.y = 1.05; { const uM = M('#ffdfe6', { roughness: .9 }); uM.userData.keep = true; const u = mesh(new THREE.CircleGeometry(3.58, 32), uM, 0, 3.01, 0, hut); u.rotation.x = PI / 2; u.castShadow = false; } // closed underneath, so no sky shows through under the roof
     const lf = M('#7cc95a', { roughness: .8 }); lf.userData.keep = true; for (let i = 0; i < 7; i++) { const l = sph(1.3, lf, Math.cos(i * .9) * 1.1, 6.6, Math.sin(i * .9) * 1.1, hut, 12, 8); l.scale.set(1, .22, .5); l.rotation.y = -i * .9; } cyl(.15, .2, 1, lf, 0, 6.6, 0, hut, 8);
     for (const a of [.9, 2.4, 4]) { const w = mesh(new THREE.CircleGeometry(.45, 20), M('#bfe6ff', { roughness: .2 }), Math.sin(a) * 3.02, 1.7, Math.cos(a) * 3.02, hut); w.rotation.y = a; }
     addCirc(20, 8, 3.3); camCyl(20, 8, 3.1, 3); camCyl(20, 8, 3.6, 3.8, 3); strawberry(26, 3, .8); strawberry(14.5, 13.5, .55); mushroom(24, 14, 1.1); mushroom(11, 4, .8);
