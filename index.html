@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="d39c93d332"><head><meta charset="utf-8">
+<html lang="en" data-build="a7cd57f47b"><head><meta charset="utf-8">
 <script>
 // www.lockedinsg.com and lockedinsg.com are two addresses, each with its own saves. Google sign-in always comes back to
 // the one without www, so play there from the start and take the guest save along (once, or its fish could be moved twice).
@@ -944,6 +944,21 @@ ul.pocket{list-style:none;padding:0;margin:8px 0}ul.pocket li{display:flex;align
 #intro .poster{opacity:0;transition:opacity .35s}#intro.still .poster{opacity:1}#intro.still video{opacity:0}
 #intro .copy{position:absolute;left:0;right:0;bottom:max(14px,env(safe-area-inset-bottom));text-align:center;color:#8c8c9a;font:700 12px/1.3 Nunito,system-ui,sans-serif;letter-spacing:.04em}
 .sc .copy{margin:18px 0 0;text-align:center;font-size:13px;color:var(--mute);font-weight:700}
+
+/* eat or drink what you are holding */
+#eatB{position:fixed;right:calc(max(14px,env(safe-area-inset-right)) + 82px);bottom:calc(max(14px,env(safe-area-inset-bottom)) + 118px);z-index:15;width:62px;height:62px;border-radius:50%;border:3px solid #fff;background:linear-gradient(#fff3c4,#ffd35a);box-shadow:0 3px 0 #e0a63a;padding:0;cursor:pointer;touch-action:manipulation;color:#8a4a1e;display:grid;place-items:center;align-content:center;animation:eatIn .35s cubic-bezier(.3,1.6,.5,1)}
+#eatB[hidden]{display:none}#eatB svg{width:32px;height:32px;margin-top:-3px}#eatB b{font:800 12px/1 Nunito,sans-serif;margin-top:-2px}#eatB .ed,#eatB[data-k=boba] .ei{display:none}#eatB[data-k=boba] .ed{display:block}#eatB span{position:absolute;right:-4px;top:-4px;background:#d98a0b;color:#fff;font:800 11px Nunito,sans-serif;border-radius:8px;padding:1px 5px}#eatB:active{transform:scale(.92)}#eatB.busy{opacity:.55}
+@keyframes eatIn{from{transform:scale(0)}}
+@media(pointer:coarse){#eatB span{display:none}#eatB{right:calc(max(14px,env(safe-area-inset-right)) + 99px);bottom:calc(max(18px,env(safe-area-inset-bottom)) + 170px)}}
+@media(pointer:coarse) and (max-width:720px) and (min-height:501px){#eatB{right:calc(max(14px,env(safe-area-inset-right)) + 4px);bottom:calc(max(14px,env(safe-area-inset-bottom)) + 214px)}}
+@media(pointer:coarse) and (max-height:500px) and (min-width:500px){#eatB{right:calc(max(14px,env(safe-area-inset-right)) + 246px);bottom:calc(max(18px,env(safe-area-inset-bottom)) + 26px)}}
+@media(prefers-reduced-motion:reduce){#eatB{animation:none}}
+/* the cards of the three games, and the waiting room */
+#joy.kart{z-index:16}
+.mgame{text-align:center}.mgame h3{padding:0 40px;margin:8px 0 0}.mgame p{margin:7px 0}.mgart{margin:0 auto;width:210px;border-radius:24px;overflow:hidden;background:#e6f7ff;border:3px solid #fff;box-shadow:0 4px 0 #ffd6e6}.mgart.kart{background:#fff0c9}.mgart.ski{background:#a9cbfa}.mgart svg{display:block;width:100%}.mgart.s{width:124px;border-radius:18px}
+.mgsub{color:var(--mute);font-weight:700}.mgbest{color:#b0457a}.mgshut{background:#eaf3ff;border-radius:14px;padding:9px 12px;color:#4a6aa8}.mgame .acts{justify-content:center}.mgame .acts button:disabled{opacity:.6}
+.mgslots{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}.mgp{background:#fff0f6;border:2px solid #ffc2d8;border-radius:16px;padding:9px 4px;min-width:0}.mgp.me{background:#fff4c8;border-color:#ffd35a}.mgp.no{background:#fff;border-style:dashed;color:#b99aac}.mgp b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mgp small{color:var(--mute);font-size:12px}.mgame h4{margin:12px 0 2px;text-align:left}.mginv{text-align:left;max-height:210px;overflow:auto}
+#mgL .acts{position:sticky;bottom:0;background:#fff;margin:8px 0 0;padding:8px 0 4px;border-radius:14px}@media(max-width:480px){.mgslots{grid-template-columns:repeat(2,1fr)}}@media(max-height:440px){.mgart{width:120px}.mgart.s{display:none}.mgame p{margin:4px 0}.mgp{padding:5px 4px}.mgslots{margin:6px 0}.mgame h4{margin:6px 0 0}}
 </style></head><body>
 <script>
 // the game's old home: tell players about the new address, with one button that takes their progress along
@@ -1063,6 +1078,7 @@ if (location.hostname === 'adreanlau.github.io' || /\.workers\.dev$/.test(locati
   <div id="splat" aria-hidden="true"></div>
   <button id="rideB" hidden aria-label="Ride your e-scooter" aria-pressed="false" title="Ride / hop off"><i class="go" aria-hidden="true"></i><svg class="hop" viewBox="0 0 40 40" aria-hidden="true"><g fill="#fff" stroke="#b0457a" stroke-width="1.8"><ellipse cx="20" cy="26.5" rx="8.4" ry="6.8"/><ellipse cx="10.6" cy="17.6" rx="3.3" ry="3.9"/><ellipse cx="16.4" cy="11.6" rx="3.3" ry="3.9"/><ellipse cx="23.6" cy="11.6" rx="3.3" ry="3.9"/><ellipse cx="29.4" cy="17.6" rx="3.3" ry="3.9"/></g></svg><span>R</span></button>
   <div id="navChip" hidden><span class="kit" aria-hidden="true"></span><span class="ar" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M16 4l10 13h-5.500v10h-9V17H6z" fill="#ff5f9f" stroke="#8c2456" stroke-width="2.200" stroke-linejoin="round"/></svg></span><span id="navTxt"></span><button id="navX" aria-label="Stop the route">×</button></div>
+  <button id="eatB" hidden aria-label="Eat"><svg class="ei" viewBox="0 0 40 40" aria-hidden="true"><path d="M13 20l7 17 7-17z" fill="#ffcf8a" stroke="#a5643c" stroke-width="1.8" stroke-linejoin="round"/><path d="M10 19a10 10 0 0 1 20 0q-2.500 3.500-5 .7-2.500 3.300-5 0-2.500 3.300-5 0-2.500 2.800-5-.7z" fill="#ff9cc4" stroke="#c24f80" stroke-width="1.800"/><circle cx="20" cy="7" r="2.800" fill="#ff4f6a"/></svg><svg class="ed" viewBox="0 0 40 40" aria-hidden="true"><path d="M23 12l3-9" stroke="#ff5c96" stroke-width="3" stroke-linecap="round"/><path d="M9 13h22l-3 23q-8 2-16 0z" fill="#e2b48c" stroke="#8a5a3c" stroke-width="1.800" stroke-linejoin="round"/><path d="M7.500 10.500h25v4h-25z" fill="#fff" stroke="#8a5a3c" stroke-width="1.800" stroke-linejoin="round"/><g fill="#4a2c40"><circle cx="16" cy="32" r="2"/><circle cx="21" cy="33" r="2"/><circle cx="25" cy="31" r="2"/><circle cx="19" cy="28" r="2"/></g></svg><b>Eat</b><span>C</span></button>
   <button id="sbB" hidden aria-label="Throw a snowball"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="21" r="14" fill="#dfe8ff"/><circle cx="18" cy="19" r="12" fill="#fff"/><path d="M10 16c2-4 6-6 10-6" stroke="#dfe8ff" stroke-width="2.5" fill="none" stroke-linecap="round"/><circle cx="24" cy="25" r="2.2" fill="#c4d4f6"/><circle cx="14" cy="26" r="1.6" fill="#c4d4f6"/><circle cx="27" cy="16" r="1.4" fill="#c4d4f6"/></svg><svg class="wsv" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 5c5 7 10 12.5 10 18.5a10 10 0 0 1-20 0C10 17.5 15 12 20 5z" fill="#eaf8ff" stroke="#fff" stroke-width="2"/><path d="M15 24.5a5.5 5.5 0 0 0 5 5" stroke="#8fd3f7" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="8" cy="12" r="2.2" fill="#eaf8ff"/><circle cx="32.5" cy="10" r="1.8" fill="#eaf8ff"/><circle cx="34" cy="17" r="1.3" fill="#eaf8ff"/><path d="M3 35c3-2 5-2 8 0s5 2 8 0 5-2 8 0 5 2 8 0" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg><span>Q</span></button>
   <div class="glass" id="garP" hidden role="dialog" aria-label="My rides"></div>
   <div class="glass" id="setp" hidden>
@@ -1074,7 +1090,7 @@ if (location.hostname === 'adreanlau.github.io' || /\.workers\.dev$/.test(locati
     <div><b style="font-size:14px">Help us improve</b><button class="ghost" id="fbB" type="button" style="width:100%;margin-top:4px">Feedback / Report a problem</button></div>
     <div id="setAcct" hidden><b style="font-size:14px">Account</b><p class="verl" id="setWho" style="margin:2px 0 0"></p><div id="gbSet" class="oauth" hidden></div><button class="ghost" id="setOut" type="button" style="width:100%;margin-top:4px">Sign out</button></div>
     <p class="verl"><a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a></p>
-    <p class="verl">Locked In: Singapore <span class="ver" data-ver="long">Version 3.27.0 · build d39c93d</span></p>
+    <p class="verl">Locked In: Singapore <span class="ver" data-ver="long">Version 3.28.0 · build a7cd57f</span></p>
     <button class="pri" id="setDone">Done</button>
   </div>
   <div id="help" hidden><div class="glass"><h3>How to play</h3><ul id="helpList"></ul><button class="pri" id="helpOk">Let's go</button></div></div>
@@ -1114,7 +1130,7 @@ if (location.hostname === 'adreanlau.github.io' || /\.workers\.dev$/.test(locati
     </div>
   </div>
   <div class="rankp" id="rankp"></div>
-  <p class="copy">© 2026 ZYNTEX. All rights reserved. · <a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a> · <span class="ver" data-ver="short">v3.27.0</span></p>
+  <p class="copy">© 2026 ZYNTEX. All rights reserved. · <a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a> · <span class="ver" data-ver="short">v3.28.0</span></p>
 </div></section>
 
 <section id="wv" hidden role="dialog" aria-modal="true" aria-labelledby="wvT"><div class="wvw">

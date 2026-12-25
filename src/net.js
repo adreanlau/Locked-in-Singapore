@@ -76,7 +76,7 @@ export function connectSupabase(client, world, me) {
   };
   // standing still: say so once more shortly after stopping (in case that message got lost), then only now and then
   const keep = soon => { clearTimeout(idleT); idleT = setTimeout(() => { if (zUp) send(); }, soon ? 1500 : 12000 + 1500 * crowd()[0] + Math.random() * 4000); };
-  const sig = s => JSON.stringify([s.mv, s.si, s.ss, s.rd, s.s, s.st, s.fw, s.wi, s.sb, s.L]);
+  const sig = s => JSON.stringify([s.mv, s.si, s.ss, s.rd, s.s, s.st, s.fw, s.wi, s.sb, s.tr, s.L]);
   function plan() {
     if (!state || !zUp) return; if (!last) return send(true);
     const s = state, dt = now() - lastT;

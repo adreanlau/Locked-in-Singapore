@@ -1,4 +1,5 @@
 // Open world: five stylised Singapore places, avatars, walking NPCs.
+import { addVenues } from './venues.js';
 import { sunSetup } from './shadow.js';
 import { THREE, CTX, PI, V3, TX, M, mesh, box, cyl, sph, grp, plane, fx, glowSprite, mkRng, clamp, goldFish } from './core.js';
 import * as P from './tex.js';
@@ -636,13 +637,14 @@ function infoStand(x, z, id) {
     const name = ZONES[id].name; let fs = 96; q.font = `700 ${fs}px Fredoka, Nunito, sans-serif`; while (q.measureText(name).width > cw - 180 && fs > 50) { fs -= 4; q.font = `700 ${fs}px Fredoka, Nunito, sans-serif`; }
     q.fillStyle = '#ffffff'; q.fillText(name, 140, 128);
     q.fillStyle = I.col; q.fillRect(60, 188, cw - 120, 5);
-    q.font = '600 36px Nunito, sans-serif'; q.fillStyle = '#e9e4ff'; I.lines.forEach((t, i) => { q.fillStyle = I.col; q.beginPath(); q.arc(78, 242 + i * 52, 8, 0, 7); q.fill(); q.fillStyle = '#efeaff'; q.fillText(t, 104, 243 + i * 52); });
+    q.font = '600 36px Nunito, sans-serif'; q.fillStyle = '#e9e4ff'; I.lines.forEach((t, i) => { q.fillStyle = I.col; q.beginPath(); q.arc(78, 230 + i * 46, 8, 0, 7); q.fill(); q.fillStyle = '#efeaff'; q.fillText(t, 104, 231 + i * 46); });
+    q.font = '800 30px Nunito, sans-serif'; q.fillStyle = '#ffe08a'; q.fillText('PLAY HERE:', 60, 376); q.font = '700 29px Nunito, sans-serif'; q.fillStyle = '#fff'; q.fillText('Shoot the Fish  ·  Kitty Kart  ·  Kitty Ski (in snow)', 250, 376);
     // escape rooms here, with their difficulty colour
     q.font = '800 30px Nunito, sans-serif'; q.fillStyle = '#ffd6ea'; q.fillText('ESCAPE ROOMS HERE', 60, 420);
     let xx = 60, yy = 446; for (const [mid, m] of Object.entries(MISSIONS).filter(([, m]) => m.zone === id)) { const d = DIFF[m.diff]; q.font = '700 27px Nunito, sans-serif'; const w = q.measureText(m.name).width + 142;
       if (xx > 60 && xx + w > cw - 50) { xx = 60; yy += 62; }
       q.fillStyle = 'rgba(255,255,255,.1)'; q.beginPath(); rq(xx, yy, w, 54, 27); q.fill(); q.fillStyle = d.color; q.beginPath(); rq(xx + 8, yy + 8, 100, 38, 19); q.fill();
-      q.fillStyle = '#fff'; q.font = '800 21px Nunito, sans-serif'; q.textAlign = 'center'; q.fillText(d.name.toUpperCase(), xx + 58, yy + 28); q.textAlign = 'left'; q.font = '700 27px Nunito, sans-serif'; q.fillText(m.name, xx + 120, yy + 28); xx += w + 14; }
+      q.fillStyle = '#fff'; q.font = `800 ${d.name.length > 6 ? 18 : 21}px Nunito, sans-serif`; q.textAlign = 'center'; q.fillText(d.name.toUpperCase(), xx + 58, yy + 28); q.textAlign = 'left'; q.font = '700 27px Nunito, sans-serif'; q.fillText(m.name, xx + 120, yy + 28); xx += w + 14; }
     // roads
     q.font = '700 30px Nunito, sans-serif'; q.fillStyle = '#bfe8ff'; q.fillText('Roads:  ' + neighbours(id).map(n => '→ ' + ZONES[n].name).join('     '), 60, Math.max(572, yy + 100)); }
   const ft = new THREE.CanvasTexture(c); ft.colorSpace = THREE.SRGBColorSpace; ft.anisotropy = 8;
@@ -921,6 +923,7 @@ export function buildZone(id) {
   roadGates(id);
   const town = dressTown({ Z, RND, lotClear, addBox, addCirc, flowers, id });
   cutify(Z.group);
+  addVenues({ Z, lotClear, addBox, addCirc, blockedW, onRoad, town, id });
   batchStatic(Z.flowerG); batchStatic(Z.treeG); batchStatic(town);
   dressShowroom();
   makeNPCs(id, CTX.q === 'high' ? 15 : 12);

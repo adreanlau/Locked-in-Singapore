@@ -518,9 +518,11 @@ export function dressTown(H) {
 
 // the treats from the carts: also what the kitty holds after buying one
 export function treatModel(k, p, s = 1) {
-  const g = new THREE.Group(); g.scale.setScalar(s); p.add(g);
-  if (k === 'icecream') { const c = mesh(new THREE.ConeGeometry(.06, .2, 14), K(M('#e8b070', { roughness: .8 })), 0, .1, 0, g); c.rotation.x = PI; sph(.07, K(M('#ffb3cf', { roughness: .5 })), 0, .22, 0, g, 14, 10); sph(.06, K(M('#fff1c8', { roughness: .5 })), 0, .32, 0, g, 14, 10); sph(.018, K(M('#e8384f')), 0, .39, 0, g, 8, 6); }
-  else { cyl(.07, .055, .2, K(new THREE.MeshStandardMaterial({ color: '#f4d8c0', roughness: .2, transparent: true, opacity: .85 })), 0, 0, 0, g, 16); for (let i = 0; i < 6; i++) sph(.018, K(M('#3a2430', { roughness: .3 })), Math.cos(i) * .03, .025, Math.sin(i) * .03, g, 6, 4); cyl(.071, .071, .015, K(M('#ffffff')), 0, .2, 0, g, 16); const st = cyl(.008, .008, .16, K(M('#ff6f9f')), .02, .2, 0, g, 6); st.rotation.z = -.2; }
+  const g = new THREE.Group(); g.scale.setScalar(s); p.add(g); // userData.left(0..1): how much is still there
+  if (k === 'icecream') { const c = mesh(new THREE.ConeGeometry(.06, .2, 14), K(M('#e8b070', { roughness: .8 })), 0, .1, 0, g); c.rotation.x = PI; const a = sph(.07, K(M('#ffb3cf', { roughness: .5 })), 0, .22, 0, g, 14, 10), b = sph(.06, K(M('#fff1c8', { roughness: .5 })), 0, .32, 0, g, 14, 10), h = sph(.018, K(M('#e8384f')), 0, .39, 0, g, 8, 6);
+    g.userData.left = f => { h.visible = f > .9; b.visible = f > .4; b.scale.setScalar(f > .9 ? 1 : .82); b.position.y = f > .9 ? .32 : .305; a.scale.setScalar(f > .4 ? 1 : .86); a.position.y = f > .4 ? .22 : .208; }; }
+  else { cyl(.07, .055, .2, K(new THREE.MeshStandardMaterial({ color: '#fff3ea', roughness: .15, transparent: true, opacity: .38, depthWrite: false })), 0, 0, 0, g, 16).renderOrder = 1; const tea = cyl(.0655, .052, .19, K(M('#e2b48c', { roughness: .4 })), 0, .003, 0, g, 16); for (let i = 0; i < 7; i++) sph(.0165, K(M('#3a2430', { roughness: .3 })), Math.cos(i * .9) * .049, .022 + (i % 2) * .022, Math.sin(i * .9) * .049, g, 6, 4); cyl(.071, .071, .015, K(M('#ffffff')), 0, .2, 0, g, 16); const st = cyl(.01, .01, .16, K(M('#ff6f9f')), .02, .2, 0, g, 8); st.rotation.z = -.2;
+    g.userData.left = f => { const h = .08 + .92 * f; tea.scale.set(.86 + .14 * f, h, .86 + .14 * f); tea.position.y = .003 + .095 * h; }; }
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
   return g;
 }

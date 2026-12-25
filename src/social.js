@@ -66,6 +66,16 @@ export function joinParty(pid, me, tab, on) {
   c.track({ u: me.id, n: me.ign, j: joined });
   return { pid, send: p => c.send('ev', p), track: extra => c.track(Object.assign({ u: me.id, n: me.ign, j: joined }, extra)), up: c.up, close: c.close };
 }
+// ---------- races ----------
+// a waiting room at a kart garage or ski hut, or one race: who is in it, and short messages
+export function joinRace(name, key, meta, on) {
+  const topic = 'lockedin-race-' + name; let c = null, shut = false, m = meta, n = 0;
+  const open = () => { // leaving and coming straight back: wait until the old connection has let go
+    if (shut) return; if (n++ < 40 && sb.getChannels().some(q => q.topic === 'realtime:' + topic)) return setTimeout(open, 100);
+    c = chan(topic, key.slice(0, 48), list => { if (!shut) on.list(list.map(q => q.meta).filter(q => okId(q.u))); }, (ev, p) => { if (!shut) on.ev(p); }, ['ev']); c.track(m);
+  }; open();
+  return { send: p => !!c && c.send('ev', p), track(x) { m = Object.assign({}, m, x); if (c) c.track(m); }, up: () => !!c && c.up(), close() { shut = true; if (c) c.close(); } };
+}
 export const newPartyId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 
 // ---------- friends (database) ----------

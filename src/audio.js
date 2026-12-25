@@ -314,6 +314,9 @@ const S0 = {
   talk(t) { for (let i = 0; i < 4; i++) tone(t + i * .07, 300 + Math.random() * 250, .05, { type: 'triangle', g: .025, pluck: 1, out: A.fx }); },
   // a bubbly pop for notifications: a quick upward blip, a tiny click and a sparkle
   purr(t) { for (let i = 0; i < 30; i++) noiz(t + i * .045, .04, { g: .08, f: 150, type: 'lowpass', q: 2 }); tone(t + 1.45, 760, .35, { type: 'triangle', g: .05, glide: 520, out: A.fx }); },
+  munch(t) { for (let i = 0; i < 3; i++) { noiz(t + i * .11, .05, { g: .13, f: 1300 + i * 260, type: 'bandpass', q: 1.4 }); tone(t + i * .11, 300 + i * 40, .05, { type: 'triangle', g: .05, pluck: 1, out: A.fx }); } },
+  slurp(t) { noiz(t, .42, { g: .07, f: 1500, type: 'bandpass', q: 5, a: .1 }); tone(t, 260, .4, { type: 'triangle', g: .035, glide: 760, out: A.fx }); for (let i = 0; i < 3; i++) tone(t + .12 + i * .1, 420 + i * 130, .06, { type: 'sine', g: .05, glide: 900, out: A.fx }); },
+  yum(t, k = 0) { (k ? [659, 784, 988] : [523, 784, 1047]).forEach((f, i) => tone(t + i * .1, f, .34, { type: 'triangle', g: .06, pluck: 1, out: A.fx })); },
   splash(t) { noiz(t, .35, { g: .12, f: 1600, type: 'bandpass', q: .8 }); tone(t, 1400, .08, { type: 'square', g: .02, pluck: 1, lp: 5000, out: A.fx }); },
   wish(t, v = 1) { [1047, 1319, 1568, 2093, 2637, 3136].forEach((f, i) => tone(t + i * .07, f, .6, { type: 'triangle', g: .045 * v, pluck: 1, out: A.fx })); tone(t + .45, 523, 1.1, { type: 'sine', g: .05 * v, pluck: 1, out: A.fx }); },
   xylo(t, i = 0) { const f = [523, 587, 659, 784, 880, 1047][i] || 523; tone(t, f, .7, { type: 'triangle', g: .09, pluck: 1, out: A.fx }); tone(t, f * 2, .25, { type: 'sine', g: .025, pluck: 1, out: A.fx }); },
@@ -374,6 +377,15 @@ export function setFall(v) {
   if (!A.ctx || A.ctx.state !== 'running') return; const t = A.ctx.currentTime; WF.at = performance.now();
   if (!WF.n && v > 0) { WF.n = [loopNoise('lowpass', 700, .6, 0), loopNoise('bandpass', 1900, .5, 0)]; setInterval(() => { if (WF.n && performance.now() - WF.at > 1000) for (const o of WF.n) o.v.gain.setTargetAtTime(0, A.ctx.currentTime, .4); }, 500); }
   if (WF.n) { WF.n[0].v.gain.setTargetAtTime(v * .16, t, .3); WF.n[1].v.gain.setTargetAtTime(v * .05, t, .3); }
+}
+// the kart's little motor, or the hiss of skis on snow (fades out by itself when the race stops calling)
+const MO = { o: null, at: 0 };
+export function setMotor(v, ski = false, boost = 0, skid = 0) {
+  if (!A.ctx || A.ctx.state !== 'running') return; const t = A.ctx.currentTime; MO.at = performance.now(); if (!MO.o && v <= 0) return;
+  if (!MO.o) { const c = A.ctx, a = c.createOscillator(), b = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain(), n = loopNoise('bandpass', 1500, .7, 0); a.type = 'triangle'; b.type = 'sawtooth'; const bg = c.createGain(); bg.gain.value = .22; f.type = 'lowpass'; f.frequency.value = 700; g.gain.value = 0; a.connect(f); b.connect(bg); bg.connect(f); f.connect(g); g.connect(A.fx); a.start(); b.start(); MO.o = { a, b, f, g, n };
+    setInterval(() => { if (MO.o && performance.now() - MO.at > 400) { const q = A.ctx.currentTime; MO.o.g.gain.setTargetAtTime(0, q, .08); MO.o.n.v.gain.setTargetAtTime(0, q, .08); } }, 250); }
+  const m = MO.o, hz = 62 + v * 150 + boost * 26; m.a.frequency.setTargetAtTime(hz, t, .07); m.b.frequency.setTargetAtTime(hz * 1.503, t, .07); m.f.frequency.setTargetAtTime(420 + v * 900, t, .1);
+  m.g.gain.setTargetAtTime(ski || v <= 0 ? 0 : .045 + v * .03, t, .06); m.n.fl.frequency.setTargetAtTime(ski ? 900 + v * 1900 : 2300, t, .1); m.n.v.gain.setTargetAtTime(v <= 0 ? 0 : ski ? v * .16 : skid * .05, t, .06);
 }
 // weather on top of any ambience: a soft rain hiss and a winter wind, faded by setWeather(rain 0..1, wind 0..1)
 const WS = { rain: null, wind: null };
