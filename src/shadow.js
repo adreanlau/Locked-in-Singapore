@@ -28,7 +28,7 @@ const sm = new THREE.Matrix4(), sq = new THREE.Quaternion(), sv = new THREE.Vect
 // keep the covered area mostly ahead of the camera, moving in whole shadow pixels so edges don't crawl as you walk
 export function sunFollow(Z, pos, cam) {
   const d = Z.sun; if (!d) return; const e = cam.matrixWorld.elements, l = Math.hypot(e[8], e[10]) || 1;
-  const ah = half() * .48; sv.set(pos.x - e[8] / l * ah, 0, pos.z - e[10] / l * ah);
+  const ah = half() * .48; sv.set(pos.x - e[8] / l * ah, pos.y || 0, pos.z - e[10] / l * ah);
   sq.setFromRotationMatrix(sm.lookAt(Z.sunDir, O0, UP)); const px = half() * 2 / d.shadow.mapSize.x;
   sv.applyQuaternion(sq.invert()); sv.x = Math.round(sv.x / px) * px; sv.y = Math.round(sv.y / px) * px; sv.applyQuaternion(sq.invert());
   d.target.position.copy(sv); d.position.copy(sv).addScaledVector(Z.sunDir, 110);
@@ -99,6 +99,8 @@ export function hideShadows() { if (SH.root) SH.root.visible = false; }
 
 const L3 = new THREE.Vector3(), C3 = new THREE.Vector3(), mm = new THREE.Matrix4(), qq = new THREE.Quaternion(), s3 = new THREE.Vector3(), cc = new THREE.Color();
 // who: [{ g, ride, me }] kitties in this place (ride: their scooter's group). light: the lamp that shines on your kitty.
+// racing: the lamp rides along above your kart, so you, your kart and whoever is next to you can be seen after dark
+export function kartLight(Z, light, x, y, z, dt) { if (!light) return; const k = Z.wx ? Math.max(0, Z.wx.lampK) : 0; light.distance = 24; light.color.set('#ffe0b8'); light.position.set(x, y, z); light.intensity += (15 * k - light.intensity) * Math.min(1, dt * 5); }
 export function updateShadows(renderer, scene, cam, Z, who, light, now, dt) {
   if (SH.slots && SH.hi !== (CTX.q === 'high')) drop(); if (!SH.slots) make(scene); SH.root.visible = true;
   const e = cam.matrixWorld.elements, cx = e[12], cz = e[14], k = Z.wx ? Math.max(0, Z.wx.lampK) : 0, lamps = Z.lamps || [], near = [];

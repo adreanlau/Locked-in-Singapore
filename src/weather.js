@@ -121,6 +121,8 @@ export function initWeather(Z) {
   for (const n of Z.npcs) n.av.g.userData.noSnow = true; for (const a of Z.showroom || []) a.g.userData.noSnow = true; if (Z.snowman) Z.snowman.g.userData.noSnow = true;
   snowify(Z.group); Z.prints = makePrints(Z, hi ? 520 : 360); if (Z.sand) Z.sandPrints = makePrints(Z, hi ? 420 : 280, 'sand');
   Z.tracks = makeTracks(Z, hi ? 2400 : 1500); if (Z.sand) Z.sandTracks = makeTracks(Z, hi ? 1500 : 1000, 'sand');
+  // these follow you around: they never count as "far away things" that can be left out
+  for (const p of [rain, snow]) p.userData.noCull = true; for (const p of [Z.prints, Z.sandPrints, Z.tracks, Z.sandTracks]) if (p) for (const m of [p, ...Object.values(p)]) if (m && m.isObject3D) m.userData.noCull = true;
   const base = { hemi: Z.hemi ? Z.hemi.intensity : .8, sun: Z.sun ? Z.sun.intensity : 1.6 };
   // street lamps: a warm pool of light on the ground under each one, faded in after dark (one instanced mesh)
   let pools = null;

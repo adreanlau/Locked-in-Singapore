@@ -9,6 +9,15 @@ import * as P from './tex.js';
 import { marketStall, picnicMat, setUpd, rbox } from './props.js';
 import { makeAvatar, randomLook } from './avatar.js';
 
+/* ---------- one step further: plain-coloured parts share one mesh, their colours painted into it (fewer things to draw) ---------- */
+// maps: also take parts with a small picture on them (seen from far away, plain is fine)
+export function bakeColors(root, { maps = false, rough = .6 } = {}) {
+  root.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), groups = new Map(), m4 = new THREE.Matrix4();
+  root.traverse(o => { const m = o.material; if (!o.isMesh || o.isInstancedMesh || o === root || Array.isArray(m) || !m.isMeshStandardMaterial || (m.map && !maps) || m.normalMap || m.transparent || m.vertexColors || m.side === THREE.DoubleSide || m.emissive.getHex() && m.emissiveIntensity > .2) return; const k = (o.castShadow ? 1 : 0) + (o.receiveShadow ? 2 : 0); (groups.get(k) || groups.set(k, []).get(k)).push(o); });
+  for (const [k, l] of groups) { if (l.length < 2) continue;
+    const gs = l.map(o => { let g = o.geometry.clone(); g.applyMatrix4(m4.multiplyMatrices(inv, o.matrixWorld)); if (g.index) g = g.toNonIndexed(); for (const a of Object.keys(g.attributes)) if (!['position', 'normal'].includes(a)) g.deleteAttribute(a); g.morphAttributes = {}; const n = g.attributes.position.count, c = new Float32Array(n * 3); for (let i = 0; i < n; i++) o.material.color.toArray(c, i * 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; });
+    const all = mergeGeometries(gs, false); if (!all) continue; const m = new THREE.Mesh(all, new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: rough })); m.castShadow = !!(k & 1); m.receiveShadow = !!(k & 2); for (const o of l) { o.parent.remove(o); o.geometry.dispose(); } root.add(m); }
+}
 /* ---------- merge static meshes by material ---------- */
 export function batchStatic(root) {
   if (!root) return; root.updateMatrixWorld(true);

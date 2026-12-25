@@ -1,0 +1,114 @@
+// The real kart track, full size, as part of every map. It lies right beside the edge kitties can walk to: there is a
+// viewing deck by the fence with benches, a big screen, and stands on the other side. Whoever is racing drives round it
+// in a real kart, and everybody on the map can watch. When nobody races, a few kitties are out practising.
+import { THREE, PI, M, mesh, TX, CTX, clamp, dispose } from './core.js';
+import { buildCourse, bannerTex } from './course.js';
+import { PLACE, kartPath } from './path.js';
+import { makeKart, blob, KCOL, headlights } from './kart.js';
+import { makeAvatar } from './avatar.js';
+import { vert, newK, makeBot, botCast, nameTag, nth } from './race.js';
+import { batchStatic, bakeColors } from './town.js';
+import { rbox } from './props.js';
+import * as P from './tex.js';
+
+const checker = () => { const c = document.createElement('canvas'); c.width = 96; c.height = 64; const g = c.getContext('2d'); for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) { g.fillStyle = (i + j) % 2 ? '#ffffff' : '#6e4a66'; g.fillRect(i * 16, j * 16, 16, 16); } return c; };
+// lay a big flat piece of ground really low, so it can never show through the road above it
+export const low = m => { m.material.polygonOffsetFactor = -1; m.material.polygonOffsetUnits = -2; m.renderOrder = 0; };
+// the trees outside the old edge that stand where the road, the deck or the stands will be go (called before the trees are joined into one mesh)
+export function clearTrack(Z, id) {
+  const B = Z.bounds, L = PLACE[id], path = kartPath(id); for (const g of [Z.treeG, Z.flowerG]) if (g) for (const o of [...g.children]) { const { x, z } = o.position; if ((!x && !z) || (x > B[0] && x < B[1] && z > B[2] && z < B[3])) continue; const u = (x - L.at[0]) * L.m[0] + (z - L.at[1]) * L.m[2], v = (x - L.at[0]) * L.n[0] + (z - L.at[1]) * L.n[1]; if ((u > L.deck[0] - 14 && u < L.deck[1] + 14 && v > -32 && v < 32) || path.find(x, z).dist < 20) g.remove(o); }
+}
+// cars turn round well before the fence
+export const offTrack = id => { const p = kartPath(id); return (x, z) => p.find(x, z).dist < 28; };
+export function addTrack(H) {
+  const { Z, id, addBox, addCirc, lamp, bench, patch, paving, onRoad } = H, L = PLACE[id], [ax, az] = L.at, [nx, nz] = L.n, LO = CTX.q === 'fast' || CTX.q === 'lite', B = Z.bounds;
+  // u: metres along the start straight (the way the karts go), v: metres from the middle of the road towards the map
+  const ux = L.m[0], uz = L.m[2], at = (u, v) => [ax + ux * u + nx * v, az + uz * u + nz * v], uv = (x, z) => [(x - ax) * ux + (z - az) * uz, (x - ax) * nx + (z - az) * nz];
+  const side = ux * nz - uz * nx > 0 ? 1 : -1, [d0, d1] = L.deck, mid = (d0 + d1) / 2, ED = Math.abs((nx ? ax : az) - L.edge), FE = 13.1, SL = L.stand || 21; // side: is the map on the right of the road? ED: from the road to the old edge of the map
+  const inDeck = (x, z, r) => { const [u, v] = uv(x, z); return u > d0 - r && u < d1 + r && v > 12.5 && v < ED + 4; }, inStand = (x, z, r) => { const [u, v] = uv(x, z); return Math.abs(u - mid) < 12 + SL + r && v < -12.5 && v > -26 - r; };
+  const flat = (x, z, r) => (x > B[0] - r && x < B[1] + r && z > B[2] - r && z < B[3] + r) || inDeck(x, z, r) || inStand(x, z, r) || onRoad(x, z, r) || (Z.trackKeep || []).some(q => x > q[0] - r && x < q[1] + r && z > q[2] - r && z < q[3] + r);
+  const C = buildCourse('kart', id, { world: { side, flat, mid, stand: SL, tint: L.tint } }), path = C.path, G = C.group; G.userData.noCull = true; Z.group.add(G);
+  if (L.more) { const [w, d, x, z] = L.more, m = H.ground(L.tint), p = new THREE.Mesh(new THREE.PlaneGeometry(w, d), m); p.rotation.x = -PI / 2; p.position.set(x, -1.2, z); G.add(p); }
+
+  /* ---------- the viewing deck ---------- */
+  Z.apron = (([a, b], [c, d]) => [Math.min(a, c), Math.max(a, c), Math.min(b, d), Math.max(b, d)])(at(d0, FE), at(d1, ED + 3));
+  { const [x, z] = at(mid, (FE - .4 + ED + 1) / 2), w = d1 - d0 + 1, d = ED + 1.4 - FE; const fl = patch(paving, x, z, nx ? d : w, nx ? w : d, nx ? [d / 5, w / 5] : [w / 5, d / 5]); fl.position.y = Z.paths[Z.paths.length - 1].y = .05; low(fl); }
+  const face = Math.atan2(-nx, -nz), away = Math.atan2(nx, nz), g0 = new THREE.Group(); Z.group.add(g0); const T = C.T, MT = {}, mat = (c, o = {}) => MT[c] || (MT[c] = M(c, { roughness: .55, ...o })), W = mat('#ffffff');
+  const cy = (a, b, h, m, x, y, z, p, s = 14) => mesh(new THREE.CylinderGeometry(a, b, h, s), m, x, y + h / 2, z, p), co = (r, h, m, x, y, z, p, s = 12) => mesh(new THREE.ConeGeometry(r, h, s), m, x, y + h / 2, z, p);
+  for (let u = d0 + 6; u < d1 - 4; u += 7.5) if (Math.abs(u - mid) > 3) bench(...at(u, FE + 2.2), face); // (kitties can sit here and watch)
+  for (let u = d0 + 2; u <= d1 - 1; u += 13) lamp(...at(u, ED - 1)); for (const u of [d0 + 9, mid + 2.5, d1 - 7]) lamp(...at(u, FE + .5));
+  // the way in, with a banner
+  { const [x, z] = at(mid, ED + .2), g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = away; g0.add(g); const post = M('#ffffff', { map: TX(P.stripes(T.acc, '#ffffff', 8), 1, 6), roughness: .5 }); for (const e of [-1, 1]) { cy(.2, .24, 4.6, post, e * 3.6, 0, 0, g); mesh(new THREE.SphereGeometry(.34, 16, 12), mat(T.acc2), e * 3.6, 4.7, 0, g); const [px, pz] = at(mid + e * 3.6, ED + .2); addCirc(px, pz, .35); }
+    rbox(7.2, 1.3, .3, .14, W, 0, 3.1, 0, g); const bm = M('#ffffff', { map: TX(bannerTex('RACE TRACK', T.acc, T.acc2, false)), roughness: .5 }); C.lit.push([bm, .75]); for (const e of [1, -1]) { const f = mesh(new THREE.PlaneGeometry(6.9, 1.06), bm, 0, 3.75, e * .165, g); if (e < 0) f.rotation.y = PI; f.castShadow = false; }
+    for (const e of [-1, 1]) { const a = co(.62, .95, W, e * 2.3, 4.35, 0, g, 4); a.rotation.y = PI / 4; a.scale.z = .45; const b = co(.36, .6, mat('#ffb3cf'), e * 2.3, 4.38, .1, g, 4); b.rotation.y = PI / 4; b.scale.z = .4; } batchStatic(g); }
+  // the place to join in: a round pad with a chequered flag by the fence
+  { const [x, z] = at(mid, FE + 2.6), g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = away; g0.add(g); cy(1.7, 1.8, .1, mat('#fff1f6'), 0, 0, 0, g, 36); const ri = mesh(new THREE.TorusGeometry(1.7, .08, 8, 40), mat(T.acc), 0, .08, 0, g); ri.rotation.x = PI / 2; const fm = M('#ffffff', { map: TX(checker()), side: THREE.DoubleSide, roughness: .7 });
+    cy(.05, .06, 3.2, W, -1.45, 0, -.6, g, 10); mesh(new THREE.SphereGeometry(.11, 12, 8), mat(T.acc2), -1.45, 3.25, -.6, g); mesh(new THREE.PlaneGeometry(1.2, .8), fm, -.82, 2.75, -.6, g); batchStatic(g); Z.spots.push({ kind: 'kart', x, z, cx: x, cz: z, r: 1.7, ry: away, nm: 'Race track' }); }
+
+  // a town road that used to run on: striped barriers and cones close it off
+  if (L.stop) { const [u, v, wd] = L.stop, [x, z] = at(u, v), g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = away; g0.add(g); const sm = M('#ffffff', { map: TX(P.stripes(T.acc, '#ffffff', 10)), roughness: .55 }), n = Math.round(wd / 3.3), bw = wd / n;
+    for (let i = 0; i < n; i++) { const X = (i + .5) * bw - wd / 2; rbox(bw - .35, .55, .16, .07, sm, X, .62, 0, g); for (const e of [-1, 1]) { rbox(.16, 1.2, .16, .05, W, X + e * (bw / 2 - .45), 0, 0, g); rbox(.2, .1, .9, .04, W, X + e * (bw / 2 - .45), 0, 0, g); } mesh(new THREE.SphereGeometry(.13, 12, 8), mat(T.acc2), X, 1.28, 0, g); }
+    for (const X of [-wd / 2 + .5, -wd / 6, wd / 6, wd / 2 - .5]) { co(.26, .72, mat('#ff8a4c'), X, .06, 1.7, g); cy(.36, .36, .07, mat('#ff8a4c'), X, 0, 1.7, g); cy(.13, .18, .14, W, X, .3, 1.7, g); } batchStatic(g); }
+
+  /* ---------- the stands and the big screen on the other side ---------- */
+  const st = new THREE.Group(); G.add(st); const aw = M('#ffffff', { map: TX(P.stripes(T.acc, '#ffffff', 14)), roughness: .65, side: THREE.DoubleSide });
+  for (const s of [-1, 1]) { const [x, z] = at(mid + s * (9 + SL / 2), -14.15), g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = away; st.add(g); // (faces the road)
+    rbox(SL, .45, 1.3, .1, mat('#fff1f6'), 0, 0, -1.1, g); rbox(SL, 2.4, .3, .1, mat(T.acc2), 0, 0, -2.4, g); for (const e of [-1, 0, 1]) cy(.12, .14, 5, W, e * (SL / 2 - .7), 0, -2.2, g, 10);
+    const r = mesh(new THREE.PlaneGeometry(SL + .6, 4.6), aw, 0, 5.05, -.7, g); r.rotation.x = -PI / 2 + .16; rbox(SL + .6, .3, .14, .06, W, 0, 5.25, 1.55, g); for (let i = 0; i < SL / 1.8 | 0; i++) { const c = mesh(new THREE.SphereGeometry(.12, 8, 6), mat(['#ff7fb0', '#ffd84a', '#7ed8a0', '#6fc4ff', '#b893f5'][i % 5]), -SL / 2 + .9 + i * 1.8, 5.1, 1.6, g); c.castShadow = false; } }
+  for (const m of Object.values(MT)) C.lit.push([m, .22]); C.lit.push([aw, .3]);
+  const sc = document.createElement('canvas'); sc.width = 640; sc.height = 400; const sg = sc.getContext('2d'), sT = TX(sc), scr = new THREE.MeshBasicMaterial({ map: sT, toneMapped: false });
+  { const [x, z] = at(mid, -17), g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = away; G.add(g); const s2 = new THREE.Group(); g.add(s2); for (const e of [-1, 1]) { cy(.3, .4, 4.4, W, e * 4.2, 0, -.2, s2); const a = co(1.4, 2.2, mat(T.acc), e * 3.9, 11, 0, s2, 4); a.rotation.y = PI / 4; a.scale.z = .4; const b = co(.8, 1.3, mat('#ffb3cf'), e * 3.9, 11, .22, s2, 4); b.rotation.y = PI / 4; b.scale.z = .3; } rbox(12, 7.8, .6, .35, mat(T.acc), 0, 3.6, 0, s2); batchStatic(s2); const f = new THREE.Mesh(new THREE.PlaneGeometry(11.2, 7), scr); f.position.set(0, 7.5, .33); g.add(f); }
+  batchStatic(st); batchStatic(g0);
+  // tall lights round the track
+  { const heads = [], pole = new THREE.CylinderGeometry(.13, .2, 9, 8), arm = new THREE.BoxGeometry(.5, .3, 1.7), N = Math.round(path.len / 58), pm = mat('#ffffff'), hm = new THREE.MeshStandardMaterial({ color: '#fffdf4', emissive: '#ffe9b8', emissiveIntensity: 0 }), g = new THREE.Group(), hg = new THREE.Group(); G.add(g, hg); C.lit.push([hm, 2.2]);
+    for (let i = 0; i < N; i++) { const s = (i + .5) / N * path.len, sd = i % 2 ? 1 : -1, o = path.side(s, sd * (path.half + 6.2)), q = path.at(s); if (C.near(o.x, o.z) < path.half + 5.6 || inDeck(o.x, o.z, 1)) continue; const y = Math.min(q.y, C.groundY(o.x, o.z)) - .5, p = new THREE.Mesh(pole, pm); p.position.set(o.x, y + 4.5, o.z); g.add(p); const h = new THREE.Mesh(arm, hm); h.position.set(o.x + q.tz * sd * .7, y + 9, o.z - q.tx * sd * .7); h.rotation.set(0, q.ang + PI / 2, 0); hg.add(h); heads.push(h); } batchStatic(g); batchStatic(hg); hg.traverse(o => { o.castShadow = false; }); }
+  // after dark the whole track is lit up, so you can always see the road
+  for (const [m, n] of C.lit) { if (!m.emissive) continue; m.userData.keep = false; if (!m.emissive.getHex()) { m.emissive.set('#ffffff').multiply(m.color); if (m.map) m.emissiveMap = m.map; m.emissiveIntensity = 0; m.needsUpdate = true; } (Z.venLit = Z.venLit || []).push([m, m.emissiveIntensity, Math.max(m.emissiveIntensity, n)]); }
+
+  /* ---------- the big screen ---------- */
+  let shown = '';
+  const tb = [1e9, -1e9, 1e9, -1e9]; for (let i = 0; i < path.n; i++) { const [u, v] = uv(path.X[i], path.Z[i]); tb[0] = Math.min(tb[0], u); tb[1] = Math.max(tb[1], u); tb[2] = Math.min(tb[2], v); tb[3] = Math.max(tb[3], v); }
+  function screen(title, rows, foot = '') {
+    const key = JSON.stringify([title, rows, foot]); if (key === shown) return; shown = key; const g = sg; g.fillStyle = '#fff5fa'; g.fillRect(0, 0, 640, 400); g.fillStyle = T.acc; g.fillRect(0, 0, 640, 74); g.fillStyle = '#fff'; g.font = '700 44px Fredoka, Nunito, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(title, 320, 40, 600);
+    rows.slice(0, 6).forEach((r, i) => { const y = 102 + i * 50; g.fillStyle = r.me ? '#fff0b8' : '#ffffff'; g.beginPath(); g.roundRect(16, y - 22, 608, 44, 20); g.fill(); g.textAlign = 'left'; g.fillStyle = ['#ffb400', '#9aa6bd', '#d18a4e'][i] || '#c79ab6'; g.font = '700 32px Fredoka, Nunito, sans-serif'; g.fillText(nth(i + 1), 32, y + 2); g.fillStyle = r.col; g.beginPath(); g.arc(126, y, 13, 0, 7); g.fill(); g.fillStyle = '#5b3550'; g.font = '800 30px Nunito, sans-serif'; g.fillText(r.name, 154, y + 2, 300); g.textAlign = 'right'; g.fillStyle = '#9b6f8c'; g.fillText(r.t || '', 608, y + 2, 150); });
+    if (!rows.length) { // nobody races: the shape of the track, and what to do
+      const k = Math.min(560 / (tb[1] - tb[0]), 236 / (tb[3] - tb[2])), px = u => 320 + (u - (tb[0] + tb[1]) / 2) * k, py = v => 208 - (v - (tb[2] + tb[3]) / 2) * k; g.lineJoin = 'round'; for (const [w, c] of [[24, '#ffffff'], [16, T.acc2], [2, '#ffffff']]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); for (let i = 0; i < path.n; i += 4) { const [u, v] = uv(path.X[i], path.Z[i]); i ? g.lineTo(px(u), py(v)) : g.moveTo(px(u), py(v)); } g.closePath(); g.stroke(); }
+      for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#fff' : '#6e4a66'; g.fillRect(px(0) - 6 + (i % 2) * 6, py(0) - 14 + (i >> 1) * 7, 6, 7); g.fillStyle = i % 2 ? '#6e4a66' : '#fff'; g.fillRect(px(0) - (i % 2) * 6, py(0) - 14 + (i >> 1) * 7, 6, 7); } }
+    if (foot) { g.textAlign = 'center'; g.fillStyle = '#ff5c96'; g.font = '700 34px Fredoka, Nunito, sans-serif'; g.fillText(foot, 320, 366, 600); } sT.needsUpdate = true;
+  }
+  C.screen = screen; screen(C.name, [], '3 laps · Come and race!');
+
+  /* ---------- the karts you see from the map ---------- */
+  const KARTS = new Map(), LEN = path.len, MAX = LO ? 6 : 9; let own = false, scT = 9, made = 0;
+  function add(key, name, look, ci, prog, d) { if (made || KARTS.size >= MAX) return null; made = 1; const g = new THREE.Group(); g.rotation.order = 'YXZ'; const veh = makeKart(ci), av = makeAvatar(look || {}, { shells: 0, lowShells: 6 }); for (const w of veh.wh) bakeColors(w.sp, { maps: true }); bakeColors(veh.body, { rough: .4 }); g.add(veh.g); av.seated = true; av.seatK = 1; av.g.position.copy(veh.seat); av.g.scale.setScalar(.94); veh.body.add(av.g); if (av.simple) av.simple(true, true);
+    const sh = blob(1.45, .24), tg = nameTag(name, KCOL[ci % KCOL.length][0]); G.add(g, sh, tg); const k = newK(path, prog, d), r = { key, name, ci, g, veh, av, sh, tg, k, col: KCOL[ci % KCOL.length][0], tp: { p: prog, d, v: 0, f: 0, at: 0 }, pit: 0 }; if (LO) g.traverse(o => { o.castShadow = false; }); g.userData.noSnow = true; KARTS.set(key, r); return r; }
+  function drop(key) { const r = KARTS.get(key); if (!r) return; KARTS.delete(key); G.remove(r.g, r.sh, r.tg); dispose(r.g); dispose(r.tg); dispose(r.sh); }
+  function move(r, dt, t, cam) {
+    const k = r.k, now = performance.now(), age = Math.min(3, (now - r.tp.at) / 1000), want = r.tp.p + r.tp.v * age, er = want - k.prog, od = k.d; k.v = r.tp.v; k.prog += Math.abs(er) > 60 ? er : (age < 3 ? r.tp.v : 0) * dt + er * (1 - Math.exp(-2.6 * dt)); k.d += (r.tp.d - k.d) * (1 - Math.exp(-3 * dt)); k.boost = r.tp.f & 1; k.dr = r.tp.f & 2 ? (r.tp.f & 4 ? 1 : -1) : 0;
+    k.s = path.norm(k.prog); const q = path.side(k.s, k.d, k.o || (k.o = {})); k.x = q.x; k.z = q.z; const hh = path.h(k.s, k.d); if (Math.abs(k.y - hh) > 2.5) { k.y = hh; k.air = false; k.gv = 0; } vert(k, hh, dt); const lat = clamp((k.d - od) / Math.max(dt, .004) / Math.max(4, k.v), -.6, .6); k.rel = (k.rel || 0) + (-lat - (k.rel || 0)) * Math.min(1, dt * 6); k.a = q.ang + k.rel; k.st = clamp(lat * 2 - q.k * 9, -1, 1);
+    const dist = Math.hypot(k.x - cam.x, k.z - cam.z), see = dist < (LO ? (r.bot ? 95 : 150) : r.bot ? 170 : 260); r.g.visible = r.sh.visible = see; r.tg.visible = see && !r.bot && dist < 120; if (!see) return;
+    const slope = (path.at(k.s + 1.2, r.q1 || (r.q1 = {})).y - path.at(k.s - 1.2, r.q2 || (r.q2 = {})).y) / 2.4; r.pit += ((k.air ? clamp(-k.vy * .035, -.3, .3) : -Math.atan(slope) * Math.cos(k.rel)) - r.pit) * Math.min(1, dt * 12); r.slip = (r.slip || 0) + ((k.dr ? -k.dr * .5 : 0) - (r.slip || 0)) * Math.min(1, dt * 7); r.g.position.set(k.x, k.y, k.z); r.g.rotation.set(r.pit, k.a + r.slip, 0);
+    const h = path.h(k.s, k.d); r.sh.position.set(k.x, h + .07, k.z); r.sh.rotation.set(-PI / 2 - Math.atan(slope), k.a, 0); if (dist < 90) { const av = r.av; av.anim(0, dt, true); av.armL.rotation.set(-1.32 + k.st * .22, 0, .1); av.armR.rotation.set(-1.32 - k.st * .22, 0, -.1); av.legL.rotation.x = av.legR.rotation.x = -1.35; av.head.rotation.set(0, -k.st * .32, -k.st * .1); if (k.v < .5) { av.armR.rotation.x = -2.7; av.armR.rotation.z = .3 + Math.sin(t * 6 + r.ci) * .35; } r.veh.anim(dt, k.v, k.st, k.boost, k.dr, t + r.ci); }
+    if (r.tg.visible) { const z = clamp(dist / 15, 1, 3.2); r.tg.position.set(k.x, k.y + 2.7 + z * .2, k.z); r.tg.scale.set(2.5 * z, .625 * z, 1); }
+  }
+  // kitties out practising: worked out from the clock, so everyone sees the same
+  const PR = botCast(id.length * 7 + 3, 3).slice(0, LO ? 2 : 3).map((b, i) => { const ai = makeBot(C, i + 1, 3, id.length * 7 + 3, false), tab = [0]; let p = 0; while (p < LEN) { p += ai.sp(path.norm(p)) * .86 * .25; tab.push(p); } return { ...b, ai, tab, lap: (tab.length - 1) * .25, ph: i * 1.1 }; });
+  const prAt = (b, now) => { const t = now / 1000 - b.ph * 2, n = Math.floor(t / b.lap), f = (t - n * b.lap) * 4, i = Math.min(b.tab.length - 2, Math.floor(f)); return [(n % 1000) * LEN + b.tab[i] + (b.tab[i + 1] - b.tab[i]) * (f - i), (b.tab[i + 1] - b.tab[i]) * 4]; };
+  const parts = []; for (const g of [...G.children, ...C.stat.children]) if (g !== C.stat && g !== C.small) { const b = new THREE.Box3().setFromObject(g), s = new THREE.Sphere(); if (b.isEmpty()) continue; b.getBoundingSphere(s); parts.push([g, s.center.x, s.center.z, s.radius]); }
+  let visT = 9;
+  // list: who is racing now, from the network: { key, name, look, k: [phase, progress, side, speed, flags, colour, seed, how many players, then for each CPU kitty: progress, side], at }
+  function update(dt, t, cam, list, racing) {
+    headlights(Z.wx ? Math.max(0, Z.wx.lampK) : 0);
+    made = 0; if ((visT += dt) > .4) { visT = 0; const far = LO ? 175 : 330; for (const [g, x, z, r] of parts) g.visible = Math.hypot(x - cam.x, z - cam.z) - r < far; }
+    const [cu, cv] = uv(cam.x, cam.z), near = racing || (cv < ED + (LO ? 60 : 90) && cv > -300); if (near) C.update(dt, t, cam); C.small.visible = near && (racing || (cv < ED + (LO ? 26 : 60) && cu > d0 - 150 && cu < d1 + 150));
+    if (racing) { if (!own) { own = true; for (const k of [...KARTS.keys()]) drop(k); } return; } if (own) { own = false; scT = 9; }
+    const on = new Set(), live = near ? list : []; let bots = 0;
+    for (const o of live) { const k = o.k; let r = KARTS.get(o.key); if (!r) r = add(o.key, o.name, o.look, k[5], k[1], k[2]); on.add(o.key); if (!r) continue; r.ph = k[0]; if (r.src !== o.at) { r.src = o.at; r.tp = { p: k[1], d: k[2], v: k[3], f: k[4], at: o.at }; }
+      if (k[6] && !bots) { bots = 1; const cast = botCast(k[6], (k.length - 8) / 2); cast.forEach((b, i) => { const key = o.key + '~' + i, p = k[8 + i * 2], d = k[9 + i * 2]; let q = KARTS.get(key); if (!q) q = add(key, b.name, b.look, b.ci + Math.max(1, k[7]), p, d); on.add(key); if (!q) return; q.bot = 1; q.ph = k[0]; if (q.src !== o.at) { q.src = o.at; q.ai = q.ai || makeBot(C, i, cast.length, k[6], false); q.tp = { p, d, v: k[0] ? q.ai.sp(path.norm(p)) : 0, f: 0, at: o.at }; } }); } }
+    if (near && !live.length) { const now = Date.now(), pn = performance.now(); PR.forEach((b, i) => { const key = 'pr' + i, [p, v] = prAt(b, now); let r = KARTS.get(key); if (!r) r = add(key, b.name, b.look, i + 1, p, 0); on.add(key); if (!r) return; r.bot = 1; r.ph = 1; r.tp = { p, d: b.ai.dAt(path.norm(p)), v, f: 0, at: pn }; }); }
+    for (const k of [...KARTS.keys()]) if (!on.has(k)) drop(k);
+    for (const r of KARTS.values()) move(r, dt, t, cam);
+    if ((scT += dt) > .8 && near) { scT = 0; if (!live.length) screen(C.name, [], '3 laps · Come and race!'); else { const l = [...KARTS.values()].sort((a, b) => b.k.prog - a.k.prog); screen(l.some(r => r.ph === 1) ? 'LIVE RACE' : l.some(r => r.ph === 2) ? 'FINISH!' : 'GET READY', l.map(r => ({ name: r.name, col: r.col, t: r.ph === 0 ? 'Ready' : r.k.prog >= LEN * 3 ? 'Finished' : 'Lap ' + clamp(Math.floor(r.k.prog / LEN) + 1, 1, 3) }))); } }
+  }
+  return { C, update, screen, karts: KARTS, mid, at, deck: [d0, d1], ED, FE, uv, clear() { for (const k of [...KARTS.keys()]) drop(k); } };
+}

@@ -7,7 +7,6 @@ import { rbox } from './props.js';
 import { batchStatic } from './town.js';
 import { THEME, bannerTex } from './course.js';
 import { makeKart, makeSkis } from './kart.js';
-import { miniTrack } from './minitrack.js';
 
 const S = (r, m, x, y, z, p, s = 14) => mesh(new THREE.SphereGeometry(r, s, Math.round(s * .7)), m, x, y, z, p), C = (a, b, h, m, x, y, z, p, s = 16) => mesh(new THREE.CylinderGeometry(a, b, h, s), m, x, y + h / 2, z, p), CO = (r, h, m, x, y, z, p, s = 14) => mesh(new THREE.ConeGeometry(r, h, s), m, x, y + h / 2, z, p);
 export function addVenues(H) {
@@ -42,7 +41,6 @@ export function addVenues(H) {
   const spot = (kind, x, z, ry, q, r) => { const s = { kind, x: x + Math.sin(ry) * q, z: z + Math.cos(ry) * q, cx: x, cz: z, r, ry }; Z.spots.push(s); return s; };
   const W = mat('#ffffff'), cream = mat('#fff6ea', { emissive: '#fff0e0', emissiveIntensity: .16 }), PK = mat('#ffb3cf'), D = mat('#5b4460');
 
-  let kartAt = null;
   /* ---------- Shoot the Fish ---------- */
   { const at = find(3.3, 11, .75); if (at) { const [x, z, ry] = at, g = root(x, z, ry, 3.6), st = new THREE.Group(); g.add(st); const A = mat(T.acc), B = mat(T.acc2);
     rbox(4.5, 3.1, .22, .08, mat('#c9efff'), 0, 0, -1.35, st); for (const e of [-1, 1]) { rbox(.2, 3.1, 2.4, .08, cream, e * 2.2, 0, -.2, st); C(.11, .13, 3.15, stripe(T.acc2, 8), e * 2.2, 0, 1.05, st); }
@@ -58,11 +56,11 @@ export function addVenues(H) {
     batchStatic(st); light(g, 3.6); addBox(x + Math.sin(ry) * -.1, z + Math.cos(ry) * -.1, 4.6, 3, ry); solid(x, z, ry, 4.8, 4.2, 2.9); spot('fish', x, z, ry, 2.2, 1.7); Z.upd.push((dt, t) => { for (const [f, y, i, X] of fishes) { f.position.y = y + Math.sin(t * 1.7 + i * 1.5) * .09; f.position.x = X + Math.sin(t * .6 + i * 2) * .22; } }); } }
 
   /* ---------- Kitty Kart: a round-roofed garage, two karts and a chequered arch ---------- */
-  { const at = find(4.3, 15, -.9) || find(4, 12, 2.4); if (at) { kartAt = at; const [x, z, ry] = at, g = root(x, z, ry, 4.7), st = new THREE.Group(); g.add(st); const A = mat(T.acc), B = mat(T.acc2);
+  { const at = find(4.3, 15, -.9) || find(4, 12, 2.4); if (at) { const [x, z, ry] = at, g = root(x, z, ry, 4.7), st = new THREE.Group(); g.add(st); const A = mat(T.acc), B = mat(T.acc2);
     // the garage
     { const sh = new THREE.Shape(); sh.moveTo(-2.4, 0); sh.lineTo(-2.4, 2); sh.absarc(0, 2, 2.4, PI, 0, true); sh.lineTo(2.4, 0); sh.lineTo(1.75, 0); sh.lineTo(1.75, 1.75); sh.absarc(0, 1.75, 1.75, 0, PI, false); sh.lineTo(-1.75, 0); sh.closePath(); mesh(new THREE.ExtrudeGeometry(sh, { depth: .35, bevelEnabled: true, bevelSize: .05, bevelThickness: .05, bevelSegments: 2, curveSegments: 20 }), cream, 0, 0, .1, st);
       const rf = new THREE.CylinderGeometry(2.5, 2.5, 3.1, 28, 1, true, -PI / 2, PI), r = mesh(rf, keep(M(T.acc, { roughness: .5, side: THREE.DoubleSide })), 0, 2, -1.35, st); r.rotation.x = -PI / 2; r.rotation.y = 0; for (const e of [-1, 1]) rbox(.16, 2.05, 3.05, .06, cream, e * 2.4, 0, -1.35, st); const bk = mesh(new THREE.CircleGeometry(2.4, 28, 0, PI), mat('#ffe3ee', { side: THREE.DoubleSide }), 0, 2, -2.82, st); rbox(4.8, 2.02, .12, .04, mat('#ffe3ee'), 0, 0, -2.85, st); for (const zz of [-.5, -1.4, -2.3]) { const b = mesh(new THREE.TorusGeometry(2.52, .07, 8, 30, PI), W, 0, 2, zz, st); } ears(1.35, 4.02, .28, 1.35, A, st); }
-    const kt = (i, X, zz, r) => { const k = makeKart(i); k.g.position.set(X, .09, zz); k.g.rotation.y = r; k.g.scale.setScalar(.86); k.g.traverse(o => { if (o.isMesh && o.material) for (const m of [].concat(o.material)) m.userData.keep = true; }); for (const f of k.fl) f.parent.remove(f); g.add(k.g); batchStatic(k.g); return k; }; kt(id.length % 4, 0, -.95, 0); kt((id.length + 2) % 5, 2.75, 1.7, .7);
+    const kt = (i, X, zz, r) => { const k = makeKart(i); k.g.position.set(X, .09, zz); k.g.rotation.y = r; k.g.scale.setScalar(.86); k.g.traverse(o => { if (o.isMesh && o.material) for (const m of [].concat(o.material)) m.userData.keep = true; }); for (const f of [...k.fl, k.beam]) f.parent.remove(f); g.add(k.g); batchStatic(k.g); return k; }; kt(id.length % 4, 0, -.95, 0); kt((id.length + 2) % 5, 2.75, 1.7, .7);
     // tyres, cones and flags
     for (const [X, zz, n, c] of [[-2.8, 1.5, 3, '#ffb3cf'], [-3.45, .95, 2, '#bfe3ff']]) for (let i = 0; i < n; i++) { const t = mesh(new THREE.TorusGeometry(.28, .13, 10, 20), i % 2 ? W : mat(c), X, .2 + i * .25, zz, st); t.rotation.x = PI / 2; } for (const [X, zz] of [[-1.6, 2.7], [1.2, 3]]) { CO(.17, .5, mat('#ff9a4d'), X, .12, zz, st); C(.1, .125, .12, W, X, .28, zz, st); rbox(.42, .05, .42, .02, mat('#ff9a4d'), X, .09, zz, st); }
     { const c = document.createElement('canvas'); c.width = 128; c.height = 96; const q = c.getContext('2d'); for (let i = 0; i < 8; i++) for (let j = 0; j < 6; j++) { q.fillStyle = (i + j) % 2 ? '#ffffff' : '#6e4a66'; q.fillRect(i * 16, j * 16, 16, 16); } const fm = keep(new THREE.MeshStandardMaterial({ map: TX(c), roughness: .7, side: THREE.DoubleSide })), fl = []; for (const e of [-1, 1]) { C(.05, .06, 4.3, W, e * 3.1, 0, .15, st, 10); S(.11, B, e * 3.1, 4.35, .15, st); const f = new THREE.Mesh(new THREE.PlaneGeometry(1.15, .8, 10, 1), fm); f.geometry.translate(.6, 0, 0); f.position.set(e * 3.1, 3.8, .15); if (e < 0) f.rotation.y = PI; f.castShadow = true; g.add(f); fl.push(f); } const base = fl[0].geometry.attributes.position.array.slice(); Z.upd.push((dt, t) => { for (const f of fl) { const a = f.geometry.attributes.position; for (let i = 0; i < a.count; i++) { const X = base[i * 3]; a.setZ(i, Math.sin(X * 4.5 - t * 5) * .1 * X); } a.needsUpdate = true; } }); }
@@ -80,10 +78,4 @@ export function addVenues(H) {
     const sg = sign('KITTY SKI', 2.5, .56, 0, 2.62, 1.36, st, '#6fb4f5', '#9a8cf5'); ears(1, 2.95, 1.36, .8, W, st); for (const e of [-1, 1]) C(.035, .035, .5, W, e * 1.05, 2.55, 1.1, st, 8).rotation.x = PI / 2;
     { const b = new THREE.Group(); g.add(b); const bs = new THREE.Group(); b.add(bs); C(.04, .05, 1.05, W, 1.75, 0, 1.85, bs, 8); const mk = (t, a, c) => { const q = sign(t, 1.5, .3, 1.75, 1.25, 1.88, b, a, c); return q; }; const op = mk('OPEN!', '#6fcf8f', '#4fb87a'), cl = mk('OPENS WHEN IT SNOWS', '#ff9ec4', '#ff7fb0'); op.visible = false; batchStatic(bs); Z.ski = { open: false, show(on) { if (on !== Z.ski.open) { Z.ski.open = on; op.visible = on; cl.visible = !on; } } }; }
     batchStatic(st); light(g, 3.8); addBox(x - Math.sin(ry) * .35, z - Math.cos(ry) * .35, 3.9, 2.9, ry); solid(x - Math.sin(ry) * .35, z - Math.cos(ry) * .35, ry, 3.9, 4.2, 2.7); const f = (a, b) => [x + a * Math.cos(ry) + b * Math.sin(ry), z - a * Math.sin(ry) + b * Math.cos(ry)]; H.addCirc(...f(-2.75, -1), .5); H.addCirc(...f(2.8, -1.1), .5); H.addCirc(...f(-2.35, .6), .3); H.addCirc(...f(2.35, .55), .3); H.addCirc(...f(1.75, 1.88), .3); spot('ski', x, z, ry, 2.1, 1.55); } }
-
-  /* ---------- the live mini track: watch whoever is racing now ---------- */
-  { const at = kartAt && (find(4.6, 9, 0, kartAt[0], kartAt[1], 14, 0) || find(2.9, 8.5, 0, kartAt[0], kartAt[1], 30, 1) || find(2.9, 8, 1.2)); if (at) { const [x, z, ry] = at, g = root(x, z, ry, 3.1), st = new THREE.Group(); g.add(st); const A = mat(T.acc), y = .78, W2 = 4.7, D2 = 2.9;
-    rbox(W2 + .3, .16, D2 + .3, .08, mat('#ffffff'), 0, y - .17, 0, st); rbox(W2, .06, D2, .03, mat(T.sand ? '#f6e2b4' : '#a6dfa4'), 0, y - .03, 0, st); rbox(W2 - .3, .5, D2 - .3, .16, mat('#ffe3ee'), 0, .09, 0, st); for (let i = 0; i < 7; i++) S(.1, i % 2 ? A : mat('#ffffff'), -1.95 + i * .65, .36, D2 / 2 - .14, st, 10);
-    for (const e of [-1, 1]) C(.06, .07, 2.9, mat('#ffffff'), e * 1.5, 0, -D2 / 2 - .3, st, 10); rbox(3, 1.16, .14, .1, A, 0, 2.0, -D2 / 2 - .3, st); ears(1.1, 3.16, -D2 / 2 - .3, .9, A, st); bulbs([...Array(9)].map((_, i) => [-1.4 + i * .35, 2.02, -D2 / 2 - .2]), st);
-    batchStatic(st); const mt = Z.mini = miniTrack(Z, id, g, y + .03, W2, D2); mt.x = x; mt.z = z; mt.screen.position.set(0, 2.6, -D2 / 2 - .222); g.add(mt.screen); light(g, 3.1); addBox(x, z, W2 + .4, D2 + .5, ry); mt.update(1, []); } }
 }

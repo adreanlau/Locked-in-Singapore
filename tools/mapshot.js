@@ -17,7 +17,7 @@ const PAD = 60, CELL = 32; // PAD must match src/mapdraw.js
       const L = __lockedIn, r = L.renderer, Z = L.Z, scene = Z.group.parent, cam = L.camera.clone(), B = Z.bounds, x0 = B[0] - PAD, x1 = B[1] + PAD, z0 = B[2] - PAD, z1 = B[3] + PAD, SS = 2;
       const hide = o => { if (o) { o.visible = false; } }, W = Z.wx;
       for (const o of [L.WP.av.g, W.ov, W.bow, W.rain, W.snow, Z.stars, Z.sky, Z.sunSpr, W.pools]) hide(o);
-      for (const m of Z.missions) hide(m.tok); for (const n of Z.npcs) hide(n.av.g); for (const c of Z.cars || []) hide(c.g); for (const l of Z.lampFx || []) hide(l.glow);
+      for (const m of Z.missions) hide(m.tok); for (const n of Z.npcs) hide(n.av.g); if (Z.track) for (const k of Z.track.karts.values()) for (const o of [k.g, k.sh, k.tg]) hide(o); for (const c of Z.cars || []) hide(c.g); for (const l of Z.lampFx || []) hide(l.glow);
       scene.traverse(o => { if (o.userData.cloud || o.isPoints || o.isSprite) o.visible = false; if (o.isMesh && o.material && o.material.side === 1) o.visible = false; });
       scene.fog = null; const bg = scene.background; scene.background = null;
       const cv = document.createElement('canvas'); cv.width = Math.round((x1 - x0) * PPM); cv.height = Math.round((z1 - z0) * PPM); const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high';

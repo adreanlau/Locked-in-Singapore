@@ -42,7 +42,7 @@ export function connectSupabase(client, world, me) {
   const synced = () => {
     const ps = ch.presenceState();
     for (const k of Object.keys(live)) if (!ps[k] && now() - live[k]._t > 8000) delete live[k];
-    for (const k of Object.keys(ps)) { const m = metaOf(ps, k), j = JSON.stringify([m.L, m.z, m.m, m.n, m.rc]); if (metas[k] === j) continue; metas[k] = j; const l = live[k]; if (!l) continue; delete l.L; if (m.z !== zone || m.m) delete live[k]; }
+    for (const k of Object.keys(ps)) { const m = metaOf(ps, k), j = JSON.stringify([m.L, m.z, m.m, m.n, m.rc]); if (metas[k] === j) continue; metas[k] = j; const l = live[k]; if (!l) continue; delete l.L; if (m.z !== zone || (m.m && m.rc !== 1)) delete live[k]; }
     for (const k of Object.keys(metas)) if (!ps[k]) delete metas[k];
     emit();
   };
@@ -51,7 +51,7 @@ export function connectSupabase(client, world, me) {
   let ident = '', trackT = null; const tracks = [];
   const track = () => {
     if (!state || !isUp || trackT) return;
-    const s = state, id = { v: s.v, n: s.n, u: s.u, L: s.L, z: s.z, m: s.m, rc: s.rc || undefined }, j = JSON.stringify(id); if (j === ident) return;
+    const s = state, id = { v: s.v, n: s.n, u: s.u, L: s.L, z: s.z, m: s.m, rc: s.k ? 1 : undefined }, j = JSON.stringify(id); if (j === ident) return;
     const t = now(); while (tracks.length && t - tracks[0] > 30500) tracks.shift();
     if (tracks.length >= 4) { trackT = setTimeout(() => { trackT = null; track(); }, tracks[0] + 30600 - t); return; }
     tracks.push(t); ident = j; Promise.resolve(ch.track(id)).catch(() => { ident = ''; });
@@ -61,7 +61,7 @@ export function connectSupabase(client, world, me) {
   let zone = '', zch = null, zUp = false, zoneT = null, zoneAt = -1e9, last = null, lastT = -1e9, sendT = null, sendAt = 0, idleT = null, lookSent = '', hiT = null;
   const crowd = () => { // [others in my area, messages one round of news costs]
     const ps = ch.presenceState(), n = {}; let load = 0, here = 0;
-    for (const k of Object.keys(ps)) { const m = metaOf(ps, k); if (k !== me && m.z && !m.m) n[m.z] = (n[m.z] || 0) + 1; }
+    for (const k of Object.keys(ps)) { const m = metaOf(ps, k); if (k !== me && m.z && (!m.m || m.rc === 1)) n[m.z] = (n[m.z] || 0) + 1; }
     for (const z of Object.keys(n)) if (z !== zone) load += n[z] * n[z] * .5; // elsewhere: say half of them are walking
     here = Math.max(n[zone] || 0, Object.keys(live).length); let walk = 1; for (const k of Object.keys(live)) if (live[k].mv) walk++;
     return [here, load + walk * (here + 1)];
@@ -77,30 +77,37 @@ export function connectSupabase(client, world, me) {
   };
   // standing still: say so once more shortly after stopping (in case that message got lost), then only now and then
   const keep = soon => { clearTimeout(idleT); idleT = setTimeout(() => { if (zUp) send(); }, soon ? 1500 : 12000 + 1500 * crowd()[0] + Math.random() * 4000); };
-  const sig = s => JSON.stringify([s.mv, s.si, s.ss, s.rd, s.s, s.st, s.fw, s.wi, s.sb, s.tr, s.L]);
+  const sig = s => JSON.stringify([s.mv, s.si, s.ss, s.rd, s.s, s.st, s.fw, s.wi, s.sb, s.tr, s.L, s.k ? s.k[0] + 1 : 0]);
   function plan() {
     if (!state || !zUp) return; if (!last) return send(true);
     const s = state, dt = now() - lastT;
     if (sig(s) !== sig(last)) { const g = Math.min(700, Math.max(150, gap() * .27)); if (dt >= g) send(); else later(g - dt); return; } // started, stopped, sat down, chatted...: (nearly) right away
+    if (s.k && last.k) { // racing: tell where the kart is when the others would draw it too far off
+      const v = last.k[3], e = Math.abs(s.k[1] - last.k[1] - v * Math.min(LEAD, dt / 1000)) + Math.abs(s.k[2] - last.k[2]) * .8, g = e > 1.6 || (v > 0 && dt > 2400) ? Math.max(420, gap() * Math.min(1, 3 / Math.max(.1, e))) : 0;
+      if (g) { if (dt >= g) send(); else later(g - dt); } return;
+    }
     const w = last.w || [0, 0], q = ahead(last.p, w, dt / 1000), err = Math.hypot(s.p[0] - q[0], s.p[1] - q[1]), turn = Math.abs(angN(s.p[2] - last.p[2] - (w[2] || 0) * Math.min(LEAD, dt / 1000)));
     // (the further off, the sooner)
     const off = err > .25 + .06 * Math.hypot(w[0], w[1]) || s.sy !== last.sy || (s.mv && dt > (LEAD - .3) * 1000), g = off ? Math.max(GAP_MIN, gap() * Math.min(1.2, Math.max(.45, 1.5 / Math.max(.1, err)))) : turn > .5 ? gap() * 1.5 : 0;
     if (g) { if (dt >= g) send(); else later(g - dt); }
   }
   const leave = () => { clearTimeout(sendT); clearTimeout(idleT); clearTimeout(hiT); sendT = hiT = null; if (zch) { say({ bye: 1 }); client.removeChannel(zch); } zch = null; zUp = false; last = null; lookSent = ''; for (const k of Object.keys(live)) delete live[k]; };
+  const area = () => state && state.z && (!state.m || state.k) ? String(state.z) : ''; // (racing a kart happens out on the map too: k)
   const setZone = () => {
-    const z = state && state.z && !state.m ? String(state.z) : ''; if (z === zone || closed) return;
+    const z = area(); if (z === zone || closed) return;
     if (zch) { leave(); zone = ''; emit(); } if (!z || zoneT) return;
-    zoneT = setTimeout(() => { // walking in and out of a portal quickly joins only once
-      zoneT = null; const z2 = state && state.z && !state.m ? String(state.z) : ''; if (closed || !z2 || z2 === zone) return;
+    const join = () => { // walking in and out of a portal quickly joins only once
+      zoneT = null; const z2 = area(); if (closed || !z2 || z2 === zone) return;
+      if (client.getChannels().some(c => c.topic === 'realtime:' + base + '.' + z2)) { zoneT = setTimeout(join, 250); return; } // still saying goodbye to this very area: the old line has to be closed first
       zone = z2; zoneAt = now(); const c = zch = client.channel(base + '.' + zone, { config: opt });
       c.on('broadcast', { event: 'st' }, ({ payload: d }) => {
         if (c !== zch || !d || typeof d.id !== 'string' || d.id === me || d.id.length > 40 || JSON.stringify(d).length > 2048) return;
         if (d.bye) { delete live[d.id]; emit(); return; }
-        const o = live[d.id], st = Object.assign({}, d, { v: 4, z: zone, m: null, _t: now() }); delete st.id; if (!st.L && o && o.L) st.L = o.L; if (!st.L) delete st.L; live[d.id] = st; emit();
+        const o = live[d.id], st = Object.assign({}, d, { v: 4, z: zone, m: d.k ? 'Kitty Kart' : null, _t: now() }); delete st.id; if (!st.L && o && o.L) st.L = o.L; if (!st.L) delete st.L; live[d.id] = st; emit();
         if (d.hi && !hiT) { const n = crowd()[0], t = now(); hiT = setTimeout(() => { hiT = null; if (lastT < t) send(); }, 80 + Math.random() * Math.min(5000, 1000 * n * n / BUDGET)); } // a newcomer: show them where we stand
       }).subscribe(st => { if (c !== zch || closed) return; if (st === 'SUBSCRIBED') { zUp = true; last = null; plan(); } else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT' || st === 'CLOSED') zUp = false; });
-    }, Math.max(0, 1500 - (now() - zoneAt)));
+    };
+    zoneT = setTimeout(join, Math.max(0, 1500 - (now() - zoneAt)));
   };
 
   ch.on('presence', { event: 'sync' }, synced)

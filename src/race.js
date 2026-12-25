@@ -19,13 +19,13 @@ const SEND = 420; // ms between messages in a race with friends (the free server
 
 /* ---------- driving ---------- */
 // ground, hills and jumps are the same for everyone, so they live in one place
-function vert(k, h, dt) {
+export function vert(k, h, dt) {
   if (k.air) { k.vy -= G * dt; k.y += k.vy * dt; k.airT += dt; if (k.y <= h) { k.y = h; k.air = false; k.land = Math.min(1, k.airT * 1.6); k.gv = 0; } return; }
   const gv = (h - k.y) / Math.max(dt, .001), go = clamp(k.gv || 0, 0, 7.6);
   if (h < k.y + go * dt - G * dt * dt * .5 - .1 && k.v > 7) { k.air = true; k.airT = 0; k.vy = go; k.y += go * dt; return; }
   k.y = h; k.gv = (k.gv || 0) + (clamp(gv, -9, 7.6) - (k.gv || 0)) * Math.min(1, dt * 14);
 }
-const newK = (path, prog, d) => { const o = path.side(prog, d); return { x: o.x, z: o.z, y: o.y, a: o.ang, va: o.ang, v: 0, s: path.norm(prog), d, prog, vy: 0, gv: 0, air: false, airT: 0, land: 0, turbo: 0, e: .4, dr: 0, ch: 0, st: 0, rel: 0, boost: 0, spin: 0, safe: 0, ev: [] }; };
+export const newK = (path, prog, d) => { const o = path.side(prog, d); return { x: o.x, z: o.z, y: o.y, a: o.ang, va: o.ang, v: 0, s: path.norm(prog), d, prog, vy: 0, gv: 0, air: false, airT: 0, land: 0, turbo: 0, e: .4, dr: 0, ch: 0, st: 0, rel: 0, boost: 0, spin: 0, safe: 0, ev: [] }; };
 function follow(k, C) { // where on the course are we now?
   const P = C.path, f = P.find(k.x, k.z, k.s); let ds = f.s - k.s; if (P.closed) { if (ds > P.len / 2) ds -= P.len; else if (ds < -P.len / 2) ds += P.len; } k.prog += ds; k.s = f.s; k.d = f.d;
   const o = P.at(k.s, k.o || (k.o = {})), L = C.limit; k.rel = wrap(k.va - o.ang);
@@ -71,12 +71,15 @@ export function stepSki(k, I, dt, C) {
 }
 /* ---------- the computer's kitties ---------- */
 // how far along they are depends only on the race clock, so everyone in a race with friends sees the same thing
-function makeBot(C, i, n, seed, ski) {
+export function makeBot(C, i, n, seed, ski) {
   const R = mkRng(seed * 31 + i * 977 + 5), P = C.path, base = ski ? [22.8, 21.5, 20.4, 19.3, 18.2][i % 5] : [23.3, 22.2, 21.2, 20.3, 19.4][i % 5], ph = R() * 6, ph2 = R() * 6, lane = (R() * 2 - 1) * (ski ? 4.5 : 3.2);
   const sp = s => { const k = Math.abs(P.at(s).k); return base * (1 - Math.min(.16, k * (ski ? 2 : 1.7))) * (1 + .055 * Math.sin(s * .021 + ph) + .03 * Math.sin(s * .057 + ph2)) * (ski ? .62 + .38 * Math.min(1, (P.at(s - 2).y - P.at(s + 2).y) / 4 * 5) : 1 - clamp((P.at(s + 2).y - P.at(s - 2).y) / 4, -.3, .3) * HILL); };
   const dAt = s => { let d = lane + Math.sin(s * .017 + ph) * 1.6 - clamp(P.at(s - 6).k * 60, -2.2, 2.2); for (const o of C.obst) { const q = Math.abs(o.s - s); if (q < 20) d += (d >= o.d ? 1 : -1) * Math.max(0, 2.6 - Math.abs(d - o.d)) * (1 - q / 20); } return clamp(d, -P.half + 1.2, P.half - 1.2); };
   return { sp, dAt, v: 0 };
 }
+
+// the names and looks of the computer's kitties, the same on every phone (seed)
+export const botCast = (seed, n) => { const R0 = mkRng(seed || 1), names = BOTS.map(q => [R0(), q]).sort((a, b) => a[0] - b[0]).map(a => a[1]); return Array.from({ length: n }, (_, i) => ({ name: names[i], look: randomLook(mkRng((seed || 1) * 17 + i * 101)), ci: i })); };
 
 /* ================= a race ================= */
 const CSS = `#race{position:absolute;inset:0;z-index:14;pointer-events:none;font-family:Nunito,sans-serif;color:#5b3550;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}#race *{box-sizing:border-box}
@@ -111,19 +114,19 @@ function stick(el) {
   const end = e => { if (e.pointerId !== id) return; id = null; o.x = o.y = 0; k.style.transform = ''; }; el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); el.addEventListener('lostpointercapture', end); return o;
 }
 function holdBtn(el) { const o = { on: false }; let id = null; const set = v => { o.on = v; el.classList.toggle('on', v); }; el.addEventListener('pointerdown', e => { e.preventDefault(); id = e.pointerId; try { el.setPointerCapture(id); } catch (_) { } set(true); }); const end = e => { if (e.pointerId === id) { id = null; set(false); } }; for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(n, end); el.addEventListener('contextmenu', e => e.preventDefault()); el.addEventListener('touchstart', e => e.preventDefault(), { passive: false }); return o; }
-const tag = (name, col) => { const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d'); g.font = '800 32px Nunito, sans-serif'; const w = Math.min(240, g.measureText(name).width + 34); g.fillStyle = 'rgba(255,255,255,.92)'; g.beginPath(); g.roundRect(128 - w / 2, 8, w, 46, 23); g.fill(); g.lineWidth = 4; g.strokeStyle = col; g.stroke(); g.fillStyle = '#5b3550'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name, 128, 32, 220); const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: TX(c), depthWrite: false, transparent: true })); s.scale.set(2.5, .625, 1); s.renderOrder = 20; return s; };
+export const nameTag = (name, col) => { const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d'); g.font = '800 32px Nunito, sans-serif'; const w = Math.min(240, g.measureText(name).width + 34); g.fillStyle = 'rgba(255,255,255,.92)'; g.beginPath(); g.roundRect(128 - w / 2, 8, w, 46, 23); g.fill(); g.lineWidth = 4; g.strokeStyle = col; g.stroke(); g.fillStyle = '#5b3550'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name, 128, 32, 220); const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: TX(c), depthWrite: false, transparent: true })); s.scale.set(2.5, .625, 1); s.renderOrder = 20; return s; };
 
 // H: { scene, camera, el (where the buttons go), PS, sfx, motor, joy, keys, touch, q, paused(), onExit(), onAgain() }
 // o: { kind, zone, me: { id, name, look }, friends: [{ id, name, look }], order: [ids], bots, seed, send(msg) }
 export function makeRace(H, o) {
-  const ski = o.kind === 'ski', C = buildCourse(o.kind, o.zone), P = C.path, FIN = C.finish, group = new THREE.Group(), LO = H.q === 'fast' || H.q === 'lite', FR = !!o.lobby; group.add(C.group); H.scene.add(group);
+  const ski = o.kind === 'ski', TK = o.track, C = TK ? TK.C : buildCourse(o.kind, o.zone), P = C.path, FIN = C.finish, group = new THREE.Group(), LO = H.q === 'fast' || H.q === 'lite', FR = !!o.lobby; if (!TK) group.add(C.group); else for (const s of C.stars) s.off = 0; H.scene.add(group);
   if (!document.getElementById('raceCss')) { const s = document.createElement('style'); s.id = 'raceCss'; s.textContent = CSS; document.head.append(s); }
   /* the racers */
-  let racers = [], me, K, mp = false; const rows = new Map();
+  let racers = [], me, K, mp = false, botSeed = 0; const rows = new Map();
   // who is on the start line: ps = [{ id, name, look }] in starting order, then `bots` CPU kitties. Whoever keeps their place stays as they are
   function grid(ps, bots, seed) {
-  const R0 = mkRng(seed || 1), names = BOTS.map(n => [R0(), n]).sort((a, b) => a[0] - b[0]).map(a => a[1]), people = ps.map(p => p.id === o.me.id ? { ...o.me, me: true } : { ...p, net: true }), old = racers; mp = people.length > 1;
-  const list = [...people]; for (let i = 0; i < bots; i++) list.push({ id: 'bot' + i, name: names[i], look: randomLook(mkRng((seed || 1) * 17 + i * 101)), bot: i });
+  botSeed = bots ? seed || 1 : 0; const cast = botCast(seed, bots), people = ps.map(p => p.id === o.me.id ? { ...o.me, me: true } : { ...p, net: true }), old = racers; mp = people.length > 1;
+  const list = [...people]; for (let i = 0; i < bots; i++) list.push({ id: 'bot' + i, name: cast[i].name, look: cast[i].look, bot: i });
   const slots = FR ? list.map((_, i) => i) : [Math.min(3, list.length - 1), ...list.slice(1).map((_, i) => i < 3 ? i : i + 1)]; // on your own you start in the middle of the pack
   racers = list.map((p, i) => {
     const keep = old.find(r => r.i === i && r.id === p.id && p.bot == null && JSON.stringify(r.look) === JSON.stringify(p.look)); if (keep) { old.splice(old.indexOf(keep), 1); return keep; }
@@ -132,7 +135,7 @@ export function makeRace(H, o) {
     if (ski) { veh = makeSkis(i); g.add(veh.g); g.add(av.g); av.g.position.y = .08; for (const [arm, pl] of [[av.armL, veh.poles[0]], [av.armR, veh.poles[1]]]) { pl.position.set(0, -.2, .03); arm.add(pl); } }
     else { veh = makeKart(i); g.add(veh.g); av.seated = true; av.seatK = 1; av.g.position.copy(veh.seat); av.g.scale.setScalar(.94); veh.body.add(av.g); }
     if (!p.me && av.simple) av.simple(true, true);
-    const sh = blob(ski ? .85 : 1.45, shadowState.lite ? .36 : .2); group.add(sh); const tg = p.me ? null : tag(p.name, col); if (tg) group.add(tg);
+    const sh = blob(ski ? .85 : 1.45, shadowState.lite ? .36 : .2); group.add(sh); const tg = p.me ? null : nameTag(p.name, col); if (tg) group.add(tg);
     return { ...p, i, k, g, av, veh, sh, tg, col, fin: 0, rate: 1, bt: 0, start: prog, ai: p.bot != null ? makeBot(C, p.bot, bots, seed || 1, ski) : null, tp: null, gone: false, slip: 0 };
   });
   for (const r of old) { group.remove(r.g, r.sh); if (r.tg) group.remove(r.tg); dispose(r.g); if (r.tg) dispose(r.tg); }
@@ -141,7 +144,7 @@ export function makeRace(H, o) {
   grid([o.me], o.bots || 0, o.seed);
   /* the big screen beside the track */
   const sc = document.createElement('canvas'); sc.width = 512; sc.height = 384; const sg = sc.getContext('2d'), sT = TX(sc);
-  const bb = new THREE.Group(); { const s = ski ? P.len - 44 : 24, ot = P.side(s, -(P.half + 7.5)); bb.position.set(ot.x, C.groundY(ot.x, ot.z), ot.z); const back = P.side(s - 34, 0); bb.rotation.y = Math.atan2(back.x - ot.x, back.z - ot.z); const w = M('#ffffff', { roughness: .5 }), a = M(C.T.acc, { roughness: .5 }), p = M('#ffb3cf', { roughness: .5 }); for (const e of [-1, 1]) { mesh(new THREE.CylinderGeometry(.2, .26, 4, 12), w, e * 2.6, 1.6, -.1, bb); const er = mesh(new THREE.ConeGeometry(.95, 1.5, 4), a, e * 2.35, 8.15, 0, bb); er.scale.z = .4; const ei = mesh(new THREE.ConeGeometry(.55, .9, 4), p, e * 2.35, 8.1, .2, bb); ei.scale.z = .3; } rbox(7.4, 5.3, .5, .3, a, 0, 2.6, 0, bb); const f = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 4.75), new THREE.MeshBasicMaterial({ map: sT, toneMapped: false })); f.position.set(0, 5.25, .27); bb.add(f); C.group.add(bb); }
+  const bb = new THREE.Group(); if (!TK) { const s = ski ? P.len - 44 : 24, ot = P.side(s, -(P.half + 7.5)); bb.position.set(ot.x, C.groundY(ot.x, ot.z), ot.z); const back = P.side(s - 34, 0); bb.rotation.y = Math.atan2(back.x - ot.x, back.z - ot.z); const w = M('#ffffff', { roughness: .5 }), a = M(C.T.acc, { roughness: .5 }), p = M('#ffb3cf', { roughness: .5 }); for (const e of [-1, 1]) { mesh(new THREE.CylinderGeometry(.2, .26, 4, 12), w, e * 2.6, 1.6, -.1, bb); const er = mesh(new THREE.ConeGeometry(.95, 1.5, 4), a, e * 2.35, 8.15, 0, bb); er.scale.z = .4; const ei = mesh(new THREE.ConeGeometry(.55, .9, 4), p, e * 2.35, 8.1, .2, bb); ei.scale.z = .3; } rbox(7.4, 5.3, .5, .3, a, 0, 2.6, 0, bb); const f = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 4.75), new THREE.MeshBasicMaterial({ map: sT, toneMapped: false })); f.position.set(0, 5.25, .27); bb.add(f); C.group.add(bb); }
   /* the buttons and the side board */
   const el = document.createElement('div'); el.id = 'race'; el.className = (ski ? 'ski' : '') + (FR ? ' lob' : ''); const T = H.touch;
   el.innerHTML = `<div class="rb"><h4>${ski ? 'Ski race' : 'Kart race'}<span></span></h4><div class="rl"></div></div><div class="rt"><b></b><span></span></div><canvas class="rm" width="248" height="248" aria-hidden="true"></canvas><button class="rx" type="button">Leave</button><div class="big" aria-live="assertive"></div><div class="tip"></div>`
@@ -211,15 +214,16 @@ export function makeRace(H, o) {
     if (ph === 'lobby') { // from the front: everyone on the start line, waving. The panel covers the bottom (upright phone) or the right side
       const up = cam.aspect < 1, g0 = ski ? 7 : -7, D = up ? 15 : ski ? 15 : 13.5, hv = Math.tan((up ? 33 : 26) * PI / 180) * D, c = P.at(g0), f = P.side(g0 + D, up ? 0 : 1.5), fy = C.groundY(f.x, f.z), sx = up ? 0 : hv * cam.aspect * (ski ? .42 : .48), sy = up ? hv * .5 : 0;
       cam.position.set(f.x + c.tz * sx, Math.max(c.y, fy) + 3 + Math.sin(t * .5) * .08, f.z - c.tx * sx); look.set(c.x + c.tz * sx, c.y + .9 - sy, c.z - c.tx * sx); cam.lookAt(look); const f2 = up ? 66 : 52; if (Math.abs(cam.fov - f2) > .05) { cam.fov = fov = f2; cam.updateProjectionMatrix(); }
-      if (!shadowState.off) { C.sun.target.position.set(c.x, c.y, c.z); C.sun.position.set(c.x, c.y, c.z).addScaledVector(C.sunDir, 90); } return;
+      if (TK) H.sun(c.x, c.y, c.z); else if (!shadowState.off) { C.sun.target.position.set(c.x, c.y, c.z); C.sun.position.set(c.x, c.y, c.z).addScaledVector(C.sunDir, 90); } return;
     }
     const o = P.at(K.s + (ski ? 6 : 4)), port = cam.aspect < 1, want = o.ang + wrap(K.a - o.ang) * .55; camA += wrap(want - camA) * (1 - Math.exp(-5.5 * dt)); let back = (ski ? 5.6 : 6.4) + (port ? 1.6 : 0), h = (ski ? 3 : 3) + (port ? .9 : 0), a = camA;
-    if (ph === 'wait' || ph === 'count') { if (ph === 'count') camI = Math.min(1, camI + dt / 2.3); const e = 1 - (1 - camI) ** 3; back += (1 - e) * 3; h += (1 - e) * 1.8; } // straight behind you, gliding in: it never swings round else if (ph === 'done') { doneT += dt; a = camA + 2.7 * (1 - Math.exp(-doneT * .8)); }
+    if (ph === 'wait' || ph === 'count') { if (ph === 'count') camI = Math.min(1, camI + dt / 2.3); const e = 1 - (1 - camI) ** 3; back += (1 - e) * 3; h += (1 - e) * 1.8; } // straight behind you, gliding in: it never swings round
+    else if (ph === 'done') { doneT += dt; a = camA + 2.7 * (1 - Math.exp(-doneT * .8)); }
     else camI = 1;
     camY += (K.y - camY) * (1 - Math.exp(-(Math.abs(K.y - camY) > 4 ? 30 : 9) * dt)); cp.set(K.x - Math.sin(a) * back, camY + h, K.z - Math.cos(a) * back); { const f = P.find(cp.x, cp.z, K.s - back), gy = C.groundY(cp.x, cp.z); cp.y = Math.max(cp.y, gy + 1.1, P.at(f.s).y + 1.6); }
     shake = Math.max(0, shake - dt); cam.position.copy(cp); if (shake && !H.calm) cam.position.y += Math.sin(t * 60) * shake * .16; const ah = P.at(K.s + 7); look.set(K.x + Math.sin(a) * 5, camY + 1.15 + (ph === 'race' ? clamp((ah.y - K.y) * .3, -1.4, 1.2) : 0), K.z + Math.cos(a) * 5); if (ph === 'done') look.set(K.x, camY + 1.1, K.z); cam.lookAt(look);
     const f = (port ? 78 : 64) + (H.calm ? 0 : clamp((K.v - TOP) / 9, 0, 1) * 9); fov += (f - fov) * Math.min(1, dt * 4); if (Math.abs(cam.fov - fov) > .05) { cam.fov = fov; cam.updateProjectionMatrix(); }
-    if (!shadowState.off) { const px = C.sun.shadow.camera.right * 2 / C.sun.shadow.mapSize.x, tx = Math.round((K.x + Math.sin(a) * 8) / (px * 8)) * px * 8, tz = Math.round((K.z + Math.cos(a) * 8) / (px * 8)) * px * 8, ty = Math.round(K.y); C.sun.target.position.set(tx, ty, tz); C.sun.position.set(tx, ty, tz).addScaledVector(C.sunDir, 90); }
+    if (TK) H.sun(K.x, K.y, K.z); else if (!shadowState.off) { const px = C.sun.shadow.camera.right * 2 / C.sun.shadow.mapSize.x, tx = Math.round((K.x + Math.sin(a) * 8) / (px * 8)) * px * 8, tz = Math.round((K.z + Math.cos(a) * 8) / (px * 8)) * px * 8, ty = Math.round(K.y); C.sun.target.position.set(tx, ty, tz); C.sun.position.set(tx, ty, tz).addScaledVector(C.sunDir, 90); }
   }
   function board() {
     const rk = ranking(), n = rk.length, my = rk.indexOf(me) + 1, hh = innerHeight < 440 ? 24 : 28; rl.style.height = n * hh - 2 + 'px'; const t = ph === 'race' || ph === 'done' ? elapsed() : 0;
@@ -228,7 +232,7 @@ export function makeRace(H, o) {
     mg.clearRect(0, 0, 248, 248); mg.drawImage(base, 0, 0); for (const r of [...rk].reverse()) { const [x, y] = mxy(r.k.x, r.k.z), R1 = r.me ? 12 : 8.5; mg.fillStyle = r.col; mg.strokeStyle = r.me ? '#5b3550' : '#fff'; mg.lineWidth = 4; mg.beginPath(); mg.arc(x, y, R1, 0, 7); mg.fill(); mg.stroke(); }
     if ((scT += .12) > .9) { scT = 0; screen(rk); } if (res) results(rk);
   }
-  function screen(rk) { const g = sg; g.fillStyle = '#fff5fa'; g.fillRect(0, 0, 512, 384); g.fillStyle = C.T.acc; g.fillRect(0, 0, 512, 72); g.fillStyle = '#fff'; g.font = '700 42px Fredoka, Nunito, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(C.name, 256, 39, 480); g.textAlign = 'left'; rk.slice(0, 6).forEach((r, i) => { const y = 98 + i * 49; g.fillStyle = r.me ? '#fff0b8' : '#ffffff'; g.beginPath(); g.roundRect(14, y - 21, 484, 43, 20); g.fill(); g.fillStyle = ['#ffb400', '#9aa6bd', '#d18a4e'][i] || '#c79ab6'; g.font = '700 30px Fredoka, Nunito, sans-serif'; g.fillText(nth(i + 1), 28, y + 2); g.fillStyle = r.col; g.beginPath(); g.arc(112, y, 12, 0, 7); g.fill(); g.fillStyle = '#5b3550'; g.font = '800 28px Nunito, sans-serif'; g.fillText(r.name, 136, y + 2, 240); g.textAlign = 'right'; g.fillStyle = '#9b6f8c'; g.fillText(r.fin ? clock(r.fin) : '', 486, y + 2); g.textAlign = 'left'; }); sT.needsUpdate = true; }
+  function screen(rk) { if (TK) return TK.screen(ph === 'race' ? 'LIVE RACE' : ph === 'done' ? 'FINISH!' : 'GET READY', rk.map(r => ({ name: r.name, col: r.col, me: r.me, t: r.fin ? clock(r.fin) : r.gone ? 'left' : ph === 'race' || ph === 'done' ? 'Lap ' + clamp(Math.floor(r.k.prog / P.len) + 1, 1, 3) : 'Ready' }))); const g = sg; g.fillStyle = '#fff5fa'; g.fillRect(0, 0, 512, 384); g.fillStyle = C.T.acc; g.fillRect(0, 0, 512, 72); g.fillStyle = '#fff'; g.font = '700 42px Fredoka, Nunito, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(C.name, 256, 39, 480); g.textAlign = 'left'; rk.slice(0, 6).forEach((r, i) => { const y = 98 + i * 49; g.fillStyle = r.me ? '#fff0b8' : '#ffffff'; g.beginPath(); g.roundRect(14, y - 21, 484, 43, 20); g.fill(); g.fillStyle = ['#ffb400', '#9aa6bd', '#d18a4e'][i] || '#c79ab6'; g.font = '700 30px Fredoka, Nunito, sans-serif'; g.fillText(nth(i + 1), 28, y + 2); g.fillStyle = r.col; g.beginPath(); g.arc(112, y, 12, 0, 7); g.fill(); g.fillStyle = '#5b3550'; g.font = '800 28px Nunito, sans-serif'; g.fillText(r.name, 136, y + 2, 240); g.textAlign = 'right'; g.fillStyle = '#9b6f8c'; g.fillText(r.fin ? clock(r.fin) : '', 486, y + 2); g.textAlign = 'left'; }); sT.needsUpdate = true; }
   function results(rk) { const h = rk.map((r, i) => `<div class="rw${r.me ? ' me' : ''}"><b>${nth(i + 1)}</b><i style="background:${r.col}"></i><u>${esc(r.me ? 'You' : r.name)}</u><em>${r.fin ? clock(r.fin) : r.gone ? 'left' : ski ? 'skiing…' : 'racing…'}</em></div>`).join(''); if (h !== res.h) { res.h = h; res.l.innerHTML = h; const p = rk.indexOf(me) + 1; res.t.textContent = p === 1 ? 'You won!' : 'You came ' + nth(p) + '!'; } }
   function finish() {
     me.fin = elapsed(); finT = performance.now(); ph = 'done'; doneT = 0; push(true); const p = ranking().indexOf(me) + 1; shout(p === 1 ? '1st place!' : nth(p) + ' place!'); p <= 3 ? S.win() : S.tada(); for (let i = 0; i < 5; i++) puff(K.x, K.y + 1.5, K.z, 9, [YEL, PNK, WHT, pal('#9ad8ff'), pal('#b9a3ff')][i], [PT.star, PT.heart, PT.sparkle, PT.fish, PT.note][i], .4, 9); if (o.onFinish) o.onFinish(p, me.fin);
@@ -237,6 +241,8 @@ export function makeRace(H, o) {
   function push(now) { if (!mp || !o.send) return; const n = performance.now(); if (!now && n - sendT < (me.fin ? 2500 : SEND)) return; if (me.fin && n - finT > 60000) return; sendT = n; o.send({ i: o.me.id, p: +K.prog.toFixed(1), d: +K.d.toFixed(1), v: +K.v.toFixed(1), f: (K.boost ? 1 : 0) | (K.dr ? 2 : 0) | (K.dr > 0 ? 4 : 0), t: me.fin ? +me.fin.toFixed(2) : 0, e: +elapsed().toFixed(2) }); }
   const api = {
     C, get racers() { return racers; }, get me() { return me; }, get K() { return K; }, group, el, get phase() { return ph; }, elapsed, ranking, input, kind: o.kind,
+    // what people on the map need to draw this race: [0 start line / 1 racing / 2 finished, progress, side, speed, flags, colour, seed of the CPU kitties, then progress and side of each]. With friends only the first in the list tells about the CPU kitties
+    live() { const lead = racers[0] === me && botSeed; return [ph === 'race' ? 1 : ph === 'done' ? 2 : 0, +K.prog.toFixed(1), +K.d.toFixed(1), ph === 'race' || ph === 'done' ? +K.v.toFixed(1) : 0, (K.boost ? 1 : 0) | (K.dr ? 2 : 0) | (K.dr > 0 ? 4 : 0), me.i, lead || 0, racers.filter(r => !r.ai).length, ...(lead ? racers.filter(r => r.ai).flatMap(r => [Math.round(r.k.prog * 2) / 2, +r.k.d.toFixed(1)]) : [])]; },
     start(delay = 3.4) { api.startAt(performance.now() + delay * 1000); },
     // the exact moment of GO on this phone's clock (a better estimate may still arrive while counting down)
     startAt(at) { if (ph === 'count') { t0 = at; return; } if (ph !== 'wait') return; tip.innerHTML = TIP; ph = 'count'; t0 = at; cn = 4; camI = 0; tipT = 0; K.v = 0; },
@@ -252,12 +258,12 @@ export function makeRace(H, o) {
       if (ph === 'count') { const l = (t0 - n) / 1000, c = Math.ceil(l); if (!ski && input().boost) boostAt = boostAt || n; else if (!ski) boostAt = 0; if (c < cn && c > 0 && c <= 3) { cn = c; shout(c); S.gTick(1 - c / 3); S.xylo(3 - c); } if (l <= 0) { ph = 'race'; shout('GO!'); S.scootOn(); S.horn(1, .5); if (boostAt && n - boostAt < 700) { K.turbo = 1.2; setTimeout(() => !dead && shout('Super start!', 1), 700); } tipT = 7; } }
       stepMe(dt); for (const r of racers) if (!r.me && !r.gone) stepOther(r, dt); events();
       if (!ski && ph === 'race') { const l = Math.floor(K.prog / P.len) + 1; if (l > lapN && l <= 3) { lapN = l; shout(l === 3 ? 'Final lap!' : 'Lap ' + l, 1); S.rank(); } }
-      for (const r of racers) if (!r.gone || r.fin) pose(r, dt, t); camera(dt, t); C.update(dt, t, cam.position); push();
+      for (const r of racers) if (!r.gone || r.fin) pose(r, dt, t); camera(dt, t); if (!TK) C.update(dt, t, cam.position); push();
       H.motor(ph === 'race' || ph === 'done' ? K.v / BTOP : .08, ski, K.boost, K.dr ? 1 : 0);
       if (tipT > 0 && (tipT -= dt) <= 0) tip.style.opacity = 0; if ($('.bo')) { $('.bo').style.setProperty('--e', K.e.toFixed(3)); $('.bo').classList.toggle('full', K.e > .98); }
       if ((boardT += dt) > .12) { boardT = 0; board(); }
     },
     dispose() { dead = true; el.remove(); H.scene.remove(group); dispose(group); H.motor(0, ski, 0, 0); }
   };
-  C.sun.castShadow = !shadowState.lite; camY = K.y; for (const r of racers) pose(r, .016, 0); camera(.016, 0); board(); screen(ranking()); return api;
+  if (!TK) C.sun.castShadow = !shadowState.lite; camY = K.y; for (const r of racers) pose(r, .016, 0); camera(.016, 0); board(); screen(ranking()); return api;
 }

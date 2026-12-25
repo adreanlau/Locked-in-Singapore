@@ -1,4 +1,5 @@
 // The things kitties race on: a little kart with a cat's face, and a pair of skis with poles.
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { THREE, PI, M, mesh, TX } from './core.js';
 import { batchStatic } from './town.js';
 import { rbox } from './props.js';
@@ -13,6 +14,15 @@ export function blob(r = 1.2, k = .34) {
 }
 const S = (r, m, x, y, z, p, s = 14) => mesh(new THREE.SphereGeometry(r, s, Math.round(s * .7)), m, x, y, z, p);
 const C = (a, b, h, m, x, y, z, p, s = 14) => mesh(new THREE.CylinderGeometry(a, b, h, s), m, x, y, z, p);
+
+// headlights for driving after dark: two lamps on the nose and their light on the road (one material for all karts, so one call dims them all)
+let beamG = null, lampG = null; const beamM = new THREE.MeshBasicMaterial({ color: '#ffe2a6', transparent: true, opacity: 0, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -10, polygonOffsetUnits: -40 }), lampM = new THREE.MeshBasicMaterial({ color: '#fff6d8' }); let beamK = 0;
+export function headlights(k) { beamK = k; beamM.opacity = .5 * k; }
+function beams() {
+  if (!beamG) { const c = document.createElement('canvas'); c.width = 64; c.height = 128; const q = c.getContext('2d'), im = q.createImageData(64, 128); for (let y = 0; y < 128; y++) for (let x = 0; x < 64; x++) { const f = 1 - y / 127, w = .3 + f * .7, u = Math.abs(x / 31.5 - 1) / w, a = u < 1 ? (1 - u * u) ** 1.5 * Math.min(1, f * 9) * (1 - f) ** 1.25 : 0, i = (y * 64 + x) * 4; im.data[i] = im.data[i + 1] = im.data[i + 2] = 255; im.data[i + 3] = a * 255; } q.putImageData(im, 0, 0); beamM.map = new THREE.CanvasTexture(c); beamM.map.userData = { keep: true };
+    beamG = new THREE.PlaneGeometry(6.4, 12).rotateX(-PI / 2).rotateY(PI).translate(0, .1, 7.3); lampG = mergeGeometries([-1, 1].map(e => new THREE.SphereGeometry(.1, 10, 8).scale(1, 1, .6).translate(e * .5, .4, 1.5))); }
+  const g = new THREE.Group(), b = new THREE.Mesh(beamG, beamM), l = new THREE.Mesh(lampG, lampM); b.renderOrder = 3; g.add(b, l); g.visible = false; g.userData.noSnow = true; for (const m of [beamM, lampM]) m.userData.keep = true; return g;
+}
 
 // faces +z; the seat is at the origin; about 2.7 m long
 export function makeKart(i = 0) {
@@ -49,8 +59,10 @@ export function makeKart(i = 0) {
   // boost flames: little hearts of fire behind the exhausts
   const fm = new THREE.MeshBasicMaterial({ color: '#ffb03a', transparent: true, opacity: .92, depthWrite: false }), f2 = new THREE.MeshBasicMaterial({ color: '#fff3a8', transparent: true, opacity: .95, depthWrite: false }), fl = [];
   for (const e of [-1, 1]) for (const [m, r, l] of [[fm, .13, .8], [f2, .07, .5]]) { const c = new THREE.Mesh(new THREE.ConeGeometry(r, l, 12), m); c.geometry.translate(0, l / 2, 0); c.rotation.x = -PI / 2; c.position.set(e * .3, .42, -1.4); c.visible = false; body.add(c); fl.push(c); }
-  return { g, body, wheel, wh, fl, star, seat: new THREE.Vector3(0, .3, -.28),
+  const beam = beams(); g.add(beam);
+  return { g, body, wheel, wh, fl, star, beam, seat: new THREE.Vector3(0, .3, -.28),
     anim(dt, v, steer, boost, slip, t) {
+      beam.visible = beamK > .05;
       for (const w of wh) { w.sp.rotation.x += v * dt / w.r; if (w.front) w.st.rotation.y = -steer * .42; }
       wheel.rotation.z = steer * .9; body.rotation.z = steer * .05 + slip * .07; body.rotation.x = 0; body.position.y = Math.sin(t * 31 + i) * .006 * Math.min(1, v / 8);
       for (const c of fl) { c.visible = boost > 0; if (boost) c.scale.set(1, .75 + Math.random() * .6, 1); } }

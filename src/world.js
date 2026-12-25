@@ -12,6 +12,7 @@ import { dressSea } from './seaside.js';
 import { dressChangi } from './changi.js';
 import { addCars, carBlocks } from './cars.js';
 import { rbox } from './props.js';
+import { addTrack, clearTrack, low, offTrack } from './track.js';
 
 export const ZONES = {
   gardens: { name: 'Gardens by the Bay', sub: 'Marina South · starry evening', song: 'gardens', amb: 'night', map: [72, 64] },
@@ -102,7 +103,7 @@ function addBox(x, z, w, d, ry = 0) {
 }
 function addCirc(x, z, r) { Z.circs.push({ x, z, r }); }
 export function blockedW(x, z, r = .35, noCars = false) {
-  const b = Z.bounds; if (x < b[0] + r || x > b[1] - r || z < b[2] + r || z > b[3] - r) return true;
+  const b = Z.bounds, e = Z.apron; if ((x < b[0] + r || x > b[1] - r || z < b[2] + r || z > b[3] - r) && !(e && x > e[0] + r && x < e[1] - r && z > e[2] + r && z < e[3] - r)) return true; // apron: the viewing deck beside the race track
   for (const c of Z.boxes) {
     if (x < c.x0 - r || x > c.x1 + r || z < c.z0 - r || z > c.z1 + r) continue;
     if (c.o) { const o = c.o, dx = x - o.x, dz = z - o.z, lx = dx * o.c - dz * o.s, lz = dx * o.s + dz * o.c, qx = clamp(lx, -o.hw, o.hw), qz = clamp(lz, -o.hd, o.hd); if ((lx - qx) ** 2 + (lz - qz) ** 2 < r * r) return true; continue; }
@@ -491,7 +492,7 @@ const BUILD = {
 // view over the fence (and from the control tower's windows) is a real airfield
 function airfield() {
   const GR = GRASS('#8fd69a');
-  patch(GR, 0, 117, 600, 66, [60, 7]); for (const s of [-1, 1]) patch(GR, s * 200, -2, 196, 120, [20, 12]); patch(GR, 0, -182, 600, 236, [60, 24]);
+  for (const q of [patch(GR, 0, 117, 600, 66, [60, 7]), ...[-1, 1].map(s => patch(GR, s * 200, -2, 196, 120, [20, 12])), patch(GR, 0, -182, 600, 236, [60, 24])]) { q.position.y = .03; low(q); }
   water(0, 300, 640, 300, '#3a9fe0', .2);
   const far = grp(0, 0, 0), wall = M('#f6f1fb', { roughness: .7 }), dark = M('#7d8bb8', { roughness: .5 }), yl = M('#ffd23a', { roughness: .8 }); for (const m of [wall, dark, yl]) m.userData.keep = true;
   const pal = ['#ffb3d0', '#c9b2ff', '#9fdcf0', '#ffd98a'], prev = CTX.g;
@@ -925,13 +926,15 @@ export function buildZone(id) {
   const town = dressTown({ Z, RND, lotClear, addBox, addCirc, flowers, id });
   cutify(Z.group);
   addVenues({ Z, lotClear, addBox, addCirc, blockedW, onRoad, town, id });
+  clearTrack(Z, id);
   // how big and where every tree crown and bush is, so the camera never sits inside the leaves
   Z.crowns = Z.crowns || []; { const bb = new THREE.Box3(); for (const g of [Z.treeG, Z.flowerG]) if (g) { g.updateMatrixWorld(true); for (const o of g.children) { bb.setFromObject(o); const w = Math.min(bb.max.x - bb.min.x, bb.max.z - bb.min.z), h = bb.max.y - bb.min.y; if (!(w > .9 && w < 14 && h > .7)) continue; const r = Math.min(w, h) * .47; Z.crowns.push([(bb.min.x + bb.max.x) / 2, bb.max.y - r, (bb.min.z + bb.max.z) / 2, r + .25]); } } }
   batchStatic(Z.flowerG); batchStatic(Z.treeG); batchStatic(town);
   dressShowroom();
   makeNPCs(id, CTX.q === 'high' ? 15 : 12);
-  addCars(Z, { start: id.length });
+  addCars(Z, { start: id.length, keepOff: offTrack(id) });
   makeBirds(Z, id, RND, freePoint);
+  Z.track = addTrack({ Z, id, addBox, addCirc, lamp, bench, patch, paving: PAVE('#ffe6f0', '#fff8fb', '#eebfd4', 14, .85), onRoad, ground: t => GRASS(t)(120, 120) });
   initWeather(Z);
   return Z;
 }

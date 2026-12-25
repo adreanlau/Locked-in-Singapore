@@ -125,7 +125,7 @@ export function addCars(Z, opt = {}) {
     const along = p.d >= p.w, ry = p.ry || 0, ux = along ? Math.sin(ry) : Math.cos(ry), uz = along ? Math.cos(ry) : -Math.sin(ry);
     const L = Math.max(p.w, p.d), Wd = Math.min(p.w, p.d), o = Math.max(1.25, Wd / 4);
     // keep the loop inside the zone (plus a little past the edge, where the fog hides the U-turn)
-    let a0 = -L / 2 + o + 2, a1 = L / 2 - o - 2; const inB = s => { const x = p.x + ux * s, z = p.z + uz * s; return x > b[0] - 12 && x < b[1] + 12 && z > b[2] - 12 && z < b[3] + 12; };
+    let a0 = -L / 2 + o + 2, a1 = L / 2 - o - 2; const inB = s => { const x = p.x + ux * s, z = p.z + uz * s; return !(opt.keepOff && opt.keepOff(x, z)) && x > b[0] - 12 && x < b[1] + 12 && z > b[2] - 12 && z < b[3] + 12; };
     while (a1 > a0 && !inB(a1)) a1 -= 2; while (a0 < a1 && !inB(a0)) a0 += 2;
     const len = a1 - a0; if (len < 40) continue;
     roads.push({ p, ux, uz, lx: uz, lz: -ux, o, a0, a1, len, loop: 2 * len + 2 * PI * o, cars: [], cross: [] });
