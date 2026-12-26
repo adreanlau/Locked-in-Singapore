@@ -232,7 +232,7 @@ export function clockAt(h, m, fast = '') {
   return c;
 }
 export function plaqueText(main, sub) {
-  const [c, g] = cv(512, 128); const gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, '#e4b85a'); gr.addColorStop(.5, '#b8893a'); gr.addColorStop(1, '#8a6424'); g.fillStyle = gr; g.fillRect(0, 0, 512, 128);
+  const [c, g] = cv(1024, 256); g.scale(2, 2); const gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, '#e4b85a'); gr.addColorStop(.5, '#b8893a'); gr.addColorStop(1, '#8a6424'); g.fillStyle = gr; g.fillRect(0, 0, 512, 128);
   g.strokeStyle = '#6b4c18'; g.lineWidth = 6; g.strokeRect(10, 10, 492, 108);
   g.fillStyle = '#3a2a10'; g.textAlign = 'center'; let s = 50; g.font = `700 ${s}px "Special Elite"`; while (g.measureText(main).width > 470 && s > 20) { s -= 2; g.font = `700 ${s}px "Special Elite"`; } g.fillText(main, 256, 74);
   g.font = '20px "Special Elite"'; g.fillText(sub || '', 256, 106); return c;
@@ -495,4 +495,82 @@ export function letterGrid(grid) {
 export function letterBlock(ch, col) {
   const [c, g] = cv(128, 128); g.fillStyle = '#f6e3c0'; g.fillRect(0, 0, 128, 128); g.strokeStyle = col; g.lineWidth = 10; g.strokeRect(8, 8, 112, 112);
   g.fillStyle = col; g.font = '800 82px Nunito'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ch, 64, 70); return c;
+}
+
+/* ---------- posters for the newer puzzles ---------- */
+// one kitty face. o: wink, flop (one ear folded), sad, nowh (no whiskers), nose colour, bow
+export function kittyFace(g, x, y, r, col = '#ffb36b', o = {}) {
+  const e = '#5a3a3a'; g.save(); g.translate(x, y); g.scale(r / 50, r / 50); g.lineJoin = g.lineCap = 'round'; g.lineWidth = 4; g.strokeStyle = e;
+  const ear = (s, flop) => { g.fillStyle = col; g.beginPath(); if (flop) { g.moveTo(s * 44, -16); g.quadraticCurveTo(s * 60, -34, s * 58, -8); g.quadraticCurveTo(s * 40, -20, s * 14, -38); } else { g.moveTo(s * 45, -14); g.lineTo(s * 42, -56); g.lineTo(s * 12, -38); } g.closePath(); g.fill(); g.stroke(); if (!flop) { g.fillStyle = '#ffd0dd'; g.beginPath(); g.moveTo(s * 37, -26); g.lineTo(s * 36, -44); g.lineTo(s * 23, -36); g.closePath(); g.fill(); } };
+  ear(-1, false); ear(1, !!o.flop);
+  g.fillStyle = col; g.beginPath(); g.ellipse(0, 0, 50, 42, 0, 0, 7); g.fill(); g.stroke();
+  g.fillStyle = e; const eye = s => { if (o.wink && s > 0) { g.beginPath(); g.arc(s * 20, 0, 8, Math.PI * 1.1, Math.PI * 1.9); g.lineWidth = 5; g.stroke(); g.lineWidth = 4; return; } g.beginPath(); g.ellipse(s * 20, -3, 7, 10, 0, 0, 7); g.fill(); g.save(); g.fillStyle = '#fff'; g.beginPath(); g.arc(s * 20 + 2.5, -7, 3, 0, 7); g.fill(); g.restore(); }; eye(-1); eye(1);
+  g.fillStyle = 'rgba(255,110,150,.5)'; for (const s of [-1, 1]) { g.beginPath(); g.ellipse(s * 33, 13, 8, 5, 0, 0, 7); g.fill(); }
+  g.fillStyle = '#ff7fa8'; g.beginPath(); g.moveTo(-5, 9); g.lineTo(5, 9); g.lineTo(0, 15); g.closePath(); g.fill();
+  g.lineWidth = 3; g.beginPath(); if (o.sad) g.arc(0, 28, 8, Math.PI * 1.15, Math.PI * 1.85); else { g.arc(-6, 17, 6, .1, Math.PI - .2); g.moveTo(12, 17.6); g.arc(6, 17, 6, .1, Math.PI - .2); } g.stroke();
+  if (!o.nowh) { g.lineWidth = 2.5; for (const s of [-1, 1]) for (const k of [0, 1]) { g.beginPath(); g.moveTo(s * 42, 8 + k * 8); g.lineTo(s * 60, 4 + k * 12); g.stroke(); } }
+  if (o.bow) { g.fillStyle = '#ff5c9a'; g.lineWidth = 3; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(-26, -40); g.lineTo(-26 + s * 16, -50); g.lineTo(-26 + s * 16, -30); g.closePath(); g.fill(); g.stroke(); } g.beginPath(); g.arc(-26, -40, 5, 0, 7); g.fill(); g.stroke(); }
+  g.restore();
+}
+const poster0 = (w, h, bg, title, tc = '#7a2f58') => { const [c, g] = cv(w, h); g.fillStyle = bg; g.fillRect(0, 0, w, h); g.textAlign = 'center'; g.fillStyle = tc; g.font = '800 42px Nunito'; g.fillText(title, w / 2, 62); return [c, g]; };
+const fishIcon = (g, x, y, r, col = '#ffc94a') => { g.save(); g.translate(x, y); g.scale(r / 24, r / 24); g.fillStyle = col; g.strokeStyle = '#a8701a'; g.lineWidth = 2.5; g.lineJoin = 'round'; g.beginPath(); g.moveTo(10, 0); g.lineTo(26, -13); g.lineTo(26, 13); g.closePath(); g.fill(); g.stroke(); g.beginPath(); g.ellipse(-4, 0, 19, 13, 0, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#3a2a1a'; g.beginPath(); g.arc(-13, -3, 2.6, 0, 7); g.fill(); g.restore(); };
+export const LINE_COL = { RED: '#e0483f', GREEN: '#33a05a', PURPLE: '#8f56c9', BLUE: '#3a78d0' };
+// the train map: every line runs from a kitty to a fish, with a number at each stop
+export function trainMap(lines) {
+  const h = 150 + lines.length * 128, [c, g] = poster0(860, h, '#fdf8ff', 'KITTY TRAIN MAP', '#5a3a7a');
+  lines.forEach((l, i) => { const y = 168 + i * 128, x0 = 96, x1 = 764, n = l.stops.length, col = LINE_COL[l.name];
+    g.fillStyle = col; g.textAlign = 'left'; g.font = '800 26px Nunito'; g.fillText(l.name + ' LINE', 150, y - 40);
+    g.strokeStyle = col; g.lineWidth = 16; g.lineCap = 'round'; g.beginPath(); g.moveTo(x0, y); g.lineTo(x1, y); g.stroke();
+    g.fillStyle = '#fdf8ff'; g.beginPath(); g.arc(x0, y, 46, 0, 7); g.fill(); g.beginPath(); g.arc(x1, y, 42, 0, 7); g.fill(); kittyFace(g, x0 - 2, y + 4, 36); fishIcon(g, x1, y, 34);
+    g.textAlign = 'center'; l.stops.forEach((d, k) => { const x = x0 + (x1 - x0) * (k + 1) / (n + 1); g.fillStyle = '#fff'; g.strokeStyle = col; g.lineWidth = 7; g.beginPath(); g.arc(x, y, 33, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#2b2a26'; g.font = '800 40px Nunito'; g.fillText(d, x, y + 14); }); });
+  grain(g, 860, h, 6); return c;
+}
+const CAT_COL = ['#ffb36b', '#cfd3dc', '#f3d9b5', '#b9a7e0', '#9ad0c0'];
+export function racePoster(cats, clues) {
+  const h = 330 + clues.length * 58, [c, g] = poster0(760, h, '#fff3e2', 'THE BIG KITTY RACE', '#a3481f'), n = cats.length;
+  cats.forEach((k, i) => { const x = 760 * (i + .5) / n; kittyFace(g, x, 148, 46, CAT_COL[i]); g.textAlign = 'center'; g.fillStyle = '#5a3a3a'; g.font = '800 28px Nunito'; g.fillText(k.name, x, 222); g.fillStyle = '#fff'; g.strokeStyle = '#e0712a'; g.lineWidth = 5; g.beginPath(); g.roundRect(x - 32, 232, 64, 50, 12); g.fill(); g.stroke(); g.fillStyle = '#e0712a'; g.font = '800 38px Nunito'; g.fillText(k.bib, x, 271); });
+  g.fillStyle = '#5a3a3a'; g.font = '700 32px Nunito'; clues.forEach((t, i) => g.fillText(t, 380, 340 + i * 58)); grain(g, 760, h, 6); return c;
+}
+export function pawMap(grid, start) {
+  const n = grid.length, s = 92, w = 80 + n * s, h = 110 + n * s, [c, g] = poster0(w, h, '#eaf8f0', 'PAW MAP', '#2c6a4a');
+  g.font = '800 48px Nunito'; for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) { const x = 40 + k * s, y = 88 + r * s, st = r === start[0] && k === start[1]; g.fillStyle = st ? '#ffd3e4' : (r + k) % 2 ? '#fff' : '#f4fbf6'; g.strokeStyle = '#9fd3b6'; g.lineWidth = 3; g.beginPath(); g.roundRect(x + 4, y + 4, s - 8, s - 8, 14); g.fill(); g.stroke();
+    if (st) { g.fillStyle = '#ff5c9a'; g.beginPath(); g.ellipse(x + s / 2, y + s / 2 + 12, 18, 14, 0, 0, 7); g.fill(); for (const [dx, dy] of [[-21, -4], [-8, -17], [8, -17], [21, -4]]) { g.beginPath(); g.ellipse(x + s / 2 + dx, y + s / 2 + dy, 6.5, 8, 0, 0, 7); g.fill(); } }
+    else { g.fillStyle = '#2b2a26'; g.fillText(grid[r][k], x + s / 2, y + s / 2 + 17); } }
+  grain(g, w, h, 6); return c;
+}
+export function hawkerMenu(items) {
+  const h = 130 + items.length * 84, [c, g] = poster0(560, h, '#fff6dc', 'KOPI KITTY STALL', '#b0402f');
+  g.strokeStyle = '#e0483f'; g.lineWidth = 6; g.beginPath(); g.roundRect(12, 12, 536, h - 24, 20); g.stroke();
+  items.forEach((it, i) => { const y = 142 + i * 84; g.fillStyle = i % 2 ? '#fffdf4' : '#ffeec2'; g.beginPath(); g.roundRect(34, y - 46, 492, 68, 14); g.fill(); g.fillStyle = '#4a2c1a'; g.textAlign = 'left'; g.font = '800 34px Nunito'; g.fillText(it.n, 54, y); g.textAlign = 'right'; g.fillStyle = '#b0402f'; g.fillText('$' + (it.c / 100).toFixed(2), 508, y); });
+  grain(g, 560, h, 6); return c;
+}
+// rows of the same kitty, one in each row is a little different
+export function oddPoster(rows) {
+  const n = rows[0].n, w = 90 + n * 118, h = 110 + rows.length * 118, [c, g] = poster0(w, h, '#fff0f6', 'SPOT THE ODD ONE');
+  rows.forEach((r, i) => { const y = 156 + i * 118; g.fillStyle = i % 2 ? '#ffe3ee' : '#ffffff'; g.beginPath(); g.roundRect(20, y - 58, w - 40, 112, 18); g.fill(); for (let k = 0; k < n; k++) kittyFace(g, 104 + k * 118, y + 7, 43, r.col, k === r.at ? { ...r.base, ...r.odd } : r.base); });
+  grain(g, w, h, 6); return c;
+}
+export function dieFace(v, col, dark) {
+  const [c, g] = cv(128, 128); g.fillStyle = col; g.fillRect(0, 0, 128, 128); g.strokeStyle = 'rgba(0,0,0,.18)'; g.lineWidth = 8; g.strokeRect(3, 3, 122, 122);
+  g.fillStyle = dark ? '#5a3a1a' : '#fff'; const L = 34, m = 64, H2 = 94; ({ 1: [[m, m]], 2: [[L, L], [H2, H2]], 3: [[L, L], [m, m], [H2, H2]], 4: [[L, L], [H2, L], [L, H2], [H2, H2]], 5: [[L, L], [H2, L], [m, m], [L, H2], [H2, H2]], 6: [[L, L], [L, m], [L, H2], [H2, L], [H2, m], [H2, H2]] })[v].forEach(([x, y]) => { g.beginPath(); g.arc(x, y, 13, 0, 7); g.fill(); }); return c;
+}
+export function pawLamp(on) {
+  const [c, g] = cv(160, 160); g.fillStyle = on ? '#ffe27a' : '#6f6a86'; g.fillRect(0, 0, 160, 160); if (on) { const q = g.createRadialGradient(80, 80, 8, 80, 80, 92); q.addColorStop(0, '#fffbe0'); q.addColorStop(1, '#ffd24a'); g.fillStyle = q; g.fillRect(0, 0, 160, 160); }
+  g.fillStyle = on ? '#ff6fa5' : '#4f4a64'; g.beginPath(); g.ellipse(80, 100, 32, 25, 0, 0, 7); g.fill(); for (const [x, y] of [[42, 70], [64, 46], [96, 46], [118, 70]]) { g.beginPath(); g.ellipse(x, y, 11, 14, 0, 0, 7); g.fill(); } return c;
+}
+export function sudokuPoster(grid, marks) {
+  const s = 118, [c, g] = poster0(552, 620, '#eef4ff', 'KITTY SUDOKU', '#2f4f9f'), MC = ['#ffc2d9', '#ffe08a', '#b9ecc6', '#c6d9ff'];
+  for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) { const x = 40 + k * s, y = 96 + r * s, m = marks.indexOf(r * 4 + k); g.fillStyle = m >= 0 ? MC[m] : '#fff'; g.fillRect(x, y, s, s); g.strokeStyle = '#b5c6ea'; g.lineWidth = 3; g.strokeRect(x, y, s, s); if (m >= 0) { g.fillStyle = '#7a2f58'; g.font = '800 34px Nunito'; g.fillText('ABCD'[m], x + 24, y + 38); } if (grid[r * 4 + k]) { g.fillStyle = '#2b2a26'; g.font = '800 66px Nunito'; g.fillText(grid[r * 4 + k], x + s / 2, y + s / 2 + 23); } }
+  g.strokeStyle = '#2f4f9f'; g.lineWidth = 7; for (const k of [0, 2, 4]) { g.beginPath(); g.moveTo(40 + k * s, 96); g.lineTo(40 + k * s, 96 + 4 * s); g.moveTo(40, 96 + k * s); g.lineTo(40 + 4 * s, 96 + k * s); g.stroke(); }
+  grain(g, 552, 620, 5); return c;
+}
+export function pairCard(k) {
+  const [c, g] = cv(160, 160); g.fillStyle = k < 0 ? '#ff9cc4' : '#fffaf0'; g.fillRect(0, 0, 160, 160); g.strokeStyle = k < 0 ? '#fff' : '#ffb3d1'; g.lineWidth = 8; g.beginPath(); g.roundRect(9, 9, 142, 142, 20); g.stroke(); g.textAlign = 'center';
+  if (k < 0) { g.fillStyle = '#fff'; g.font = '800 92px Nunito'; g.fillText('?', 80, 112); }
+  else if (k === 0) kittyFace(g, 80, 86, 44); else if (k === 1) fishIcon(g, 78, 80, 48, '#6fb8ff');
+  else if (k === 2) { g.fillStyle = '#ff5c7f'; g.beginPath(); g.moveTo(80, 122); g.bezierCurveTo(16, 80, 40, 28, 80, 58); g.bezierCurveTo(120, 28, 144, 80, 80, 122); g.fill(); }
+  else if (k === 3) shape(g, 0, 80, 82, 48, '#f5b81f');
+  else if (k === 4) { g.fillStyle = '#b58af0'; for (let i = 0; i < 5; i++) { const a = i * Math.PI * .4 - Math.PI / 2; g.beginPath(); g.arc(80 + Math.cos(a) * 28, 80 + Math.sin(a) * 28, 20, 0, 7); g.fill(); } g.fillStyle = '#ffe08a'; g.beginPath(); g.arc(80, 80, 16, 0, 7); g.fill(); }
+  else { g.fillStyle = '#5cc08a'; g.beginPath(); g.moveTo(80, 28); g.lineTo(122, 84); g.lineTo(38, 84); g.closePath(); g.fill(); g.beginPath(); g.moveTo(80, 58); g.lineTo(130, 116); g.lineTo(30, 116); g.closePath(); g.fill(); g.fillStyle = '#a8703a'; g.fillRect(71, 116, 18, 18); }
+  return c;
 }

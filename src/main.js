@@ -11,7 +11,7 @@ import { guide, hideGuide, chipIcon } from './guide.js';
 import { sunSetup, sunFollow, thinCasters, updateShadows, kartLight, hideShadows, watchSpeed, shadowState } from './shadow.js';
 import { POEMS, QITEM, QICON, QUEST_FISH, questModel } from './quest.js';
 import * as P from './tex.js';
-import { DIFF, MISSIONS, ITEMS, itemModel, buildMissionRoom, hintFor, roomsFor, removeIt, refreshCol, light, anim, morseAt, warmRoom } from './rooms.js';
+import { DIFF, MISSIONS, ITEMS, itemModel, buildMissionRoom, hintFor, roomsFor, PUZZLES, removeIt, refreshCol, light, anim, morseAt, warmRoom } from './rooms.js';
 import { connectSupabase, cleanWorld, ahead, LEAD } from './net.js';
 import { cleanLook, packLook, OPTS, TOP_COLS } from './avatar.js';
 import { SLOTS, SLOT_KEYS, itemId, itemOf, RIDE_IDS, ITEMS as WITEMS, SEASONS, seasonOpen } from './wardrobe.js';
@@ -1494,7 +1494,7 @@ function openMission(id) {
   <div class="mfacts"><div><b>${roomRange(d)}</b><span>to escape in a row</span></div><div><b>${ru.limit}</b><span>time limit</span></div><div><b>${d.hints === Infinity ? '∞' : d.hints}</b><span>hints${d.hintPen ? `, +${d.hintPen}s each` : ''}</span></div><div><b>${d.jam ? (d.pen ? `+${d.pen}s` : 'Jams') : 'None'}</b><span>wrong-code penalty</span></div></div>
   <b>Rewards</b><ul class="rew">${rewardRows(d).map(([a, b]) => `<li><span>${a}</span><b>+${b} golden fish</b></li>`).join('')}</ul>
   ${d.limit || d.limitRoom ? `<div class="warn">The clock counts down. Run out of time and the mission fails with no golden fish. Wrong codes ${d.pen ? `add ${d.pen} seconds and ` : ''}jam the lock after 3 tries in a row.</div>` : d.jam ? `<div class="warn">Guess wrong 3 times in a row and the lock jams for ${d.jam} seconds.</div>` : ''}
-  ${(() => { const c = condAt(), q = questFor(id); return `<p class="wxline">${WX_ICON[c.cond === 'snow' ? 'snow' : c.cond === 'rain' ? 'rain' : c.phase]} <b>${esc(condLabel(c))}</b> right now: ${{ night: 'the rooms are dark (you carry a lantern) and light puzzles come first.', rain: 'rain brings reading and word puzzles first.', snow: 'snow drifts inside, and number and pattern puzzles come first.', day: 'bright rooms, with colour and gadget puzzles first.' }[c.cond]}</p>${q ? `<p class="wxline">☃️ The snowman's <b>${esc(QITEM[q].n.toLowerCase())}</b> is hidden in the first room.</p>` : ''}`; })()}
+  ${(() => { const c = condAt(), q = questFor(id); return `<p class="wxline">${WX_ICON[c.cond === 'snow' ? 'snow' : c.cond === 'rain' ? 'rain' : c.phase]} <b>${esc(condLabel(c))}</b> right now: ${{ night: 'the rooms are dark (you carry a lantern), and a light puzzle may be waiting.', rain: 'rain on the roof, and a reading puzzle may be waiting.', snow: 'snow drifts inside, and a number puzzle may be waiting.', day: 'bright rooms, and a gadget puzzle may be waiting.' }[c.cond]}</p>${q ? `<p class="wxline">☃️ The snowman's <b>${esc(QITEM[q].n.toLowerCase())}</b> is hidden in the first room.</p>` : ''}`; })()}
   ${(() => { const b = starBits(id, st); return `<div class="mstar"><div class="msh">${starRow(starsOf(id, st), 'stars big')}<span>${st ? `<b>Your best: ${fmt(st.best)}</b><small>Escaped ${st.clears}× · beat it to set a new record</small>` : '<b>Not escaped yet</b><small>Earn up to 3 stars for the leaderboard</small>'}</span></div><ul>${[[1, 'Escape'], [2, `Beat the expected time (${d.par ? fmt(d.par) : `${fmt(d.parRoom)} per room`})`], [4, 'Use no hints']].map(([k, t]) => `<li class="${b & k ? 'got' : ''}"><i>★</i>${t}</li>`).join('')}</ul></div>`; })()}
   <p style="margin:8px 0 0;color:var(--mute);font-size:14px">Codes change every run.</p>
   <div class="acts">${run ? `<button class="ghost" id="mRes">Resume at room ${run.idx + 1} of ${run.n}</button>` : ''}<button class="ghost" data-close>Not now</button>${pty ? (iLead() ? `<button class="ghost" id="mSolo">Enter alone</button><button class="pri" id="mParty">Enter with party (${SOC.members.length})</button>` : `<button class="pri" id="mGo">Enter alone</button>`) : '<button class="pri" id="mGo">Enter the room</button>'}</div>${pty && !iLead() ? `<p class="hint2" style="text-align:right">Only your party leader, ${esc(safeStr(leaderOf() && leaderOf().n, 16))}, can start a party mission.</p>` : ''}</div>`);
@@ -1708,11 +1708,13 @@ Object.assign(api, { say, lock, inspect, give, take, jot: t => jot(t), openMorse
 
 /* ================= missions ================= */
 const COND_OK = ['day', 'night', 'rain', 'snow'];
+// the puzzle types met lately, newest first, so the next mission brings the ones you haven't seen for a while
+const cleanRot = a => Array.isArray(a) ? [...new Set(a.filter(t => PUZZLES.includes(t)))] : [];
 function startMission(mid, resume, opts = {}) {
   audioInit();
   const d = DIFF[MISSIONS[mid].diff];
   if (resume) MS = Object.assign({}, resume, { jamUntil: 0, streak: 0 });
-  else { const seed = Number.isInteger(opts.seed) ? opts.seed : (Math.random() * 1e9) >>> 0; MS = { party: opts.party || null, cond: COND_OK.includes(opts.cond) ? opts.cond : condAt().cond, queue: [], mid, seed, idx: 0, n: roomsFor(mid, seed), elapsed: 0, pen: 0, hints: 0, coins: 0, wrong: 0, streak: 0, jamUntil: 0, returnZone: S.zone, returnAt: null }; }
+  else { const seed = Number.isInteger(opts.seed) ? opts.seed : (Math.random() * 1e9) >>> 0; MS = { party: opts.party || null, cond: COND_OK.includes(opts.cond) ? opts.cond : condAt().cond, rot: cleanRot(opts.rot || S.pz), queue: [], mid, seed, idx: 0, n: roomsFor(mid, seed), elapsed: 0, pen: 0, hints: 0, coins: 0, wrong: 0, streak: 0, jamUntil: 0, returnZone: S.zone, returnAt: null }; }
   const Z = WORLD.Z, m = Z && Z.missions.find(x => x.id === mid); if (m) { let q = 0; const sx = Math.sin(m.ry), sz = Math.cos(m.ry); while (q < 3.4 && !blockedW(m.x + sx * (q + .4), m.z + sz * (q + .4), .5)) q += .4; MS.returnAt = [m.x + sx * q, m.z + sz * q, m.ry + PI]; } // come out a few steps from the door, so the camera has room behind you
   MS.returnZone = MS.returnZone || S.zone;
   transition(MISSIONS[mid].name, `${d.name} · Room ${MS.idx + 1} of ${MS.n}`, () => enterRoom(MS.idx));
@@ -1723,7 +1725,7 @@ function enterRoom(idx) {
   if (WORLD.Z) { scene.remove(WORLD.Z.group); }
   if (WP.av) WP.av.g.visible = false; clearLabels(); hidePeers();
   leaveRoomScene();
-  MS.idx = idx; R = buildMissionRoom(MS.mid, idx, MS.seed, { cond: MS.cond, quest: questFor(MS.mid) }); CTX.R = R; R.hintKey = ''; R.hintLvl = 0; { const nx = idx + 1, mid = MS.mid, cd = MS.cond; if (nx < MS.n) setTimeout(() => warmRoom(mid, nx, cd), 6000); }
+  MS.idx = idx; R = buildMissionRoom(MS.mid, idx, MS.seed, { cond: MS.cond, rot: MS.rot, quest: questFor(MS.mid) }); CTX.R = R; { const now = R.steps.map(x => x.res.mod); S.pz = cleanRot([...now, ...(S.pz || [])]); } R.hintKey = ''; R.hintLvl = 0; { const nx = idx + 1, mid = MS.mid, cd = MS.cond; if (nx < MS.n) setTimeout(() => warmRoom(mid, nx, cd), 6000); }
   if (R.cond === 'night') { scene.environmentIntensity = .12; roomLamp = new THREE.PointLight('#ffd9a0', 4, 6.5, 1.5); roomLamp.position.set(.25, -.1, 0); camera.add(roomLamp); } // night: the kitty's lantern
   wxSnd = ''; setWeather(R.cond === 'rain' ? .7 : 0, R.cond === 'snow' ? .5 : 0);
   scene.add(R.group); scene.environment = ENV; scene.environmentIntensity = R.cond === 'night' ? .12 : .35;
@@ -1739,7 +1741,7 @@ function enterRoom(idx) {
   hintLabel(); hotbar(); resize();
   say(idx === 0 ? `${R.intro} ${MS.n > 1 ? `${MS.n} rooms to get through.` : 'One room. Find the way out.'}` : `Room ${idx + 1} of ${MS.n}. ${R.intro}`);
   playSong(S.muted ? null : d.song); startAmb(['bunker', 'boat', 'tower'].includes(R.themeId) ? 'light' : ['store', 'baggage', 'control', 'kitchen'].includes(R.themeId) ? 'lab' : 'study');
-  if (MS.party) S.run = null; else S.run = { mid: MS.mid, seed: MS.seed, cond: MS.cond, idx: MS.idx, n: MS.n, elapsed: MS.elapsed, pen: MS.pen, hints: MS.hints, coins: MS.coins, wrong: MS.wrong, returnZone: MS.returnZone, returnAt: MS.returnAt }; save();
+  if (MS.party) S.run = null; else S.run = { mid: MS.mid, seed: MS.seed, cond: MS.cond, rot: MS.rot, idx: MS.idx, n: MS.n, elapsed: MS.elapsed, pen: MS.pen, hints: MS.hints, coins: MS.coins, wrong: MS.wrong, returnZone: MS.returnZone, returnAt: MS.returnAt }; save();
   if (!S.help.room) showHelp('room');
   mpPush(true); flushQueue(); lobbyPush();
   if (MS.party && SOC.members.length > 1) say(`${R.intro} Your party is in here with you.`);
@@ -2967,14 +2969,14 @@ function partyBar() {
 }
 // leader starts a mission for everyone
 function partyStart(mid) {
-  const seed = (Math.random() * 1e9) >>> 0, cond = condAt().cond; SOC.party.send({ k: 'start', mid, seed, cond, by: AUTH.profile.ign, from: AUTH.user.id });
-  startMission(mid, null, { seed, cond, party: SOC.party.pid });
+  const seed = (Math.random() * 1e9) >>> 0, cond = condAt().cond, rot = cleanRot(S.pz); SOC.party.send({ k: 'start', mid, seed, cond, rot, by: AUTH.profile.ign, from: AUTH.user.id });
+  startMission(mid, null, { seed, cond, rot, party: SOC.party.pid });
 }
 function onPartyEv(p) {
   if (!p || typeof p.k !== 'string') return;
   if (p.k === 'start') {
     if (!MISSIONS[p.mid] || !Number.isInteger(p.seed)) return; const by = safeStr(p.by, 16) || 'Your leader', m = MISSIONS[p.mid], d = DIFF[m.diff];
-    const go = () => { if (MODE === 'mini') return MINI.exit(go); if (MODE === 'room' && R) leaveRoomScene(); closeModal(); startMission(p.mid, null, { seed: p.seed, cond: p.cond, party: SOC.party && SOC.party.pid }); };
+    const go = () => { if (MODE === 'mini') return MINI.exit(go); if (MODE === 'room' && R) leaveRoomScene(); closeModal(); startMission(p.mid, null, { seed: p.seed, cond: p.cond, rot: cleanRot(p.rot), party: SOC.party && SOC.party.pid }); };
     if (MODE === 'room' && MS && MS.party === (SOC.party && SOC.party.pid) && MS.seed === p.seed) return;
     if (MODE === 'world' && playing) {
       freeLock(); let n = 10;
@@ -3259,4 +3261,4 @@ async function boot() {
 boot();
 
 // test hooks (harmless in play)
-window.__lockedIn = { walkStep, itemThumb, shadowState, trackState, blockedW, openShop, openGacha, gachaDraw, sellSpare, V3, get camera() { return camera; }, get renderer() { return renderer; }, trackSeek, MINI, eatTreat, getTreat, PEERS_: PEERS, SOC_: SOC, onDM_: onDM, openDaily, claimDaily, openEarly, earlyDue, earlyWin, openBind, shareDone, canShare, wearAll, expireTemps, openBag: () => openPocket(), _party: () => partyBar(), _spots: (mid, idx, seed) => { const R0 = R; R = buildMissionRoom(mid, idx, seed, {}); const old = [0, .9, -.9, 1.8].map(o => blocked(R.spawn.x + o, R.spawn.z)), nw = spawnSpots(4), f = freeFloor(), out = { old, now: nw.map(p => blocked(p[0], p[1])), at: nw.map(p => +Math.hypot(p[0] - R.spawn.x, p[1] - R.spawn.z).toFixed(1)), floor: f.length }; dispose(R.group); R = R0; CTX.R = R; return out; }, _build: (mid, idx, seed, cond) => { const r = buildMissionRoom(mid, idx, seed, cond ? { cond } : {}); const out = r.steps.map(s => s.res.mod + ":" + s.res.kind + ":" + s.res.ans); dispose(r.group); CTX.R = R; return out; }, MISSIONS, enterZone, openMission, startMission, act, drop, equip, hint, worldAct, newQuest, openPocket, sitOn, standUp, condAt, get calls() { return renderer.info.render.calls; }, get R() { return R; }, get MS() { return MS; }, finishMission, get Z() { return WORLD.Z; }, get MODE() { return MODE; }, PL, WP, S: () => S, SB, throwSnowball, PEERS, RIDE, setRide, NAV, setNav, owns, openMyGifts, tryInteract: id => { const it = R && R.inter.find(x => x.id === id); if (it) tryInteract(it); return !!it; }, play: () => $('#playB').click(), backToWorld, SOC, PAV, openMap, BMV };
+window.__lockedIn = { walkStep, itemThumb, shadowState, trackState, blockedW, openShop, openGacha, gachaDraw, sellSpare, V3, get camera() { return camera; }, get renderer() { return renderer; }, trackSeek, MINI, eatTreat, getTreat, PEERS_: PEERS, SOC_: SOC, onDM_: onDM, openDaily, claimDaily, openEarly, earlyDue, earlyWin, openBind, shareDone, canShare, wearAll, expireTemps, openBag: () => openPocket(), _party: () => partyBar(), _spots: (mid, idx, seed) => { const R0 = R; R = buildMissionRoom(mid, idx, seed, {}); const old = [0, .9, -.9, 1.8].map(o => blocked(R.spawn.x + o, R.spawn.z)), nw = spawnSpots(4), f = freeFloor(), out = { old, now: nw.map(p => blocked(p[0], p[1])), at: nw.map(p => +Math.hypot(p[0] - R.spawn.x, p[1] - R.spawn.z).toFixed(1)), floor: f.length }; dispose(R.group); R = R0; CTX.R = R; return out; }, _build: (mid, idx, seed, cond, rot, see) => { const r = buildMissionRoom(mid, idx, seed, { ...(cond ? { cond } : {}), ...(rot ? { rot } : {}) }); const out = see ? see(r) : r.steps.map(s => s.res.mod + ":" + s.res.kind + ":" + s.res.ans); dispose(r.group); CTX.R = R; return out; }, MISSIONS, enterZone, openMission, startMission, act, drop, equip, hint, worldAct, newQuest, openPocket, sitOn, standUp, condAt, get calls() { return renderer.info.render.calls; }, get R() { return R; }, get MS() { return MS; }, finishMission, get Z() { return WORLD.Z; }, get MODE() { return MODE; }, PL, WP, S: () => S, SB, throwSnowball, PEERS, RIDE, setRide, NAV, setNav, owns, openMyGifts, tryInteract: id => { const it = R && R.inter.find(x => x.id === id); if (it) tryInteract(it); return !!it; }, play: () => $('#playB').click(), backToWorld, SOC, PAV, openMap, BMV };

@@ -120,8 +120,8 @@ function snowIn(n) {
   pts.layers.set(1); R.group.add(pts);
   R.upd.push((dt, t) => { for (let i = 0; i < n; i++) { a[i * 3 + 1] -= dt * (.18 + .1 * Math.sin(i)); a[i * 3] += dt * .08 * Math.sin(t * .7 + i); if (a[i * 3 + 1] < 0) a[i * 3 + 1] = H; } g.attributes.position.needsUpdate = true; });
 }
-// the weather outside changes which puzzles a mission starts with
-const FAV = { night: ['uv', 'morse', 'clock', 'binary', 'symbols'], rain: ['books', 'scraps', 'caesar', 'anagram', 'sequence', 'count'], snow: ['calendar', 'shapemath', 'grid', 'colors', 'roman', 'count'], day: ['colors', 'phone', 'formula', 'key', 'roman', 'symbols'] };
+// the weather outside gets to choose one puzzle in the mission; the rest rotate (see puzzleOrder)
+const FAV = { night: ['uv', 'morse', 'clock', 'binary', 'lamps'], rain: ['books', 'scraps', 'caesar', 'anagram', 'race', 'menu'], snow: ['calendar', 'shapemath', 'grid', 'count', 'sudoku', 'sequence'], day: ['colors', 'phone', 'formula', 'key', 'train', 'paws', 'pairs'] };
 export const COND_INTRO = { night: "It's night outside, so it's dark in here. Good thing I brought my lantern.", rain: 'Rain is drumming on the roof.', snow: "Brrr, it's winter. Snowflakes are drifting in through the cracks.", day: '' };
 const MORSE_U = .34;
 export function morseTimeline(word) {
@@ -285,7 +285,7 @@ function spotOr(r) { return freeSpot(r) || freeSpot(r * .6, .4) || { x: (RND() -
 function topSpot(r = .15) {
   if (!R.tops.length) return null; const used = R.topUsed = R.topUsed || [];
   for (let k = 0; k < 40; k++) {
-    const t = pick(R.tops); const mw = Math.max(0, t.w - .16), md = Math.max(0, t.d - .16); const lx = (RND() - .5) * mw, lz = (RND() - .5) * md;
+    const t = pick(R.tops); const edge = Math.max(.16, 2 * r), mw = Math.max(0, t.w - edge), md = Math.max(0, t.d - edge); const lx = (RND() - .5) * mw, lz = (RND() - .5) * md;
     const c = Math.cos(t.ry || 0), s = Math.sin(t.ry || 0); const x = t.x + lx * c + lz * s, z = t.z - lx * s + lz * c;
     if (used.some(u => Math.abs(u.y - t.y) < .05 && Math.hypot(u.x - x, u.z - z) < u.r + r)) continue;
     used.push({ x, z, y: t.y, r }); return { x, z, y: t.y, desc: t.desc };
@@ -408,7 +408,7 @@ const tName = t => t.noun === 'door' ? 'exit door' : t.noun;
 
 /* ================= puzzle modules ================= */
 // Each returns { kind: 'd'|'a'|'c'|'k', ans, ptr: {short, html, jot, title} | null, hints: [3], item?, after?() }
-const WORDS = ['HOME', 'EXIT', 'OPEN', 'GATE', 'DOOR', 'FREE', 'LION', 'STAR', 'MOON', 'SAND', 'WAVE', 'KITE', 'BIRD', 'FISH', 'CAKE', 'RICE', 'TREE', 'LEAF', 'RAIN', 'GOLD', 'BLUE', 'ROAD', 'SHIP', 'TIME', 'LOCK', 'HAWK', 'WIND', 'ECHO', 'MINT', 'LIME', 'PALM', 'DUSK'];
+const WORDS = 'HOME EXIT OPEN GATE DOOR FREE LION STAR MOON SAND WAVE KITE BIRD FISH CAKE RICE TREE LEAF RAIN GOLD BLUE ROAD SHIP TIME LOCK HAWK WIND ECHO MINT LIME PALM DUSK SNOW WISH LAMP BOAT CRAB SOUP BEAR FROG DUCK TAXI KOPI MEOW PAWS TAIL MILK YARN BELL DRUM SONG BOOK CLUE CODE MAZE HERO KING ROSE LILY SEED FARM HILL LAKE POND REEF SURF SAIL SWIM DIVE JUMP RACE KART GAME PLAY SOFA DESK VASE COIN RUBY PINK CUBE HAND NOSE EYES WING NEST TOFU'.split(' ');
 const FORM = [['H₂O', [1, 1, 8], 'two H and one O'], ['CO₂', [6, 8, 8], 'one C and two O'], ['O₃', [8, 8, 8], 'three O'], ['NaCl', [11, 17], 'one Na and one Cl'], ['HCl', [1, 17], 'one H and one Cl'], ['N₂O', [7, 7, 8], 'two N and one O'], ['NO₂', [7, 8, 8], 'one N and two O'], ['SO₂', [16, 8, 8], 'one S and two O'], ['MgO', [12, 8], 'one Mg and one O'], ['CaO', [20, 8], 'one Ca and one O'], ['BF₃', [5, 9, 9, 9], 'one B and three F'], ['NH₃', [7, 1, 1, 1], 'one N and three H'], ['LiF', [3, 9], 'one Li and one F'], ['CH₄', [6, 1, 1, 1, 1], 'one C and four H']];
 const ROMAN = n => { const t = [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']]; let s = ''; for (const [v, r] of t) while (n >= v) { s += r; n -= v; } return s; };
 const COUNTABLE = {
@@ -417,10 +417,17 @@ const COUNTABLE = {
   cactus: { n: 'cactus pots', one: 'cactus pot', build(p) { cyl(.07, .05, .09, M('#b5562f', { roughness: .8 }), 0, 0, 0, p, 12); const g = M('#3e8e41', { roughness: .7 }); cyl(.035, .035, .16, g, 0, .09, 0, p, 10); sph(.035, g, 0, .25, 0, p, 10, 8); cyl(.018, .018, .06, g, .045, .15, 0, p, 8); } },
   mug: { n: 'red mugs', one: 'red mug', build(p) { cyl(.04, .036, .09, M('#c8322b', { roughness: .35 }), 0, 0, 0, p, 14); mesh(new THREE.TorusGeometry(.025, .007, 6, 12), M('#c8322b', { roughness: .35 }), .045, .045, 0, p); } }
 };
-const ANAGRAMS = [['FISH', 'I swim and blow bubbles.'], ['MOON', 'I glow in the night sky.'], ['STAR', 'I twinkle, twinkle.'], ['KITE', 'I fly at Marina Barrage on a string.'], ['CAKE', 'A birthday treat with candles.'], ['RAIN', 'I fall from the clouds every afternoon.'], ['SHIP', 'I sail into Singapore\'s harbour.'], ['TREE', 'I give shade and have leaves.'], ['BIRD', 'I have wings and I sing.'], ['LION', 'The top half of the Merlion.'], ['SAND', 'Build castles with me at East Coast.'], ['GOLD', 'Shiny yellow treasure.'], ['WAVE', 'I crash on the beach.'], ['LEAF', 'I am green and grow on branches.'], ['RICE', 'Chicken ___ is a hawker favourite.'], ['MILO', 'Iced chocolate drink, dinosaur style.'], ['DOOR', 'You walk through me to get out.'], ['BELL', 'Ring me!'], ['PEARL', 'I hide inside an oyster.'], ['DURIAN', 'King of fruits. Very smelly.']];
+const ANAGRAMS = [['FISH', 'I swim and blow bubbles.'], ['MOON', 'I glow in the night sky.'], ['STAR', 'I twinkle, twinkle.'], ['KITE', 'I fly at Marina Barrage on a string.'], ['CAKE', 'A birthday treat with candles.'], ['RAIN', 'I fall from the clouds every afternoon.'], ['SHIP', 'I sail into Singapore\'s harbour.'], ['TREE', 'I give shade and have leaves.'], ['BIRD', 'I have wings and I sing.'], ['LION', 'The top half of the Merlion.'], ['SAND', 'Build castles with me at East Coast.'], ['GOLD', 'Shiny yellow treasure.'], ['WAVE', 'I crash on the beach.'], ['LEAF', 'I am green and grow on branches.'], ['RICE', 'Chicken ___ is a hawker favourite.'], ['MILO', 'Iced chocolate drink, dinosaur style.'], ['DOOR', 'You walk through me to get out.'], ['BELL', 'Ring me!'], ['PEARL', 'I hide inside an oyster.'], ['DURIAN', 'King of fruits. Very smelly.'], ['MILK', 'White, and kittens love it.'], ['SNOW', 'White, cold, and it never falls in Singapore.'], ['KOPI', 'Coffee, the Singapore way.'], ['CRAB', 'I walk sideways. Tasty with chilli.'], ['FROG', 'I hop and say ribbit.'], ['TAXI', 'Wave at me by the road for a ride.'], ['DRUM', 'Hit me to make a beat.'], ['BOOK', 'I have pages but I am not a tree.'], ['HAND', 'Five fingers live on me.'], ['LAMP', 'Switch me on when it gets dark.'], ['MANGO', 'A sweet yellow fruit, great with sticky rice.'], ['SATAY', 'Meat on a stick with peanut sauce.'], ['LAKSA', 'Spicy coconut noodle soup.'], ['TRAIN', 'I run on rails and open my doors at every station.'], ['OTTER', 'I swim in the canals with my family.'], ['BEACH', 'Sand, sea and sun.'], ['CLOUD', 'White and fluffy, high up in the sky.'], ['ORCHID', 'The national flower is one of these.'], ['KITTEN', 'A baby cat.'], ['PRATA', 'Flat, crispy, and dipped in curry.']];
 const SHAPES = ['star', 'circle', 'triangle', 'square', 'diamond', 'cross'];
 const shapeSvg = k => { const c = P.SHAPE_COL[k]; const d = ['M12 2l2.9 6.6 7.1.6-5.4 4.7 1.7 7-6.3-3.9L5.7 21l1.7-7L2 9.2l7.1-.6z', 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18z', 'M12 3l10 17H2z', 'M4 4h16v16H4z', 'M12 2l8 10-8 10-8-10z', 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z'][k]; return `<svg viewBox="0 0 24 24" width="40" height="40" style="vertical-align:middle"><path d="${d}" fill="${c}"/></svg>`; };
 
+const plaquePic = (cv, alt) => `<img alt="${alt}" src="${cv.toDataURL('image/jpeg', .92)}" style="display:block;width:100%;max-width:520px;margin:0 auto;border-radius:10px">`;
+// a poster on the wall that opens as a big, clear picture when you tap it
+function poster(s, cv, w, id, label, title, foot = '', note = null) {
+  const h = w * cv.height / cv.width, m = plane(w, h, M('#fff', { map: TX(cv), roughness: .8 }), 0, Math.max(1.85, h / 2 + 1.42), .015, 0, s.g);
+  inter(m, id, label, { on: () => api.inspect(title, `<img alt="${label}" src="${cv.toDataURL('image/jpeg', .9)}" style="display:block;width:calc(100% + 16px);max-width:${cv.width > cv.height ? 560 : 380}px;margin:0 auto;margin-left:max(-8px,calc(50% - ${cv.width > cv.height ? 280 : 190}px));border-radius:14px">${foot ? `<p style="margin-top:10px">${foot}</p>` : ''}`, note) });
+  return m;
+}
 const MOD = {
   clock(c) {
     const s = slot('hi'); if (!s) return null;
@@ -469,9 +476,21 @@ const MOD = {
   },
   roman(c) {
     const s = slot('hi'); if (!s) return null;
+    // not always the same "read the year": the plaque can be four small numbers, a sum, or a year read backwards
+    const way = pick(c.diff >= 3 ? ['four', 'sum', 'back', 'year'] : c.diff === 2 ? ['four', 'sum', 'year'] : ['four', 'four', 'year']);
+    if (way !== 'year') {
+      const T = tName(c.target), nums = Array.from({ length: 4 }, () => 1 + ri(9)), a = 1000 + 100 * ri(9), b = 11 + ri(88), yr = 1100 + ri(930); if (way === 'back' && String(yr) === [...String(yr)].reverse().join('')) return null;
+      const txt = way === 'four' ? nums.map(ROMAN).join('  ·  ') : way === 'sum' ? `${ROMAN(a)} + ${ROMAN(b)}` : 'EST. ' + ROMAN(yr), ans = way === 'four' ? nums.join('') : way === 'sum' ? String(a + b) : [...String(yr)].reverse().join('');
+      const sub = way === 'four' ? 'FOUR LITTLE NUMBERS' : way === 'sum' ? 'ADD US UP' : 'TIME RUNS BACKWARDS', cvp = P.plaqueText(txt, sub), pq = grp(0, 2.15, .02, 0, s.g); box(.94, .25, .03, BRASS(), 0, -.125, 0, pq); plane(.92, .23, M('#fff', { map: TX(cvp), metalness: .25, roughness: .5 }), 0, 0, .017, 0, pq);
+      const job = way === 'four' ? 'Each Roman number on the brass plaque is <b>one digit</b>, left to right.' : way === 'sum' ? '<b>Add up</b> the two Roman numbers on the brass plaque.' : 'Read the year on the brass plaque, then write it <b>backwards</b>.', plain = job.replace(/<\/?b>/g, '');
+      const key = way === 'four' ? 'I = 1 · V = 5 · X = 10' : 'M = 1000 · D = 500 · C = 100 · L = 50 · X = 10 · V = 5 · I = 1', ex = way === 'four' ? 'IV = 4 · IX = 9' : 'IV = 4 · IX = 9 · XL = 40 · XC = 90 · CD = 400 · CM = 900';
+      inter(pq, 'plaque', 'Brass plaque', { on: () => api.inspect('Brass plaque', plaquePic(cvp, `Brass plaque: ${txt}. ${sub}`), `Brass plaque: ${txt}`) });
+      return { kind: 'd', ans, ptr: { short: `The ${T}: ${way === 'four' ? 'four Roman numbers,\none digit each.' : way === 'sum' ? 'add up the two\nRoman numbers.' : 'the Roman year,\nbackwards.'}\n(small before big = take away)`, html: `<p>${job}</p><p>That opens the ${T}.</p><p style="opacity:.75">${key}</p><p style="opacity:.75">A smaller letter just before a bigger one is taken away: ${ex}</p>`, jot: `${T}: ${plain} (${key}. Small before big = take away.)` },
+        hints: [`The brass plaque on ${wallName(s)} is full of Roman numbers.`, way === 'four' ? `The first one, ${ROMAN(nums[0])}, is ${nums[0]}. Turn the other three into digits the same way.` : way === 'sum' ? `${ROMAN(a)} is ${a} and ${ROMAN(b)} is ${b}. Now add them.` : `${ROMAN(yr)} is ${yr}. Now write it from the last digit to the first.`, `Code ${ans}.`] };
+    }
     const year = 1100 + ri(930); const r = ROMAN(year), ans = String(year);
-    const pq = grp(0, 2.3, .02, 0, s.g); box(.64, .17, .03, BRASS(), 0, -.085, 0, pq); plane(.62, .155, M('#fff', { map: TX(P.plaqueText('EST. ' + r, pick(['BUILT TO LAST', 'IN MEMORY OF THE KEEPER', 'FOR THE PEOPLE', 'MAJULAH']))), metalness: .6, roughness: .35 }), 0, 0, .017, 0, pq);
-    inter(pq, 'plaque', 'Brass plaque', { on: () => api.say(`A brass plaque: 'EST. ${r}'. Roman numerals: add them up, but a small one right before a bigger one is taken away (CM = 900).`) });
+    const cvp = P.plaqueText('EST. ' + r, pick(['BUILT TO LAST', 'IN MEMORY OF THE KEEPER', 'FOR THE PEOPLE', 'MAJULAH'])), pq = grp(0, 2.15, .02, 0, s.g); box(.94, .25, .03, BRASS(), 0, -.125, 0, pq); plane(.92, .23, M('#fff', { map: TX(cvp), metalness: .25, roughness: .5 }), 0, 0, .017, 0, pq);
+    inter(pq, 'plaque', 'Brass plaque', { on: () => api.inspect('Brass plaque', plaquePic(cvp, `Brass plaque: EST. ${r}`) + '<p style="margin-top:10px">Roman letters: add them up, but a small one right before a bigger one is taken away (CM = 900).</p>', `Brass plaque: EST. ${r}`) });
     const T = tName(c.target);
     return { kind: 'd', ans, ptr: { short: `The ${T} opens with the year on the brass plaque.\n(small before big = take away)`, html: `<p>The ${T} opens with the year on the brass plaque.</p><p style="opacity:.75">M = 1000 · D = 500 · C = 100 · L = 50 · X = 10 · V = 5 · I = 1</p><p>Add the letters up, left to right. <b>But a smaller letter just before a bigger one is taken away:</b> IV = 4 · IX = 9 · XL = 40 · XC = 90 · CD = 400 · CM = 900</p><p style="opacity:.75">Example: MCMXCIV = 1000 + 900 + 90 + 4 = 1994</p>`, jot: `${T}: year on the brass plaque (Roman numerals). Small before big = subtract (CM = 900, XC = 90, IV = 4).` },
       hints: [`There's a year written the old Roman way up on ${wallName(s)}.`, `The plaque says ${r}. M=1000, D=500, C=100, L=50, X=10, V=5, I=1. A smaller one before a bigger one is subtracted.`, `${r} = ${year}. Code ${ans}.`] };
@@ -604,13 +623,15 @@ const MOD = {
   },
   sequence(c) {
     const s = slot('hi'); if (!s) return null;
-    const hard = c.diff >= 3, kinds = shuffle(hard ? ['up', 'down', 'half', 'fib', 'alt', 'fib'] : ['up', 'down', 'half', 'up']), rows = [], ans = [];
+    const hard = c.diff >= 3, kinds = shuffle(hard ? ['up', 'down', 'half', 'fib', 'alt', 'slow', 'third'] : ['up', 'down', 'half', 'up', 'slow']), rows = [], ans = [];
     for (let i = 0; i < 4; i++) {
       const k = kinds[i % kinds.length]; let r, x;
       if (k === 'up') { x = 4 + ri(6); const d = 1 + ri(Math.floor(x / 4)); r = [x - 4 * d, x - 3 * d, x - 2 * d, x - d]; }
       else if (k === 'down') { x = ri(10); const d = 1 + ri(3); r = [x + 4 * d, x + 3 * d, x + 2 * d, x + d]; }
       else if (k === 'half') { x = 1 + ri(5); r = [16 * x, 8 * x, 4 * x, 2 * x]; }
-      else if (k === 'fib') { const [p, q] = pick([[1, 1], [0, 1], [1, 2], [2, 1], [0, 2], [1, 0]]); r = [p, q, p + q, p + 2 * q]; x = 2 * p + 3 * q; }
+      else if (k === 'third') { x = 1 + ri(3); r = [81 * x, 27 * x, 9 * x, 3 * x]; }
+      else if (k === 'slow') { x = ri(6); r = [x + 10, x + 6, x + 3, x + 1]; } // 4 less, 3 less, 2 less, 1 less
+      else if (k === 'fib') { const [p, q] = pick([[1, 1], [2, 1], [3, 1]]); r = [p, q, p + q, p + 2 * q]; x = 2 * p + 3 * q; }
       else { const p = 2 + ri(4), a = 2 + ri(2), b = 1; r = [p, p + a, p + a - b, p + 2 * a - b]; x = p + 2 * a - 2 * b; }
       rows.push(r); ans.push(x);
     }
@@ -618,7 +639,7 @@ const MOD = {
     plane(.6, .8, M('#fff', { map: TX(P.seqPoster(rows)), roughness: .8 }), 0, 1.95, .015, 0, s.g); const pst = s.g.children[s.g.children.length - 1];
     inter(pst, 'seq', 'Poster: WHAT COMES NEXT?', { on: () => api.inspect('What comes next?', rows.map(r => `<p style="font-size:26px">${r.join(' · ')} · ?</p>`).join(''), `Next numbers: ${rows.map(r => r.join(',') + ',?').join(' / ')}`) });
     return { kind: 'd', ans: code, ptr: { short: `${T.toUpperCase()}: the four missing\nnumbers, top to bottom.`, html: `<p>The ${T} code is the <b>four missing numbers</b> on the WHAT COMES NEXT? poster, top to bottom.</p>`, jot: `${T}: missing numbers on the WHAT COMES NEXT? poster.` },
-      hints: [`The WHAT COMES NEXT? poster on ${wallName(s)}.`, `Every line follows a rule: adding, taking away, halving${hard ? ', adding the two numbers before, or going up then down' : ''}. Find what comes after each line.`, `The missing numbers are ${ans.join(', ')}. Code ${code}.`] };
+      hints: [`The WHAT COMES NEXT? poster on ${wallName(s)}.`, `Every line follows a rule: adding, taking away, halving, or steps that shrink by one each time${hard ? '. Some lines divide by 3, add the two numbers before, or go up then down' : ''}. Find what comes after each line.`, `The missing numbers are ${ans.join(', ')}. Code ${code}.`] };
   },
   grid(c) {
     const s = slot('hi'); if (!s) return null;
@@ -695,7 +716,7 @@ const MOD = {
       q.fillStyle = '#ff6f9f'; q.beginPath(); q.moveTo(244, 320); q.lineTo(268, 320); q.lineTo(256, 334); q.fill(); q.strokeStyle = '#3a2a3a'; q.lineWidth = 5; q.lineCap = 'round'; q.beginPath(); q.arc(244, 338, 12, .2, PI - .2); q.stroke(); q.beginPath(); q.arc(268, 338, 12, .2, PI - .2); q.stroke();
       q.fillStyle = 'rgba(255,120,160,.5)'; for (const bx of [180, 332]) { q.beginPath(); q.ellipse(bx, 330, 22, 13, 0, 0, 7); q.fill(); }
       q.fillStyle = '#e8478f'; q.font = '800 54px Nunito, sans-serif'; q.textAlign = 'center'; q.fillText('MEOW', 256, 478); }
-    const g = grp(0, 1.75, .03, 0, s.g); box(sz + .1, sz + .1, .04, wd('#5a3a22'), 0, -(sz + .1) / 2, -.02, g);
+    const g = grp(0, 1.86, .03, 0, s.g); box(sz + .1, sz + .1, .04, wd('#5a3a22'), 0, -(sz + .1) / 2, -.02, g);
     const rot = []; for (let i = 0; i < n * n; i++) rot.push(ri(4)); if (rot.every(r => r === 0)) rot[ri(n * n)] = 1 + ri(3);
     const tilesM = []; let solved = false;
     for (let r = 0; r < n; r++) for (let col = 0; col < n; col++) {
@@ -714,6 +735,117 @@ const MOD = {
       hints: [`The picture on ${wallName(s)} looks muddled up.`, `Tap a tile to turn it a quarter. The sun goes top left, the clouds top right, the kitty in the middle and MEOW along the bottom.`, `Keep turning each tile until the whole kitty picture is the right way up.`] };
     return self;
   },
+  // ride the train map: count stops along the coloured lines
+  train(c) {
+    const s = slot('hi'); if (!s) return null;
+    const n = c.diff >= 2 ? 4 : 3, names = shuffle(Object.keys(P.LINE_COL)).slice(0, n), lines = names.map(name => ({ name, stops: Array.from({ length: 6 }, () => ri(10)) }));
+    // on each line the first and last stops never match, so counting from the wrong end always gives a wrong code
+    for (const l of lines) for (let k = 0; k < 3; k++) if (l.stops[k] === l.stops[5 - k]) l.stops[5 - k] = (l.stops[k] + 1 + ri(8)) % 10;
+    const rides = shuffle([...lines]).map(l => ({ l, n: 1 + ri(6), fish: c.diff >= 2 && RND() < .5 })), digits = rides.map(r => r.l.stops[r.fish ? 6 - r.n : r.n - 1]), ans = digits.join(''), T = tName(c.target);
+    const cv = P.trainMap(lines), w = 1.1; poster(s, cv, w, 'trainmap', 'Kitty Train Map', 'Kitty Train Map', 'Count the stops from the kitty or from the fish. The kitty and the fish are not stops.');
+    const row = r => `${r.l.name}: ${r.n} stop${r.n > 1 ? 's' : ''} from the ${r.fish ? 'FISH' : 'KITTY'}`;
+    return { kind: 'd', ans, ptr: { short: `${T.toUpperCase()}, by train:\n${rides.map(r => `${r.l.name} ${r.n} from ${r.fish ? 'fish' : 'kitty'}`).join('\n')}`, html: `<p>Ride the train to open the ${T}:</p><p>${rides.map((r, i) => `${i + 1}. <b style="color:${P.LINE_COL[r.l.name]}">${r.l.name}</b> line, <b>${r.n}</b> stop${r.n > 1 ? 's' : ''} from the ${r.fish ? 'fish' : 'kitty'}`).join('<br>')}</p>`, jot: `${T}: train map. ${rides.map(row).join('; ')}.` },
+      hints: [`The train map on ${wallName(s)} has a number at every stop.`, `Start at the ${rides[0].fish ? 'fish' : 'kitty'} on the ${rides[0].l.name.toLowerCase()} line and count ${rides[0].n} number${rides[0].n > 1 ? 's' : ''} along: that's ${digits[0]}. Do the same for the others.`, `The stops are ${digits.join(', ')}. Code ${ans}.`] };
+  },
+  // who won? put the kitties in order from the clues
+  race(c) {
+    const s = slot('hi'); if (!s) return null;
+    const n = c.diff >= 3 ? 5 : 4, names = shuffle(['Mochi', 'Kopi', 'Boba', 'Satay', 'Kaya', 'Teh', 'Pandan']).slice(0, n), bibs = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, n), ord = shuffle(names.map((_, i) => i)), pos = i => ord.indexOf(i);
+    const perms = a => a.length < 2 ? [a] : a.flatMap((x, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map(p => [x, ...p])), ALL = perms(names.map((_, i) => i));
+    const all = []; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (i !== j) { if (pos(i) < pos(j)) all.push([`${names[i]} finished before ${names[j]}.`, o => o.indexOf(i) < o.indexOf(j)]); if (pos(j) === pos(i) + 1) all.push([`${names[j]} came right after ${names[i]}.`, o => o.indexOf(j) === o.indexOf(i) + 1]); }
+    for (let i = 0; i < n; i++) { if (pos(i) > 0) all.push([`${names[i]} did not win.`, o => o[0] !== i]); if (pos(i) < n - 1) all.push([`${names[i]} was not last.`, o => o[n - 1] !== i]); if (pos(i) > 0 && pos(i) < n - 1) all.push([`${names[i]} was not first and not last.`, o => o[0] !== i && o[n - 1] !== i]); }
+    let clues = [], left = ALL; for (const q of shuffle(all)) { const l2 = left.filter(q[1]); if (l2.length < left.length) { clues.push(q); left = l2; } if (left.length === 1) break; }
+    for (const q of [...clues]) { const rest = clues.filter(x => x !== q); if (ALL.filter(o => rest.every(x => x[1](o))).length === 1) clues = rest; } // drop any clue that isn't needed
+    const ans = ord.map(i => bibs[i]).join(''), T = tName(c.target), cats = names.map((name, i) => ({ name, bib: bibs[i] }));
+    poster(s, P.racePoster(cats, clues.map(q => q[0])), .92, 'racep', 'Poster: THE BIG KITTY RACE', 'The big kitty race', '', `RACE: ${cats.map(k => `${k.name}=${k.bib}`).join(', ')}. ${clues.map(q => q[0]).join(' ')}`);
+    return { kind: 'd', ans, ptr: { short: `${T.toUpperCase()}: the kitties' race\nnumbers, winner first.`, html: `<p>The ${T} code is the kitties' <b>race numbers</b>, from the <b>winner</b> to the <b>last</b>.</p><p style="opacity:.7">Work out who finished where.</p>`, jot: `${T}: race numbers from first to last place (kitty race poster).` },
+      hints: [`The kitty race poster on ${wallName(s)} tells you enough to work out the whole order.`, `${names[ord[0]]} won the race and ${names[ord[n - 1]]} came last. Now fit the others in between.`, `The order: ${ord.map(i => `${names[i]} (${bibs[i]})`).join(', ')}. Code ${ans}.`] };
+  },
+  // follow the paw prints over a map of numbers
+  paws(c) {
+    const s = slot('hi'); if (!s) return null;
+    const N = c.diff >= 2 ? 5 : 4, k = c.diff >= 2 ? 4 : 3, DIR = [['up', -1, 0], ['down', 1, 0], ['left', 0, -1], ['right', 0, 1]]; let start, mv, ends;
+    for (let t = 0; t < 200; t++) { let r = ri(N), q = ri(N), lastAx = -1; start = [r, q]; mv = []; ends = [r * N + q]; for (let i = 0; i < k; i++) { const opt = []; DIR.forEach(([nm, dr, dq], di) => { if ((di >> 1) === lastAx) return; for (let m = 1; m <= 3; m++) { const a = r + dr * m, b = q + dq * m; if (a >= 0 && b >= 0 && a < N && b < N && !ends.includes(a * N + b)) opt.push([nm, m, a, b, di >> 1]); } }); if (!opt.length) break; const o = pick(opt); mv.push(o); r = o[2]; q = o[3]; lastAx = o[4]; ends.push(r * N + q); } if (mv.length === k) break; }
+    const grid = Array.from({ length: N }, () => Array.from({ length: N }, () => ri(10))), digits = mv.map(o => grid[o[2]][o[3]]), ans = digits.join(''), T = tName(c.target), AR = { up: '⬆', down: '⬇', left: '⬅', right: '➡' };
+    poster(s, P.pawMap(grid, start), .68, 'pawmap', 'Poster: PAW MAP', 'Paw map', 'Start on the pink paw.');
+    return { kind: 'd', ans, ptr: { short: `${T.toUpperCase()}: from the pink paw go\n${mv.map(o => `${o[1]} ${o[0]}`).join(', ')}.\nNote each number you stop on.`, html: `<p>Start on the pink paw. Write down the number you <b>stop on</b> after each move:</p><p style="font-size:26px">${mv.map(o => `${AR[o[0]]} ${o[1]} ${o[0]}`).join('<br>')}</p><p>That opens the ${T}.</p>`, jot: `${T}: paw map, from the pink paw: ${mv.map(o => `${o[1]} ${o[0]}`).join(', ')}. Number at each stop.` },
+      hints: [`The PAW MAP on ${wallName(s)} is a walk, not a list.`, `From the pink paw go ${mv[0][1]} ${mv[0][0]}: you stop on ${digits[0]}. Carry on from there with the next move.`, `You stop on ${digits.join(', ')}. Code ${ans}.`] };
+  },
+  // the hawker stall: add up the order
+  menu(c) {
+    const s = slot('hi'); if (!s) return null;
+    const FOOD = [['Chicken rice', 400, 9], ['Laksa', 450, 9], ['Satay stick', 70, 4], ['Kopi', 110, 5], ['Teh tarik', 140, 5], ['Ice kacang', 250, 8], ['Kaya toast', 200, 6], ['Roti prata', 120, 6], ['Fish ball noodles', 380, 8]], items = shuffle(FOOD).slice(0, 5).map(([n, b, v]) => ({ n, c: b + 10 * ri(v) }));
+    const cnt = c.diff >= 3 ? 3 : 2, buy = shuffle([...items]).slice(0, cnt).map(it => ({ it, q: c.diff === 1 ? 1 : 1 + ri(c.diff >= 3 ? 3 : 2) })); if (c.diff >= 2 && buy.every(b => b.q === 1)) buy[0].q = 2;
+    const sum = buy.reduce((a, b) => a + b.it.c * b.q, 0), paid = c.diff >= 3 && RND() < .5 ? (sum < 2000 ? 2000 : 5000) : 0, val = paid ? paid - sum : sum, ans = String(val).padStart(4, '0'), T = tName(c.target), $ = v => '$' + (v / 100).toFixed(2), txt = buy.map(b => `${b.q} ${b.it.n}`), what = paid ? 'change' : 'total';
+    poster(s, P.hawkerMenu(items), .66, 'menu', 'Hawker stall menu', 'Kopi Kitty Stall', '', `Menu: ${items.map(i => `${i.n} ${$(i.c)}`).join(', ')}`);
+    return { kind: 'd', ans, ptr: { short: `Order: ${txt.join(', ')}.\n${paid ? `Paid ${$(paid)}. The change` : 'The total'} opens the ${T}.\n($7.40 = 0740)`, html: `<p><b>Order:</b></p><p>${txt.join('<br>')}</p>${paid ? `<p>I paid with <b>${$(paid)}</b>. How much <b>change</b>?</p>` : '<p>How much is it <b>in total</b>?</p>'}<p style="opacity:.75">That opens the ${T}. 4 digits, no dot: $7.40 is 0740.</p>`, jot: `${T}: ${txt.join(' + ')}, ${paid ? `paid ${$(paid)}, the change` : 'the total'} as 4 digits ($7.40 = 0740).` },
+      hints: [`Someone's lunch order is the code. The menu is on ${wallName(s)}.`, `${buy.map(b => `${b.q} × ${$(b.it.c)}`).join(' + ')} = ${$(sum)}.${paid ? ` Take that away from ${$(paid)}.` : ''} Write the ${what} as 4 digits.`, `The ${what} is ${$(val)}. Code ${ans}.`] };
+  },
+  // one kitty in every row is different: its place in the row is the number
+  oddone(c) {
+    const s = slot('hi'); if (!s) return null;
+    const rowsN = c.diff >= 2 ? 4 : 3, n = c.diff >= 2 ? 5 : 4, cols = shuffle(['#ffb36b', '#cfd3dc', '#f3d9b5', '#b9a7e0', '#9ad0c0']), kinds = shuffle([['wink', 'is winking'], ['flop', 'has a folded ear'], ['sad', 'looks sad'], ['nowh', 'has no whiskers'], ['bow', 'wears a bow']]);
+    const rows = Array.from({ length: rowsN }, (_, i) => ({ n, at: ri(n), col: cols[i % 5], base: {}, odd: { [kinds[i][0]]: 1 }, why: kinds[i][1] })), digits = rows.map(r => r.at + 1), ans = digits.join(''), T = tName(c.target);
+    poster(s, P.oddPoster(rows), .8, 'oddp', 'Poster: SPOT THE ODD ONE', 'Spot the odd one', 'Which kitty is different in each row? Count from the left.');
+    return { kind: 'd', ans, ptr: { short: `${T.toUpperCase()}: where is the odd\nkitty in each row? 1 to ${n},\ntop row first.`, html: `<p>One kitty in every row is <b>different</b>.</p><p>Its place in the row, <b>1 to ${n}</b> from the left, is the number. Top row first. That opens the ${T}.</p>`, jot: `${T}: place (1 to ${n}) of the odd kitty in each row of the poster, top row first.` },
+      hints: [`Look closely at the kitties on ${wallName(s)}. One in each row isn't like the others.`, `In the top row, the odd kitty ${rows[0].why}. In the second row it ${rows[1].why}.`, `Places: ${digits.join(', ')}. Code ${ans}.`] };
+  },
+  // the numbers under the dice
+  dice(c) {
+    if (R.diceUsed) return null; const t = topSpot(.2); if (!t) return null; R.diceUsed = 1;
+    const n = c.diff >= 2 ? 4 : 3, DC = [['red', '#e0483f'], ['blue', '#3a78d0'], ['green', '#33a05a'], ['yellow', '#ffd24a', 1], ['purple', '#8f56c9']], ds = shuffle([...DC]).slice(0, n), top = ds.map(() => 1 + ri(6)), order = shuffle(ds.map((_, i) => i)), g = new THREE.Group(), T = tName(c.target);
+    const tray = cyl(.19, .2, .018, wd('#8a5a34'), 0, 0, 0, g, 40); mesh(new THREE.CircleGeometry(.175, 40), M('#3f8f6a', { roughness: .95 }), 0, .019, 0, g).rotation.x = -PI / 2; tray.castShadow = true;
+    ds.forEach((d, i) => { const a = [1, 2, 3, 4, 5, 6].filter(v => v !== top[i] && v !== 7 - top[i])[ri(4)], b = [1, 2, 3, 4, 5, 6].filter(v => ![top[i], 7 - top[i], a, 7 - a].includes(v))[ri(2)], F = v => M('#fff', { map: TX(P.dieFace(v, d[1], d[2])), roughness: .35 }), an = i / n * PI * 2 + .4, m = box(.075, .075, .075, [F(a), F(7 - a), F(top[i]), F(7 - top[i]), F(b), F(7 - b)], Math.cos(an) * .095, .02, Math.sin(an) * .095, g); m.rotation.y = RND() * 6; });
+    g.position.set(t.x, t.y, t.z); R.group.add(g); const say = ds.map((d, i) => `${d[0]} ${top[i]}`).join(', ');
+    inter(g, 'dice', 'Tray of dice', { on: () => api.inspect('Tray of dice', `<div style="display:flex;gap:14px;justify-content:center;flex-wrap:wrap">${ds.map((d, i) => `<figure style="margin:0;text-align:center"><img alt="${d[0]} die, ${top[i]} on top" src="${P.dieFace(top[i], d[1], d[2]).toDataURL()}" style="width:76px;border-radius:14px"><figcaption>${d[0]}</figcaption></figure>`).join('')}</div><p style="margin-top:12px">These are the tops. On every die, the top and the bottom add up to <b>7</b>.</p>`, `Dice tops: ${say}. Top + bottom = 7.`) });
+    const digits = order.map(i => 7 - top[i]), ans = digits.join(''), on = order.map(i => ds[i][0]);
+    return { kind: 'd', ans, ptr: { short: `The ${T} wants the numbers\nUNDER the dice:\n${on.join(', ')}.`, html: `<p>The ${T} wants the numbers <b>under</b> the dice, in this order:</p><p><b>${on.join(', ')}</b></p><p style="opacity:.7">They're stuck to the tray, so no peeking.</p>`, jot: `${T}: numbers UNDER the dice: ${on.join(', ')}. (Top + bottom = 7.)` },
+      hints: [`The tray of dice on ${t.desc} hides the code. You can't lift them, but you can work it out.`, `Opposite sides of a die always add up to 7. The ${on[0]} one shows ${top[order[0]]}, so ${digits[0]} is underneath.`, `Under the dice: ${digits.join(', ')}. Code ${ans}.`] };
+  },
+  // nine paw lamps: pressing one also flips its neighbours. Light them all.
+  lamps(c) {
+    if (R.lampsUsed) return null; const s = slot('hi'); if (!s) return null; R.lampsUsed = 1;
+    const T = tName(c.target), nb = i => [i, i % 3 > 0 ? i - 1 : -1, i % 3 < 2 ? i + 1 : -1, i - 3, i + 3].filter(j => j >= 0 && j < 9), on = Array(9).fill(true), need = new Set(shuffle([0, 1, 2, 3, 4, 5, 6, 7, 8]).slice(0, c.diff === 1 ? 2 : c.diff === 2 ? 3 : 4)), WH = ['top left', 'top middle', 'top right', 'middle left', 'centre', 'middle right', 'bottom left', 'bottom middle', 'bottom right'];
+    need.forEach(i => nb(i).forEach(j => on[j] = !on[j])); if (on.every(Boolean)) { need.add(4); need.size && nb(4).forEach(j => on[j] = !on[j]); }
+    const g = grp(0, 1.86, .03, 0, s.g), sz = .24; box(.82, .82, .05, wd('#8a5a34'), 0, -.41, -.02, g); const tx = [TX(P.pawLamp(false)), TX(P.pawLamp(true))], ms = []; let solved = false;
+    const show = i => { for (const q of ms[i].it.mats) { q.m.map = tx[+on[i]]; q.m.emissiveMap = tx[+on[i]]; q.c.set(on[i] ? '#8a7a50' : '#000000'); q.m.emissive.copy(q.c); q.m.needsUpdate = true; } };
+    for (let i = 0; i < 9; i++) { const m = plane(sz, sz, M('#fff', { map: tx[+on[i]], roughness: .5 }), (i % 3 - 1) * .255, (1 - Math.floor(i / 3)) * .255, .012, 0, g); m.it = inter(m, 'pl' + i, 'Paw lamp', { on: () => {
+      if (solved) return api.say('Every paw is glowing.'); sfx.switch(); nb(i).forEach(j => { on[j] = !on[j]; show(j); }); need.has(i) ? need.delete(i) : need.add(i);
+      if (on.every(Boolean)) { solved = true; setTimeout(() => { sfx.tada(); api.say('All nine paws are glowing! Something clicked open.'); self.onSolve && self.onSolve(); }, 350); } } }); ms.push(m); show(i); }
+    const self = { kind: 'p', ans: 'lamps', need, lockMsg: `No keyhole and no keypad. Something with lights must open it.`,
+      ptr: { short: `Light up all nine paws\nand the ${T} will open.`, html: `<p>Light up <b>all nine paws</b></p><p>and the ${T} will open.</p><p style="opacity:.7">Every paw you press also flips the paws next to it.</p>`, jot: `${T}: light all nine paw lamps. A press also flips the lamps beside, above and below.` },
+      get hints() { const l = [...need].sort((a, b) => a - b).map(i => WH[i]); return [`The paw lamps on ${wallName(s)} open the ${T}. All nine have to glow.`, `Pressing a paw flips it and the ones beside, above and below it. The order doesn't matter, and pressing the same paw twice does nothing. ${l.length} press${l.length > 1 ? 'es are' : ' is'} enough from here.`, `From here, press: ${l.join(', ')}.`]; } };
+    return self;
+  },
+  // a tiny sudoku: only the lettered squares matter
+  sudoku(c) {
+    const s = slot('hi'); if (!s) return null;
+    const ok = (g, i, v) => { const r = i >> 2, q = i & 3; for (let j = 0; j < 16; j++) if (j !== i && g[j] === v && ((j >> 2) === r || (j & 3) === q || ((j >> 3) === (i >> 3) && ((j & 3) >> 1) === (q >> 1)))) return false; return true; };
+    const count = g => { const i = g.indexOf(0); if (i < 0) return 1; let n = 0; for (let v = 1; v < 5 && n < 2; v++) if (ok(g, i, v)) { g[i] = v; n += count(g); g[i] = 0; } return n; };
+    const p = shuffle([1, 2, 3, 4]), flip = RND() < .5, base = [0, 1, 2, 3, 2, 3, 0, 1, 1, 0, 3, 2, 3, 2, 1, 0], sr = [RND() < .5, RND() < .5], full = Array.from({ length: 16 }, (_, i) => { let r = i >> 2, q = i & 3; if (flip) [r, q] = [q, r]; if (sr[r >> 1]) r ^= 1; return p[base[r * 4 + q]]; }), g = [...full];
+    let gone = 0; const want = c.diff >= 3 ? 11 : 8; for (const i of shuffle([...Array(16).keys()])) { if (gone >= want) break; const v = g[i]; g[i] = 0; if (count([...g]) !== 1) g[i] = v; else gone++; }
+    const marks = shuffle(g.map((v, i) => v ? -1 : i).filter(i => i >= 0)).slice(0, 4), digits = marks.map(i => full[i]), ans = digits.join(''), T = tName(c.target);
+    poster(s, P.sudokuPoster(g, marks), .7, 'sudoku', 'Poster: KITTY SUDOKU', 'Kitty sudoku', 'Every row, every column and every bold 2 × 2 box has 1, 2, 3 and 4 once each.');
+    return { kind: 'd', ans, ptr: { short: `${T.toUpperCase()}: finish the sudoku.\nThe code is A, B, C, D.`, html: `<p>Finish the <b>kitty sudoku</b>.</p><p>The ${T} code is squares <b>A, B, C, D</b>.</p>`, jot: `${T}: sudoku squares A, B, C, D. (1 to 4 once in every row, column and 2 × 2 box.)` },
+      hints: [`There's a little sudoku on ${wallName(s)}. Look for a row, column or box with only one gap.`, `Use only 1, 2, 3 and 4. Square A is ${digits[0]} and square B is ${digits[1]}.`, `A, B, C, D are ${digits.join(', ')}. Code ${ans}.`] };
+  },
+  // find all the matching cards
+  pairs(c) {
+    if (R.pairsUsed) return null; const s = slot('hi'); if (!s) return null; R.pairsUsed = 1;
+    const rowsN = c.diff === 1 ? 2 : 3, cn = c.diff === 1 ? 3 : 4, nP = rowsN * cn / 2, deck = shuffle(shuffle([0, 1, 2, 3, 4, 5]).slice(0, nP).flatMap(k => [k, k])), T = tName(c.target), sz = .21, gp = .225, NM = ['kitty', 'fish', 'heart', 'star', 'flower', 'tree'];
+    const g = grp(0, 1.86, .03, 0, s.g), bw = cn * gp + .08, bh = rowsN * gp + .08; box(bw, bh, .05, wd('#8a5a34'), 0, -bh / 2, -.02, g); const back = TX(P.pairCard(-1)), face = {}; for (const k of new Set(deck)) face[k] = TX(P.pairCard(k));
+    const up = Array(deck.length).fill(false), found = Array(deck.length).fill(false), ms = []; let open = [], busy = false;
+    const turn = (i, f) => { up[i] = f; const m = ms[i]; anim(.22, k => { m.scale.x = Math.max(.04, Math.abs(1 - 2 * k)); if (k >= .5 && m.f !== f) { m.f = f; for (const q of m.it.mats) { q.m.map = f ? face[deck[i]] : back; q.m.needsUpdate = true; } } }, () => { m.scale.x = 1; }); };
+    deck.forEach((k, i) => { const m = plane(sz, sz, M('#fff', { map: back, roughness: .6 }), (i % cn - (cn - 1) / 2) * gp, ((rowsN - 1) / 2 - Math.floor(i / cn)) * gp, .012, 0, g); m.f = false; m.it = inter(m, 'pc' + i, 'Card', { on: () => {
+      if (busy || up[i] || found[i]) return; sfx.click(); turn(i, true); open.push(i); if (open.length < 2) return; const [a, b] = open; open = [];
+      if (deck[a] === deck[b]) { found[a] = found[b] = true; if (found.every(Boolean)) setTimeout(() => { sfx.tada(); api.say('Every pair found! Something clicked open.'); self.onSolve && self.onSolve(); }, 450); else setTimeout(() => sfx.pick(), 250); }
+      else { busy = true; setTimeout(() => { turn(a, false); turn(b, false); busy = false; }, 900); } } }); ms.push(m); });
+    const at = i => `row ${Math.floor(i / cn) + 1}, card ${i % cn + 1}`;
+    const self = { kind: 'p', ans: 'pairs', deck, lockMsg: `No keyhole and no keypad. Maybe those cards open it?`,
+      ptr: { short: `Find all the matching cards\nand the ${T} will open.`, html: `<p>Find all <b>${nP} pairs</b> of matching cards</p><p>and the ${T} will open.</p><p style="opacity:.7">Turn over two at a time.</p>`, jot: `${T}: match all ${nP} pairs of cards.` },
+      get hints() { const i = found.indexOf(false), j = i < 0 ? -1 : deck.indexOf(deck[i], i + 1); return [`The pink cards on ${wallName(s)} open the ${T}. Tap a card to turn it over.`, `Two at a time. If they match, they stay open. Remember where each picture was!`, i < 0 ? 'All the pairs are found.' : `One pair is the ${NM[deck[i]]}: ${at(i)}, and ${at(j)}.`]; } };
+    return self;
+  },
   key(c) {
     if (R.keyUsed) return null; R.keyUsed = 1;
     const hd = hider(pick(['crate', 'boxes', 'barrel', 'rug'])); if (!hd) return null;
@@ -724,10 +856,23 @@ const MOD = {
   }
 };
 const POOL = {
-  1: ['clock', 'books', 'roman', 'count', 'colors', 'symbols', 'key', 'calendar', 'anagram', 'xylo', 'tiles'],
-  2: ['clock', 'books', 'roman', 'count', 'colors', 'symbols', 'key', 'formula', 'caesar', 'scraps', 'uv', 'morse', 'calendar', 'phone', 'shapemath', 'sequence', 'anagram', 'xylo', 'tiles'],
-  3: ['clock', 'books', 'roman', 'colors', 'symbols', 'formula', 'caesar', 'scraps', 'uv', 'morse', 'calendar', 'phone', 'shapemath', 'sequence', 'binary', 'grid', 'xylo', 'tiles']
+  1: ['clock', 'books', 'roman', 'count', 'colors', 'symbols', 'key', 'calendar', 'anagram', 'xylo', 'tiles', 'train', 'paws', 'menu', 'oddone', 'dice', 'lamps', 'pairs'],
+  2: ['clock', 'books', 'roman', 'count', 'colors', 'symbols', 'key', 'formula', 'caesar', 'scraps', 'uv', 'morse', 'calendar', 'phone', 'shapemath', 'sequence', 'anagram', 'xylo', 'tiles', 'train', 'race', 'paws', 'menu', 'oddone', 'dice', 'lamps', 'sudoku', 'pairs'],
+  3: ['clock', 'books', 'roman', 'colors', 'symbols', 'formula', 'caesar', 'scraps', 'uv', 'morse', 'calendar', 'phone', 'shapemath', 'sequence', 'binary', 'grid', 'xylo', 'tiles', 'train', 'race', 'paws', 'menu', 'oddone', 'dice', 'lamps', 'sudoku', 'pairs']
 };
+export const PUZZLES = [...new Set(Object.values(POOL).flat())], NOT_ON_DOOR = ['xylo', 'tiles', 'lamps', 'pairs']; // these need something to unlock inside the room, not the way out
+// The order a mission uses its puzzle types in. `rot` is what the player met lately (newest first): anything not
+// seen for a long time comes first, with a little shuffling so it never turns into a fixed loop. The weather then
+// moves one of its own puzzles to the front, if that one isn't fresh in memory. Same seed + cond + rot = same order,
+// so a party always gets the same rooms.
+export function puzzleOrder(diff, seed, cond, rot = []) {
+  const mr = mkRng((seed * 97 + 11) >>> 0), pool = [...POOL[Math.min(3, diff)]]; if (cond === 'night' && !pool.includes('uv')) pool.push('uv');
+  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(mr() * (i + 1));[pool[i], pool[j]] = [pool[j], pool[i]]; }
+  const seen = pool.filter(t => rot.includes(t)).sort((a, b) => rot.indexOf(b) - rot.indexOf(a)), fresh = pool.length - seen.length;
+  const key = new Map(pool.map(t => [t, (seen.includes(t) ? fresh + seen.indexOf(t) : 0) + mr() * 5])), order = pool.sort((a, b) => key.get(a) - key.get(b));
+  const f = order.findIndex(t => (FAV[cond] || []).includes(t)); if (f > 0 && f < order.length / 2) order.unshift(order.splice(f, 1)[0]);
+  return order;
+}
 
 /* ================= the generator ================= */
 export function buildMissionRoom(mid, idx, seed, opt = {}) {
@@ -744,13 +889,11 @@ export function buildMissionRoom(mid, idx, seed, opt = {}) {
   table((RND() - .5) * 1.4, -.4 + (RND() - .5) * .6, (RND() - .5) * .3);
   // steps
   const nSteps = diff === 1 ? 2 : diff === 2 ? 2 + ri(2) : diff === 3 ? 3 : (idx < 3 ? 3 : 3 + ri(2));
-  // one shuffled order of puzzle types for the whole mission, and each room starts further along it,
-  // so a mission works through different puzzles before any type comes back
-  const mr = mkRng((seed * 97 + 11) >>> 0), order = [...POOL[Math.min(3, diff)]];
-  for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(mr() * (i + 1));[order[i], order[j]] = [order[j], order[i]]; }
-  const fav = FAV[opt.cond] || []; order.sort((a, b) => fav.includes(b) - fav.includes(a)); // weather favourites first, shuffled order kept inside each group
-  if (opt.cond === 'night' && !order.includes('uv')) order.unshift('uv'); // even easy rooms get the UV torch at night
-  const per = diff === 1 ? 2 : diff >= 4 ? 4 : 3, off = (idx * per) % order.length, pool = [...order.slice(off), ...order.slice(0, off)];
+  // every room gets its own few puzzle types from the mission's order. If one doesn't fit the room, it takes a type
+  // no other room is using, and only then one from the rooms furthest away
+  const order = puzzleOrder(diff, seed, opt.cond, opt.rot), L = order.length, per = diff === 1 ? 2 : diff >= 4 ? 4 : 3, off = (idx * per) % L, used = Math.min(L, roomsFor(mid, seed) * per);
+  const mine = Array.from({ length: per }, (_, i) => order[(off + i) % L]), spare = order.slice(used), k0 = spare.length ? Math.floor(idx * spare.length / roomsFor(mid, seed)) % spare.length : 0, far = Array.from({ length: L }, (_, i) => order[(off + (L >> 1) + i) % L]);
+  const pool = [...new Set([...mine, ...spare.slice(k0), ...spare.slice(0, k0), ...far])];
   const contTypes = shuffle(['safe', 'chest', 'cabinet', 'locker', 'desk']);
   const conts = []; for (let i = 0; i < nSteps - 1; i++) { const c2 = makeContainer(contTypes[i % contTypes.length]) || makeContainer('safe') || makeContainer('chest'); conts.push(c2); }
   const results = [];
@@ -758,10 +901,10 @@ export function buildMissionRoom(mid, idx, seed, opt = {}) {
     const last = i === nSteps - 1;
     let res = null, target = last ? { noun: 'door', label: 'Exit door' } : conts[i];
     for (let k = 0; k < pool.length && !res; k++) {
-      const m = pool[k]; if (m === 'key' && (last && diff > 1)) continue; if ((m === 'xylo' || m === 'tiles') && last) continue; if (m === 'uv' && i === 0 && RND() < .5) continue;
+      const m = pool[k]; if (m === 'key' && (last && diff > 1)) continue; if (NOT_ON_DOOR.includes(m) && last) continue; if (m === 'uv' && i === 0 && RND() < .5) continue;
       res = MOD[m]({ diff, target }); if (res) { pool.splice(k, 1); res.mod = m; }
     }
-    if (!res) { res = MOD.roman({ diff, target }) || MOD.count({ diff, target }) || MOD.scraps({ diff, target }); res.mod = res.mod || 'roman'; }
+    if (!res) { res = MOD.scraps({ diff, target }); res.mod = 'scraps'; }
     if (last) target = makeDoor(th.door, res.kind);
     results.push(res);
     const where = i === 0 ? 'open' : conts[i - 1];
@@ -778,7 +921,7 @@ export function buildMissionRoom(mid, idx, seed, opt = {}) {
   if (RND() < (diff >= 3 ? .55 : .4)) { const hd = hider(pick(['rug', 'boxes', 'crate'])); if (hd) { coin(hd.x + (RND() - .5) * .2, hd.z + (RND() - .5) * .2); hd.build(); } }
   // decor
   const props = shuffle([...(rm.props || th.props)]);
-  for (const p of props) { const need = { toolrack: 'hi', painting: 'hi', lifering: 'hi', oars: 'hi', poster: 'hi', flags: 'hi', radar: 'hi', shelfboxes: 'both', fridge: 'both' }[p] || 'lo'; const s = slot(need); if (s) PROPS[p](s); }
+  for (const p of props) { const need = { toolrack: 'hi', painting: 'hi', lifering: 'hi', oars: 'hi', poster: 'hi', flags: 'hi', radar: 'hi', shelfboxes: 'both', fridge: 'both', mister: 'both', surfboard: 'both', projector: 'both' }[p] || 'lo'; const s = slot(need); if (s) PROPS[p](s); }
   if (RND() < .6) { const hd = hider(pick(['crate', 'boxes', 'barrel'])); hd && hd.build(); }
   // chairs at the table
   dust(110, -W / 2 + .5, W / 2 - .5, .2, H - .2, -D / 2 + .5, D / 2 - .5, th.lamp, .018);
