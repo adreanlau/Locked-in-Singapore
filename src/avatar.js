@@ -77,7 +77,7 @@ export const packLook = l => KEYS.map(k => l[k] | 0);
 export function randomLook(r) {
   const l = {}; for (const k of BASE_KEYS) l[k] = Math.floor(r() * SIZE[k]);
   // townsfolk show off a Wonder Vault item or two
-  for (const k of SLOT_KEYS) l[k] = 0; const nP = r() < .45 ? 1 + Math.floor(r() * 2) : 0; for (let i = 0; i < nP; i++) { const k = SLOT_KEYS[Math.floor(r() * SLOT_KEYS.length)]; l[k] = 1 + Math.floor(r() * WITEMS[k].length); }
+  for (const k of SLOT_KEYS) l[k] = 0; const nP = r() < .45 ? 1 + Math.floor(r() * 2) : 0; for (let i = 0; i < nP; i++) { const k = SLOT_KEYS[Math.floor(r() * SLOT_KEYS.length)]; const n = 1 + Math.floor(r() * WITEMS[k].length); l[k] = WITEMS[k][n - 1].gacha ? 1 + n % 23 : n; } // (gacha prizes are for players only)
   if (r() < .3) l.bag = ['#ff9db0', '#8fd3ff', '#ffe066', '#b08cf0'][Math.floor(r() * 4)];
   return l;
 }
@@ -367,7 +367,7 @@ export function makeAvatar(look = {}, opt = {}) {
     g, head, armL, armR, legL, legR, fx: fxOf(L), phase: Math.random() * 6, idle: { still: 0, next: 1.5 + Math.random() * 3, act: null, u: 0, last: '' },
     anim(speed, dt, busy) {
       av.phase += dt * (4 + speed * 2) * (speed > .05 ? 1 : 0); const t = performance.now() / 1000; av.speed = speed;
-      for (const f of wearUps) f(t);
+      for (const f of wearUps) f(CTX.pose ?? t); // (pose: shop pictures are all taken at the same moment of the show)
       const k = Math.min(1, speed / 3), s = Math.sin(av.phase) * .65 * k;
       legL.rotation.set(s, 0, 0); legR.rotation.set(-s, 0, 0); armL.rotation.set(-1.05 - s * .5, 0, -.18); armR.rotation.set(-1.05 + s * .5, 0, .18);
       const hop = Math.abs(Math.cos(av.phase)) * .06 * k; body.position.y = .62 + hop; head.position.y = 1.3 + hop * 1.2;

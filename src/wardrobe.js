@@ -3,6 +3,7 @@
 // the rest cost 1,250; scooters 5,000. A look stores the equipped item per slot as 1..10 (0 = nothing), under the slot keys below.
 import { DESIGNS } from './scooter.js';
 import { THREE, M, PI, CTX, goldFish } from './core.js';
+import { premiumItems } from './wardrobe2.js';
 
 export const SLOTS = [
   { k: 'pc', name: 'Caps', icon: '🎩' }, { k: 'pe', name: 'Eyewear', icon: '🕶️' }, { k: 'pm', name: 'Mouth', icon: '🍭' },
@@ -10,10 +11,10 @@ export const SLOTS = [
   { k: 'pp', name: 'Bottoms', icon: '🩳' }, { k: 'pn', name: 'Necklaces', icon: '📿' }, { k: 'pr', name: 'Earrings', icon: '💎' }
 ];
 export const SLOT_KEYS = SLOTS.map(s => s.k);
-export const FX_NAMES = { hearts: 'Floating hearts', sparkle: 'Sparkles', stars: 'Twinkling stars', petals: 'Flower petals', bubbles: 'Bubbles', rainbow: 'Rainbow trail', fish: 'Golden fish', puffs: 'Cloud puffs', snow: 'Christmas snowflakes', sakura: 'Falling sakura', sunflower: 'Sunflower shower', ufo: 'Little UFOs' };
+export const FX_NAMES = { hearts: 'Floating hearts', sparkle: 'Sparkles', stars: 'Twinkling stars', petals: 'Flower petals', bubbles: 'Bubbles', rainbow: 'Rainbow trail', fish: 'Golden fish', puffs: 'Cloud puffs', snow: 'Christmas snowflakes', sakura: 'Falling sakura', sunflower: 'Sunflower shower', ufo: 'Little UFOs', firework: 'Little fireworks', galaxy: 'Galaxy dust', disco: 'Party lights and music', phoenix: 'Phoenix feathers', dragon: 'Lucky clouds and gold', moon: 'Moonlight and lanterns' };
 export const PRICE = { plain: 1250, fx: 1900, premium: 2800 };
 // premium sets: their own big walking effect, and a higher price
-export const PREMIUM_FX = new Set(['sakura', 'sunflower', 'ufo']);
+export const PREMIUM_FX = new Set(['sakura', 'sunflower', 'ufo', 'firework', 'galaxy', 'disco', 'phoenix', 'dragon', 'moon']);
 
 /* ---------- small helpers ---------- */
 const S = (r, w = 16, h = 12) => new THREE.SphereGeometry(r, w, h);
@@ -136,7 +137,8 @@ function shoes(P, upper, sole, extra, opt = {}) {
 function bolster(P, mat, endM, opts = {}) {
   const g = new THREE.Group(); g.position.set(.02, .78, .38); g.rotation.set(.2, 0, -.62); P.body.add(g);
   const r = opts.r || .105, len = opts.len || .5;
-  const b = P.add(new THREE.CapsuleGeometry(r, len, 8, 20), mat, 0, 0, 0, g);
+  const cg = new THREE.CapsuleGeometry(r, len, 8, 20), cp = cg.attributes.position, cu = cg.attributes.uv; for (let i = 0; i < cp.count; i++) cu.setY(i, cp.getY(i) / (len + r * 2) + .5); // the pattern runs evenly from end to end
+  const b = P.add(cg, mat, 0, 0, 0, g);
   if (endM) for (const s of [-1, 1]) { const e = P.add(Tor(r * .82, r * .16, PI * 2, 8, 24), endM, 0, s * (len / 2 + r * .25), 0, g); e.rotation.x = PI / 2; }
   opts.extra && opts.extra(g, r, len);
   return g;
@@ -274,8 +276,8 @@ export const ITEMS = {
     it('Mochi Bunny Bolster', 'A squishy white mochi bunny with rosy cheeks.', null, P => bolster(P, soft('#fff8fb'), null, { r: .115, extra: (g, r, len) => { const top = len / 2 + r * .55; for (const s of [-1, 1]) { const e = P.add(new THREE.CapsuleGeometry(.028, .1, 4, 8), soft('#fff8fb'), s * .045, len / 2 + r + .05, 0, g); e.rotation.z = -s * .3; P.add(S(.013, 8, 6), std('#2a2230'), s * .04, top, r * .8, g); const ch = P.add(S(.02, 8, 6), soft('#ffb3c8'), s * .07, top - .03, r * .74, g); ch.scale.z = .4; } } })),
     it('Bubble Bolster', 'Pastel blue with shiny bubbles. Bubbles float around you.', 'bubbles', P => bolster(P, cloth('dots', '#bfe6ff', '#ffffff', '', 3, 3), soft('#8fd0ff'))),
     it('Gingerbread Bolster', 'Christmas special! A gingerbread log with icing and gumdrop buttons.', 'snow', P => bolster(P, cloth('zigzag', '#c07a3a', '#ffffff', '', 2, 2), soft('#ffffff'), { extra: (g, r, len) => { ['#e8243c', '#3aa85a', '#e8243c'].forEach((c, i) => P.add(S(.022, 10, 8), std(c, { roughness: .25 }), 0, -len / 4 + i * len / 4, r * .98, g)); } }), 'xmas'),
-    it('Sakura Bolster', 'Premium! A soft pink pillow covered in cherry blossoms. Sakura falls around you.', 'sakura', P => bolster(P, cloth('sakura', '#ffc2dc', '#ffffff', '#ff3f7f', 3, 1), soft('#ff5c96'), { extra: (g, r, len) => { for (const sd of [-1, 1]) { const f = sakuraF(P, g, r * .8); f.position.set(0, sd * (len / 2 + r * .85), 0); f.rotation.x = -sd * PI / 2; } } })),
-    it('UFO Bolster', 'Premium! A space pillow full of stars and saucers, with glowing ends. Little UFOs follow you.', 'ufo', P => { const gm = glow('#7af0c0', .8); bolster(P, cloth('ufo', '#232843', '#d8deea', '#7af0c0', 2, 1), gm, { extra: (g, r, len) => { for (const sd of [-1, 1]) { const u = saucer(P, g, r * .9); u.g.position.set(0, sd * (len / 2 + r * .8), 0); u.g.rotation.x = sd < 0 ? PI : 0; blink(P, u.lights); } } }); P.upd(t => { gm.emissiveIntensity = .4 + Math.sin(t * 3) * .4; }); }),
+    it('Sakura Bolster', 'Premium! A soft pink pillow covered in cherry blossoms. Sakura falls around you.', 'sakura', P => bolster(P, cloth('sakura', '#ffc2dc', '#ffffff', '#ff3f7f', 3, 3), soft('#ff5c96'), { extra: (g, r, len) => { for (const sd of [-1, 1]) { const f = sakuraF(P, g, r * .8); f.position.set(0, sd * (len / 2 + r * .85), 0); f.rotation.x = -sd * PI / 2; } } })),
+    it('UFO Bolster', 'Premium! A space pillow full of stars and saucers, with glowing ends. Little UFOs follow you.', 'ufo', P => { const gm = glow('#7af0c0', .8); bolster(P, cloth('ufo', '#232843', '#d8deea', '#7af0c0', 2, 2), gm, { extra: (g, r, len) => { for (const sd of [-1, 1]) { const u = saucer(P, g, r * .9); u.g.position.set(0, sd * (len / 2 + r * .8), 0); u.g.rotation.x = sd < 0 ? PI : 0; blink(P, u.lights); } } }); P.upd(t => { gm.emissiveIntensity = .4 + Math.sin(t * 3) * .4; }); }),
   ],
   ps: [
     it('Kampong Sneakers', 'White kicks with a red stripe.', null, P => shoes(P, soft('#ffffff'), std('#e8343c'), g => { for (let i = 0; i < 3; i++) P.add(Box(.08, .008, .015), std('#e8343c'), 0, .075 - i * .004, .08 - i * .035, g); })),
@@ -403,8 +405,11 @@ export const ITEMS = {
     it('UFO Earrings', 'Premium! Tiny blinking saucers hanging from your ears. Little UFOs zoom around you.', 'ufo', P => { const ms = []; for (const { a, s } of earAnchors(P)) { P.add(Cyl(.003, .003, .03, 6), std('#c8d0de', { metalness: .8 }), 0, -.015, 0, a); const u = saucer(P, a, .05); u.g.position.y = -.055; ms.push(...u.lights); } blink(P, ms); }),
   ],
   // rides are not worn: they live in the Rides tab of the Wonder Vault and you hop on them in the world
-  rs: DESIGNS.map(d => ({ name: d.name, desc: d.desc + ' Ride it anywhere, and down the roads between all of Singapore.', vibe: d.vibe, tag: d.tag, fx: null, ride: true, gacha: !!d.gacha, season: d.season || null, price: d.price || 5000, premium: !!d.price, build: null })),
+  rs: DESIGNS.map(d => ({ name: d.name, desc: d.desc + ' Ride it anywhere, and down the roads between all of Singapore.', vibe: d.vibe, tag: d.tag, fx: null, ride: true, gacha: !!d.gacha, pool: d.pool || null, fresh: !!d.fresh, cam: d.cam || null, season: d.season || null, price: d.price || 5000, premium: !!d.price, build: null })),
 };
+// newer pieces go at the end of each list, so the numbers saved in everybody's wardrobe stay the same
+const KIT = { it, std, soft, gold, silver, rose, glass, glow, cloth, pat, texOf, shell, skirt, legTubes, shoes, bolster, bolsterFlat, eyePair, frame, earAnchors, necklaceRing, neckPt, pendantAt, heartGeo, starGeo, moonGeo, shapeGeo, lathe };
+for (const more of [premiumItems(KIT)]) for (const k of SLOT_KEYS) ITEMS[k].push(...more[k]);
 export const RIDE_ID = 'rs1';
 export const RIDE_IDS = ITEMS.rs.map((_, i) => 'rs' + (i + 1));
 export const SIZES = Object.fromEntries(SLOT_KEYS.map(k => [k, ITEMS[k].length + 1]));

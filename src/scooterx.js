@@ -29,7 +29,7 @@ const leafGeo = (L, w) => { const s = new THREE.Shape(); s.moveTo(0, 0); s.quadr
 const gearShape = (r, n) => { const s = new THREE.Shape(); for (let i = 0; i < n * 4; i++) { const a = i / (n * 4) * PI * 2, rr = (i % 4 < 2) ? r : r * .78; i ? s.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : s.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); } s.closePath(); const h = new THREE.Path(); h.absarc(0, 0, r * .3, 0, PI * 2, true); s.holes.push(h); return s; };
 const halfDisc = r => { const s = new THREE.Shape(); s.absarc(0, 0, r, 0, PI, false); s.closePath(); return s; };
 function glowSprite(c, col, s, op = .9) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: c.dotTex(), color: col, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: op })); sp.scale.setScalar(s); return sp; }
-function hover(c) { for (const w of c.wheels) w.visible = false; c.fe.visible = false; }
+export function hover(c) { for (const w of c.wheels) w.visible = false; c.fe.visible = false; }
 const tube = (pts, r, m, seg = 20) => { const o = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => V(...p))), seg, r, 6), m); o.castShadow = true; return o; };
 
 // ---------- the builders: c = { D, g, stem, add, body, trim, white, chrome, tape, live, wheels, fe, beam, std, glowM, dotTex, roundLight } ----------

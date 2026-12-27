@@ -3,8 +3,8 @@
 import { THREE } from './core.js';
 
 // atlas tiles
-export const T = { dot: 0, heart: 1, star: 2, sparkle: 3, petal: 4, bubble: 5, fish: 6, puff: 7, ring: 8, note: 9, glow: 10, snow: 11, sakura: 12, blossom: 13, sunflower: 14, ufo: 15 };
-const N = 4, TS = 64; // 4x4 tiles of 64px
+export const T = { dot: 0, heart: 1, star: 2, sparkle: 3, petal: 4, bubble: 5, fish: 6, puff: 7, ring: 8, note: 9, glow: 10, snow: 11, sakura: 12, blossom: 13, sunflower: 14, ufo: 15, firework: 16, galaxy: 17, disco: 18, feather: 19, cloud: 20, coin: 21, moon: 22, lantern: 23, crystal: 24, bolt: 25, butterfly: 26, candy: 27, lolly: 28, chip: 29 };
+const N = 6, TS = 64; // 6x6 tiles of 64px
 let ATLAS = null;
 function atlas() {
   if (ATLAS) return ATLAS;
@@ -44,6 +44,23 @@ function atlas() {
   tile(T.sunflower, () => { for (let k = 0; k < 14; k++) { g.save(); g.rotate(k / 14 * Math.PI * 2); g.fillStyle = k % 2 ? '#ffc21a' : '#ffe14a'; g.beginPath(); g.ellipse(0, -18, 5.5, 11, 0, 0, Math.PI * 2); g.fill(); g.restore(); } g.fillStyle = '#6a3a1a'; g.beginPath(); g.arc(0, 0, 11, 0, Math.PI * 2); g.fill(); g.fillStyle = '#3a1e0c'; for (let k = 0; k < 12; k++) { const a = k * 2.4, r = Math.sqrt(k) * 2.8; g.beginPath(); g.arc(Math.cos(a) * r, Math.sin(a) * r, 1.4, 0, Math.PI * 2); g.fill(); } });
   // a tiny flying saucer, painted
   tile(T.ufo, () => { g.fillStyle = 'rgba(122,240,192,.35)'; g.beginPath(); g.moveTo(-8, 6); g.lineTo(8, 6); g.lineTo(18, 30); g.lineTo(-18, 30); g.fill(); g.fillStyle = '#bfffe8'; g.beginPath(); g.ellipse(0, -4, 11, 10, 0, Math.PI, 0); g.fill(); g.fillStyle = '#d8deea'; g.beginPath(); g.ellipse(0, 2, 28, 9, 0, 0, Math.PI * 2); g.fill(); g.fillStyle = '#9aa6bc'; g.fillRect(-28, 2, 56, 2); for (const x of [-18, -6, 6, 18]) { g.fillStyle = '#7af0c0'; g.beginPath(); g.arc(x, 3, 2.6, 0, Math.PI * 2); g.fill(); } });
+  // painted ones for the January 2027 pieces: a firework, a galaxy, a mirror ball, a phoenix feather, a lucky cloud, a gold coin, a moon with a rabbit, a lantern
+  const circ = (x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+  tile(T.firework, () => { const cs = ['#ff4a6e', '#ffd23a', '#3fb8ff', '#8aff9a', '#ff8ae0']; g.lineCap = 'round'; for (let k = 0; k < 15; k++) { const a = k / 15 * Math.PI * 2, R = k % 2 ? 26 : 19; g.strokeStyle = cs[k % 5]; g.lineWidth = 3.4; g.beginPath(); g.moveTo(Math.cos(a) * 7, Math.sin(a) * 7); g.lineTo(Math.cos(a) * R, Math.sin(a) * R); g.stroke(); circ(Math.cos(a) * R, Math.sin(a) * R, 2.8, k % 2 ? '#fff6c0' : cs[k % 5]); } circ(0, 0, 4, '#fffbe0'); });
+  tile(T.galaxy, () => { g.rotate(-.4); g.scale(1, .62); g.fillStyle = rad(30, [[0, '#fff6d0'], [.2, 'rgba(255,170,225,.95)'], [.6, 'rgba(140,100,255,.6)'], [1, 'rgba(90,150,255,0)']]); g.fillRect(-32, -32, 64, 64); for (let k = 0; k < 90; k++) { const u = k / 90, a = (k % 2) * Math.PI + u * 5.4; circ(Math.cos(a) * u * 28, Math.sin(a) * u * 28, 1.9 - u, k % 3 ? '#ffffff' : '#bfe8ff'); } });
+  tile(T.disco, () => { const cs = ['#ffffff', '#dfe8ff', '#b9c6e8', '#ff9ad8', '#9ae4ff', '#ffe58a']; g.save(); g.beginPath(); g.arc(0, 0, 23, 0, 7); g.clip(); for (let y = -3; y < 3; y++) for (let x = -3; x < 3; x++) { g.fillStyle = cs[(x * 7 + y * 5 + 60) % 6]; g.fillRect(x * 8, y * 8, 7, 7); } g.fillStyle = rad(24, [[.4, 'rgba(90,60,150,0)'], [1, 'rgba(90,60,150,.55)']]); g.fillRect(-32, -32, 64, 64); g.restore(); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(-9, -22); g.quadraticCurveTo(-8, -13, 1, -12); g.quadraticCurveTo(-8, -11, -9, -2); g.quadraticCurveTo(-10, -11, -19, -12); g.quadraticCurveTo(-10, -13, -9, -22); g.fill(); });
+  tile(T.feather, () => { g.rotate(.5); const gr = g.createLinearGradient(0, 28, 0, -28); gr.addColorStop(0, '#ffe27a'); gr.addColorStop(.5, '#ff9a1a'); gr.addColorStop(1, '#ff3a5a'); g.fillStyle = gr; g.beginPath(); g.moveTo(0, 28); g.quadraticCurveTo(-17, 2, 0, -29); g.quadraticCurveTo(17, 2, 0, 28); g.fill(); g.strokeStyle = 'rgba(255,250,210,.9)'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, 30); g.lineTo(0, -20); g.stroke(); });
+  tile(T.cloud, () => { for (const [x, y, r] of [[-15, 6, 11], [15, 6, 11], [0, -3, 15], [0, 9, 10]]) circ(x, y, r, '#ffffff'); g.strokeStyle = '#ffb52a'; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.arc(1, -1, 7, .4, 5.4); g.stroke(); for (const x of [-15, 15]) { g.beginPath(); g.arc(x, 7, 4.5, .4, 5); g.stroke(); } });
+  tile(T.coin, () => { circ(0, 0, 24, '#e8961a'); circ(0, 0, 21, '#ffd23a'); g.strokeStyle = '#fff0a8'; g.lineWidth = 2.5; g.beginPath(); g.arc(0, 0, 17, 0, 7); g.stroke(); g.fillStyle = '#e8961a'; g.beginPath(); g.ellipse(2, 0, 9, 6, 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(-5, 0); g.lineTo(-13, -6); g.lineTo(-13, 6); g.fill(); });
+  tile(T.moon, () => { circ(0, 0, 25, '#ffe9a0'); circ(0, 0, 22, '#fff6cc'); g.fillStyle = '#ffffff'; g.strokeStyle = '#e8c88a'; g.lineWidth = 1.5; for (const e of [-1, 1]) { g.beginPath(); g.ellipse(e * 5, -10, 3.6, 10, e * .18, 0, 7); g.fill(); g.stroke(); } g.beginPath(); g.ellipse(0, 6, 12, 10, 0, 0, 7); g.fill(); g.stroke(); circ(-4.5, 4, 1.7, '#4a3a4a'); circ(4.5, 4, 1.7, '#4a3a4a'); circ(0, 8, 1.6, '#ff8fb0'); });
+  tile(T.lantern, () => { const gr = g.createLinearGradient(-18, 0, 18, 0); gr.addColorStop(0, '#ff4a4a'); gr.addColorStop(.5, '#ffc06a'); gr.addColorStop(1, '#ff4a4a'); g.fillStyle = gr; g.beginPath(); g.ellipse(0, -2, 19, 16, 0, 0, 7); g.fill(); g.fillStyle = '#ffd23a'; g.fillRect(-9, -21, 18, 5); g.fillRect(-9, 12, 18, 5); g.fillRect(-1.5, 17, 3, 12); g.fillRect(-5, 20, 2, 8); g.fillRect(3, 20, 2, 8); g.fillRect(-1, -28, 2, 8); g.strokeStyle = 'rgba(180,30,30,.5)'; g.lineWidth = 1.5; for (const x of [7, 14]) { g.beginPath(); g.ellipse(0, -2, x, 16, 0, 0, 7); g.stroke(); } });
+  // and for the premium sets: an ice crystal, a lightning bolt, a butterfly, a wrapped sweet, a lollipop, a neon chip
+  tile(T.crystal, () => { for (const [a, L] of [[0, 28], [-.6, 20], [.6, 20]]) { g.save(); g.translate(0, 16); g.rotate(a); const w = L * .28; g.fillStyle = '#e8fbff'; g.beginPath(); g.moveTo(0, 0); g.lineTo(-w, -L * .7); g.lineTo(0, -L * 1.4); g.fill(); g.fillStyle = '#7fd0ff'; g.beginPath(); g.moveTo(0, 0); g.lineTo(w, -L * .7); g.lineTo(0, -L * 1.4); g.fill(); g.restore(); } });
+  tile(T.bolt, () => { g.fillStyle = '#ffd21a'; g.strokeStyle = '#fff8c8'; g.lineWidth = 3; g.lineJoin = 'round'; g.beginPath(); g.moveTo(6, -28); g.lineTo(-15, 4); g.lineTo(-2, 4); g.lineTo(-7, 28); g.lineTo(16, -7); g.lineTo(2, -7); g.closePath(); g.fill(); g.stroke(); });
+  tile(T.butterfly, () => { for (const e of [-1, 1]) { g.save(); g.scale(e, 1); const gr = g.createLinearGradient(0, -20, 26, 20); gr.addColorStop(0, '#ff9ae0'); gr.addColorStop(1, '#7ab8ff'); g.fillStyle = gr; g.beginPath(); g.moveTo(1, 0); g.bezierCurveTo(6, -30, 32, -26, 27, -8); g.bezierCurveTo(25, 0, 12, 2, 1, 2); g.fill(); g.beginPath(); g.moveTo(1, 2); g.bezierCurveTo(16, 2, 26, 12, 17, 23); g.bezierCurveTo(9, 28, 3, 14, 1, 4); g.fill(); circ(18, -12, 4, '#fff6c0'); circ(13, 14, 3, '#fff6c0'); g.restore(); } g.fillStyle = '#5a3a8a'; g.beginPath(); g.ellipse(0, 2, 2.6, 12, 0, 0, 7); g.fill(); });
+  tile(T.candy, () => { g.rotate(-.4); g.fillStyle = '#ff8ac0'; for (const e of [-1, 1]) { g.beginPath(); g.moveTo(e * 12, 0); g.lineTo(e * 28, -12); g.lineTo(e * 24, 0); g.lineTo(e * 28, 12); g.fill(); } circ(0, 0, 15, '#ff5c9a'); g.save(); g.beginPath(); g.arc(0, 0, 15, 0, 7); g.clip(); g.strokeStyle = '#ffffff'; g.lineWidth = 5; for (let x = -24; x < 30; x += 11) { g.beginPath(); g.moveTo(x, -16); g.quadraticCurveTo(x + 8, 0, x, 16); g.stroke(); } g.restore(); });
+  tile(T.lolly, () => { g.fillStyle = '#ffffff'; g.fillRect(-1.8, 4, 3.6, 26); circ(0, -8, 18, '#7ae0ff'); g.strokeStyle = '#ff6ab0'; g.lineWidth = 5; g.beginPath(); for (let k = 0; k < 40; k++) { const a = k * .36, r = k * .42; g.lineTo(Math.cos(a) * r, -8 + Math.sin(a) * r); } g.stroke(); });
+  tile(T.chip, () => { g.strokeStyle = '#4af0ff'; g.lineWidth = 3; g.fillStyle = '#ff4ad8'; g.beginPath(); g.roundRect(-13, -13, 26, 26, 5); g.stroke(); g.fillRect(-6, -6, 12, 12); for (const q of [-7, 0, 7]) { g.beginPath(); g.moveTo(q, -13); g.lineTo(q, -22); g.moveTo(q, 13); g.lineTo(q, 22); g.moveTo(-13, q); g.lineTo(-22, q); g.moveTo(13, q); g.lineTo(22, q); g.stroke(); } });
   ATLAS = new THREE.CanvasTexture(c); ATLAS.colorSpace = THREE.SRGBColorSpace; ATLAS.generateMipmaps = true; ATLAS.minFilter = THREE.LinearMipmapLinearFilter;
   return ATLAS;
 }
@@ -64,7 +81,7 @@ void main() {
   if (vA < .004) discard;
   vec2 p = gl_PointCoord - .5; float c = cos(vR), s = sin(vR); p = vec2(c * p.x - s * p.y, s * p.x + c * p.y) + .5;
   if (p.x < 0. || p.x > 1. || p.y < 0. || p.y > 1.) discard;
-  vec2 uv = (vec2(mod(vT, 4.), floor(vT / 4.)) + vec2(p.x, p.y)) / 4.; uv.y = 1. - uv.y;
+  vec2 uv = (vec2(mod(vT, 6.), floor(vT / 6. + .01)) + vec2(p.x, p.y)) / 6.; uv.y = 1. - uv.y;
   vec4 t = texture2D(uMap, uv);
   gl_FragColor = vec4(vC * t.rgb, t.a * vA);
   #include <colorspace_fragment>
@@ -143,8 +160,35 @@ const KINDS = {
   bubbles: { rate: [2, 4], soft: 1 }, rainbow: { rate: [1, 26], soft: 1 }, fish: { rate: [1.2, 3], soft: 1 }, puffs: { rate: [.6, 12], soft: 1 }, snow: { rate: [4, 9], soft: 1 },
   // premium sets: big, busy and easy to see
   sakura: { rate: [12, 22], soft: 1 }, sunflower: { rate: [10, 18], soft: 1 }, ufo: { rate: [4, 8], soft: 1 },
+  // January 2027: [painted pieces, how they fly, colours of the sparkles between them]
+  firework: { rate: [5, 9] }, galaxy: { rate: [5, 9] }, disco: { rate: [6, 10] }, phoenix: { rate: [7, 13] }, dragon: { rate: [6, 10] }, moon: { rate: [5, 9] },
+  ice: { rate: [7, 13] }, thunder: { rate: [6, 11] }, butterfly: { rate: [4, 8] }, candy: { rate: [5, 9] }, neon: { rate: [6, 11] },
 };
 const SAKP = ['#ffb3d1', '#ff8fbc', '#ffd6e8', '#ff6fa5'].map(C), WHITE = C('#ffffff'), SUNP = ['#ffd21a', '#ffe680', '#ffb31a'].map(C), UFOG = ['#7af0c0', '#9ff0ff', '#c8ff7a', '#ffffff'].map(C);
+const hex = a => a.map(C);
+// fall = drifts down, rise = floats up, pop = appears and opens on the spot, fly = flits around the kitty
+const NEW = {
+  firework: { t: ['firework'], way: 'pop', size: [.34, .22], glit: hex(['#ffd23a', '#ff7a9a', '#7ad0ff', '#ffffff']) },
+  galaxy: { t: ['galaxy', 'galaxy', 'star'], way: 'rise', size: [.3, .16], glit: hex(['#ff9ae8', '#a08aff', '#8ae8ff', '#ffffff']), tint: hex(['#ffe36a']) },
+  disco: { t: ['note', 'note', 'disco'], way: 'rise', size: [.22, .1], glit: hex(['#ff7ad0', '#7ad8ff', '#ffe36a', '#b08aff']), tint: hex(['#ff4fb0', '#2fb8ff', '#ffb81a', '#9a5cff']) },
+  phoenix: { t: ['feather'], way: 'fall', size: [.24, .12], glit: hex(['#ffd23a', '#ff8a2a', '#ff5a5a']) },
+  dragon: { t: ['cloud', 'coin'], way: 'rise', size: [.26, .1], glit: hex(['#ffd23a', '#fff0a8', '#ff8a5a']) },
+  moon: { t: ['moon', 'lantern', 'blossom'], way: 'rise', size: [.24, .08], glit: hex(['#fff0b0', '#c8d6ff', '#ffffff']) },
+  ice: { t: ['crystal', 'snow'], way: 'fall', size: [.2, .1], glit: hex(['#bfeaff', '#ffffff', '#8fd8ff']) },
+  thunder: { t: ['bolt', 'puff'], way: 'pop', size: [.26, .1], glit: hex(['#ffe36a', '#ffffff', '#a0b8ff']), tint: hex(['#c8d0f0', '#ffffff']) },
+  butterfly: { t: ['butterfly'], way: 'fly', size: [.26, .12], glit: hex(['#ffc2f0', '#c2e0ff', '#fff6c0']) },
+  candy: { t: ['candy', 'lolly', 'heart'], way: 'fall', size: [.22, .1], glit: hex(['#ff9ad0', '#8ae8ff', '#ffe36a']), tint: hex(['#ff8ac0', '#8ad8ff']) },
+  neon: { t: ['chip', 'ring'], way: 'rise', size: [.2, .1], glit: hex(['#4af0ff', '#ff4ad8', '#b6ff4a']), tint: hex(['#4af0ff', '#ff4ad8']) },
+};
+const PAINTED = new Set(['firework', 'galaxy', 'disco', 'feather', 'cloud', 'coin', 'moon', 'lantern', 'blossom', 'crystal', 'bolt', 'butterfly', 'candy', 'lolly', 'chip']);
+function newTrail(N, soft, add, p, ox, oz, bx, bz, s, r) {
+  const t = N.t[Math.floor(r() * N.t.length)], size = (N.size[0] + r() * N.size[1]) * s, color = PAINTED.has(t) ? WHITE : pick(N.tint || N.glit, r()), o = { x: p.x + ox * 1.6, z: p.z + oz * 1.6, size, color, tile: T[t] };
+  if (N.way === 'fall') soft.emit(Object.assign(o, { y: p.y + (1.5 + r()) * s, vx: bx * .25 + (r() - .5) * .2, vy: -.32 * s, vz: bz * .25, life: 3, spin: (r() - .5) * 2.4, rot: r() * 6, sway: .6 * s, fadeIn: .25 }));
+  else if (N.way === 'pop') { const a = r() * 6.28, R = (.7 + r() * .4) * s; soft.emit(Object.assign(o, { x: p.x + Math.cos(a) * R, z: p.z + Math.sin(a) * R, y: p.y + (.8 + r() * 1.3) * s, vy: .1 * s, life: 1.1, spin: (r() - .5) * .8, fadeIn: .3, grow: 1.5 })); }
+  else if (N.way === 'fly') { const a = r() * 6.28, R = (.65 + r() * .4) * s; soft.emit(Object.assign(o, { x: p.x + Math.cos(a) * R, z: p.z + Math.sin(a) * R, y: p.y + (.5 + r() * 1.2) * s, vx: -Math.sin(a) * .7, vy: .28 * s, vz: Math.cos(a) * .7, life: 2.8, rot: (r() - .5) * .8, spin: (r() - .5) * .5, sway: .8 * s, fadeIn: .25 })); }
+  else soft.emit(Object.assign(o, { y: p.y + (.4 + r() * 1.4) * s, vx: bx * .1, vy: .34 * s, vz: bz * .1, life: 2.5, rot: (r() - .5) * .5, spin: (r() - .5) * .5, sway: .4 * s, fadeIn: .25, grow: .7 }));
+  add.emit({ x: p.x + (r() - .5) * 1.3 * s, y: p.y + (.2 + r() * 1.9) * s, z: p.z + (r() - .5) * 1.3 * s, vy: .15 * s, life: .7 + r() * .5, size: (.1 + r() * .1) * s, color: pick(N.glit, r()), tile: T.sparkle, spin: 2, fadeIn: .1, flicker: .4, grow: .3 });
+}
 // av: avatar {g, fx, speed}; soft / add: Particles; dt
 export function trail(av, soft, add, dt, scale = 1) {
   if (!av.fx || !av.fx.length || !av.g.visible) return;
@@ -156,6 +200,7 @@ export function trail(av, soft, add, dt, scale = 1) {
     while (av.fxAcc[k] >= 1) {
       av.fxAcc[k] -= 1; const r = Math.random, s = scale;
       const ox = (r() - .5) * .9 * s, oz = (r() - .5) * .9 * s;
+      if (NEW[k]) { newTrail(NEW[k], soft, add, p, ox, oz, bx, bz, s, r); continue; }
       switch (k) {
         case 'hearts': soft.emit({ x: p.x + ox + bx * .3 * s, y: p.y + (1 + r() * 1.1) * s, z: p.z + oz + bz * .3 * s, vy: .45 * s, life: 2.2, size: (.16 + r() * .14) * s, color: pick(PINKS, r()), tile: T.heart, sway: .35 * s, fadeIn: .25, grow: 1.2 }); break;
         case 'sparkle': add.emit({ x: p.x + ox * 1.4, y: p.y + (.2 + r() * 1.9) * s, z: p.z + oz * 1.4, vy: .15 * s, life: .7 + r() * .6, size: (.12 + r() * .16) * s, color: pick(GOLD, r()), tile: T.sparkle, spin: 2, fadeIn: .12, flicker: .4, grow: .3 }); break;

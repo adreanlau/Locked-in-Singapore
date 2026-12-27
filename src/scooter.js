@@ -5,6 +5,8 @@
 import { THREE, PI } from './core.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { XB, SVGX } from './scooterx.js';
+import { X2, S2 } from './rides2.js';
+Object.assign(XB, X2); Object.assign(SVGX, S2);
 
 const std = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .45 }, o));
 const glowM = c => new THREE.MeshBasicMaterial({ color: c });
@@ -61,6 +63,13 @@ export const DESIGNS = [
   // Christmas only: in the Kitty Gacha machines in December (never sold), says Merry Christmas when you ride
   { name: 'Christmas Sleigh', vibe: 'Christmas', x: 'sleigh', season: 'xmas', gacha: true, desc: 'Kitty Gacha Christmas special! A red sleigh that glides on curly golden runners, with a candy cane stem, reindeer antlers and a glowing red nose, jingle bells, holly, a present on the back and snowflakes swirling around. Merry Christmas!', body: '#d9262e', rough: .3, trim: '#f2c14e', trimMetal: true, grip: '#ffffff', tape: '#2a5a3a', led: [0, .33, .12], head: 'x', fw: ['#ff3a3a', '#3fd17a', '#ffd04a', '#ffffff'], tag: 'Glides on runners · jingle bells' },
   { name: 'Sakura Blossom', vibe: 'Premium', x: 'sakura', price: 7500, desc: 'Premium! Soft sakura pink with a big cherry blossom on the light and a blossoming branch up the stem. Pink petal wings open wider the faster you go, pink streamers flow behind you and sakura petals fall all around.', body: '#ffc2dc', rough: .25, metal: .1, trim: '#ffffff', grip: '#ff8fb8', tape: '#6a3a5a', led: [.92, .95, .88], head: 'x', fw: ['#ffc2dc', '#ff6fa5', '#ffffff', '#ffd1e6'], tag: 'Petal wings · falling sakura' },
+  // January 2027: three for the Wonder Vault, then three that only come out of the Kitty Gacha
+  { name: 'New Year Rocket', vibe: 'Premium', price: 7500, x: 'nyrocket', fresh: true, cam: [1.5, 7.2], desc: 'Premium! Twin firework rockets blast flames on both sides, a glowing HAPPY NEW YEAR banner flies over your head and real fireworks burst behind you all the way.', body: '#2b2a86', trim: '#ffd23a', trimMetal: true, grip: '#ff4a6e', tape: '#1a1a4a', led: [.97, .13, .58], head: 'x', fw: ['#ff4a6e', '#ffd23a', '#3fb8ff', '#ffffff'], tag: 'Twin rockets · HAPPY NEW YEAR banner' },
+  { name: 'Galaxy Cruiser', vibe: 'Premium', price: 7500, x: 'cruiser', fresh: true, cam: [1.05, 5.4], glide: true, desc: 'Premium! It floats on a spinning galaxy with no wheels. Planets circle around you, star wings open wider the faster you go and tiny galaxies trail behind you.', body: '#8a7bff', rough: .25, trim: '#7af0ff', trimGlow: true, grip: '#ff8ae0', tape: '#1c1450', led: [.72, .88, .52], head: 'x', fw: ['#ff7ad8', '#8a7bff', '#5ce0ff', '#ffffff'], tag: 'Floats on a galaxy · orbiting planets' },
+  { name: 'Disco Dance Floor', vibe: 'Premium', price: 7500, x: 'discofloor', fresh: true, cam: [1.05, 5.4], desc: 'Premium! The deck is a light-up dance floor. Two mirror balls throw coloured light everywhere, big speakers thump to the beat and music notes float behind you.', body: '#ff6fc8', trim: '#ffd23a', trimMetal: true, grip: '#a87aff', tape: '#2a1e4a', led: 'rainbow', head: 'x', rims: true, fw: ['#ff4fb0', '#ffd23a', '#4ad0ff', '#a87aff'], tag: 'Light-up floor · mirror balls · speakers' },
+  { name: 'Golden Phoenix Flight', vibe: 'Mythic', gacha: true, pool: 'm', x: 'gphoenix', fresh: true, cam: [1.05, 5.4], glide: true, desc: 'Kitty Gacha exclusive! Ride on the back of the golden phoenix. Its huge blazing wings beat faster the quicker you go, a long fiery tail flows behind and glowing feathers fall all around.', body: '#ffb52a', metal: .25, rough: .3, trim: '#ffe58a', trimMetal: true, grip: '#ff5a3a', tape: '#8a2a0a', led: [.02, .09, .13], head: 'x', fw: ['#ffd23a', '#ff7a1a', '#ff3a6a', '#fff0a8'], tag: 'Ride the phoenix · blazing wings' },
+  { name: 'Golden Dragon Flight', vibe: 'Mythic', gacha: true, pool: 'm', x: 'gdragon', fresh: true, cam: [1.05, 5.4], glide: true, desc: 'Kitty Gacha exclusive! A long golden dragon coils around you and carries you on lucky clouds while it chases its glowing pearl. Gold coins and clouds trail behind you.', body: '#d8202f', rough: .35, trim: '#ffc83a', trimMetal: true, grip: '#ffd24a', tape: '#5a0a14', led: [.12, .0, .42], head: 'x', fw: ['#ffd23a', '#f0394a', '#3fe0b0', '#fff0a8'], tag: 'Coiling dragon · lucky clouds' },
+  { name: 'Moon Rabbit Cloud', vibe: 'Mythic', gacha: true, pool: 'm', x: 'moonrabbit', fresh: true, cam: [1.05, 5.4], glide: true, desc: 'Kitty Gacha exclusive! Float on a moonlit cloud under a big glowing crescent moon. The jade rabbit bounces in front, two little rabbits sit on the moon and lanterns sway around you.', body: '#c8d6ff', rough: .4, trim: '#ffd45a', trimMetal: true, grip: '#ffffff', tape: '#5a6ac8', led: [.62, .13, .92], head: 'x', fw: ['#c8d6ff', '#fff0b0', '#ffc2dc', '#ffffff'], tag: 'Crescent moon · rabbits · lanterns' },
 ];
 export const RIDE_FW = n => (DESIGNS[n - 1] || DESIGNS[0]).fw || ['#ff5c96', '#ffd84a', '#5ce08a', '#5cc8ff', '#b07aff', '#ffffff'];
 
@@ -257,7 +266,7 @@ export function makeScooter(n = 1) {
   return {
     g, wheels, design: n, mythic: !!D.phoenix,
     // what it leaves in snow and sand: tyre tracks, sleigh runner lines, or one soft swept line under the hover rides
-    marks: D.x === 'ufo' || D.x === 'jelly' ? 'glide' : D.x === 'sleigh' ? 'runner' : 'wheel',
+    marks: D.glide || D.x === 'ufo' || D.x === 'jelly' ? 'glide' : D.x === 'sleigh' ? 'runner' : 'wheel',
     // world positions of the wing tips (main.js sheds embers from them)
     tips: typeof tips === 'function' ? tips : tips ? () => tips.map(o => o.getWorldPosition(new THREE.Vector3())) : null, embers,
     // speed in m/s; t in seconds. Returns the current LED colour so effects can match it.
@@ -277,7 +286,9 @@ export function makeScooter(n = 1) {
 
 // a little scooter picture for the Wonder Vault cards, in each design's colours
 const SVG_LED = { rainbow: ['#ff5ca8', '#ffd84a', '#5ce08a', '#5cc8ff', '#b07aff'], pastel: ['#ffc2dc', '#fff2a8', '#c2f5d4', '#c2e8ff', '#dccaff'] };
-export function scooterSvg(n = 1) {
+let svgN = 0; // every picture gets its own gradient names: a hidden twin with the same name would blank the colours of the one on screen
+export function scooterSvg(n = 1) { const u = '_' + ++svgN; return scooterArt(n).replace(/\bid="([^"]+)"/g, `id="$1${u}"`).replace(/url\(#([^)]+)\)/g, `url(#$1${u})`).replace(/href="#([^"]+)"/g, `href="#$1${u}"`); }
+function scooterArt(n) {
   const D = DESIGNS[n - 1] || DESIGNS[0], id = 'scg' + n;
   const st = Array.isArray(D.led) ? D.led.map(h => `hsl(${Math.round(h * 360)},100%,58%)`) : SVG_LED[D.led];
   const stops = st.map((c, i) => `<stop offset="${i / Math.max(1, st.length - 1)}" stop-color="${c}"/>`).join('');
