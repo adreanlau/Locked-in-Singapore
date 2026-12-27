@@ -26,7 +26,7 @@ const $ = s => document.querySelector(s);
 const SLOT_ICON = ICON;
 // camera framing for thumbnails and the preview zoom: [look-at y, distance]
 const FRAME = { pc: [1.42, 2.3], pe: [1.32, 1.7], pm: [1.2, 1.7], pr: [1.2, 2.1], pn: [1.0, 2.3], pt: [.82, 3.1], pp: [.55, 3.1], pb: [.8, 3.2], ps: [.22, 2.1], rs: [.6, 3.6] };
-const FX_EMOJI = { hearts: '💗', sparkle: '✨', stars: '⭐', petals: '🌸', bubbles: '🫧', rainbow: '🌈', fish: '🐟', puffs: '☁️', snow: '❄️', sakura: '🌸', sunflower: '🌻', ufo: '🛸', firework: '🎆', galaxy: '🌌', disco: '🪩', phoenix: '🔥', dragon: '🐉', moon: '🌙' };
+const FX_EMOJI = { hearts: '💗', sparkle: '✨', stars: '⭐', petals: '🌸', bubbles: '🫧', rainbow: '🌈', fish: '🐟', puffs: '☁️', snow: '❄️', sakura: '🌸', sunflower: '🌻', ufo: '🛸', firework: '🎆', galaxy: '🌌', disco: '🪩', phoenix: '🔥', dragon: '🐉', moon: '🌙', ice: '🧊', thunder: '⚡', butterfly: '🦋', candy: '🍭', neon: '🤖' };
 
 const V = { open: false, ctx: null, tab: 'set', sel: null, arm: 0, gift: null, rend: null, scene: null, cam: null, av: null, ps: null, pa: null, yaw: .4, drag: null, raf: 0, last: 0, thumbs: new Map(), tq: [], trend: null, tscene: null, tcam: null, zoom: false, burstT: 0 };
 
@@ -217,7 +217,7 @@ function sets() {
   $('#wvGrid').innerHTML = SETS.map(s => {
     const q = setInfo(s), th = V.thumbs.get(s.id);
     return `<button class="wvc setc${s.premium ? ' fx prem' : ''}" data-id="${s.id}" aria-pressed="${s.id === cur}"><span class="th"><img alt="" ${th ? `src="${th}" class="in"` : ''}>${s.premium ? '<i class="fxb prem">✨ Premium</i>' : ''}${ssB(s)}${q.full && q.on ? '<i class="st wear">Wearing</i>' : q.full ? '<i class="st own">Complete</i>' : ''}</span>
-      <b>${s.icon} ${esc(s.name)}</b><small class="${q.full ? 'ok' : 'cnt'}">${q.full ? 'You have the whole set' : `${q.have.length} of ${q.its.length} pieces`}</small></button>`;
+      <b>${newB(s)}${s.icon} ${esc(s.name)}</b><small class="${q.full ? 'ok' : 'cnt'}">${q.full ? 'You have the whole set' : `${q.have.length} of ${q.its.length} pieces`}</small></button>`;
   }).join('');
   $('#wvGrid').onclick = e => { const b = e.target.closest('[data-id]'); if (!b) return; V.sel = setOf(b.dataset.id); V.arm = 0; setMark(); V.ctx.sfx('pick'); };
   setMark();

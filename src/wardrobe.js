@@ -5,6 +5,8 @@ import { DESIGNS } from './scooter.js';
 import { THREE, M, PI, CTX, goldFish } from './core.js';
 import { premiumItems } from './wardrobe2.js';
 import { plainItems } from './wardrobe3.js';
+import { premiumSets } from './wardrobe4.js';
+import { plainSets } from './wardrobe5.js';
 
 export const SLOTS = [
   { k: 'pc', name: 'Caps', icon: '🎩' }, { k: 'pe', name: 'Eyewear', icon: '🕶️' }, { k: 'pm', name: 'Mouth', icon: '🍭' },
@@ -12,10 +14,10 @@ export const SLOTS = [
   { k: 'pp', name: 'Bottoms', icon: '🩳' }, { k: 'pn', name: 'Necklaces', icon: '📿' }, { k: 'pr', name: 'Earrings', icon: '💎' }
 ];
 export const SLOT_KEYS = SLOTS.map(s => s.k);
-export const FX_NAMES = { hearts: 'Floating hearts', sparkle: 'Sparkles', stars: 'Twinkling stars', petals: 'Flower petals', bubbles: 'Bubbles', rainbow: 'Rainbow trail', fish: 'Golden fish', puffs: 'Cloud puffs', snow: 'Christmas snowflakes', sakura: 'Falling sakura', sunflower: 'Sunflower shower', ufo: 'Little UFOs', firework: 'Little fireworks', galaxy: 'Galaxy dust', disco: 'Party lights and music', phoenix: 'Phoenix feathers', dragon: 'Lucky clouds and gold', moon: 'Moonlight and lanterns' };
+export const FX_NAMES = { hearts: 'Floating hearts', sparkle: 'Sparkles', stars: 'Twinkling stars', petals: 'Flower petals', bubbles: 'Bubbles', rainbow: 'Rainbow trail', fish: 'Golden fish', puffs: 'Cloud puffs', snow: 'Christmas snowflakes', sakura: 'Falling sakura', sunflower: 'Sunflower shower', ufo: 'Little UFOs', firework: 'Little fireworks', galaxy: 'Galaxy dust', disco: 'Party lights and music', phoenix: 'Phoenix feathers', dragon: 'Lucky clouds and gold', moon: 'Moonlight and lanterns', ice: 'Ice crystals', thunder: 'Tiny lightning bolts', butterfly: 'Butterflies', candy: 'Sweets and lollipops', neon: 'Neon lights' };
 export const PRICE = { plain: 1250, fx: 1900, premium: 2800 };
 // premium sets: their own big walking effect, and a higher price
-export const PREMIUM_FX = new Set(['sakura', 'sunflower', 'ufo', 'firework', 'galaxy', 'disco', 'phoenix', 'dragon', 'moon']);
+export const PREMIUM_FX = new Set(['sakura', 'sunflower', 'ufo', 'firework', 'galaxy', 'disco', 'phoenix', 'dragon', 'moon', 'ice', 'thunder', 'butterfly', 'candy', 'neon']);
 
 /* ---------- small helpers ---------- */
 const S = (r, w = 16, h = 12) => new THREE.SphereGeometry(r, w, h);
@@ -410,7 +412,7 @@ export const ITEMS = {
 };
 // newer pieces go at the end of each list, so the numbers saved in everybody's wardrobe stay the same
 const KIT = { it, std, soft, gold, silver, rose, glass, glow, cloth, pat, texOf, shell, skirt, legTubes, shoes, bolster, bolsterFlat, eyePair, frame, earAnchors, necklaceRing, neckPt, pendantAt, heartGeo, starGeo, moonGeo, shapeGeo, lathe };
-for (const more of [premiumItems(KIT), plainItems(KIT)]) for (const k of SLOT_KEYS) ITEMS[k].push(...more[k]);
+for (const more of [premiumItems(KIT), plainItems(KIT), premiumSets(KIT), plainSets(KIT)]) for (const k of SLOT_KEYS) ITEMS[k].push(...more[k]);
 export const RIDE_ID = 'rs1';
 export const RIDE_IDS = ITEMS.rs.map((_, i) => 'rs' + (i + 1));
 export const SIZES = Object.fromEntries(SLOT_KEYS.map(k => [k, ITEMS[k].length + 1]));
@@ -428,6 +430,16 @@ export function dress(P, L) {
 /* ---------- sets: whole outfits from one series, for the Sets tab of the Wonder Vault ---------- */
 // pieces are listed by name, so nothing here breaks when new items are added; `ride` is the scooter that goes with it
 const SET_LIST = [
+  ['ice', 'Crystal Ice Palace', '🧊', 'A crown of real ice, a frosted cape and a snowflake for every step. Cool as can be!', { pc: 'Ice Queen Crown', pe: 'Snow Crystal Glasses', pm: 'Frozen Snowflake Pop', pb: 'Baby Polar Bear Bolster', ps: 'Crystal Ice Skates', pt: 'Snow Palace Cape', pp: 'Frozen Icicle Skirt', pn: 'Frozen Heart Necklace', pr: 'Icicle Drop Earrings' }],
+  ['thunder', 'Thunder Kitty', '⚡', 'A storm cloud on top and a golden cape behind. Lightning flashes wherever you go.', { pc: 'Storm Cloud Hat', pe: 'Lightning Bolt Shades', pm: 'Zappy Battery Snack', pb: 'Electric Eel Bolster', ps: 'Bolt Boosters', pt: 'Thunder Hero Suit', pp: 'Storm Hero Shorts', pn: 'Lightning in a Jar', pr: 'Thunderbolt Earrings' }],
+  ['butterfly', 'Butterfly Fairy', '🦋', 'Big glowing wings that really flap, with butterflies fluttering all around you.', { pc: 'Fairy Garden Crown', pe: 'Fairy Wing Mask', pm: 'Fairy Dust Wand', pb: 'Butterfly Bolster', ps: 'Petal Fairy Slippers', pt: 'Butterfly Fairy Wings', pp: 'Petal Fairy Skirt', pn: 'Butterfly Locket', pr: 'Fluttering Butterfly Earrings' }],
+  ['candy', 'Candy Kingdom', '🍭', 'Spinning lollipops, dripping icing and gummy bears. The sweetest outfit in Singapore.', { pc: 'Candy Castle Crown', pe: 'Peppermint Swirl Glasses', pm: 'Bubblegum Bubble', pb: 'Wrapped Candy Bolster', ps: 'Gumdrop Boots', pt: 'Candy Shop Jacket', pp: 'Frosting Drip Skirt', pn: 'Gummy Bear Necklace', pr: 'Lollipop Swirl Earrings' }],
+  ['neon', 'Neon Robot', '🤖', 'Glowing armour, a scanning visor and a jetpack that fires. Beep boop meow!', { pc: 'Neon Robot Helmet', pe: 'Pixel Visor', pm: 'Glow Stick Snack', pb: 'Little Robot Bolster', ps: 'Neon Hover Boots', pt: 'Neon Robot Armour', pp: 'Circuit Board Shorts', pn: 'Power Core Necklace', pr: 'Neon Cube Earrings' }],
+  ['baker', 'Baker Kitty', '🧁', 'Up before the sun to bake the bread. Cupcake on top, croissants on the paws.', { pc: 'Giant Cupcake Hat', pe: 'Pretzel Glasses', pm: 'Choco Chip Cookie', pb: 'Baguette Bolster', ps: 'Croissant Slippers', pt: 'Little Baker Apron', pp: 'Checked Baker Shorts', pn: 'Rolling Pin Necklace', pr: 'Cupcake Earrings' }, 'Toast Popper'],
+  ['detective', 'Detective Kitty', '🔍', 'A clever hat, a big lens and a sleepy hound. No escape room is safe from you.', { pc: 'Detective Deerstalker', pe: 'Magnifying Monocle', pm: 'Bubble Pipe', pb: 'Sniffer Hound Bolster', ps: 'Tiptoe Brogues', pt: 'Detective Trench Coat', pp: 'Tweed Detective Shorts', pn: 'Paw Badge Necklace', pr: 'Question Mark Earrings' }],
+  ['rainy', 'Rainy Day', '☔', 'Yellow raincoat, splashy wellies and an umbrella on your head. Bring on the rain!', { pc: 'Tiny Umbrella Hat', pe: 'Windscreen Wiper Glasses', pm: 'Paper Boat', pb: 'Froggy Bolster', ps: 'Puddle Splash Wellies', pt: 'Sunny Yellow Raincoat', pp: 'Raindrop Skirt', pn: 'Rainbow Cloud Necklace', pr: 'Little Umbrella Earrings' }, 'Duckie Splash'],
+  ['bee', 'Bumblebee', '🐝', 'Stripes, honey and tiny buzzing wings. The busiest kitty in the garden.', { pc: 'Buzzy Bee Cap', pe: 'Honeycomb Glasses', pm: 'Honey Dipper', pb: 'Bumblebee Bolster', ps: 'Honey Pot Slippers', pt: 'Bumblebee Jumper', pp: 'Bumblebee Stinger Skirt', pn: 'Honey Jar Necklace', pr: 'Busy Bee Earrings' }],
+  ['sushi', 'Sushi Kitty', '🍣', 'Fresh from the sushi belt, with salmon on top and a roll on each paw.', { pc: 'Salmon Sushi Hat', pe: 'Maki Roll Glasses', pm: 'Crispy Prawn Tempura', pb: 'Egg Sushi Bolster', ps: 'Maki Roll Slippers', pt: 'Sushi Chef Jacket', pp: 'Nori Roll Skirt', pn: 'Soy Sauce Fish Necklace', pr: 'Salmon Roe Earrings' }],
   ['xmas', 'Christmas Kitty', '🎄', 'Santa hat, jumper, elf boots and a gingerbread hug. Snow follows you all through December!', { pc: 'Santa Hat', pe: 'Snowflake Specs', pm: 'Candy Cane', pb: 'Gingerbread Bolster', ps: 'Elf Boots', pt: 'Christmas Sweater', pp: 'Santa Skirt', pn: 'Fairy Light Necklace', pr: 'Bauble Earrings' }],
   ['sakura', 'Sakura Princess', '🌸', 'Cherry blossoms from ears to toes. Pink petals rain down wherever you walk.', { pc: 'Sakura Crown', pe: 'Sakura Shades', pm: 'Sakura Branch', pb: 'Sakura Bolster', ps: 'Sakura Slippers', pt: 'Sakura Kimono Top', pp: 'Sakura Skirt', pn: 'Sakura Necklace', pr: 'Sakura Drops' }, 'Sakura Blossom'],
   ['sun', 'Sunflower Field', '🌻', 'Sunny yellow all over, with sunflowers and golden petals showering around you.', { pc: 'Sunflower Sun Hat', pe: 'Sunflower Shades', pm: 'Sunflower Stem', pb: 'Sunflower Bolster', ps: 'Sunflower Sandals', pt: 'Sunflower Tee', pp: 'Sunflower Skirt', pn: 'Sunflower Pendant', pr: 'Sunflower Studs' }, 'Sunflower'],
@@ -446,7 +458,7 @@ const SET_LIST = [
 const byName = (k, n) => { const i = ITEMS[k].findIndex(x => x.name === n); if (i < 0) console.error('set piece missing', k, n); return i + 1; };
 export const SETS = SET_LIST.map(([key, name, icon, desc, parts, ride]) => {
   const ids = SLOT_KEYS.filter(k => parts[k]).map(k => itemId(k, byName(k, parts[k]))).filter(id => itemOf(id));
-  return { id: 'set:' + key, set: true, name, icon, desc, ids, season: ids.map(itemOf).map(x => x.season).find(Boolean) || null, premium: ids.every(id => itemOf(id).premium), goes: ride && byName('rs', ride) ? itemId('rs', byName('rs', ride)) : null };
+  return { id: 'set:' + key, set: true, name, icon, desc, ids, season: ids.map(itemOf).map(x => x.season).find(Boolean) || null, premium: ids.every(id => itemOf(id).premium), fresh: ids.every(id => itemOf(id).fresh), goes: ride && byName('rs', ride) ? itemId('rs', byName('rs', ride)) : null };
 });
 export const setOf = id => SETS.find(s => s.id === id) || null;
 // the look of a kitty wearing a whole set (every other clothes slot empty)
