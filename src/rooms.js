@@ -1,6 +1,7 @@
 // Procedural escape rooms. A mission is a chain of rooms; every room is a chain of locked steps whose
 // codes are rolled from the run's seed, so a replay never has the same answers.
 import { THREE, CTX, api, PI, V3, TX, rep, M, BRASS, IRON, mesh, box, cyl, sph, grp, plane, fx, glowSprite, ease, mkRng, goldFish } from './core.js';
+import { doorScreen } from './memory.js';
 import * as P from './tex.js';
 import { sfx } from './audio.js';
 import { QITEM, questModel } from './quest.js';
@@ -11,7 +12,7 @@ export const DIFF = {
   1: { key: 'easy', name: 'Easy', rooms: [1, 2], color: '#3fb56b', hints: Infinity, parRoom: 240, first: 3, repeat: 1, fast: 1, nohint: 1, jam: 0, pen: 0, hintPen: 0, song: 'study' },
   2: { key: 'mid', name: 'Mid', rooms: [2, 3], color: '#e9aa1f', hints: 6, parRoom: 300, first: 8, repeat: 3, fast: 3, nohint: 2, jam: 10, pen: 0, hintPen: 0, song: 'lab' },
   3: { key: 'hard', name: 'Hard', rooms: [4, 5], color: '#ff6a3d', hints: 4, limitRoom: 480, parRoom: 300, first: 18, repeat: 7, fast: 8, nohint: 4, jam: 20, pen: 10, hintPen: 20, song: 'light' },
-  4: { key: 'extreme', name: 'Extreme', rooms: [10, 10], color: '#c040ff', hints: 5, limit: 75 * 60, par: 45 * 60, lightning: 30 * 60, first: 45, repeat: 18, fast: 15, lightningBonus: 15, nohint: 10, jam: 30, pen: 20, hintPen: 30, song: 'tense' }
+  4: { key: 'extreme', name: 'Extreme', rooms: [6, 6], color: '#c040ff', hints: 4, limit: 50 * 60, par: 32 * 60, lightning: 21 * 60, first: 45, repeat: 18, fast: 15, lightningBonus: 15, nohint: 10, jam: 30, pen: 20, hintPen: 30, song: 'tense' }
 };
 export const MISSIONS = {
   hut: { zone: 'gardens', name: 'Supertree Maintenance Hut', diff: 1, view: 'supertrees', blurb: 'The gardeners lock their tools, and a few secrets, in a little hut under the tallest Supertree.', rooms: [
@@ -53,18 +54,21 @@ export const MISSIONS = {
     { th: 'store', n: 'Staff Store', say: 'The ground staff store behind the belts.', view: false, props: ['shelfboxes', 'suitcases', 'boxes', 'trolley'] },
     { th: 'baggage', n: 'Sorting Belts', say: 'The sorting belts. Bags for every flight, and mine is somewhere.' },
     { th: 'control', n: 'Security Office', say: 'The airport security office. Screens everywhere. Last door to the gate!', props: ['console', 'chair', 'console', 'suitcases'] }] },
-  control: { zone: 'changi', name: 'Control Tower Lockdown', diff: 4, view: 'runway', blurb: 'The tower is in lockdown. Ten sealed rooms between you and the runway. Only the best get out in time.', rooms: [
+  control: { zone: 'changi', name: 'Control Tower Lockdown', diff: 4, view: 'runway', blurb: 'The tower is in lockdown. Six sealed rooms, four hard locks in every one, and the runway at the end. Only the best get out in time.', rooms: [
     { th: 'control', n: 'Tower Cab', say: "The control tower cab, high above the runway. Screens blinking, radios hissing. We're in lockdown." },
     { th: 'control', n: 'Radar Room', say: 'The radar room. Blips everywhere, and the runway below.' },
     { th: 'store', n: 'Equipment Room', say: 'The equipment room. Spare radios and cables.', win: [[1, 1.0, 1.75, .6]] },
     { th: 'control', n: 'Weather Office', say: 'The weather office. Charts of the wind over the runway.' },
-    { th: 'control', n: 'Radio Room', say: 'The radio room. Every pilot is waiting for us.' },
-    { th: 'kitchen', n: 'Staff Pantry', say: 'The controllers\' pantry. Kopi cups everywhere.', win: [[1, 1.4, 1.05, 1.0]], props: ['counter', 'fridge', 'counter', 'chair'] },
-    { th: 'control', n: 'Briefing Room', say: 'The briefing room. Flight plans pinned on the wall.', props: ['console', 'chair', 'chair', 'radar'] },
-    { th: 'store', n: 'Stair Store', say: 'A store room on the stairs going down.', view: false },
     { th: 'bunker', n: 'Generator Room', say: 'The generator room at the bottom of the tower. Loud and warm.', view: false, props: ['barrel', 'radio', 'barrel', 'sandbags'] },
     { th: 'control', n: 'Ground Control', say: 'Ground control, right by the apron. The last door out to the runway!' }] }
 };
+// which pictures the "What changed?" puzzle may show: always ones that belong to the place you are in
+const PIC_OF = {
+  hut: ['gardens', 'potting', 'cloudforest'], dome: ['cloudforest', 'gardens', 'potting'], boat: ['waterway', 'boathouse', 'playground'], store: ['playground', 'mamashop', 'waterway'],
+  kitchen: ['hawker', 'wok', 'market'], cinema: ['cinema', 'office', 'market'], tower: ['beach', 'undersea', 'lookout'], bunker: ['bunker', 'lookout', 'undersea'], baggage: ['belt', 'airport', 'cabin'], control: ['control', 'runway', 'airport']
+};
+const PIC_ROOM = { "Caretaker's Office": ['mamashop', 'playground', 'mrt'], "Manager's Office": ['office', 'cinema', 'mrt'], 'Old Ticket Office': ['office', 'cinema', 'mrt'], 'Security Office': ['control', 'belt', 'airport'], 'Dry Store': ['wok', 'hawker', 'mamashop'], 'Lost & Found': ['belt', 'cabin', 'airport'], 'Ground Control': ['runway', 'control', 'airport'], 'Weather Office': ['runway', 'control', 'cabin'] };
+export const roomPics = (mid, rm) => PIC_ROOM[rm.n] || PIC_OF[mid];
 export function roomsFor(id, seed) { const d = DIFF[MISSIONS[id].diff], r = mkRng(seed * 7 + 3); return d.rooms[0] + Math.floor(r() * (d.rooms[1] - d.rooms[0] + 1)); }
 
 /* ================= items ================= */
@@ -363,7 +367,7 @@ const PROPS = {
 
 /* ================= containers ================= */
 const CONT = {
-  safe: { label: 'Steel safe', noun: 'safe', need: 'lo', build(g) { const st = M('#59656b', { metalness: .7, roughness: .4 }); const z0 = .35; box(.66, .04, .55, st, 0, 0, z0, g); box(.66, .04, .55, st, 0, .62, z0, g); box(.04, .62, .55, st, -.31, .02, z0, g); box(.04, .62, .55, st, .31, .02, z0, g); box(.66, .62, .04, st, 0, .02, z0 - .25, g); const piv = grp(-.31, .04, z0 + .26, 0, g); box(.62, .58, .04, st, .31, 0, 0, piv); box(.08, .08, .03, M('#c9d1d3', { metalness: .9 }), .5, .25, .03, piv); return { piv, panel: [piv, .31, .38, .025], spot: new V3(0, .07, z0 + .07), top: { y: .66, d: .5, off: z0 } }; }, open: (o, k) => o.piv.rotation.y = -1.8 * ease(k) },
+  safe: { label: 'Steel safe', noun: 'safe', need: 'lo', build(g) { const st = M('#59656b', { metalness: .7, roughness: .4 }); const z0 = .35; box(.66, .04, .55, st, 0, 0, z0, g); box(.66, .04, .55, st, 0, .62, z0, g); box(.04, .62, .55, st, -.31, .02, z0, g); box(.04, .62, .55, st, .31, .02, z0, g); box(.66, .62, .04, st, 0, .02, z0 - .25, g); const piv = grp(-.31, .04, z0 + .26, 0, g); box(.62, .58, .04, st, .31, 0, 0, piv); const knob = box(.08, .08, .03, M('#c9d1d3', { metalness: .9 }), .5, .25, .03, piv); return { piv, knob, panel: [piv, .31, .38, .025], spot: new V3(0, .07, z0 + .07), top: { y: .66, d: .5, off: z0 } }; }, open: (o, k) => o.piv.rotation.y = -1.8 * ease(k) },
   chest: { label: 'Wooden chest', noun: 'chest', need: 'lo', build(g) { const m = M('#fff', { map: TX(P.chestTex()), roughness: .6 }); const z0 = .38; box(.9, .45, .55, m, 0, 0, z0, g); box(.84, .02, .49, M('#1a0f08'), 0, .44, z0, g); const piv = grp(0, .45, z0 - .275, 0, g); box(.9, .12, .55, m, 0, 0, .275, piv); return { piv, panel: [piv, 0, -.07, .556], spot: new V3(0, .46, z0), top: null }; }, open: (o, k) => o.piv.rotation.x = -1.9 * ease(k) },
   cabinet: { label: 'Wooden cabinet', noun: 'cabinet', need: 'both', build(g) { const cw = M('#fff', { map: TX(P.wood('#5a3420', 1, 4, 256, 256, 12)), roughness: .5 }); const z0 = .27; box(.9, .03, .5, cw, 0, .15, z0, g); box(.9, .04, .52, cw, 0, 1.25, z0, g); box(.03, 1.1, .5, cw, -.44, .15, z0, g); box(.03, 1.1, .5, cw, .44, .15, z0, g); box(.9, 1.1, .02, cw, 0, .15, z0 - .24, g); box(.86, .02, .46, cw, 0, .7, z0, g); for (const x of [-.4, .4]) for (const z of [-.2, .2]) box(.04, .15, .04, cw, x, 0, z0 + z, g); const piv = grp(-.45, .15, z0 + .25, 0, g); box(.9, 1.1, .03, M('#fff', { map: TX(P.panelDoor('#5a3420')), roughness: .5 }), .45, 0, .015, piv); return { piv, panel: [piv, .72, .62, .032], spot: new V3(0, .72, z0), top: { y: 1.29, d: .45, off: z0 } }; }, open: (o, k) => o.piv.rotation.y = -1.9 * ease(k) },
   locker: { label: 'Metal locker', noun: 'locker', need: 'both', build(g) { const m = M('#4f6f88', { metalness: .6, roughness: .4 }); const z0 = .27; box(.6, .04, .5, m, 0, 0, z0, g); box(.6, .04, .5, m, 0, 1.8, z0, g); box(.03, 1.8, .5, m, -.285, 0, z0, g); box(.03, 1.8, .5, m, .285, 0, z0, g); box(.6, 1.8, .02, m, 0, 0, z0 - .24, g); box(.55, .02, .46, m, 0, 1.15, z0, g); const piv = grp(-.3, .04, z0 + .25, 0, g); box(.6, 1.76, .03, m, .3, 0, .015, piv); for (let i = 0; i < 4; i++) box(.3, .015, .01, M('#2b3a46'), .3, 1.45 + i * .05, .033, piv); return { piv, panel: [piv, .45, 1.0, .032], spot: new V3(0, 1.17, z0), top: null }; }, open: (o, k) => o.piv.rotation.y = -1.9 * ease(k) },
@@ -665,7 +669,7 @@ const MOD = {
   xylo(c) {
     if (R.xyloUsed) return null;
     const tx = topSpot(.34), tm = topSpot(.14); R.xyloUsed = 1;
-    const n = c.diff >= 3 ? 6 : c.diff === 2 ? 5 : 4, nb = 5, tune = []; for (let i = 0; i < n; i++) { let k = ri(nb); if (i && k === tune[i - 1]) k = (k + 1 + ri(nb - 1)) % nb; tune.push(k); }
+    const n = c.diff + 3, nb = 5, tune = []; for (let i = 0; i < n; i++) { let k = ri(nb); if (i && k === tune[i - 1]) k = (k + 1 + ri(nb - 1)) % nb; tune.push(k); }
     const COL = ['#ff5a5a', '#ff9f3a', '#ffd23a', '#4cc46a', '#4a8af0'], CN = ['red', 'orange', 'yellow', 'green', 'blue'], T = tName(c.target);
     // the xylophone: wooden frame and five bars, longest (lowest) on the left
     const xg = new THREE.Group(); if (tx) xg.position.set(tx.x, tx.y, tx.z); else { const sp = spotOr(.4); xg.position.set(sp.x, 0, sp.z); box(.62, .5, .36, wd('#7a4a2a'), 0, 0, 0, xg); xg.children[0].position.y = .25; }
@@ -805,7 +809,7 @@ const MOD = {
   // nine paw lamps: pressing one also flips its neighbours. Light them all.
   lamps(c) {
     if (R.lampsUsed) return null; const s = slot('hi'); if (!s) return null; R.lampsUsed = 1;
-    const T = tName(c.target), nb = i => [i, i % 3 > 0 ? i - 1 : -1, i % 3 < 2 ? i + 1 : -1, i - 3, i + 3].filter(j => j >= 0 && j < 9), on = Array(9).fill(true), need = new Set(shuffle([0, 1, 2, 3, 4, 5, 6, 7, 8]).slice(0, c.diff === 1 ? 2 : c.diff === 2 ? 3 : 4)), WH = ['top left', 'top middle', 'top right', 'middle left', 'centre', 'middle right', 'bottom left', 'bottom middle', 'bottom right'];
+    const T = tName(c.target), nb = i => [i, i % 3 > 0 ? i - 1 : -1, i % 3 < 2 ? i + 1 : -1, i - 3, i + 3].filter(j => j >= 0 && j < 9), on = Array(9).fill(true), need = new Set(shuffle([0, 1, 2, 3, 4, 5, 6, 7, 8]).slice(0, c.diff + 1)), WH = ['top left', 'top middle', 'top right', 'middle left', 'centre', 'middle right', 'bottom left', 'bottom middle', 'bottom right'];
     need.forEach(i => nb(i).forEach(j => on[j] = !on[j])); if (on.every(Boolean)) { need.add(4); need.size && nb(4).forEach(j => on[j] = !on[j]); }
     const g = grp(0, 1.86, .03, 0, s.g), sz = .24; box(.82, .82, .05, wd('#8a5a34'), 0, -.41, -.02, g); const tx = [TX(P.pawLamp(false)), TX(P.pawLamp(true))], ms = []; let solved = false;
     const show = i => { for (const q of ms[i].it.mats) { q.m.map = tx[+on[i]]; q.m.emissiveMap = tx[+on[i]]; q.c.set(on[i] ? '#8a7a50' : '#000000'); q.m.emissive.copy(q.c); q.m.needsUpdate = true; } };
@@ -823,7 +827,7 @@ const MOD = {
     const ok = (g, i, v) => { const r = i >> 2, q = i & 3; for (let j = 0; j < 16; j++) if (j !== i && g[j] === v && ((j >> 2) === r || (j & 3) === q || ((j >> 3) === (i >> 3) && ((j & 3) >> 1) === (q >> 1)))) return false; return true; };
     const count = g => { const i = g.indexOf(0); if (i < 0) return 1; let n = 0; for (let v = 1; v < 5 && n < 2; v++) if (ok(g, i, v)) { g[i] = v; n += count(g); g[i] = 0; } return n; };
     const p = shuffle([1, 2, 3, 4]), flip = RND() < .5, base = [0, 1, 2, 3, 2, 3, 0, 1, 1, 0, 3, 2, 3, 2, 1, 0], sr = [RND() < .5, RND() < .5], full = Array.from({ length: 16 }, (_, i) => { let r = i >> 2, q = i & 3; if (flip) [r, q] = [q, r]; if (sr[r >> 1]) r ^= 1; return p[base[r * 4 + q]]; }), g = [...full];
-    let gone = 0; const want = c.diff >= 3 ? 11 : 8; for (const i of shuffle([...Array(16).keys()])) { if (gone >= want) break; const v = g[i]; g[i] = 0; if (count([...g]) !== 1) g[i] = v; else gone++; }
+    let gone = 0; const want = c.diff > 3 ? 12 : c.diff === 3 ? 11 : 8; for (const i of shuffle([...Array(16).keys()])) { if (gone >= want) break; const v = g[i]; g[i] = 0; if (count([...g]) !== 1) g[i] = v; else gone++; }
     const marks = shuffle(g.map((v, i) => v ? -1 : i).filter(i => i >= 0)).slice(0, 4), digits = marks.map(i => full[i]), ans = digits.join(''), T = tName(c.target);
     poster(s, P.sudokuPoster(g, marks), .7, 'sudoku', 'Poster: KITTY SUDOKU', 'Kitty sudoku', 'Every row, every column and every bold 2 × 2 box has 1, 2, 3 and 4 once each.');
     return { kind: 'd', ans, ptr: { short: `${T.toUpperCase()}: finish the sudoku.\nThe code is A, B, C, D.`, html: `<p>Finish the <b>kitty sudoku</b>.</p><p>The ${T} code is squares <b>A, B, C, D</b>.</p>`, jot: `${T}: sudoku squares A, B, C, D. (1 to 4 once in every row, column and 2 × 2 box.)` },
@@ -846,6 +850,15 @@ const MOD = {
       get hints() { const i = found.indexOf(false), j = i < 0 ? -1 : deck.indexOf(deck[i], i + 1); return [`The pink cards on ${wallName(s)} open the ${T}. Tap a card to turn it over.`, `Two at a time. If they match, they stay open. Remember where each picture was!`, i < 0 ? 'All the pairs are found.' : `One pair is the ${NM[deck[i]]}: ${at(i)}, and ${at(j)}.`]; } };
     return self;
   },
+  // the picture on the door: remember it, then tap what changed (src/memory.js plays it)
+  memory(c) {
+    const t = c.target, at = { safe: [.285, .275, .021, .44], cabinet: [.45, .6, .031, .62] }[t.type]; if (R.memUsed || !at) return null; R.memUsed = 1;
+    const T = tName(t), n = { 1: 2, 2: 3, 3: 4, 4: 5 }[c.diff]; if (t.o.knob) { t.o.knob.position.x = .575; }
+    const door = doorScreen(t.o.piv, t.type, ...at, R.upd), self = { kind: 'p', ans: 'memory', door, n, lockMsg: '', play: opened => api.memory({ R: CTX.R, door, keep: t.g, noun: t.noun, type: t.type, diff: c.diff, pics: R.pics, get pic() { return self.pic; }, set pic(v) { self.pic = v; }, done: opened }),
+      ptr: { short: `The ${T} has no keypad,\njust a picture. Remember it!`, html: `<p>The ${T} has no keypad. It has a <b>picture</b>.</p><p>You see it for 5 seconds, then <b>${n} things change</b>.</p><p style="opacity:.7">Tap the ones that changed and it opens.</p>`, jot: `${T}: tap the picture on its door. Remember it, then tap the ${n} things that changed.` },
+      hints: [`The ${T} has a picture screen on its door. Tap it to play.`, `Go from left to right and say each thing with its colour, like "red lantern, white clock". Then check them the same way.`, `Look for things that are gone, turned around or a new colour. The ${n} changes are never right next to each other, and "Look again" shows the first picture one more time.`] };
+    return self;
+  },
   key(c) {
     if (R.keyUsed) return null; R.keyUsed = 1;
     const hd = hider(pick(['crate', 'boxes', 'barrel', 'rug'])); if (!hd) return null;
@@ -860,13 +873,21 @@ const POOL = {
   2: ['clock', 'books', 'roman', 'count', 'colors', 'symbols', 'key', 'formula', 'caesar', 'scraps', 'uv', 'morse', 'calendar', 'phone', 'shapemath', 'sequence', 'anagram', 'xylo', 'tiles', 'train', 'race', 'paws', 'menu', 'oddone', 'dice', 'lamps', 'sudoku', 'pairs'],
   3: ['clock', 'books', 'roman', 'colors', 'symbols', 'formula', 'caesar', 'scraps', 'uv', 'morse', 'calendar', 'phone', 'shapemath', 'sequence', 'binary', 'grid', 'xylo', 'tiles', 'train', 'race', 'paws', 'menu', 'oddone', 'dice', 'lamps', 'sudoku', 'pairs']
 };
-export const PUZZLES = [...new Set(Object.values(POOL).flat())], NOT_ON_DOOR = ['xylo', 'tiles', 'lamps', 'pairs']; // these need something to unlock inside the room, not the way out
+// Extreme leaves the quick ones out
+POOL[4] = POOL[3].filter(t => !['clock', 'dice', 'paws', 'menu'].includes(t));
+// the picture puzzle has its own turn, because it needs a safe or a cabinet: twice in Extreme, once in Hard, and now and then in the small missions
+export function memRooms(mid, seed, rot = []) {
+  const d = MISSIONS[mid].diff, n = roomsFor(mid, seed), r = mkRng((seed * 61 + 5) >>> 0), ago = rot.indexOf('memory');
+  if (d === 4) return [Math.floor(r() * 3), 3 + Math.floor(r() * (n - 3))]; if (d === 3) return [Math.floor(r() * n)];
+  return ago >= 0 && ago < 8 ? [] : [Math.floor(r() * n)];
+}
+export const PUZZLES = [...new Set(Object.values(POOL).flat()), 'memory'], NOT_ON_DOOR = ['xylo', 'tiles', 'lamps', 'pairs']; // these need something to unlock inside the room, not the way out
 // The order a mission uses its puzzle types in. `rot` is what the player met lately (newest first): anything not
 // seen for a long time comes first, with a little shuffling so it never turns into a fixed loop. The weather then
 // moves one of its own puzzles to the front, if that one isn't fresh in memory. Same seed + cond + rot = same order,
 // so a party always gets the same rooms.
 export function puzzleOrder(diff, seed, cond, rot = []) {
-  const mr = mkRng((seed * 97 + 11) >>> 0), pool = [...POOL[Math.min(3, diff)]]; if (cond === 'night' && !pool.includes('uv')) pool.push('uv');
+  const mr = mkRng((seed * 97 + 11) >>> 0), pool = [...POOL[Math.min(4, diff)]]; if (cond === 'night' && !pool.includes('uv')) pool.push('uv');
   for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(mr() * (i + 1));[pool[i], pool[j]] = [pool[j], pool[i]]; }
   const seen = pool.filter(t => rot.includes(t)).sort((a, b) => rot.indexOf(b) - rot.indexOf(a)), fresh = pool.length - seen.length;
   const key = new Map(pool.map(t => [t, (seen.includes(t) ? fresh + seen.indexOf(t) : 0) + mr() * 5])), order = pool.sort((a, b) => key.get(a) - key.get(b));
@@ -888,18 +909,21 @@ export function buildMissionRoom(mid, idx, seed, opt = {}) {
   // center table
   table((RND() - .5) * 1.4, -.4 + (RND() - .5) * .6, (RND() - .5) * .3);
   // steps
-  const nSteps = diff === 1 ? 2 : diff === 2 ? 2 + ri(2) : diff === 3 ? 3 : (idx < 3 ? 3 : 3 + ri(2));
+  const nSteps = diff === 1 ? 2 : diff === 2 ? 2 + ri(2) : diff === 3 ? 3 : 4;
   // every room gets its own few puzzle types from the mission's order. If one doesn't fit the room, it takes a type
   // no other room is using, and only then one from the rooms furthest away
   const order = puzzleOrder(diff, seed, opt.cond, opt.rot), L = order.length, per = diff === 1 ? 2 : diff >= 4 ? 4 : 3, off = (idx * per) % L, used = Math.min(L, roomsFor(mid, seed) * per);
   const mine = Array.from({ length: per }, (_, i) => order[(off + i) % L]), spare = order.slice(used), k0 = spare.length ? Math.floor(idx * spare.length / roomsFor(mid, seed)) % spare.length : 0, far = Array.from({ length: L }, (_, i) => order[(off + (L >> 1) + i) % L]);
   const pool = [...new Set([...mine, ...spare.slice(k0), ...spare.slice(0, k0), ...far])];
   const contTypes = shuffle(['safe', 'chest', 'cabinet', 'locker', 'desk']);
+  R.pics = roomPics(mid, rm); const memAt = memRooms(mid, seed, opt.rot || []).includes(idx) ? ri(nSteps - 1) : -1; // this room's picture puzzle: its container has to be a safe or a cabinet
+  if (memAt >= 0) { const k = contTypes.indexOf(RND() < .5 ? 'safe' : 'cabinet');[contTypes[memAt], contTypes[k]] = [contTypes[k], contTypes[memAt]]; }
   const conts = []; for (let i = 0; i < nSteps - 1; i++) { const c2 = makeContainer(contTypes[i % contTypes.length]) || makeContainer('safe') || makeContainer('chest'); conts.push(c2); }
   const results = [];
   for (let i = 0; i < nSteps; i++) {
     const last = i === nSteps - 1;
     let res = null, target = last ? { noun: 'door', label: 'Exit door' } : conts[i];
+    if (i === memAt) { res = MOD.memory({ diff, target }); if (res) res.mod = 'memory'; }
     for (let k = 0; k < pool.length && !res; k++) {
       const m = pool[k]; if (m === 'key' && (last && diff > 1)) continue; if (NOT_ON_DOOR.includes(m) && last) continue; if (m === 'uv' && i === 0 && RND() < .5) continue;
       res = MOD[m]({ diff, target }); if (res) { pool.splice(k, 1); res.mod = m; }
@@ -957,12 +981,13 @@ function placeNoteFor(where, p, i) {
 function attachLock(step) {
   const { target, res } = step; const T = target.noun === 'door' ? 'door' : target.noun;
   // remote = a party member solved it: open it here too without telling the party again
-  const opened = remote => { if (step.done) return; step.done = true; target.open(); if (remote) { if (res.kind === 'k') api.take('key'); if (target.noun !== 'door') api.say(`${remote} opened the ${T}!`); } else { api.sync('step', { i: step.i }); if (target.noun !== 'door') api.say(`The ${T} is open! Let's see what's inside.`); } };
+  const opened = remote => { if (step.done) return; step.done = true; if (remote && res.play) api.memoryEnd(res.door); target.open(); if (remote) { if (res.kind === 'k') api.take('key'); if (target.noun !== 'door') api.say(`${remote} opened the ${T}!`); } else { api.sync('step', { i: step.i }); if (target.noun !== 'door') api.say(`The ${T} is open! Let's see what's inside.`); } };
   step.open = opened; if (res.kind === 'p') res.onSolve = () => opened();
   const sub = { d: `A ${res.ans.length}-digit keypad.`, a: `A word lock with ${res.ans.length} letter wheels.`, c: `Four colour dials.` }[res.kind];
   const lockFn = () => {
     if (target.isOpen) return api.say(target.noun === 'door' ? "It's open." : `The ${T}'s already open.`);
     if (res.kind === 'k') return api.say(`Locked. There's a little keyhole. I need a key for this ${T}.`);
+    if (res.play) return res.play(opened);
     if (res.kind === 'p') return api.say(`The ${T} is locked. ${res.lockMsg || ''}`);
     api.lock(target.label, sub, res.kind, res.ans.length, res.ans, opened);
   };

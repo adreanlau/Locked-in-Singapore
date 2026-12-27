@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="4b7600f5a9"><head><meta charset="utf-8">
+<html lang="en" data-build="80faaaa86c"><head><meta charset="utf-8">
 <script>
 // www.lockedinsg.com and lockedinsg.com are two addresses, each with its own saves. Google sign-in always comes back to
 // the one without www, so play there from the start and take the guest save along (once, or its fish could be moved twice).
@@ -49,7 +49,7 @@ window.__ver = fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;800&family=Special+Elite&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 /* VOICE: playful, a bit spooky, first person, with a little Singapore flavour from the locals.
-   IDEA: an open-world Singapore you walk around in third person; glowing golden fish mark escape missions of 1 to 10 rooms.
+   IDEA: an open-world Singapore you walk around in third person; glowing golden fish mark escape missions of 1 to 6 rooms.
    PICTURE: the live 3D city behind everything; the start card floats over the night Supertrees.
    COLOUR and TYPE: pastel strawberry-milk glass HUD, pink accent, golden fish, difficulty colours (green, amber, orange, violet); Special Elite titles, Nunito UI, Caveat handwriting.
    LAYOUT: full-screen canvas, glass HUD at the edges, cards in the middle for missions, travel and profile. */
@@ -136,7 +136,7 @@ body.setopen #nbBtn{visibility:hidden}
 .gmv{list-style:none;padding:0;margin:8px 0;display:grid;gap:6px}.gmv li{display:flex;align-items:center;gap:8px;font-size:16px}.gmv svg{width:22px;height:22px}
 #thought{pointer-events:auto;cursor:pointer}
 @media(max-width:720px){#thought{width:calc(100% - 20px);padding:7px 11px;gap:9px}#thought .face{width:34px;height:34px}#thought b{font-size:11px}#say{font-size:17px!important;line-height:1.15}}
-@media(max-height:520px) and (orientation:landscape){#thought{left:max(10px,env(safe-area-inset-left));transform:none;top:calc(max(6px,env(safe-area-inset-top)) + 46px);width:min(400px,44%);padding:6px 10px;gap:8px}#thought .face{width:28px;height:28px}#thought b{font-size:10px}#say{font-size:15px!important}}
+@media(max-height:520px) and (orientation:landscape){#thought{left:max(10px,env(safe-area-inset-left));transform:none;top:calc(max(6px,env(safe-area-inset-top)) + 68px);width:min(400px,44%);padding:6px 10px;gap:8px}#thought .face{width:28px;height:28px}#thought b{font-size:10px}#say{font-size:15px!important}}
 .face{width:46px;height:46px;flex:none;border-radius:50%;background:#ffe8f0 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M6 22 C6 8 42 8 42 22 C42 30 38 34 38 34 L10 34 C10 34 6 30 6 22Z' fill='%23ef3b4a'/%3E%3Cg fill='%23ffd86b'%3E%3Cellipse cx='14' cy='16' rx='1.2' ry='1.8'/%3E%3Cellipse cx='24' cy='12' rx='1.2' ry='1.8'/%3E%3Cellipse cx='34' cy='16' rx='1.2' ry='1.8'/%3E%3Cellipse cx='19' cy='20' rx='1.2' ry='1.8'/%3E%3Cellipse cx='29' cy='20' rx='1.2' ry='1.8'/%3E%3Cellipse cx='9' cy='24' rx='1.2' ry='1.8'/%3E%3Cellipse cx='39' cy='24' rx='1.2' ry='1.8'/%3E%3C/g%3E%3Cpath d='M20 7 Q24 2 28 7 Q24 9 20 7Z' fill='%237cc95a'/%3E%3Cellipse cx='24' cy='29' rx='13' ry='11' fill='%23f7b25c'/%3E%3Cellipse cx='24' cy='33' rx='7' ry='4.5' fill='%23fde3c0'/%3E%3Cellipse cx='18.5' cy='28' rx='3' ry='3.6' fill='%232a2230'/%3E%3Cellipse cx='29.5' cy='28' rx='3' ry='3.6' fill='%232a2230'/%3E%3Cellipse cx='18.5' cy='28.4' rx='2.3' ry='2.8' fill='%232f6fe0'/%3E%3Cellipse cx='29.5' cy='28.4' rx='2.3' ry='2.8' fill='%232f6fe0'/%3E%3Ccircle cx='19.4' cy='26.9' r='1' fill='%23fff'/%3E%3Ccircle cx='30.4' cy='26.9' r='1' fill='%23fff'/%3E%3Cellipse cx='13.5' cy='32' rx='2.6' ry='1.5' fill='%23ff9aae' opacity='.8'/%3E%3Cellipse cx='34.5' cy='32' rx='2.6' ry='1.5' fill='%23ff9aae' opacity='.8'/%3E%3Cellipse cx='24' cy='31.6' rx='1.3' ry='.9' fill='%23ff7f9a'/%3E%3Cpath d='M21.6 33.4 q1.2 1.4 2.4 0 q1.2 1.4 2.4 0' stroke='%235a3a3a' stroke-width='.8' fill='none' stroke-linecap='round'/%3E%3Cpath d='M8 36 Q24 42 40 36 L40 38 Q24 44 8 38Z' fill='%237cc95a'/%3E%3Ccircle cx='24' cy='40' r='2.2' fill='%23f6c84e'/%3E%3C/svg%3E") center/100% no-repeat;box-shadow:0 0 0 2px #ffffff55}
 #thought b{display:block;font-size:13px;color:#a9c1b8}
 #say{margin:0;font:600 23px/1.2 Caveat,cursive}
@@ -972,6 +972,24 @@ ul.pocket{list-style:none;padding:0;margin:8px 0}ul.pocket li{display:flex;align
 .mgsub{color:var(--mute);font-weight:700}.mgbest{color:#b0457a}.mgshut{background:#eaf3ff;border-radius:14px;padding:9px 12px;color:#4a6aa8}.mgame .acts{justify-content:center}.mgame .acts button:disabled{opacity:.6}
 .mgslots{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}.mgp{background:#fff0f6;border:2px solid #ffc2d8;border-radius:16px;padding:9px 4px;min-width:0}.mgp.me{background:#fff4c8;border-color:#ffd35a}.mgp.no{background:#fff;border-style:dashed;color:#b99aac}.mgp b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mgp small{color:var(--mute);font-size:12px}.mgame h4{margin:12px 0 2px;text-align:left}.mginv{text-align:left;max-height:210px;overflow:auto}
 #mgL .acts{position:sticky;bottom:0;background:#fff;margin:8px 0 0;padding:8px 0 4px;border-radius:14px}@media(max-width:480px){.mgslots{grid-template-columns:repeat(2,1fr)}}@media(max-height:440px){.mgart{width:120px}.mgart.s{display:none}.mgame p{margin:4px 0}.mgp{padding:5px 4px}.mgslots{margin:6px 0}.mgame h4{margin:6px 0 0}}
+
+/* the picture puzzle on a safe or cabinet door: the picture lies exactly over the screen on the 3D door */
+#memo{position:absolute;inset:0;z-index:18;opacity:0;transition:opacity .2s;touch-action:manipulation;user-select:none;-webkit-user-select:none;color:var(--ink);--c1:#ff8fbc;--c2:#ff7bb0;--c3:#ffa6ca;--mi:#6e3b55}
+#memo.mm-wood{--c1:#8fd0c0;--c2:#7cc2b1;--c3:#a5dccf}#memo[hidden]{display:none}#memo.mm-in{opacity:1}#memo:not(.mm-in){pointer-events:none}
+body.memo #rhud,body.memo #thought,body.memo #partyBar,body.memo #tip,body.memo #cross,body.memo #lockMsg,body.memo #hold,body.memo #joy,body.memo #actB,body.memo #jumpB,body.memo #nbBtn,body.memo #labels,body.memo #chat,body.memo #prompt{visibility:hidden!important}
+.mmT,.mmB{position:absolute;box-sizing:border-box}
+.mmT,.mmN{background:#fff8fbf2;border:2px solid #ffd6e6;border-radius:18px;box-shadow:0 4px 0 #f6c9dbcc}
+.mmT{padding:8px 16px 9px}.mmH{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.mmH h3{margin:0;font-size:22px;line-height:1.2}.mmC{font:800 17px/1 Nunito,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--pinkd)}.mmS{margin:2px 0 0;font-size:15px;line-height:1.35;min-height:2.7em}
+.mmP{position:absolute;overflow:hidden;touch-action:manipulation;background:#fff}.mmP.mm-go{cursor:pointer}.mmA,.mmA svg{display:block;width:100%;height:100%}
+.mmP .mm-cur{position:absolute;top:0;bottom:0;width:50%;background:repeating-linear-gradient(90deg,var(--c1) 0 7.78%,var(--c2) 7.78% 12.22%,var(--c3) 12.22% 18.89%);transition:transform .5s cubic-bezier(.5,0,.2,1)}
+.mmP .mm-l{left:0;transform:translateX(-103%);box-shadow:inset -3px 0 var(--mi)}.mmP .mm-r{right:0;transform:translateX(103%);box-shadow:inset 3px 0 var(--mi)}.mmP.mm-shut .mm-cur{transform:none}
+.mmP .mm-mid{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;opacity:0;transition:opacity .15s}.mmP.mm-shut .mm-mid{opacity:1;transition-delay:.3s}.mmP .mm-mid b{font:600 24px/1.1 Fredoka,Nunito,sans-serif;background:#fff;border:3px solid var(--mi);border-radius:99px;padding:9px 20px;color:var(--ink)}.mmP .mm-mid b:empty{display:none}
+.mmM{position:absolute;inset:0;pointer-events:none}.mmM .mm-ring,.mmM .mm-no{position:absolute;transform:translate(-50%,-50%)}.mmM .mm-ring{box-sizing:border-box;border:5px solid #1fae6b;border-radius:50%;box-shadow:0 0 0 3px #fff,inset 0 0 0 3px #fff;animation:mmPop .3s}.mmM .mm-ring.mm-bx{border-radius:20px}.mmM .mm-ring.mm-miss{border:4px dashed #d13a72}.mmM .mm-no{font:600 34px/1 Fredoka,Nunito,sans-serif;color:#e0303a;-webkit-text-stroke:5px #fff;paint-order:stroke;animation:mmFade .9s forwards}
+@keyframes mmPop{from{transform:translate(-50%,-50%) scale(1.7);opacity:0}}@keyframes mmFade{60%{opacity:1}to{opacity:0}}
+.mmN{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 14px;height:46px;box-sizing:border-box}.mmN span{display:flex;gap:5px}.mmN svg{width:26px;height:26px;display:block}.mmN .mm-sec{font:600 26px/1 Fredoka,Nunito,sans-serif;color:var(--pinkd);min-width:1ch}.mmN .mm-bar{height:12px;flex:1;border-radius:9px;background:#ffd9e8;overflow:hidden}.mmN .mm-bar i{display:block;height:100%;background:var(--acc);border-radius:9px;transform-origin:0 50%}
+.mmX{display:flex;gap:10px;margin-top:12px}.mmX button{flex:1;min-height:50px;border-radius:99px;font-size:16px}.mmX .ghost{background:#fff;border:2px solid #f6c3d8;color:#a63a6e;box-shadow:0 3px 0 #f6c3d8}.mmX .ghost:active{transform:translateY(3px);box-shadow:none}.mmX button:disabled{opacity:.5}.mmX [hidden]{display:none}
+#memo.mm-side .mmT{top:max(22px,env(safe-area-inset-top))}#memo.mm-side .mmB{bottom:max(22px,env(safe-area-inset-bottom))}#memo.mm-side .mmS{min-height:4em;font-size:14px}
+@media(prefers-reduced-motion:reduce){#memo *{transition-duration:.01s!important}.mmM .mm-ring{animation:none}}
 </style></head><body>
 <script>
 // the game's old home: tell players about the new address, with one button that takes their progress along
@@ -1103,7 +1121,7 @@ if (location.hostname === 'adreanlau.github.io' || /\.workers\.dev$/.test(locati
     <div><b style="font-size:14px">Help us improve</b><button class="ghost" id="fbB" type="button" style="width:100%;margin-top:4px">Feedback / Report a problem</button></div>
     <div id="setAcct" hidden><b style="font-size:14px">Account</b><p class="verl" id="setWho" style="margin:2px 0 0"></p><div id="gbSet" class="oauth" hidden></div><button class="ghost" id="setOut" type="button" style="width:100%;margin-top:4px">Sign out</button></div>
     <p class="verl"><a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a></p>
-    <p class="verl">Locked In: Singapore <span class="ver" data-ver="long">Version 3.36.2 · build 4b7600f</span></p>
+    <p class="verl">Locked In: Singapore <span class="ver" data-ver="long">Version 3.37.0 · build 80faaaa</span></p>
     <button class="pri" id="setDone">Done</button>
   </div>
   <div id="help" hidden><div class="glass"><h3>How to play</h3><ul id="helpList"></ul><button class="pri" id="helpOk">Let's go</button></div></div>
@@ -1143,7 +1161,7 @@ if (location.hostname === 'adreanlau.github.io' || /\.workers\.dev$/.test(locati
     </div>
   </div>
   <div class="rankp" id="rankp"></div>
-  <p class="copy">© 2026 ZYNTEX. All rights reserved. · <a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a> · <span class="ver" data-ver="short">v3.36.2</span></p>
+  <p class="copy">© 2026 ZYNTEX. All rights reserved. · <a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a> · <span class="ver" data-ver="short">v3.37.0</span></p>
 </div></section>
 
 <section id="wv" hidden role="dialog" aria-modal="true" aria-labelledby="wvT"><div class="wvw">

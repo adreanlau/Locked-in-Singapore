@@ -1,6 +1,6 @@
 // Music + sound effects. Each place in the world (and the Wonder Vault) plays its own song from music/*.mp3,
 // looped with a smooth crossfade; escape rooms and sound effects are synthesised with Web Audio.
-export const A = { ctx: null, song: null, want: null, step: 0, next: 0, amb: [], vol: { music: .55, sfx: .8 }, muted: false };
+export const A = { ctx: null, song: null, want: null, step: 0, next: 0, amb: [], vol: { music: .55, sfx: .8 }, muted: false, heat: .3 };
 const PI = Math.PI;
 const mf = n => 440 * 2 ** ((n - 69) / 12);
 
@@ -202,6 +202,25 @@ const SONGS = {
     if (st === 0) pad(t, C[2] + 12, sd * 16, .01, 900);
   } },
 
+  // cracking a picture safe: a racing pulse, a heartbeat, a ticking clock and strings that climb. A.heat (0..1) drives it:
+  // calm-ish while you read the rules, faster and fuller with every heart lost and when only one thing is left to find
+  crack: { get bpm() { return 134 + A.heat * 26; }, play(s, t, sd) {
+    const h = A.heat, bar = (s / 16 | 0) % 8, st = s % 16, up = bar >> 2, C = [[33, 57, 60, 64], [33, 57, 60, 65], [29, 57, 60, 65], [32, 56, 59, 64]][bar % 4];
+    // the driving bass: every sixteenth, jumping the octave
+    tone(t, mf(C[0] + (st % 4 === 2 || st === 15 ? 12 : 0)), .1, { type: 'sawtooth', g: .05 + h * .018, lp: 420 + h * 700, q: 2, pluck: 1 });
+    // heartbeat: lub-dub twice a bar
+    if (st === 0 || st === 8) kick(t, .5); if (st === 3 || st === 11) kick(t, .3 + h * .12);
+    // the clock
+    if (st % 4 === 0) { noiz(t, .018, { g: .05, f: st % 8 ? 2700 : 3600, type: 'bandpass', q: 6, out: A.mus }); tone(t, st % 8 ? 1250 : 1650, .025, { type: 'square', g: .008, pluck: 1, lp: 4200 }); }
+    hat(t, st % 2 ? .004 + h * .006 : .011, 9000, .025);
+    if (h > .35 && (st === 4 || st === 12)) snare(t, .045 + h * .02); if (h > .6 && bar % 2 && st > 11) snare(t, .014 + (st - 12) * .01);
+    // short nervous strings, climbing half a step at a time through the bar
+    if (st % 2 === 0 || h > .7) tone(t, mf(C[1 + (st >> 1) % 3] + 12 + (up ? 12 : 0)), .07, { type: 'sawtooth', g: .012 + h * .008, lp: 1700 + h * 1500, pluck: 1 });
+    if (st === 0) { pad(t, C[1], sd * 16, .012 + h * .008, 900 + h * 700); pad(t, C[3], sd * 16, .01 + h * .006, 1000 + h * 700); }
+    if (h > .5 && st === 0 && bar % 4 === 3) tone(t, mf(64), sd * 16, { type: 'sawtooth', g: .012 + h * .01, a: sd * 13, r: .1, lp: 2600, glide: mf(76) });
+    if (h > .8 && (st === 6 || st === 14)) tone(t, mf(81), .1, { type: 'square', g: .012, lp: 3200, pluck: 1 });
+  } },
+
   // Wonder Vault: chill-hop shopping groove. Soft four-on-the-floor, swung hats, Rhodes stabs, a bouncy bass
   // and a sparkly bell hook, so it feels upbeat without getting loud.
   vault: { bpm: 102, swing: .58, play(s, t, sd) {
@@ -230,6 +249,7 @@ const SONGS = {
   } }
 };
 
+export function setHeat(v) { A.heat = Math.max(0, Math.min(1, v)); }
 export function playSong(name) {
   A.want = name;
   if (!A.ctx) return;
@@ -304,6 +324,12 @@ const S0 = {
   door(t) { S0.creak(t); noiz(t + .9, .2, { g: .3, f: 200, type: 'lowpass' }); },
   glass(t) { tone(t, 2400, .3, { g: .03, pluck: 1, out: A.fx }); tone(t, 3610, .2, { g: .02, pluck: 1, out: A.fx }); },
   jam(t) { tone(t, 90, .5, { type: 'square', g: .06, lp: 500, out: A.fx }); noiz(t, .3, { g: .2, f: 300, type: 'lowpass' }); },
+  // the picture safe: curtain swish open / shut, the countdown, a find, and running out of tries
+  mOpen(t) { noiz(t, .4, { g: .1, f: 1500, type: 'bandpass', q: .8, a: .08 }); tone(t, 330, .3, { type: 'triangle', g: .04, glide: 760, out: A.fx }); },
+  mShut(t) { noiz(t, .45, { g: .12, f: 900, type: 'bandpass', q: .8, a: .05 }); tone(t + .32, 110, .25, { g: .22, pluck: 1, glide: 55, out: A.fx }); },
+  mTick(t, k = 0) { tone(t, k ? 1180 : 820, .09, { type: 'square', g: k ? .05 : .034, pluck: 1, lp: 4000, out: A.fx }); noiz(t, .015, { g: .08, f: 3000, type: 'bandpass', q: 3 }); },
+  mYes(t, k = 1) { [659, 784, 988].forEach((f, i) => tone(t + i * .06, f * (1 + (k - 1) * .06), .26, { type: 'triangle', g: .08, pluck: 1, out: A.fx })); },
+  mLose(t) { [440, 370, 311, 220].forEach((f, i) => tone(t + .15 + i * .16, f, .3, { type: 'triangle', g: .07, pluck: 1, lp: 2400, out: A.fx })); },
   tick(t) { tone(t, 1600, .03, { type: 'square', g: .02, pluck: 1, lp: 4000, out: A.fx }); },
   // wading in the sea: a soft slosh plus a few rising droplet blips (big = landing a jump in the water)
   wade(t, big = 0) { const v = big ? 1 : .6; noiz(t, big ? .45 : .16, { g: .1 * v, f: 700 + Math.random() * 300, type: 'lowpass', q: 1.2 }); noiz(t + .01, big ? .3 : .1, { g: .045 * v, f: 2400, type: 'bandpass', q: 1.1 });
