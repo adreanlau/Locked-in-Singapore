@@ -4,6 +4,7 @@
 import { DESIGNS } from './scooter.js';
 import { THREE, M, PI, CTX, goldFish } from './core.js';
 import { premiumItems } from './wardrobe2.js';
+import { plainItems } from './wardrobe3.js';
 
 export const SLOTS = [
   { k: 'pc', name: 'Caps', icon: '🎩' }, { k: 'pe', name: 'Eyewear', icon: '🕶️' }, { k: 'pm', name: 'Mouth', icon: '🍭' },
@@ -409,7 +410,7 @@ export const ITEMS = {
 };
 // newer pieces go at the end of each list, so the numbers saved in everybody's wardrobe stay the same
 const KIT = { it, std, soft, gold, silver, rose, glass, glow, cloth, pat, texOf, shell, skirt, legTubes, shoes, bolster, bolsterFlat, eyePair, frame, earAnchors, necklaceRing, neckPt, pendantAt, heartGeo, starGeo, moonGeo, shapeGeo, lathe };
-for (const more of [premiumItems(KIT)]) for (const k of SLOT_KEYS) ITEMS[k].push(...more[k]);
+for (const more of [premiumItems(KIT), plainItems(KIT)]) for (const k of SLOT_KEYS) ITEMS[k].push(...more[k]);
 export const RIDE_ID = 'rs1';
 export const RIDE_IDS = ITEMS.rs.map((_, i) => 'rs' + (i + 1));
 export const SIZES = Object.fromEntries(SLOT_KEYS.map(k => [k, ITEMS[k].length + 1]));

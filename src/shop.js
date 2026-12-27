@@ -137,10 +137,10 @@ export function itemThumb(id, look, size = 360, view = null) { // view: { y, d, 
   let obj, y, d;
   try {
     V.trend.setSize(size, size, false);
-    if (it.ride) { const sc = makeScooter(it.i); for (let i = 0; i < 40; i++) sc.update(.033, 2 - (39 - i) * .033, 0); obj = sc.g; obj.position.set(0, 0, 0); obj.rotation.set(0, -.75, 0); [y, d] = it.cam || [.5, 2.9]; if (view) { y = view.y; d = view.d; obj.rotation.y = view.ry; } }
+    if (it.ride) { const sc = makeScooter(it.i); for (let i = 0; i < 40; i++) sc.update(.033, 2 - (39 - i) * .033, 0); obj = sc.g; obj.position.set(0, 0, 0); obj.rotation.set(0, -.75, 0); [y, d] = it.cam || [.6, 3.4]; if (view) { y = view.y; d = view.d; obj.rotation.y = view.ry; } }
     else {
       const l = cleanLook(look); for (const k of SLOT_KEYS) l[k] = 0; l[it.k] = it.i; if (it.k !== 'pc' && l.hs < 8) l.hs = 8;
-      const av = makeAvatar(l, { shells: 14, lowShells: 14 }); CTX.pose = 2; av.anim(0, .016); CTX.pose = null; obj = av.g; obj.rotation.y = it.k === 'pb' ? .35 : it.k === 'pr' ? -.55 : -.3; [y, d] = it.cam || FRAME[it.k]; if (view) { y = view.y; d = view.d; obj.rotation.y = view.ry; }
+      const av = makeAvatar(l, { shells: 14, lowShells: 14 }); CTX.pose = 2; av.anim(0, .016); CTX.pose = null; obj = av.g; obj.rotation.y = it.cam && it.cam[2] !== undefined ? it.cam[2] : it.k === 'pb' ? .35 : it.k === 'pr' ? -.55 : -.3; [y, d] = it.cam || FRAME[it.k]; if (view) { y = view.y; d = view.d; obj.rotation.y = view.ry; }
     }
     V.tscene.add(obj); V.tcam.position.set(0, y + (it.k === 'ps' ? .55 : .12), d); V.tcam.lookAt(0, y, 0);
     V.trend.render(V.tscene, V.tcam); return V.trend.domElement.toDataURL('image/png');
