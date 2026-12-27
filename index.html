@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="80faaaa86c"><head><meta charset="utf-8">
+<html lang="en" data-build="07ed844d94"><head><meta charset="utf-8">
 <script>
 // www.lockedinsg.com and lockedinsg.com are two addresses, each with its own saves. Google sign-in always comes back to
 // the one without www, so play there from the start and take the guest save along (once, or its fish could be moved twice).
@@ -949,6 +949,7 @@ ul.pocket{list-style:none;padding:0;margin:8px 0}ul.pocket li{display:flex;align
 #intro .poster{opacity:0;transition:opacity .35s}#intro.still .poster{opacity:1}#intro.still video{opacity:0}
 #intro .copy{position:absolute;left:0;right:0;bottom:max(14px,env(safe-area-inset-bottom));text-align:center;color:#8c8c9a;font:700 12px/1.3 Nunito,system-ui,sans-serif;letter-spacing:.04em}
 .sc .copy{margin:18px 0 0;text-align:center;font-size:13px;color:var(--mute);font-weight:700}
+.sc .copy.more{line-height:1.9}.sc .copy.more+.copy{margin-top:4px}
 
 /* eat or drink what you are holding */
 #eatB{position:fixed;right:calc(max(14px,env(safe-area-inset-right)) + 82px);bottom:calc(max(14px,env(safe-area-inset-bottom)) + 118px);z-index:15;width:62px;height:62px;border-radius:50%;border:3px solid #fff;background:linear-gradient(#fff3c4,#ffd35a);box-shadow:0 3px 0 #e0a63a;padding:0;cursor:pointer;touch-action:manipulation;color:#8a4a1e;display:grid;place-items:center;align-content:center;animation:eatIn .35s cubic-bezier(.3,1.6,.5,1)}
@@ -1120,8 +1121,8 @@ if (location.hostname === 'adreanlau.github.io' || /\.workers\.dev$/.test(locati
     <div><b style="font-size:14px">Stuck somewhere?</b><button class="ghost" id="unstuckB" type="button" style="width:100%;margin-top:4px">Unstuck me</button></div>
     <div><b style="font-size:14px">Help us improve</b><button class="ghost" id="fbB" type="button" style="width:100%;margin-top:4px">Feedback / Report a problem</button></div>
     <div id="setAcct" hidden><b style="font-size:14px">Account</b><p class="verl" id="setWho" style="margin:2px 0 0"></p><div id="gbSet" class="oauth" hidden></div><button class="ghost" id="setOut" type="button" style="width:100%;margin-top:4px">Sign out</button></div>
-    <p class="verl"><a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a></p>
-    <p class="verl">Locked In: Singapore <span class="ver" data-ver="long">Version 3.37.0 · build 80faaaa</span></p>
+    <p class="verl"><a class="legal" href="how-to-play" target="_blank" rel="noopener">How to play</a> · <a class="legal" href="faq" target="_blank" rel="noopener">Questions</a> · <a class="legal" href="news" target="_blank" rel="noopener">What's new</a> · <a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a></p>
+    <p class="verl">Locked In: Singapore <span class="ver" data-ver="long">Version 3.37.1 · build 07ed844</span></p>
     <button class="pri" id="setDone">Done</button>
   </div>
   <div id="help" hidden><div class="glass"><h3>How to play</h3><ul id="helpList"></ul><button class="pri" id="helpOk">Let's go</button></div></div>
@@ -1161,7 +1162,8 @@ if (location.hostname === 'adreanlau.github.io' || /\.workers\.dev$/.test(locati
     </div>
   </div>
   <div class="rankp" id="rankp"></div>
-  <p class="copy">© 2026 ZYNTEX. All rights reserved. · <a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a> · <span class="ver" data-ver="short">v3.37.0</span></p>
+  <p class="copy more"><a class="legal" href="how-to-play" target="_blank" rel="noopener">How to play</a> · <a class="legal" href="places" target="_blank" rel="noopener">Places</a> · <a class="legal" href="escape-rooms" target="_blank" rel="noopener">Escape rooms</a> · <a class="legal" href="faq" target="_blank" rel="noopener">Questions</a> · <a class="legal" href="news" target="_blank" rel="noopener">What's new</a> · <a class="legal" href="about" target="_blank" rel="noopener">About</a></p>
+  <p class="copy">© 2026 ZYNTEX. All rights reserved. · <a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a> · <span class="ver" data-ver="short">v3.37.1</span></p>
 </div></section>
 
 <section id="wv" hidden role="dialog" aria-modal="true" aria-labelledby="wvT"><div class="wvw">

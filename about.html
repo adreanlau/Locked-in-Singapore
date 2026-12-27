@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>About and Contact · Locked In: Singapore</title>
+<meta name="description" content="Who makes Locked In: Singapore, how the game is made, and how to reach us for help or feedback.">
+<link rel="canonical" href="https://lockedinsg.com/about">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Locked In: Singapore"><meta property="og:title" content="About and Contact · Locked In: Singapore"><meta property="og:description" content="Who makes Locked In: Singapore, how the game is made, and how to reach us for help or feedback."><meta property="og:url" content="https://lockedinsg.com/about"><meta property="og:image" content="https://lockedinsg.com/og-image.jpg"><meta name="twitter:card" content="summary_large_image">
+<meta name="google-adsense-account" content="ca-pub-6237876426867794">
+<meta name="theme-color" content="#ffd6e6"><link rel="icon" href="favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png"><link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#5a2a45;--mute:#8a6178;--pink:#e23f7f;--line:#f6dbe8}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:90px;-webkit-text-size-adjust:100%}
+body{margin:0;font:17px/1.7 Nunito,system-ui,sans-serif;color:var(--ink);background:linear-gradient(180deg,#ffe9f3,#fff8fb 700px,#fff)}
+header{position:sticky;top:0;z-index:2;background:#fff8fbf2;backdrop-filter:blur(10px);border-bottom:2px solid var(--line);padding:max(10px,env(safe-area-inset-top)) 0 10px}
+.bar{max-width:940px;margin:auto;padding:0 16px;display:flex;align-items:center;gap:12px}
+.bar img{width:40px;height:40px;border-radius:12px;display:block}.bar .home{display:flex;align-items:center;gap:10px;flex:1;min-width:0;text-decoration:none;font:700 20px/1.15 Fredoka,sans-serif;color:var(--pink)}
+.play{font-weight:800;text-decoration:none;color:#fff;background:var(--pink);border-radius:999px;padding:9px 20px;box-shadow:0 4px 0 #b82a62;white-space:nowrap;display:inline-block}
+.play:active{transform:translateY(3px);box-shadow:0 1px 0 #b82a62}
+nav.menu{max-width:940px;margin:10px auto 0;padding:0 16px 2px;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}nav.menu::-webkit-scrollbar{display:none}
+nav.menu a{flex:none;font-weight:800;font-size:14.5px;text-decoration:none;color:var(--pink);background:#fff;border:2px solid var(--line);border-radius:999px;padding:5px 13px}
+nav.menu a[aria-current]{background:var(--pink);border-color:var(--pink);color:#fff}
+main{max-width:940px;margin:auto;padding:22px 16px 40px}
+h1{font:700 clamp(30px,6vw,42px)/1.15 Fredoka,sans-serif;color:var(--pink);margin:8px 0 8px;text-wrap:balance}
+h2{font:700 26px/1.2 Fredoka,sans-serif;color:var(--pink);margin:0 0 8px;text-wrap:balance}
+h3{font:700 19px/1.3 Fredoka,sans-serif;color:#7a2f58;margin:20px 0 4px}
+p{margin:0 0 12px}.lead{font-size:19px;max-width:44em}
+section{background:#fff;border:2px solid var(--line);border-radius:24px;padding:22px 24px;margin:18px 0;box-shadow:0 10px 30px -22px #a0577e}
+section>:last-child{margin-bottom:0}
+figure{margin:0 0 16px}figure img{width:100%;height:auto;display:block;border-radius:18px;border:3px solid #fff;box-shadow:0 0 0 2px var(--line)}
+figcaption{font-size:14.5px;color:var(--mute);font-weight:600;margin-top:8px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.two{margin-bottom:16px}.two figure{margin:0}
+.tip{background:#fff6dc;border:2px solid #ffe3a0;border-radius:16px;padding:12px 16px}
+ul,ol{padding-left:24px;margin:0 0 12px}li{margin:5px 0}a{color:#c22f6c}
+.tw{overflow-x:auto;margin:0 0 12px}table{border-collapse:collapse;width:100%;min-width:520px;font-size:15.5px}th,td{text-align:left;padding:9px 10px;border-bottom:2px solid var(--line);vertical-align:top}th{font-weight:800;color:#7a2f58;background:#fff4f9}
+kbd{font:800 14px Nunito,sans-serif;background:#fff4f9;border:2px solid var(--line);border-bottom-width:4px;border-radius:8px;padding:1px 8px;white-space:nowrap}
+.next{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;margin:26px 0 8px}
+.next a:not(.play){font-weight:800;text-decoration:none;background:#fff;border:2px solid var(--line);border-radius:999px;padding:8px 18px}
+footer{text-align:center;color:var(--mute);font-size:14.5px;padding:0 16px calc(30px + env(safe-area-inset-bottom))}footer a{color:inherit;font-weight:700}
+@media(max-width:560px){table{min-width:0;display:block}tbody{display:block}tr{display:block;border:2px solid var(--line);border-radius:16px;padding:8px 14px;margin:0 0 10px}tr:first-child:has(th){display:none}td{display:flex;gap:10px;border:0;padding:4px 0}td::before{content:attr(data-l);flex:0 0 38%;font-weight:800;color:#7a2f58}td>span{flex:1}td:first-child{font:700 17px Fredoka,sans-serif;color:var(--pink)}td:first-child::before,td:empty{display:none}body{font-size:16.5px}section{padding:18px 16px;border-radius:20px}.two{grid-template-columns:1fr}.bar .home{font-size:17px}.play{padding:8px 16px}}
+</style></head>
+<body>
+<header><div class="bar"><a class="home" href="./"><img src="icon-180.png" width="40" height="40" alt="">Locked In: Singapore</a><a class="play" href="./">Play</a></div>
+<nav class="menu" aria-label="Pages"><a href="how-to-play">How to play</a><a href="places">Places</a><a href="escape-rooms">Escape rooms</a><a href="rides">Rides and races</a><a href="faq">Questions</a><a href="news">What's new</a><a href="about" aria-current="page">About</a></nav></header>
+<main>
+<h1>About and contact</h1>
+<p class="lead">Locked In: Singapore is made by ZYNTEX, a TOPAZIQ brand based in Singapore. We wanted an escape room you can open in a few seconds, on any device, set in the places we know.</p>
+<figure><img src="pics/amk.webp" width="960" height="600" alt="A kitty at Ang Mo Kio Hub on a sunny day" decoding="async"><figcaption>Ang Mo Kio Hub, one of the five places in the game.</figcaption></figure>
+<section>
+<h2>Why this game</h2>
+<p>A real escape room is great fun, but you need a booking, a group and a free evening. We wanted the good part, that moment when a lock finally clicks, in something you can play during a bus ride. And when friends are far away, you can still be locked in together.</p>
+<p>We chose Singapore because it is home. Escape games are often set in old castles and laboratories. Ours locks you in a hawker kitchen, or in the storeroom behind a void deck.</p>
+<p>And everybody is a kitty. They are round and fluffy, and they make even a sealed bunker feel friendly.</p>
+</section>
+<section>
+<h2>How it is made</h2>
+<ul>
+<li><b>In your browser:</b> the whole world is drawn live in 3D on your own phone or computer. There is no app to install.</li>
+<li><b>Fresh puzzles:</b> rooms are put together from a set of puzzle kinds with new codes for each run. We test the missions to check that every lock can be opened with the clues in the room.</li>
+<li><b>Real places, our own drawing:</b> the maps are inspired by real locations, but simplified, shrunk and painted in pastel. They are not exact copies.</li>
+<li><b>Frequent updates:</b> see <a href="news">What's new</a> for the latest ones.</li>
+</ul>
+</section>
+<section>
+<h2>What we care about</h2>
+<ul>
+<li><b>Free to finish.</b> Every room can be played and completed without paying. Things you can buy only change how you look and get around.</li>
+<li><b>Clear chances.</b> The Kitty Gacha shows its odds before you spin.</li>
+<li><b>Friendly to everyone.</b> No fighting and no gore. Rude names and bullying are against our <a href="legal#terms">rules</a>.</li>
+</ul>
+</section>
+<section>
+<h2>Contact us</h2>
+<p>For help with your account, a purchase, a bug, feedback, press or anything else, write to <a href="mailto:support@lockedinsg.com"><b>support@lockedinsg.com</b></a>.</p>
+<p>To help us fix a problem quickly, tell us:</p>
+<ul><li>your in-game name</li><li>your device and browser, for example iPhone with Safari</li><li>where you were and what you were doing</li><li>a screenshot, if you can</li></ul>
+<p>Please never send us your password or card number. We will not ask for them.</p>
+<p>You can also send a message from inside the game: open Settings and choose Feedback / Report a problem.</p>
+</section>
+<section>
+<h2>Follow along</h2>
+<p>We post short clips and gameplay on <a href="https://youtube.com/@topaziq-zyntex-qervyn" target="_blank" rel="noopener">YouTube</a> and on <a href="https://www.tiktok.com/@topaziq2" target="_blank" rel="noopener">TikTok</a>.</p>
+</section>
+<section>
+<h2>A note about real places</h2>
+<p>Gardens by the Bay, Punggol, Ang Mo Kio Hub, East Coast Park and Changi Airport appear in the game as settings only. The game is not made by, connected to or approved by any of these places or by any government agency.</p>
+</section>
+<div class="next"><a class="play" href="./">Play the game</a><a href="how-to-play">Next: How to play</a></div>
+</main>
+<footer><p><a href="how-to-play">How to play</a> · <a href="places">Places</a> · <a href="escape-rooms">Escape rooms</a> · <a href="rides">Rides and races</a> · <a href="faq">Questions</a> · <a href="news">What's new</a> · <a href="about">About</a> · <a href="legal">Terms &amp; Privacy</a></p><p>© 2026 ZYNTEX, a TOPAZIQ brand. Made in Singapore. Real places appear as settings only. The game is not made or endorsed by any of them.</p></footer>
+<script>{const a=document.querySelector('.menu [aria-current]'),m=a.parentNode;m.scrollLeft=a.offsetLeft-m.offsetLeft-(m.clientWidth-a.offsetWidth)/2}</script>
+</body></html>

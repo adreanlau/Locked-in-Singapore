@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>How to Play · Locked In: Singapore</title>
+<meta name="description" content="Controls for phone and computer, how a mission works, difficulty levels, hints, stars and golden fish in Locked In: Singapore.">
+<link rel="canonical" href="https://lockedinsg.com/how-to-play">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Locked In: Singapore"><meta property="og:title" content="How to Play · Locked In: Singapore"><meta property="og:description" content="Controls for phone and computer, how a mission works, difficulty levels, hints, stars and golden fish in Locked In: Singapore."><meta property="og:url" content="https://lockedinsg.com/how-to-play"><meta property="og:image" content="https://lockedinsg.com/og-image.jpg"><meta name="twitter:card" content="summary_large_image">
+<meta name="google-adsense-account" content="ca-pub-6237876426867794">
+<meta name="theme-color" content="#ffd6e6"><link rel="icon" href="favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png"><link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#5a2a45;--mute:#8a6178;--pink:#e23f7f;--line:#f6dbe8}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:90px;-webkit-text-size-adjust:100%}
+body{margin:0;font:17px/1.7 Nunito,system-ui,sans-serif;color:var(--ink);background:linear-gradient(180deg,#ffe9f3,#fff8fb 700px,#fff)}
+header{position:sticky;top:0;z-index:2;background:#fff8fbf2;backdrop-filter:blur(10px);border-bottom:2px solid var(--line);padding:max(10px,env(safe-area-inset-top)) 0 10px}
+.bar{max-width:940px;margin:auto;padding:0 16px;display:flex;align-items:center;gap:12px}
+.bar img{width:40px;height:40px;border-radius:12px;display:block}.bar .home{display:flex;align-items:center;gap:10px;flex:1;min-width:0;text-decoration:none;font:700 20px/1.15 Fredoka,sans-serif;color:var(--pink)}
+.play{font-weight:800;text-decoration:none;color:#fff;background:var(--pink);border-radius:999px;padding:9px 20px;box-shadow:0 4px 0 #b82a62;white-space:nowrap;display:inline-block}
+.play:active{transform:translateY(3px);box-shadow:0 1px 0 #b82a62}
+nav.menu{max-width:940px;margin:10px auto 0;padding:0 16px 2px;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}nav.menu::-webkit-scrollbar{display:none}
+nav.menu a{flex:none;font-weight:800;font-size:14.5px;text-decoration:none;color:var(--pink);background:#fff;border:2px solid var(--line);border-radius:999px;padding:5px 13px}
+nav.menu a[aria-current]{background:var(--pink);border-color:var(--pink);color:#fff}
+main{max-width:940px;margin:auto;padding:22px 16px 40px}
+h1{font:700 clamp(30px,6vw,42px)/1.15 Fredoka,sans-serif;color:var(--pink);margin:8px 0 8px;text-wrap:balance}
+h2{font:700 26px/1.2 Fredoka,sans-serif;color:var(--pink);margin:0 0 8px;text-wrap:balance}
+h3{font:700 19px/1.3 Fredoka,sans-serif;color:#7a2f58;margin:20px 0 4px}
+p{margin:0 0 12px}.lead{font-size:19px;max-width:44em}
+section{background:#fff;border:2px solid var(--line);border-radius:24px;padding:22px 24px;margin:18px 0;box-shadow:0 10px 30px -22px #a0577e}
+section>:last-child{margin-bottom:0}
+figure{margin:0 0 16px}figure img{width:100%;height:auto;display:block;border-radius:18px;border:3px solid #fff;box-shadow:0 0 0 2px var(--line)}
+figcaption{font-size:14.5px;color:var(--mute);font-weight:600;margin-top:8px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.two{margin-bottom:16px}.two figure{margin:0}
+.tip{background:#fff6dc;border:2px solid #ffe3a0;border-radius:16px;padding:12px 16px}
+ul,ol{padding-left:24px;margin:0 0 12px}li{margin:5px 0}a{color:#c22f6c}
+.tw{overflow-x:auto;margin:0 0 12px}table{border-collapse:collapse;width:100%;min-width:520px;font-size:15.5px}th,td{text-align:left;padding:9px 10px;border-bottom:2px solid var(--line);vertical-align:top}th{font-weight:800;color:#7a2f58;background:#fff4f9}
+kbd{font:800 14px Nunito,sans-serif;background:#fff4f9;border:2px solid var(--line);border-bottom-width:4px;border-radius:8px;padding:1px 8px;white-space:nowrap}
+.next{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;margin:26px 0 8px}
+.next a:not(.play){font-weight:800;text-decoration:none;background:#fff;border:2px solid var(--line);border-radius:999px;padding:8px 18px}
+footer{text-align:center;color:var(--mute);font-size:14.5px;padding:0 16px calc(30px + env(safe-area-inset-bottom))}footer a{color:inherit;font-weight:700}
+@media(max-width:560px){table{min-width:0;display:block}tbody{display:block}tr{display:block;border:2px solid var(--line);border-radius:16px;padding:8px 14px;margin:0 0 10px}tr:first-child:has(th){display:none}td{display:flex;gap:10px;border:0;padding:4px 0}td::before{content:attr(data-l);flex:0 0 38%;font-weight:800;color:#7a2f58}td>span{flex:1}td:first-child{font:700 17px Fredoka,sans-serif;color:var(--pink)}td:first-child::before,td:empty{display:none}body{font-size:16.5px}section{padding:18px 16px;border-radius:20px}.two{grid-template-columns:1fr}.bar .home{font-size:17px}.play{padding:8px 16px}}
+</style></head>
+<body>
+<header><div class="bar"><a class="home" href="./"><img src="icon-180.png" width="40" height="40" alt="">Locked In: Singapore</a><a class="play" href="./">Play</a></div>
+<nav class="menu" aria-label="Pages"><a href="how-to-play" aria-current="page">How to play</a><a href="places">Places</a><a href="escape-rooms">Escape rooms</a><a href="rides">Rides and races</a><a href="faq">Questions</a><a href="news">What's new</a><a href="about">About</a></nav></header>
+<main>
+<h1>How to play</h1>
+<p class="lead">Locked In: Singapore is a free 3D escape room game that runs in your web browser. You are a small, fluffy kitty in a pastel Singapore. Walk around five places, find the glowing coins, step inside, and solve your way out before the door wins.</p>
+<figure><img src="pics/gardens.webp" width="960" height="600" alt="A kitty in a strawberry hat standing in the plaza at Gardens by the Bay, with Supertrees behind" decoding="async"><figcaption>Gardens by the Bay is where you start. The red strawberry building on the right is the easiest escape room.</figcaption></figure>
+<section>
+<h2>Your first ten minutes</h2>
+<ol>
+<li><b>Open the game.</b> There is nothing to download. Sign in, make a free account, or tap <b>Play as a guest</b>.</li>
+<li><b>Dress your kitty.</b> Pick the fur, eyes, ears, top and shoes. You can change everything again later from your profile.</li>
+<li><b>Follow the coins.</b> A floating coin marks every escape room building. In Gardens by the Bay, look for the strawberry hut near the plaza.</li>
+<li><b>Start with an Easy room.</b> Easy missions have one or two rooms, no countdown and as many hints as you like.</li>
+<li><b>Search first, solve later.</b> Look at everything in the room before you try a lock. Most of the time the clue you need is already on a wall, a table or a shelf.</li>
+</ol>
+</section>
+<section>
+<h2>Controls</h2>
+<h3>On a computer</h3>
+<div class="tw"><table><tr><th>What you want to do</th><th>Out in the city</th><th>Inside a room</th></tr>
+<tr><td data-l="What you want to do"><span>Walk</span></td><td data-l="Out in the city"><span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd>, hold <kbd>Shift</kbd> to run</span></td><td data-l="Inside a room"><span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></span></td></tr>
+<tr><td data-l="What you want to do"><span>Look around</span></td><td data-l="Out in the city"><span>Click once, then move the mouse. <kbd>Esc</kbd> lets go</span></td><td data-l="Inside a room"><span>The same</span></td></tr>
+<tr><td data-l="What you want to do"><span>Use, open or talk</span></td><td data-l="Out in the city"><span><kbd>E</kbd></span></td><td data-l="Inside a room"><span><kbd>E</kbd> or click</span></td></tr>
+<tr><td data-l="What you want to do"><span>Jump</span></td><td data-l="Out in the city"><span><kbd>Space</kbd></span></td><td data-l="Inside a room"></td></tr>
+<tr><td data-l="What you want to do"><span>Map and travel</span></td><td data-l="Out in the city"><span><kbd>M</kbd> for the map, <kbd>T</kbd> to travel</span></td><td data-l="Inside a room"></td></tr>
+<tr><td data-l="What you want to do"><span>Items, notes and hints</span></td><td data-l="Out in the city"><span><kbd>P</kbd> for your profile</span></td><td data-l="Inside a room"><span><kbd>1</kbd> to <kbd>4</kbd> hold an item, <kbd>N</kbd> notebook, <kbd>H</kbd> hint</span></td></tr></table></div>
+<h3>On a phone or tablet</h3>
+<ul>
+<li>Use the round stick on the left to walk. Push it all the way to run.</li>
+<li>Drag anywhere else on the screen to look around.</li>
+<li>Near a door, a seat or a person, tap the button that appears.</li>
+<li>Inside a room, just tap things. Tap an item in your pocket to hold it, then tap where you want to use it.</li>
+<li>The Notes and Hint buttons are always on the screen while you are locked in.</li>
+</ul>
+<p class="tip"><b>Tip for iPhone and iPad:</b> open the site in Safari, tap Share, then Add to Home Screen. The game then opens full screen like an app.</p>
+</section>
+<section>
+<h2>How a mission works</h2>
+<figure><img src="pics/hut.webp" width="960" height="600" alt="The Supertree Maintenance Hut, a round white building with a strawberry roof" loading="lazy" decoding="async"><figcaption>Every mission has its own building. This is the Supertree Maintenance Hut, a gentle first mission.</figcaption></figure>
+<p>A mission is a chain of rooms. The door behind you locks, and the door in front needs to be opened. Between you and that door are boxes, cabinets, safes and drawers, each with its own puzzle. Opening one usually gives you something for the next: a number, a key, a torch, or a scrap of paper.</p>
+<p>The codes are made fresh every time you enter, and the game picks different puzzles from the ones you met lately. You can play the same mission many times, and knowing last week's code will not help you.</p>
+<h3>The four difficulty levels</h3>
+<div class="tw"><table><tr><th>Level</th><th>Rooms</th><th>Hints</th><th>Countdown</th><th>Wrong codes</th></tr>
+<tr><td data-l="Level"><span><b>Easy</b></span></td><td data-l="Rooms"><span>1 to 2</span></td><td data-l="Hints"><span>Unlimited</span></td><td data-l="Countdown"><span>None</span></td><td data-l="Wrong codes"><span>No penalty</span></td></tr>
+<tr><td data-l="Level"><span><b>Mid</b></span></td><td data-l="Rooms"><span>2 to 3</span></td><td data-l="Hints"><span>6</span></td><td data-l="Countdown"><span>None</span></td><td data-l="Wrong codes"><span>Three in a row jam the lock for 10 seconds</span></td></tr>
+<tr><td data-l="Level"><span><b>Hard</b></span></td><td data-l="Rooms"><span>4 to 5</span></td><td data-l="Hints"><span>4</span></td><td data-l="Countdown"><span>8 minutes for each room</span></td><td data-l="Wrong codes"><span>Extra seconds on your time, then a jam</span></td></tr>
+<tr><td data-l="Level"><span><b>Extreme</b></span></td><td data-l="Rooms"><span>6, with four locks each</span></td><td data-l="Hints"><span>4</span></td><td data-l="Countdown"><span>50 minutes in total</span></td><td data-l="Wrong codes"><span>More extra seconds and a longer jam</span></td></tr></table></div>
+</section>
+<section>
+<h2>Stars, golden fish and ranks</h2>
+<p>You can earn three stars in every mission: one for getting out, one for beating the expected time, and one for using no hints. Your stars count on the leaderboard.</p>
+<p>Escaping also earns <b>golden fish</b>, the money of the game. Harder missions pay more, the first escape pays extra, and so do fast and hint-free runs. Spend the fish on outfits, rides and spins of the Kitty Gacha. They only have value inside the game.</p>
+<p>As you earn fish by playing, your rank climbs from New Recruit through names like Clue Hunter and Vault Breaker, all the way to Eternal Escapist.</p>
+</section>
+<section>
+<h2>Playing together</h2>
+<p>With a free account you can see other players walking around, chat, add friends and form a party of up to four. A party enters a mission together and shares the same rooms, so one kitty can read out a clue while another turns the dial. When someone opens a lock, it opens for everybody.</p>
+<p>Want a quiet place with just your friends? Type the same <b>world code</b> on the start screen and you will all land in the same world.</p>
+</section>
+<div class="next"><a class="play" href="./">Play the game</a><a href="places">Next: Places</a></div>
+</main>
+<footer><p><a href="how-to-play">How to play</a> · <a href="places">Places</a> · <a href="escape-rooms">Escape rooms</a> · <a href="rides">Rides and races</a> · <a href="faq">Questions</a> · <a href="news">What's new</a> · <a href="about">About</a> · <a href="legal">Terms &amp; Privacy</a></p><p>© 2026 ZYNTEX, a TOPAZIQ brand. Made in Singapore. Real places appear as settings only. The game is not made or endorsed by any of them.</p></footer>
+<script>{const a=document.querySelector('.menu [aria-current]'),m=a.parentNode;m.scrollLeft=a.offsetLeft-m.offsetLeft-(m.clientWidth-a.offsetWidth)/2}</script>
+</body></html>
