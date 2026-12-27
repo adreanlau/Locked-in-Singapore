@@ -10,9 +10,9 @@ export const GACHA_PRICE = 100, TEN = 10, TEN_PRICE = GACHA_PRICE * TEN, PITY = 
 // so selling spares can never make more fish than you spend). Listed from most to least common.
 export const TIERS = [
   { k: 'c', name: 'Common', col: '#6cc4ff', pct: 0, sell: 30, has: it => !it.pool && !it.gacha && !it.ride && !it.fx && !it.season },
-  { k: 'r', name: 'Rare', col: '#c17cff', pct: 75, sell: 50, has: it => it.pool ? it.pool === 'r' : !it.gacha && !it.ride && !!it.fx && !it.season },
-  { k: 'l', name: 'Legendary', col: '#ffb020', pct: 22, sell: 80, has: it => it.pool ? it.pool === 'l' : !!it.ride && (!it.gacha || !!it.season) },
-  { k: 'm', name: 'Mythic', col: '#ff4fd8', pct: 3, sell: 90, has: it => it.pool ? it.pool === 'm' : !!it.gacha && !it.season },
+  { k: 'r', name: 'Rare', col: '#c17cff', pct: 94, sell: 50, has: it => it.pool ? it.pool === 'r' : !it.gacha && !it.ride && !!it.fx && !it.season },
+  { k: 'l', name: 'Legendary', col: '#ffb020', pct: 5, sell: 80, has: it => it.pool ? it.pool === 'l' : !!it.ride && (!it.gacha || !!it.season) },
+  { k: 'm', name: 'Mythic', col: '#ff4fd8', pct: 1, sell: 90, has: it => it.pool ? it.pool === 'm' : !!it.gacha && !it.season },
 ];
 const ALL = [...SLOT_KEYS, 'rs'].flatMap(k => ITEMS[k].map((_, i) => itemOf(k + (i + 1))));
 for (const t of TIERS) t.items = ALL.filter(t.has);
