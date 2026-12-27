@@ -2,6 +2,7 @@
 // only come out of the Kitty Gacha (golden phoenix, golden dragon, moon rabbit): one of each in all nine places.
 // K = the helpers of wardrobe.js (shell, skirt, shoes, bolster...). Every moving part looks its best at t = 2: that's when pictures are taken.
 import { THREE, PI } from './core.js';
+import { mythicCrown } from './crowns.js';
 import { tiled, bits, mat, metal, lit, grp, paint, rngOf, firework, sparkler, sign, NYE, NYE2, NYE3, GALX, galaxy, orbit, space, mirror, beams, note, notes, flames, cloud, wing, phoenix, dragon, dragonHead, spiral, pearl, rabbit, moon, crescent, lantern, cyc } from './models.js';
 
 const { sin, cos, abs, max, min } = Math;
@@ -48,13 +49,8 @@ export function premiumItems(K) {
       it('Disco Fever Hat', 'Premium! A shiny mirror ball spins on top, coloured lights sweep around and music notes float up. Party wherever you go!', 'disco', P => {
         const h = grp(P.head, 0, .27, -.02), c = P.add(new THREE.CylinderGeometry(.27, .3, .13, 32), shine(seqTex(), 3, .6, .35), 0, .05, 0, h); const b = bits(); b.cyl(.38, .38, .022, '#ff6fc8', 0, -.01, 0, 0, 0, 0, 36).cyl(.02, .02, .1, '#e8ecf6', 0, .16, 0); ring(b, .38, .014, '#ffd6f4', -.01); for (const e of [-1, 1]) { b.box(.11, .13, .08, '#4a3a8a', e * .3, .07, .04, 0, e * .35, 0).cyl(.04, .04, .02, '#1e1838', e * .315, .055, .085, PI / 2, 0, -e * .35).cyl(.02, .02, .02, '#ff8ad8', e * .315, .115, .085, PI / 2, 0, -e * .35); } b.mesh(h, mat({ roughness: .35 }));
         const m = grp(h, 0, .4, 0); mirror(P, m, .19); beams(P, m, .55, 6); notes(P, h, .42, .7, 4, 1.3); }),
-      G('Golden Phoenix Crown', 'Gacha only! A blazing golden crown. The golden phoenix rises out of the flames, spreads its wings and circles over your head.', 'phoenix', P => {
-        const h = grp(P.head, 0, .27, -.02); crown(bits(), 0, .27, '#ff3a5a', '#ff9a2a', .12).mesh(h, metal()); flames(P, h, .19, 12, .17, 0, .06, 0); const a = grp(h), f = phoenix(P, a, .92, { tail: .62, droop: .55 }); flames(P, h, 0, 1, .16, 0, .05, 0);
-        P.upd(t => { const u = cyc(t, 7, .4), up = min(1, u * 5) * min(1, (1 - u) * 6), e = up * up * (3 - 2 * up); f.scale.setScalar(.12 + e * .88); const w = max(0, u - .55) * min(1, (1 - u) * 6), an = w * PI * 5; f.position.set(sin(an) * .22 * min(1, w * 8), .12 + e * .4 + sin(t * 2.4) * .02, cos(an) * .22 * min(1, w * 8)); f.rotation.y = w > 0 ? an + PI / 2 * min(1, w * 8) : 0; f.visible = up > .02; }); }),
-      G('Golden Dragon Crown', 'Gacha only! A royal golden crown. A golden dragon winds up out of it and dances after its glowing pearl.', 'dragon', P => {
-        const h = grp(P.head, 0, .27, -.02), b = crown(bits(), 0, .27, '#ff2f45', '#2fd09a', .12); for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2 + .3; cloud(b, sin(a) * .33, -.01, cos(a) * .33, .9, '#fff4d8', '#ffb52a'); } b.mesh(h, metal());
-        const g = grp(h, 0, .05, 0), pts = [...spiral(-PI * 2.6, -.5, .2, .27, -.02, .34, 15, .02), [-.02, .42, .2], [.04, .5, .16], [.05, .54, .2]], d = dragon(P, g, pts, .042, { ry: .12, rx: .05, head: 9.6, legs: [.45, .74] }), p = pearl(P, h, .055, .27, .72, .28);
-        P.upd(t => { g.position.y = .05 + sin(t * 1.6 + 1.6) * .035; g.rotation.y = sin((t - 2) * .7) * .5; g.rotation.z = sin(t * 1.3) * .03; p.position.set(.25 + sin((t - 2) * .7) * .1, .7 + sin(t * 2.2) * .05, .3 - abs(sin((t - 2) * .35)) * .1); }); }),
+      G('Golden Phoenix Crown', 'Gacha only! A polished gold crown with a fan of phoenix feathers, ruby jewels and hanging chains. A glowing hologram phoenix flies in circles around it.', 'phoenix', P => { mythicCrown(P, 'phoenix'); }),
+      G('Golden Dragon Crown', 'Gacha only! A royal gold crown with dragon wings, a fan of golden flames, jade drops and a dragon guarding its ruby. A glowing hologram dragon swims in circles around it.', 'dragon', P => { mythicCrown(P, 'dragon'); }),
       G('Moon Rabbit Crown', 'Gacha only! A jade rabbit pounds mochi on a glowing crescent moon, with little lanterns floating around.', 'moon', P => {
         const h = grp(P.head, 0, .27, -.02); const b = crown(bits(), 0, .27, '#8fd8ff', '#c9a8ff', .07); b.mesh(h, metal({ emissive: '#8a7ab0' })); const g = grp(h, 0, .44, 0); bits().geo(crescent(.3, .09), ['#ffc940', '#fff0b4'], 0, 0, 0, 0, 0, PI / 2 - .1).mesh(g, lit());
         const r = bits(); rabbit(r, -.07, -.16, .02, .82, .5); r.cyl(.05, .04, .08, '#c98a5a', .1, -.11, .03, 0, 0, 0, 12).ball(.042, '#ffffff', .1, -.07, .03, 1, .6, 1, 0, 0, 0, 10); r.mesh(g, mat({ roughness: .7, emissive: '#b8c8ff', emissiveIntensity: .18 })); const ma = grp(g, .02, .02, .06), mb = bits(); mb.cyl(.009, .009, .2, '#a86a3a', .0, 0, 0, 0, 0, PI / 2.6, 6).cyl(.028, .028, .08, '#c98a5a', .09, .035, 0, 0, 0, 0, 10); mb.mesh(ma, mat());

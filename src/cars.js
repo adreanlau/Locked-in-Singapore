@@ -124,8 +124,8 @@ export function addCars(Z, opt = {}) {
   for (const p of long) {
     const along = p.d >= p.w, ry = p.ry || 0, ux = along ? Math.sin(ry) : Math.cos(ry), uz = along ? Math.cos(ry) : -Math.sin(ry);
     const L = Math.max(p.w, p.d), Wd = Math.min(p.w, p.d), o = Math.max(1.25, Wd / 4);
-    // keep the loop inside the zone (plus a little past the edge, where the fog hides the U-turn)
-    let a0 = -L / 2 + o + 2, a1 = L / 2 - o - 2; const inB = s => { const x = p.x + ux * s, z = p.z + uz * s; return !(opt.keepOff && opt.keepOff(x, z)) && x > b[0] - 12 && x < b[1] + 12 && z > b[2] - 12 && z < b[3] + 12; };
+    // keep the loop inside the zone
+    let a0 = -L / 2 + o + 2, a1 = L / 2 - o - 2; const inB = s => { const x = p.x + ux * s, z = p.z + uz * s; return !(opt.keepOff && opt.keepOff(x, z)) && x > b[0] + o + 2.5 && x < b[1] - o - 2.5 && z > b[2] + o + 2.5 && z < b[3] - o - 2.5; }; // (they turn round before the barriers at the edge)
     while (a1 > a0 && !inB(a1)) a1 -= 2; while (a0 < a1 && !inB(a0)) a0 += 2;
     const len = a1 - a0; if (len < 40) continue;
     roads.push({ p, ux, uz, lx: uz, lz: -ux, o, a0, a1, len, loop: 2 * len + 2 * PI * o, cars: [], cross: [] });
@@ -226,7 +226,8 @@ export function addCars(Z, opt = {}) {
         if (free < 16) lim(Math.max(0, (free - 7) * 1.2), 'car');
         // people (kitties, scooters, other players) in the lane ahead
         let seen = false;
-        for (let j = 0; j < people.length; j++) { const pp = people[j], dx = pp.x - q.x, dz = pp.z - q.z, ahead = dx * q.hx + dz * q.hz, side = Math.abs(dx * q.hz - dz * q.hx); if (ahead > -1 && ahead < 12 && side < 1.9) { lim(Math.max(0, (ahead - 3.6) * 1.1), j < nP ? 'p' : 'npc'); if (ahead > 2 && j < nP) seen = true; } }
+        for (let j = 0; j < people.length; j++) { const pp = people[j], dx = pp.x - q.x, dz = pp.z - q.z, ahead = dx * q.hx + dz * q.hz, side = Math.abs(dx * q.hz - dz * q.hx); if (ahead > -1 && ahead < 12 && side < 1.9) { if (j >= nP && ahead < HD && (side > HW + .1 || c.still > 4)) continue; // a town kitty right beside the car: drive on, or they wait for each other for ever
+          lim(Math.max(0, (ahead - 3.6) * 1.1), j < nP ? 'p' : 'npc'); if (ahead > 2 && j < nP) seen = true; } }
         // red light: stop before the crossing (on amber, only if there's room to stop)
         if (q.a != null) for (const k of R.cross) { const toLine = (k.s - q.a) * q.dir - k.c.half - HD - (k.c.gap || .3); if ((k.c.go !== k.me || (k.c.amb && toLine > 5)) && toLine > -.5 && toLine < 14) lim(Math.max(0, toLine * 1.1), 'red');
           // keep the crossing clear: don't drive onto it unless there's room to get all the way past it
@@ -239,7 +240,7 @@ export function addCars(Z, opt = {}) {
           if (seen && c.v > 3.5 && why === 'p') { Z.onHorn(c.g.position, 0); c.hornAt = t + 3 + Math.random() * 2; }
           else if (c.jt > (why === 'p' ? 1.5 : 3.5)) { Z.onHorn(c.g.position, why === 'p' ? 1 : 2); c.hornAt = t + (why === 'p' ? 2.2 + Math.random() * 2.5 : 4 + Math.random() * 5); }
         }
-        c.v += (want - c.v) * Math.min(1, dt * (want < c.v ? 5 : 1.4)); if (c.v < .02) c.v = 0;
+        c.v += (want - c.v) * Math.min(1, dt * (want < c.v ? 5 : 1.4)); if (c.v < .02) c.v = 0; c.still = c.v ? 0 : (c.still || 0) + dt;
         c.s = (c.s + c.v * dt) % R.loop; const n = place(R, c.s); c.q = n;
         c.g.position.set(n.x, 0, n.z); const ry = Math.atan2(n.hx, n.hz); c.g.rotation.y = ry;
         c.box = { x: n.x, z: n.z, c: Math.cos(ry), s: Math.sin(ry), hw: HW, hd: HD };

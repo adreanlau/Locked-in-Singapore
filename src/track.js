@@ -27,7 +27,7 @@ export function addTrack(H) {
   const side = ux * nz - uz * nx > 0 ? 1 : -1, [d0, d1] = L.deck, mid = (d0 + d1) / 2, ED = Math.abs((nx ? ax : az) - L.edge), FE = 13.1, SL = L.stand || 21; // side: is the map on the right of the road? ED: from the road to the old edge of the map
   const inDeck = (x, z, r) => { const [u, v] = uv(x, z); return u > d0 - r && u < d1 + r && v > 12.5 && v < ED + 4; }, inStand = (x, z, r) => { const [u, v] = uv(x, z); return Math.abs(u - mid) < 12 + SL + r && v < -12.5 && v > -26 - r; };
   const flat = (x, z, r) => (x > B[0] - r && x < B[1] + r && z > B[2] - r && z < B[3] + r) || inDeck(x, z, r) || inStand(x, z, r) || onRoad(x, z, r) || (Z.trackKeep || []).some(q => x > q[0] - r && x < q[1] + r && z > q[2] - r && z < q[3] + r);
-  const C = buildCourse('kart', id, { world: { side, flat, mid, stand: SL, tint: L.tint } }), path = C.path, G = C.group; G.userData.noCull = true; Z.group.add(G);
+  const C = buildCourse('kart', id, { world: { side, flat, cap: H.cap, mid, stand: SL, tint: L.tint } }), path = C.path, G = C.group; G.userData.noCull = true; Z.group.add(G);
   if (L.more) { const [w, d, x, z] = L.more, m = H.ground(L.tint), p = new THREE.Mesh(new THREE.PlaneGeometry(w, d), m); p.rotation.x = -PI / 2; p.position.set(x, -1.2, z); G.add(p); }
 
   /* ---------- the viewing deck ---------- */
@@ -110,5 +110,5 @@ export function addTrack(H) {
     for (const r of KARTS.values()) move(r, dt, t, cam);
     if ((scT += dt) > .8 && near) { scT = 0; if (!live.length) screen(C.name, [], '3 laps · Come and race!'); else { const l = [...KARTS.values()].sort((a, b) => b.k.prog - a.k.prog); screen(l.some(r => r.ph === 1) ? 'LIVE RACE' : l.some(r => r.ph === 2) ? 'FINISH!' : 'GET READY', l.map(r => ({ name: r.name, col: r.col, t: r.ph === 0 ? 'Ready' : r.k.prog >= LEN * 3 ? 'Finished' : 'Lap ' + clamp(Math.floor(r.k.prog / LEN) + 1, 1, 3) }))); } }
   }
-  return { C, update, screen, karts: KARTS, mid, gate: L.gate ?? mid, at, deck: [d0, d1], ED, FE, uv, clear() { for (const k of [...KARTS.keys()]) drop(k); } };
+  return { C, front: (x, z) => uv(x, z)[1] < FE + 1, ground: C.groundY, update, screen, karts: KARTS, mid, gate: L.gate ?? mid, at, deck: [d0, d1], ED, FE, uv, clear() { for (const k of [...KARTS.keys()]) drop(k); } };
 }

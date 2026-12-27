@@ -13,7 +13,8 @@ import { dressChangi } from './changi.js';
 import { addCars, carBlocks } from './cars.js';
 import { rbox } from './props.js';
 import { addTrack, clearTrack, low, offTrack } from './track.js';
-import { addCoaster, clearCoaster } from './coaster.js';
+import { addCoaster, clearCoaster, coasterCap } from './coaster.js';
+import { addEdge, deckBoxes } from './edge.js';
 
 export const ZONES = {
   gardens: { name: 'Gardens by the Bay', sub: 'Marina South · starry evening', song: 'gardens', amb: 'night', map: [72, 64] },
@@ -119,7 +120,7 @@ export function blockedW(x, z, r = .35, noCars = false) {
   for (const c of Z.circs) if ((x - c.x) ** 2 + (z - c.z) ** 2 < (c.r + r) ** 2) return true;
   // ring walls (the Jewel's glass and garden banks) with a doorway: blocked between r0 and r1 unless inside the doorway corridor
   if (Z.rings) for (const g of Z.rings) { const dx = x - g.x, dz = z - g.z, d = Math.hypot(dx, dz); if (d + r < g.r0 || d - r > g.r1) continue;
-    const side = -dx * Math.sin(g.th) + dz * Math.cos(g.th), along = dx * Math.cos(g.th) + dz * Math.sin(g.th); if (along > 0 && Math.abs(side) < g.hw - r) continue; return true; }
+    const side = -dx * Math.sin(g.th) + dz * Math.cos(g.th), along = dx * Math.cos(g.th) + dz * Math.sin(g.th); if (along > 0 && Math.abs(side) < (g.k && d + r < g.rb ? Math.max(g.hw - r, d * g.k - r * 1.05) : g.hw - r)) continue; return true; }
   if (!noCars && Z.cars && carBlocks(Z, x, z, r)) return true;
   return false;
 }
@@ -197,6 +198,7 @@ function hdb(x, z, ry, col, floors = 14, night = false, s = 1) {
   // void deck pillars
   for (let i = -3; i <= 3; i++) for (const zz of [-d / 2 + .6, d / 2 - .6]) box(.6, 3, .6, side, i * 4.6, 0, zz, g);
   box(w - 2, 3, .3, M('#d9d2c3'), 0, 0, 0, g);
+  g.add(deckBoxes(w, d, col)); // flower boxes between the pillars: nobody can walk under the block
   const tx = TX(P.sign(`BLK ${100 + (s * 37) % 600}`, col, '#fff', 256, 96, 48)); plane(3, 1.1, M('#fff', { map: tx }), w / 2 - 3, h - 2, d / 2 + .02, 0, g);
   camBox(x, z, w, 3.1, d, ry); // the void deck: its pillars and centre wall
   addBox(x, z, w, d, ry);
@@ -835,7 +837,7 @@ function wonderVault(x, z) {
     wheel.rotation.z = Math.sin(t * .6) * .4;
   });
   camCyl(x, z, 3.5, 8); { const [ex, ez] = L(0, 3.2); camBox(ex, ez, 4.7, 6.2, 1.9, ry); }
-  addCirc(x, z, 4.3); const [px, pz] = L(0, 3.3); addCirc(px, pz, 2.4);
+  addCirc(x, z, 4.3); const [px, pz] = L(0, 3.3); addCirc(px, pz, 2.05);
   // display pedestals for the showroom kitties (dressed after the zone is styled)
   const peds = [];
   for (const sd of [-1, 1]) { const lx = sd * 3.4, lz = 5.4; cyl(.62, .7, .45, marble, lx, 0, lz, g, 32); const top = cyl(.64, .64, .06, gold, lx, .45, lz, g, 32); const [wx, wz] = L(lx, lz); addCirc(wx, wz, .75); peds.push({ x: wx, z: wz, ry }); }
@@ -942,8 +944,12 @@ export function buildZone(id) {
   makeNPCs(id, CTX.q === 'high' ? 15 : 12);
   addCars(Z, { start: id.length, keepOff: offTrack(id) });
   makeBirds(Z, id, RND, freePoint);
-  Z.track = addTrack({ Z, id, addBox, addCirc, lamp, bench, patch, paving: PAVE('#ffe6f0', '#fff8fb', '#eebfd4', 14, .85), onRoad, ground: t => GRASS(t)(120, 120) });
+  Z.track = addTrack({ Z, id, addBox, addCirc, lamp, bench, patch, paving: PAVE('#ffe6f0', '#fff8fb', '#eebfd4', 14, .85), onRoad, ground: t => GRASS(t)(120, 120), cap: coasterCap(id) });
   Z.coaster = addCoaster({ Z, id, addBox, addCirc, lamp, bench, patch, low, lawn: GRASS, paving: PAVE('#f1ebff', '#ffffff', '#cfc2f0', 14, .85) });
+  // whatever stops a kitty can be seen: a fence round the map, barriers on the roads, floats in the sea, a railing on the river
+  const isRoad = (x, z) => (Z.paths || []).some(p => { if (p.kind !== 'road') return false; const c = Math.cos(-p.ry), s = Math.sin(-p.ry), dx = x - p.x, dz = z - p.z; return Math.abs(dx * c - dz * s) < p.w / 2 + .2 && Math.abs(dx * s + dz * c) < p.d / 2 + .2; });
+  addEdge({ Z, id, onRoad: isRoad, sea: id === 'ecp' ? (x, z) => z > 50 : null, rails: id === 'punggol' ? [-1, 1].flatMap(e => [[e * 9.06, -80, -32, e], [e * 9.06, -28, 28, e], [e * 9.06, 32, 80, e]]) : [],
+    skip: (x, z, nx, nz, r) => (r === Z.apron && Z.track && Z.track.front(x, z)) || (r === Z.apron2 && (id === 'ecp' || Z.coaster.front(x, z))) || (id === 'punggol' && Math.abs(x) < 9.2 && nz) || (id === 'changi' && nz > 0 && r === Z.bounds) });
   initWeather(Z);
   return Z;
 }

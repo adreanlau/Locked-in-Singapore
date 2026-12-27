@@ -4,6 +4,7 @@
 // Static parts go into one group that is merged into a few meshes; moving parts stay on their own.
 import { THREE, CTX, PI, M, mesh, box, cyl, sph, grp, glowSprite } from './core.js';
 import { batchStatic } from './town.js';
+import { cones } from './edge.js';
 import { sfx, setFall } from './audio.js';
 
 const K = m => { m.userData.keep = true; return m; };
@@ -139,7 +140,7 @@ export function dressChangi(H) {
       hc.setHSL((t * .03) % 1, .7, .85); wm.color.copy(hc); wl.color.setHSL((t * .03) % 1, .6, .75); halo.material.color.copy(hc);
       for (const [i, s] of mist.entries()) { s.material.opacity = .25 + Math.sin(t * 1.3 + i) * .1; s.position.y = .8 + i * .25 + Math.sin(t * .8 + i) * .2; } });
     // walls: the glass and the garden banks are solid, except the way in; nothing gets built inside or in front of the door
-    (Z.rings = Z.rings || []).push({ x: jx, z: jz, r0: 12.9, r1: 20.3, th: TH, hw: DW });
+    (Z.rings = Z.rings || []).push({ x: jx, z: jz, r0: 12.9, r1: 19.6, th: TH, hw: DW, rb: 18.2, k: (DW + .35) / 13 }); // rb, k: inside the glass the garden banks fan out from the path
     (Z.noLot = Z.noLot || []).push([jx, jz, 21], [...at(25), 5]);
     Z.dry = [jx, jz, 20.6, 14];
     // the roar of the waterfall grows as you walk in (softer outside the glass)
@@ -243,7 +244,8 @@ export function dressChangi(H) {
     // only what really is down there is solid: the low belly, the engines and the wheels. The wings and the tail are high enough to walk under (the camera ducks under the wing too)
     addBox(...local(x, z, ry, 0, -1), 4.2, 20, ry); for (const e of [-1, 1]) { addBox(...local(x, z, ry, e * 6, .1), 2.7, 4.6, ry); addCirc(...local(x, z, ry, e * 2.3, -1), .7); }
     { const wg = grp(x, 0, z, ry); Z.camBlock.push(box(23, 1.3, 5.6, K(new THREE.MeshBasicMaterial({ visible: false })), 0, 2.5, -1, wg)); }
-    addBox(...local(x, z, ry, -6.8, DZ), 6.6, 2.1, ry); // the air stairs
+    addBox(...local(x, z, ry, -6.375, DZ), 5.75, 2, ry); // the air stairs: ends at the bottom step
+    outer.add(cones([[2.1, 9.1], [0, 9.3], [-2.1, 9.1], [2.2, 7.2], [2.2, 5.2], [-2.2, 7.2], [2.2, 3.2], [-2.2, 3.2], [2.2, 1.2], [-2.2, 1.2], [2.2, -1], [-2.2, -1], [2.2, -3.2], [-2.2, -3.2], [2.2, -5.4], [-2.2, -5.4], [-2.2, 5.8], [2.2, -6.8], [-2.2, -6.8], [2.2, -9.6], [-2.2, -9.6], [2.1, -8.2], [2.1, -11], [0, -11.2], [-2.1, -11], [-2.1, -8.2], [7.4, 2.5], [4.7, 2.5], [-7.4, 2.5], [-4.7, 2.5], [7.4, -2.3], [4.7, -2.3], [-7.4, -2.3], [-4.7, -2.3]].map(([a, b]) => local(x, z, ry, a, b)))); // cones round everything a kitty can't walk through
     for (let k = 0; k < 4; k++) { const [cx, cz] = local(x, z, ry, 3.5, -17.5 + k * 1.4); cyl(.02, .28, .7, coneM, cx, 0, cz, null, 10); cyl(.18, .23, .12, wM, cx, .3, cz, null, 10); } }
   // a kitty jet: taxis to the end of the runway, waits while the edge lights sweep down the runway like a slide, then rolls and takes off
   const RW = { x: -210, lit: 0, sweep: -1, roll: false };

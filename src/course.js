@@ -84,7 +84,7 @@ export function buildCourse(kind, zone, { world: W = null } = {}) {
     const [d, i] = near(x, z), y = path.Y[i], e = half + SH; if (W && d > e && W.flat(x, z, 0)) return raw ? -1.6 : 0;
     if (raw) { if (d < e - 1.6) return y - 1.5; if (d < e + 1.4) return lerp(y - 1.5, y - .3, (d - e + 1.6) / 3); } else if (d < e) return y;
     if (ski) return y - .3 + (d - e - 1.4 > 0 ? Math.pow((d - e - 1.4) / 40, 1.35) * 17 + wave(x, z) * sm(e, e + 30, d) : 0);
-    const far = sm(e + 1.4, e + 46, d), k = sm(e + 1.4, e + 12, d), g = lerp(lerp(y, land(x, z), k) - .3, baseY(x, z), far); return W && !raw ? Math.max(0, g) : g;
+    const far = sm(e + 1.4, e + 46, d), k = sm(e + 1.4, e + 12, d), g0 = lerp(lerp(y, land(x, z), k) - .3, baseY(x, z), far), g = W && W.cap ? Math.min(g0, W.cap(x, z)) : g0; return W && !raw ? Math.max(0, g) : g; // (the hills dip under the roller coaster)
   };
   const SZ = W ? 600 : 400, U0 = W ? .5 : 0, US = W ? -1 : 1, gm = W ? A.grassMat(W.tint, 204) : ski ? M('#ffffff', { map: tex(snowTex(), 26, 26), roughness: .92, emissive: '#d4e0ff', emissiveIntensity: .2 }) : T.sand ? A.sandMat(100, 100) : A.grassMat(T.grass, 150); gm.side = THREE.FrontSide;
   const cell = LO ? 6 : ski ? 4.5 : 5, nx = Math.ceil((x1 - x0) / cell), nz = Math.ceil((z1 - z0) / cell), pos = [], uv = [], idx = [];

@@ -120,9 +120,9 @@ export function phoenix(P, parent, s = 1, o = {}) {
   for (let i = 0; i < 5; i++) { const L = .2 - Math.abs(i - 2) * .035, a = (i - 2) * .34, x = -Math.sin(a) * L, y = .33 + Math.cos(a) * L * .84; b.leaf(L, .03, PT, 0, .33, .14, -.45, 0, a, .15); b.ball(.017, '#4ae0d0', x, y, .14 - L * .5, 1, 1, .6, 0, 0, 0, 7).ball(.023, '#ffe27a', x, y, .135 - L * .5, 1, 1, .5, 0, 0, 0, 8); } // crest
   for (let i = 0; i < 7; i++) b.leaf(.12, .045, ['#fffbe0', '#ffe27a', '#ffa02a'], (i - 3) * .03, .08 - Math.abs(i - 3) * .008, .17 - Math.abs(i - 3) * .014, PI + .25, 0, (i - 3) * .17, -.1); // chest
   for (const e of [-1, 1]) for (let i = 0; i < 3; i++) b.leaf(.1, .035, ['#ffb52a', '#ff7a1a', '#ff4a5a'], e * .1, .2 + i * .02, .13 - i * .02, -.5, 0, -e * (1.9 - i * .3), .2); // cheek feathers
-  b.mesh(q, mat({ roughness: .38, emissive: '#ff8a1a', emissiveIntensity: .3 }));
-  const tl = grp(q, 0, -.03, -.14), tb = bits(); for (let i = 0; i < 7; i++) { const k = i - 3, L = (o.tail || .5) * (1 - Math.abs(k) * .09); tb.leaf(L, .06, PT, 0, 0, 0, -1.95, k * .2, 0, -.28); const a = k * .2, e = L * .9; if (i % 2 === 1) { tb.ball(.028, '#4ae0d0', -Math.sin(a) * e * .95, -.0 + L * .02, -Math.cos(a) * e * .95, 1, .4, 1, 0, 0, 0, 8); } } tb.mesh(tl, lit());
-  const W = o.wings === false ? [] : [-1, 1].map(e => { const w = grp(q, e * .1, .05, 0); wing(bits(), e, .52).mesh(w, lit()); return w; });
+  b.mesh(q, o.mat || mat({ roughness: .38, emissive: '#ff8a1a', emissiveIntensity: .3 }));
+  const tl = grp(q, 0, -.03, -.14), tb = bits(); for (let i = 0; i < 7; i++) { const k = i - 3, L = (o.tail || .5) * (1 - Math.abs(k) * .09); tb.leaf(L, .06, PT, 0, 0, 0, -1.95, k * .2, 0, -.28); const a = k * .2, e = L * .9; if (i % 2 === 1) { tb.ball(.028, '#4ae0d0', -Math.sin(a) * e * .95, -.0 + L * .02, -Math.cos(a) * e * .95, 1, .4, 1, 0, 0, 0, 8); } } tb.mesh(tl, o.mat || lit());
+  const W = o.wings === false ? [] : [-1, 1].map(e => { const w = grp(q, e * .1, .05, 0); wing(bits(), e, .52).mesh(w, o.mat || lit()); return w; });
   P.upd(t => { const f = Math.sin(t * (o.flap || 5) + .6); W.forEach((w, i) => { const e = i ? 1 : -1; w.rotation.z = e * f * .42; w.rotation.y = e * (.25 + f * .12); }); q.position.y = -f * .03 * s; tl.rotation.x = Math.sin(t * 3) * .12 - (o.droop || 0); tl.rotation.y = Math.sin(t * 2.1) * .15; });
   return g;
 }
@@ -141,12 +141,12 @@ export function dragonHead(b, x, y, z, s, ry = 0, rx = 0) {
 // a dragon along the points, tail first, head last (it looks along the last bit). r = body thickness
 export function dragon(P, parent, pts, r, o = {}) {
   const g = grp(parent), b = bits(), n = o.seg || 48, cv = new THREE.CatmullRomCurve3(pts.map(p => V(...p))), f = k => r * Math.min(1, .16 + k * 2.4) * (k > .9 ? 1.05 : 1), a = V(0, 0, 0), d = V(0, 0, 0), up = V(0, 1, 0);
-  b.tube(pts, f, ['#ff8a1a', '#ffc02a', '#ffdc6a', '#ffc02a', '#ffd84a'], n, 8);
+  b.tube(pts, f, o.mat ? '#8a8a8a' : ['#ff8a1a', '#ffc02a', '#ffdc6a', '#ffc02a', '#ffd84a'], n, 8);
   const F = Math.min(64, Math.round(cv.getLength() / r / 1.25)); for (let i = 1; i < F; i++) { const k = i / F; cv.getPointAt(k, a); cv.getTangentAt(k, d); const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), d)), R = f(k), u = up.clone().addScaledVector(d, -d.dot(up)).normalize(), h = o.fin ? V(...o.fin).multiplyScalar(1) : u; b.ball(R * .62, i % 2 ? DR : '#ff8a2a', a.x + u.x * R * .95, a.y + u.y * R * .95, a.z + u.z * R * .95, .3, 1, 1, e.x, e.y, e.z, 6); if (i % 2 && !o.plain) b.ball(R * .9, '#fff0b8', a.x - u.x * R * .28, a.y - u.y * R * .28, a.z - u.z * R * .28, .8, .85, .7, e.x, e.y, e.z, 7); }
   cv.getPointAt(0, a); cv.getTangentAt(0, d); const te = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(up, d.clone().negate())); for (const w of [-.5, 0, .5]) b.leaf(r * 3.2, r * 1.1, [DR, '#ff9a2a', '#ffe07a'], a.x, a.y, a.z, te.x, te.y, te.z + w, .1);
   for (const k of o.legs || [.42, .72]) { cv.getPointAt(k, a); cv.getTangentAt(k, d); const sd = V(-d.z, 0, d.x).normalize(); for (const e of [-1, 1]) { const x = a.x + sd.x * e * r * 1.3, y = a.y - r * .7, z = a.z + sd.z * e * r * 1.3; b.ball(r * .5, DG, x, y, z, 1, 1.4, 1, 0, 0, 0, 8); for (const c of [-1, 0, 1]) b.cone(r * .13, r * .5, '#fff6dc', x + sd.x * e * r * .3 + d.x * c * r * .3, y - r * .55, z + sd.z * e * r * .3 + d.z * c * r * .3, PI, 0, 0, 5); } }
-  cv.getPointAt(1, a); cv.getTangentAt(1, d); const ry = o.ry ?? Math.atan2(d.x, d.z); dragonHead(b, a.x + Math.sin(ry) * r * .8, a.y + r * .5, a.z + Math.cos(ry) * r * .8, r * (o.head || 11.5), ry, o.rx ?? 0);
-  const m = b.mesh(g, metal({ metalness: .22, roughness: .34, emissive: '#c8780a', emissiveIntensity: .24 })); g.userData.mesh = m; return g;
+  cv.getPointAt(1, a); cv.getTangentAt(1, d); const ry = o.ry ?? Math.atan2(d.x, d.z); if (!o.noHead) dragonHead(b, a.x + Math.sin(ry) * r * .8, a.y + r * .5, a.z + Math.cos(ry) * r * .8, r * (o.head || 11.5), ry, o.rx ?? 0);
+  const m = b.mesh(g, o.mat || metal({ metalness: .22, roughness: .34, emissive: '#c8780a', emissiveIntensity: .24 })); g.userData.mesh = m; return g;
 }
 // points of a spiral: from angle a0 to a1, radius r0 to r1, height y0 to y1 (angle 0 = front, +z)
 export const spiral = (a0, a1, r0, r1, y0, y1, n = 14, wave = 0) => Array.from({ length: n }, (_, i) => { const k = i / (n - 1), a = a0 + (a1 - a0) * k, r = r0 + (r1 - r0) * k; return [Math.sin(a) * r, y0 + (y1 - y0) * k + Math.sin(k * PI * 5) * wave, Math.cos(a) * r]; });
