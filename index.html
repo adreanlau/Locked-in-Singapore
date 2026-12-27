@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="e221bef15f"><head><meta charset="utf-8">
+<html lang="en" data-build="c5aab5cb78"><head><meta charset="utf-8">
 <script>
 // www.lockedinsg.com and lockedinsg.com are two addresses, each with its own saves. Google sign-in always comes back to
 // the one without www, so play there from the start and take the guest save along (once, or its fish could be moved twice).
@@ -956,6 +956,14 @@ ul.pocket{list-style:none;padding:0;margin:8px 0}ul.pocket li{display:flex;align
 @media(pointer:coarse) and (max-width:720px) and (min-height:501px){#eatB{right:calc(max(14px,env(safe-area-inset-right)) + 4px);bottom:calc(max(14px,env(safe-area-inset-bottom)) + 214px)}}
 @media(pointer:coarse) and (max-height:500px) and (min-width:500px){#eatB{right:calc(max(14px,env(safe-area-inset-right)) + 246px);bottom:calc(max(18px,env(safe-area-inset-bottom)) + 26px)}}
 @media(prefers-reduced-motion:reduce){#eatB{animation:none}}
+/* riding Whisker Whoosh */
+#ride{position:absolute;inset:0;z-index:15;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;font-family:Nunito,system-ui,sans-serif}
+#ride .co-rt{position:absolute;left:50%;top:calc(max(12px,env(safe-area-inset-top)) + 46px);transform:translateX(-50%);background:rgba(255,255,255,.93);border:3px solid #ffc2d8;border-radius:22px;padding:6px 20px 7px;text-align:center;color:#5b3550;pointer-events:none;white-space:nowrap}#ride .co-rt b{display:block;font:700 22px/1.15 Fredoka,Nunito,sans-serif;color:#e0357a;font-variant-numeric:tabular-nums}#ride .co-rt span{font-weight:800;font-size:13px;font-variant-numeric:tabular-nums}
+#ride .co-big{position:absolute;left:0;right:0;top:32%;text-align:center;font:700 clamp(54px,14vw,96px)/1 Fredoka,Nunito,sans-serif;color:#fff;-webkit-text-stroke:10px #ff5c96;paint-order:stroke fill;pointer-events:none;opacity:0}#ride .co-big.go{animation:rideBig .95s cubic-bezier(.23,1,.32,1) both}@keyframes rideBig{0%{opacity:0;transform:scale(.7)}18%{opacity:1;transform:scale(1)}70%{opacity:1}100%{opacity:0;transform:scale(1.06)}}
+#ride .co-bar{position:absolute;left:0;right:0;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 4px);display:flex;gap:10px;justify-content:center;align-items:stretch;padding:0 12px;pointer-events:none}#ride .co-bar button{pointer-events:auto;min-height:54px;min-width:92px;border-radius:20px;border:3px solid #ffc2d8;background:rgba(255,255,255,.95);color:#8a3f66;font:700 16px/1.1 Fredoka,Nunito,sans-serif;padding:6px 14px;cursor:pointer;touch-action:manipulation;transition:transform .14s ease-out}#ride .co-bar button:active{transform:scale(.96)}#ride .co-bar i{display:block;font:800 11.500px Nunito,sans-serif;color:#a5738f}#ride .co-bar b{font-weight:700}#ride .co-bar .co-up{background:linear-gradient(180deg,#ff86b3,#ff5c96);border-color:#fff;color:#fff;min-width:118px;font-size:18px}#ride .co-bar .co-up.on{background:linear-gradient(180deg,#ffd35a,#ffb12e);color:#6a3d10}
+#ride[data-p=end] .co-bar,#ride[data-p=end] .co-rt{display:none}#ride .co-end{position:absolute;left:50%;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 14px);transform:translateX(-50%);width:min(340px,calc(100% - 28px));background:#fff;border-radius:26px;border:3px solid #ffc2d8;padding:14px 16px 16px;text-align:center;color:#5b3550;cursor:default}#ride .co-end[hidden]{display:none}#ride .co-end h3{margin:0;font:700 24px Fredoka,Nunito,sans-serif;color:#e0357a}#ride .co-end p{margin:4px 0 0;font-weight:700}#ride .co-end .acts{justify-content:center;margin-top:12px}
+@media(max-height:480px){#ride .co-rt{top:max(8px,env(safe-area-inset-top));padding:3px 16px 4px}#ride .co-big{top:24%}#ride .co-bar button{min-height:46px}}@media(prefers-reduced-motion:reduce){#ride .co-big.go{animation-name:rideCalm}@keyframes rideCalm{0%,100%{opacity:0}15%,80%{opacity:1}}}
+.mgart.coaster{background:#dff1ff}
 /* the cards of the three games, and the waiting room */
 #joy.kart{z-index:16}
 .mgame{text-align:center}.mgame h3{padding:0 40px;margin:8px 0 0}.mgame p{margin:7px 0}.mgart{margin:0 auto;width:210px;border-radius:24px;overflow:hidden;background:#e6f7ff;border:3px solid #fff;box-shadow:0 4px 0 #ffd6e6}.mgart.kart{background:#fff0c9}.mgart.ski{background:#a9cbfa}.mgart svg{display:block;width:100%}.mgart.s{width:124px;border-radius:18px}
@@ -1093,7 +1101,7 @@ if (location.hostname === 'adreanlau.github.io' || /\.workers\.dev$/.test(locati
     <div><b style="font-size:14px">Help us improve</b><button class="ghost" id="fbB" type="button" style="width:100%;margin-top:4px">Feedback / Report a problem</button></div>
     <div id="setAcct" hidden><b style="font-size:14px">Account</b><p class="verl" id="setWho" style="margin:2px 0 0"></p><div id="gbSet" class="oauth" hidden></div><button class="ghost" id="setOut" type="button" style="width:100%;margin-top:4px">Sign out</button></div>
     <p class="verl"><a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a></p>
-    <p class="verl">Locked In: Singapore <span class="ver" data-ver="long">Version 3.31.0 · build e221bef</span></p>
+    <p class="verl">Locked In: Singapore <span class="ver" data-ver="long">Version 3.32.0 · build c5aab5c</span></p>
     <button class="pri" id="setDone">Done</button>
   </div>
   <div id="help" hidden><div class="glass"><h3>How to play</h3><ul id="helpList"></ul><button class="pri" id="helpOk">Let's go</button></div></div>
@@ -1133,7 +1141,7 @@ if (location.hostname === 'adreanlau.github.io' || /\.workers\.dev$/.test(locati
     </div>
   </div>
   <div class="rankp" id="rankp"></div>
-  <p class="copy">© 2026 ZYNTEX. All rights reserved. · <a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a> · <span class="ver" data-ver="short">v3.31.0</span></p>
+  <p class="copy">© 2026 ZYNTEX. All rights reserved. · <a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a> · <span class="ver" data-ver="short">v3.32.0</span></p>
 </div></section>
 
 <section id="wv" hidden role="dialog" aria-modal="true" aria-labelledby="wvT"><div class="wvw">

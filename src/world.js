@@ -13,6 +13,7 @@ import { dressChangi } from './changi.js';
 import { addCars, carBlocks } from './cars.js';
 import { rbox } from './props.js';
 import { addTrack, clearTrack, low, offTrack } from './track.js';
+import { addCoaster, clearCoaster } from './coaster.js';
 
 export const ZONES = {
   gardens: { name: 'Gardens by the Bay', sub: 'Marina South · starry evening', song: 'gardens', amb: 'night', map: [72, 64] },
@@ -109,7 +110,7 @@ function camWall(geo, x, y, z, ry = 0) { const b = new THREE.Mesh(geo, camM); b.
 const camBox = (x, z, w, h, d, ry = 0, y = 0) => camWall(new THREE.BoxGeometry(w, h, d), x, y + h / 2, z, ry);
 const camCyl = (x, z, rad, h, y = 0) => camWall(new THREE.CylinderGeometry(rad, rad, h, 24), x, y + h / 2, z);
 export function blockedW(x, z, r = .35, noCars = false) {
-  const b = Z.bounds, e = Z.apron; if ((x < b[0] + r || x > b[1] - r || z < b[2] + r || z > b[3] - r) && !(e && x > e[0] + r && x < e[1] - r && z > e[2] + r && z < e[3] - r)) return true; // apron: the viewing deck beside the race track
+  const b = Z.bounds, on = e => e && x > e[0] + r && x < e[1] - r && z > e[2] + r && z < e[3] - r; if ((x < b[0] + r || x > b[1] - r || z < b[2] + r || z > b[3] - r) && !on(Z.apron) && !on(Z.apron2)) return true; // aprons: the viewing deck beside the race track, the platform of the roller coaster
   for (const c of Z.boxes) {
     if (x < c.x0 - r || x > c.x1 + r || z < c.z0 - r || z > c.z1 + r) continue;
     if (c.o) { const o = c.o, dx = x - o.x, dz = z - o.z, lx = dx * o.c - dz * o.s, lz = dx * o.s + dz * o.c, qx = clamp(lx, -o.hw, o.hw), qz = clamp(lz, -o.hd, o.hd); if ((lx - qx) ** 2 + (lz - qz) ** 2 < r * r) return true; continue; }
@@ -933,7 +934,7 @@ export function buildZone(id) {
   const town = dressTown({ Z, RND, lotClear, addBox, addCirc, flowers, id });
   cutify(Z.group);
   addVenues({ Z, lotClear, addBox, addCirc, blockedW, onRoad, town, id });
-  clearTrack(Z, id);
+  clearTrack(Z, id); clearCoaster(Z, id);
   // how big and where every tree crown and bush is, so the camera never sits inside the leaves
   Z.crowns = Z.crowns || []; { const bb = new THREE.Box3(); for (const g of [Z.treeG, Z.flowerG]) if (g) { g.updateMatrixWorld(true); for (const o of g.children) { bb.setFromObject(o); const w = Math.min(bb.max.x - bb.min.x, bb.max.z - bb.min.z), h = bb.max.y - bb.min.y; if (!(w > .9 && w < 14 && h > .7)) continue; const r = Math.min(w, h) * .47; Z.crowns.push([(bb.min.x + bb.max.x) / 2, bb.max.y - r, (bb.min.z + bb.max.z) / 2, r + .25]); } } }
   batchStatic(Z.flowerG); batchStatic(Z.treeG); batchStatic(town);
@@ -942,6 +943,7 @@ export function buildZone(id) {
   addCars(Z, { start: id.length, keepOff: offTrack(id) });
   makeBirds(Z, id, RND, freePoint);
   Z.track = addTrack({ Z, id, addBox, addCirc, lamp, bench, patch, paving: PAVE('#ffe6f0', '#fff8fb', '#eebfd4', 14, .85), onRoad, ground: t => GRASS(t)(120, 120) });
+  Z.coaster = addCoaster({ Z, id, addBox, addCirc, lamp, bench, patch, low, lawn: GRASS, paving: PAVE('#f1ebff', '#ffffff', '#cfc2f0', 14, .85) });
   initWeather(Z);
   return Z;
 }

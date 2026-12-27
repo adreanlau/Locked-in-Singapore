@@ -362,6 +362,11 @@ const S0 = {
     if (k === 0) beep(t, .16); else if (k === 1) { beep(t, .2); beep(t + .3, .38); } else beep(t, .7); },
   // a kitty jet spooling up and roaring down the runway (v = loudness by distance)
   jet(t, v = 1) { noiz(t, 6, { g: .22 * v, f: 420, type: 'lowpass', q: .7, a: 2.2 }); noiz(t + .4, 5, { g: .06 * v, f: 2600, type: 'bandpass', q: .6, a: 2.5 }); tone(t, 380, 5.5, { type: 'sawtooth', g: .012 * v, lp: 2200, a: 1.8, r: 1.5, glide: 1300, out: A.fx }); },
+  // Whisker Whoosh: the launch, kitties going wheee (three voices, sliding up and back down), the brakes and the lap bar
+  coGo(t, v = 1) { noiz(t, 2.6, { g: .3 * v, f: 700, type: 'bandpass', q: .6, a: 1.1 }); tone(t, 90, 2.2, { type: 'sawtooth', g: .05 * v, lp: 900, a: .3, glide: 420, out: A.fx }); [60, 64, 67, 72, 76, 79].forEach((n, i) => pl(t + i * .16, n + 12, .3, .05 * v, 'triangle', A.fx)); },
+  coWhee(t, v = 1, k = 0) { for (let i = 0; i < 3; i++) { const f = [620, 760, 900][(i + k) % 3], a = t + i * .13, d = .95 + i * .12; tone(a, f, d * .45, { type: 'triangle', g: .055 * v, a: .06, glide: f * 1.75, out: A.fx }); tone(a + d * .4, f * 1.75, d * .75, { type: 'triangle', g: .05 * v, a: .03, glide: f * .95, out: A.fx }); } },
+  coBrake(t, v = 1) { noiz(t, 1.3, { g: .13 * v, f: 2600, type: 'bandpass', q: 1.2, a: .1 }); tone(t, 300, 1.1, { type: 'sine', g: .04 * v, glide: 90, out: A.fx }); },
+  coBar(t) { for (const d of [0, .07, .14]) noiz(t + d, .025, { g: .16, f: 1500 + d * 6000, type: 'bandpass', q: 3 }); tone(t + .18, 330, .1, { type: 'square', g: .03, pluck: 1, lp: 1800, out: A.fx }); },
   // the tick of a pedestrian crossing when the green man is on
   crossBeep(t, v = 1) { tone(t, 1250, .035, { type: 'square', g: .02 * v, pluck: 1, lp: 3000, out: A.fx }); noiz(t, .012, { g: .05 * v, f: 2600, type: 'bandpass', q: 3 }); },
   fwLaunch(t, v = 1) { noiz(t, 1, { g: .09 * v, f: 1700, type: 'bandpass', q: 3, a: .05 }); tone(t, 700, 1.2, { type: 'sine', g: .025 * v, glide: 2600, out: A.fx }); },

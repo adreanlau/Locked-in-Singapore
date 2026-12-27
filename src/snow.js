@@ -142,9 +142,9 @@ export function groundY(Z, x, z) {
   let y = 0;
   for (const p of Z.paths || []) { if (p.y == null) continue; const c = Math.cos(-p.ry), s = Math.sin(-p.ry), dx = x - p.x, dz = z - p.z, lx = dx * c - dz * s, lz = dx * s + dz * c; if (Math.abs(lx) < p.w / 2 && Math.abs(lz) < p.d / 2) y = Math.max(y, p.y); }
   for (const d of Z.discs || []) if (Math.hypot(x - d.x, z - d.z) < d.r) y = Math.max(y, d.y);
-  return y;
+  return Z.deckY ? Math.max(y, Z.deckY(x, z)) : y;
 }
-export const onWater = (Z, x, z) => (Z.wet || []).some(([x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1);
+export const onWater = (Z, x, z) => !(Z.deckY && Z.deckY(x, z)) && (Z.wet || []).some(([x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1);
 // Z.sand: beach rectangles [x0, x1, z0, z1, wetZ]: past wetZ the sand is damp and the sea washes prints away sooner
 const onSand = (Z, x, z) => (Z.sand || []).find(([x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1);
 // call every frame for each walker; drops alternating prints every stride.

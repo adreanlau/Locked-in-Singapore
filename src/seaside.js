@@ -203,13 +203,14 @@ export function dressSea(Z, R, { addBox, addCirc, lotClear }) {
   // big ships far out, crossing slowly in both directions (they loop round past the horizon)
   const kinds = ['container', 'tanker', 'container', 'cruise', 'container'];
   kinds.forEach((k, i) => { const s = bigShip(k, R); const dir = i % 2 ? -1 : 1; s.g.position.set(-380 + i * 170 + R() * 40, WATER_Y - 1.6, 200 + i * 22 + R() * 10); s.g.rotation.y = dir > 0 ? 0 : PI; batchStatic(s.g); Z.group.add(s.g); movers.push({ ...s, dir, v: 2.2 + R() * 1.8, ph: R() * 6, big: true }); });
-  { const t = tugboat(); t.g.position.set(-60, WATER_Y, 150); batchStatic(t.g); Z.group.add(t.g); movers.push({ ...t, dir: 1, v: 3.4, ph: 1, mid: true }); }
-  for (let i = 0; i < 4; i++) { const s = sailboat(R); const dir = i % 2 ? -1 : 1; s.g.position.set(-200 + i * 110, WATER_Y, 105 + R() * 40); s.g.rotation.y = dir > 0 ? 0 : PI; batchStatic(s.g); Z.group.add(s.g); movers.push({ ...s, dir, v: 1.6 + R() * 1.2, ph: R() * 6, sailing: true }); }
+  { const t = tugboat(); t.g.position.set(-60, WATER_Y, 190); batchStatic(t.g); Z.group.add(t.g); movers.push({ ...t, dir: 1, v: 3.4, ph: 1, mid: true }); }
+  for (let i = 0; i < 4; i++) { const s = sailboat(R); const dir = i % 2 ? -1 : 1; s.g.position.set(-200 + i * 110, WATER_Y, 167 + R() * 16); s.g.rotation.y = dir > 0 ? 0 : PI; batchStatic(s.g); Z.group.add(s.g); movers.push({ ...s, dir, v: 1.6 + R() * 1.2, ph: R() * 6, sailing: true }); }
   // kitty boats near the shore, each going round its own lazy loop
   const makers = [rowboat, swanBoat, motorboat, kayak, rowboat, swanBoat];
   makers.forEach((mk, i) => { const b = mk(R); const av = kitty(R); av.g.position.set(b.seat[0], b.seat[1], 0); av.g.rotation.y = PI / 2; b.g.add(av.g);
     av.anim(0, 1); av.anim(0, 1); batchStatic(b.g); Z.group.add(b.g); // pose the kitty once, then merge boat + rider into a few meshes
-    const loop = { cx: -55 + i * 22 + R() * 6, cz: 72 + R() * 18, a: 9 + R() * 8, b: 4 + R() * 4, w: (b.motor ? .11 : .05 + R() * .03) * (R() < .5 ? -1 : 1), th: R() * 6 };
+    const loop = { cx: (i % 2 ? -102 : -73) + R() * 5, cz: 74 + (i >> 1) * 21 + R() * 5, a: 8 + R() * 5, b: 4 + R() * 4, // (the sea in front of the beach belongs to the roller coaster)
+      w: (b.motor ? .11 : .05 + R() * .03) * (R() < .5 ? -1 : 1), th: R() * 6 };
     let wake = null; if (b.motor || b.oars || b.pad) { wake = new THREE.Mesh(new THREE.PlaneGeometry(b.motor ? 3.4 : 2.2, b.motor ? 9 : 5), K(new THREE.MeshBasicMaterial({ map: tex(wakeTex()), transparent: true, depthWrite: false, opacity: b.motor ? .75 : .45 }))); wake.rotation.x = -PI / 2; wake.renderOrder = 3; Z.group.add(wake); }
     movers.push({ ...b, av, loop, wake, small: true }); });
   Z.boats = movers;

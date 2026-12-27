@@ -51,7 +51,7 @@ export function connectSupabase(client, world, me) {
   let ident = '', trackT = null; const tracks = [];
   const track = () => {
     if (!state || !isUp || trackT) return;
-    const s = state, id = { v: s.v, n: s.n, u: s.u, L: s.L, z: s.z, m: s.m, rc: s.k ? 1 : undefined }, j = JSON.stringify(id); if (j === ident) return;
+    const s = state, id = { v: s.v, n: s.n, u: s.u, L: s.L, z: s.z, m: s.m, rc: s.k || s.c ? 1 : undefined }, j = JSON.stringify(id); if (j === ident) return;
     const t = now(); while (tracks.length && t - tracks[0] > 30500) tracks.shift();
     if (tracks.length >= 4) { trackT = setTimeout(() => { trackT = null; track(); }, tracks[0] + 30600 - t); return; }
     tracks.push(t); ident = j; Promise.resolve(ch.track(id)).catch(() => { ident = ''; });
@@ -77,7 +77,7 @@ export function connectSupabase(client, world, me) {
   };
   // standing still: say so once more shortly after stopping (in case that message got lost), then only now and then
   const keep = soon => { clearTimeout(idleT); idleT = setTimeout(() => { if (zUp) send(); }, soon ? 1500 : 12000 + 1500 * crowd()[0] + Math.random() * 4000); };
-  const sig = s => JSON.stringify([s.mv, s.si, s.ss, s.rd, s.s, s.st, s.fw, s.wi, s.sb, s.tr, s.L, s.k ? s.k[0] + 1 : 0]);
+  const sig = s => JSON.stringify([s.mv, s.si, s.ss, s.rd, s.s, s.st, s.fw, s.wi, s.sb, s.tr, s.L, s.k ? s.k[0] + 1 : 0, s.c]);
   function plan() {
     if (!state || !zUp) return; if (!last) return send(true);
     const s = state, dt = now() - lastT;
@@ -92,7 +92,7 @@ export function connectSupabase(client, world, me) {
     if (g) { if (dt >= g) send(); else later(g - dt); }
   }
   const leave = () => { clearTimeout(sendT); clearTimeout(idleT); clearTimeout(hiT); sendT = hiT = null; if (zch) { say({ bye: 1 }); client.removeChannel(zch); } zch = null; zUp = false; last = null; lookSent = ''; for (const k of Object.keys(live)) delete live[k]; };
-  const area = () => state && state.z && (!state.m || state.k) ? String(state.z) : ''; // (racing a kart happens out on the map too: k)
+  const area = () => state && state.z && (!state.m || state.k || state.c) ? String(state.z) : ''; // (racing a kart and riding the roller coaster happen out on the map too: k, c)
   const setZone = () => {
     const z = area(); if (z === zone || closed) return;
     if (zch) { leave(); zone = ''; emit(); } if (!z || zoneT) return;
@@ -103,7 +103,7 @@ export function connectSupabase(client, world, me) {
       c.on('broadcast', { event: 'st' }, ({ payload: d }) => {
         if (c !== zch || !d || typeof d.id !== 'string' || d.id === me || d.id.length > 40 || JSON.stringify(d).length > 2048) return;
         if (d.bye) { delete live[d.id]; emit(); return; }
-        const o = live[d.id], st = Object.assign({}, d, { v: 4, z: zone, m: d.k ? 'Kitty Kart' : null, _t: now() }); delete st.id; if (!st.L && o && o.L) st.L = o.L; if (!st.L) delete st.L; live[d.id] = st; emit();
+        const o = live[d.id], st = Object.assign({}, d, { v: 4, z: zone, m: d.k ? 'Kitty Kart' : d.c ? 'Whisker Whoosh' : null, _t: now() }); delete st.id; if (!st.L && o && o.L) st.L = o.L; if (!st.L) delete st.L; live[d.id] = st; emit();
         if (d.hi && !hiT) { const n = crowd()[0], t = now(); hiT = setTimeout(() => { hiT = null; if (lastT < t) send(); }, 80 + Math.random() * Math.min(5000, 1000 * n * n / BUDGET)); } // a newcomer: show them where we stand
       }).subscribe(st => { if (c !== zch || closed) return; if (st === 'SUBSCRIBED') { zUp = true; last = null; plan(); } else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT' || st === 'CLOSED') zUp = false; });
     };

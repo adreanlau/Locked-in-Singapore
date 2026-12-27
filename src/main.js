@@ -310,7 +310,9 @@ function carHorn(pos, k) {
 }
 // is the city all around us? (walking, or racing a kart on the track beside it)
 const inTown = () => MODE === 'world' || (MODE === 'mini' && MINI.town());
-function trackTick(Z, dt, t, own) { if (!Z.track) return; const l = trackTick.l || (trackTick.l = []); l.length = 0; if (!own) for (const [key, o] of PEERS) if (o.k && o.m && o.z === S.zone) l.push({ key, name: o.name, look: o.look, k: o.k, at: o.kAt }); Z.track.update(dt, t, camera.position, l, own); }
+// the players on the roller coaster here: [ride number, seat, paws up], see coaster.js
+const RIDERS = []; function riders() { RIDERS.length = 0; for (const [key, o] of PEERS) if (o.c && o.m && o.z === S.zone) RIDERS.push({ key, name: o.name, look: o.look, c: o.c }); return RIDERS; }
+function trackTick(Z, dt, t, own) { if (Z.coaster) Z.coaster.update(dt, t, camera.position, riders(), playing); if (!Z.track) return; own = own && MINI.kind === 'kart'; const l = trackTick.l || (trackTick.l = []); l.length = 0; if (!own) for (const [key, o] of PEERS) if (o.k && o.m && o.z === S.zone) l.push({ key, name: o.name, look: o.look, k: o.k, at: o.kAt }); Z.track.update(dt, t, camera.position, l, own); }
 // while you race the city goes on: weather, people, cars, birds
 function townTick(dt, t) {
   const Z = WORLD.Z; if (!Z) return; const c = camera.position; Z.px = c.x; Z.pz = c.z; for (const f of Z.upd) f(dt, t); updateNPCs(dt, t, c.x, c.z); ssTick(dt, t); slideRiders(Z);
@@ -386,7 +388,7 @@ function updateWorld(dt, t) {
   wadeFx(Z, dt, wet, moved, run);
   updateSnowballs(Z, dt, t); rideBtn();
   // camera
-  const tgt = new V3(WP.pos.x, WP.y + (WP.slideY || 0) + 1.65, WP.pos.z);
+  const tgt = new V3(WP.pos.x, WP.y + (WP.slideY || 0) + (Z.deckY ? Z.deckY(WP.pos.x, WP.pos.z) : 0) + 1.65, WP.pos.z);
   const dir = new V3(Math.sin(WP.yaw) * Math.cos(WP.pitch), Math.sin(WP.pitch), Math.cos(WP.yaw) * Math.cos(WP.pitch));
   let dist = WP.dist;
   if (dir.y < -.05) dist = Math.min(dist, Math.max(1.4, (tgt.y - .35) / -dir.y)); // looking up: come in closer instead of sinking into the ground
@@ -415,9 +417,9 @@ function updateWorld(dt, t) {
 }
 let promptKey = '';
 function setPrompt(n) {
-  const k = n ? (n.kind === 'mission' ? 'm' + n.m.id : n.kind === 'vault' ? 'vault' : n.kind === 'fw' ? 'fw' + Math.ceil(fwCool()) : n.kind === 'seat' ? 'seat' + (n.st.label || (n.st.swing ? 'sw' : '')) : n.kind === 'stand' ? n.kind : n.kind === 'snowman' ? 'sm' + smState() + (S.quest ? S.quest.k : '') : n.kind === 'wish' ? 'wish' : n.kind === 'fish' || n.kind === 'kart' ? n.kind : n.kind === 'ski' ? 'ski' + condAt().winter : n.kind === 'treat' ? 't' + n.sp.item : n.kind === 'cat' ? 'c' + n.sp.name : n.kind === 'gacha' ? 'gacha' : n.kind === 'slide' ? 'slide' : n.kind === 'ssTap' ? 'ssTap' : 'n' + n.n.name) : '';
+  const k = n ? (n.kind === 'mission' ? 'm' + n.m.id : n.kind === 'vault' ? 'vault' : n.kind === 'fw' ? 'fw' + Math.ceil(fwCool()) : n.kind === 'seat' ? 'seat' + (n.st.label || (n.st.swing ? 'sw' : '')) : n.kind === 'stand' ? n.kind : n.kind === 'snowman' ? 'sm' + smState() + (S.quest ? S.quest.k : '') : n.kind === 'wish' ? 'wish' : n.kind === 'fish' || n.kind === 'kart' || n.kind === 'coaster' ? n.kind : n.kind === 'ski' ? 'ski' + condAt().winter : n.kind === 'treat' ? 't' + n.sp.item : n.kind === 'cat' ? 'c' + n.sp.name : n.kind === 'gacha' ? 'gacha' : n.kind === 'slide' ? 'slide' : n.kind === 'ssTap' ? 'ssTap' : 'n' + n.n.name) : '';
   if (k === promptKey) return; promptKey = k; const p = $('#prompt');
-  const ab = $('#actB'), word = n ? { mission: 'Enter', vault: 'Shop', fw: 'Launch', npc: 'Talk', seat: 'Sit', stand: 'Stand', ssTap: 'Tap!', wish: 'Wish', treat: 'Get', cat: 'Pet', fish: 'Play', slide: 'Slide', kart: 'Race', ski: condAt().winter ? 'Ski' : 'Look', gacha: 'Gacha', snowman: { give: 'Give', take: 'Take out' }[smState()] || 'Talk' }[n.kind] : ''; ab.textContent = word || 'E'; ab.classList.toggle('word', !!word); ab.setAttribute('aria-label', word || 'Interact');
+  const ab = $('#actB'), word = n ? { mission: 'Enter', vault: 'Shop', fw: 'Launch', npc: 'Talk', seat: 'Sit', stand: 'Stand', ssTap: 'Tap!', wish: 'Wish', treat: 'Get', cat: 'Pet', fish: 'Play', slide: 'Slide', kart: 'Race', coaster: 'Ride', ski: condAt().winter ? 'Ski' : 'Look', gacha: 'Gacha', snowman: { give: 'Give', take: 'Take out' }[smState()] || 'Talk' }[n.kind] : ''; ab.textContent = word || 'E'; ab.classList.toggle('word', !!word); ab.setAttribute('aria-label', word || 'Interact');
   if (!n || overlayOpen()) { p.hidden = true; if (n) promptKey = '-'; placePrompt(); return; } // under a popup: look again once it is closed
   p.hidden = false; setTimeout(placePrompt); $('#pKey').textContent = TOUCH ? 'Tap' : 'E';
   if (n.kind === 'mission') { const m = MISSIONS[n.m.id], d = DIFF[m.diff]; $('#pTxt').textContent = 'Enter the room'; $('#pSub').textContent = `${m.name} · ${d.name} · ${roomRange(d)}`; }
@@ -428,6 +430,7 @@ function setPrompt(n) {
   else if (n.kind === 'treat') { $('#pTxt').textContent = `Get a ${TREAT[n.sp.item][0]}`; $('#pSub').textContent = 'Free for kitties!'; }
   else if (n.kind === 'fish') { $('#pTxt').textContent = 'Shoot the Fish'; $('#pSub').textContent = 'Full marks wins 5 golden fish'; }
   else if (n.kind === 'kart') { $('#pTxt').textContent = 'Kitty Kart'; $('#pSub').textContent = '3 laps, on your own or with friends'; }
+  else if (n.kind === 'coaster') { $('#pTxt').textContent = 'Whisker Whoosh'; $('#pSub').textContent = 'Kitty roller coaster, 45 seconds of wheee!'; }
   else if (n.kind === 'ski') { $('#pTxt').textContent = 'Kitty Ski'; $('#pSub').textContent = condAt().winter ? 'The slope is open! Race down with friends' : 'Opens when it snows'; }
   else if (n.kind === 'slide') { $('#pTxt').textContent = 'Climb up the slide'; $('#pSub').textContent = 'Up the stairs, then wheee all the way down!'; }
   else if (n.kind === 'gacha') { $('#pTxt').textContent = 'Kitty Gacha'; $('#pSub').textContent = `${GACHA_PRICE} golden fish for a surprise Wonder Vault item`; }
@@ -572,7 +575,7 @@ function sandPuff(x, z, n = 2) { for (let i = 0; i < n; i++) { const a = Math.ra
 // how high the sea surface sits here: calm and shallow at the edge, deeper a few metres in
 function seaY(Z, x, z) { const w = (Z.wet || []).find(([x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1); if (!w) return 0; return .07 + .14 * clamp(Math.min(x - w[0], w[1] - x, z - w[2], w[3] - z) / 5, 0, 1); }
 // sink the kitty a little as it wades out, so the water laps around its legs
-function wadeY(Z, x, z) { const y = seaY(Z, x, z); return y ? clamp(y * 1.1, 0, .2) : 0; }
+function wadeY(Z, x, z) { const k = Z.deckY && Z.deckY(x, z); if (k) return -k; const y = seaY(Z, x, z); return y ? clamp(y * 1.1, 0, .2) : 0; }
 function splash(x, z, n = 6, up = 1, vx0 = 0, vz0 = 0) {
   if (!PS.soft || RM) return; const y = seaY(WORLD.Z, x, z) || .08;
   for (let i = 0; i < n; i++) { const a = Math.random() * PI * 2, v = (.6 + Math.random() * 1.4) * up; PS.soft.emit({ x: x + Math.cos(a) * .15, y, z: z + Math.sin(a) * .15, vx: Math.cos(a) * v + vx0, vy: (1.6 + Math.random() * 1.8) * up, vz: Math.sin(a) * v + vz0, color: Math.random() < .5 ? [1, 1, 1] : [.78, .92, 1], life: .45 + Math.random() * .4, size: .06 + Math.random() * .07, tile: 0, g: 9, drag: .5 }); }
@@ -2483,7 +2486,7 @@ function myVel(now) {
 function mpPush(force) {
   if (!ROOM) return; const now = performance.now(); if (!force && now - lastPush < 120) return;
   const inRoom = MODE === 'room' && MS;
-  const st = { v: 4, u: AUTH.user ? AUTH.user.id : '', n: myName().slice(0, 16), L: packLook(myLook()), z: playing ? S.zone : '', m: inRoom ? MISSIONS[MS.mid].name : MODE === 'mini' ? MINI.name() : null, k: MODE === 'mini' ? MINI.live() : 0, p: [Math.round(WP.pos.x * 10) / 10, Math.round(WP.pos.z * 10) / 10, Math.round(WP.ry * 100) / 100], w: myVel(now), mv: WP.speed > .3 ? 1 : 0, si: WP.sit ? (WP.sit.y != null ? 2 : 1) : WP.slideA && (WP.slideA.ph === 'sit' || WP.slideA.ph === 'slide') ? 2 : 0, sy: WP.slideA ? Math.round((WP.slideY || 0) * 10) / 10 : 0, ss: WP.sit && WP.sit.seesaw ? [WP.sit.idx, SG ? SG.hits : 0] : 0, s: chatMine ? chatMine.text : null, st: chatMine ? chatMine.at : 0, fw: FW.mine && FW.mine.z === S.zone && Date.now() - FW.mine.at < 20000 ? [FW.mine.id, FW.mine.at] : 0, wi: WISH.mine && WISH.mine.z === S.zone && Date.now() - WISH.mine.at < 8000 ? [WISH.mine.id, WISH.mine.at, WISH.mine.b] : 0, sb: SB.out.length && Date.now() - SB.out[SB.out.length - 1][7] < 2500 ? SB.out : 0, rd: RIDE.on && MODE === 'world' && RIDE.sc ? RIDE.sc.design : 0, tr: WP.treat ? [WP.treatK === 'boba' ? 2 : 1, WP.treatN, WP.eatId] : 0 };
+  const st = { v: 4, u: AUTH.user ? AUTH.user.id : '', n: myName().slice(0, 16), L: packLook(myLook()), z: playing ? S.zone : '', m: inRoom ? MISSIONS[MS.mid].name : MODE === 'mini' ? MINI.name() : null, k: MODE === 'mini' ? MINI.live() : 0, c: MODE === 'mini' ? MINI.ride() : 0, p: [Math.round(WP.pos.x * 10) / 10, Math.round(WP.pos.z * 10) / 10, Math.round(WP.ry * 100) / 100], w: myVel(now), mv: WP.speed > .3 ? 1 : 0, si: WP.sit ? (WP.sit.y != null ? 2 : 1) : WP.slideA && (WP.slideA.ph === 'sit' || WP.slideA.ph === 'slide') ? 2 : 0, sy: WP.slideA ? Math.round((WP.slideY || 0) * 10) / 10 : 0, ss: WP.sit && WP.sit.seesaw ? [WP.sit.idx, SG ? SG.hits : 0] : 0, s: chatMine ? chatMine.text : null, st: chatMine ? chatMine.at : 0, fw: FW.mine && FW.mine.z === S.zone && Date.now() - FW.mine.at < 20000 ? [FW.mine.id, FW.mine.at] : 0, wi: WISH.mine && WISH.mine.z === S.zone && Date.now() - WISH.mine.at < 8000 ? [WISH.mine.id, WISH.mine.at, WISH.mine.b] : 0, sb: SB.out.length && Date.now() - SB.out[SB.out.length - 1][7] < 2500 ? SB.out : 0, rd: RIDE.on && MODE === 'world' && RIDE.sc ? RIDE.sc.design : 0, tr: WP.treat ? [WP.treatK === 'boba' ? 2 : 1, WP.treatN, WP.eatId] : 0 };
   const sig = JSON.stringify(st); if (sig === lastSig) return; lastSig = sig; lastPush = now;
   ROOM.presence(st).catch(() => { });
 }
@@ -2501,6 +2504,7 @@ function peersChanged(list) {
     if (!o) { o = { name, look, lk, av: null, tgt: new V3(), ry: 0, mv: 0, say: null, sayUntil: 0, st: 0, z: '', m: null, guest: !!p.guest }; PEERS.set(p.peer, o); }
     if (o.av && o.lk !== lk) { scene.remove(o.av.g); dispose(o.av.g); o.av = null; o.trG = o.eat = o.eo = null; }
     o.name = name; o.look = look; o.lk = lk; o.u = safeStr(pr.u, 64); o.z = safeStr(pr.z, 12); o.m = pr.m ? safeStr(pr.m, 60) : null; { const q = Array.isArray(pr.k) && pr.k.length >= 8 && pr.k.length <= 18 && !(pr.k.length % 2) && pr.k.every(v => Number.isFinite(v)) ? pr.k : null, j = q ? q.join() + pr._t : ''; if (j !== (o.kj || '')) { o.kj = j; o.k = q && q.map((v, i) => i === 0 ? clamp(v | 0, 0, 2) : i === 3 ? clamp(v, 0, 50) : i === 2 || (i > 8 && i % 2) ? clamp(v, -12, 12) : i === 5 ? clamp(v | 0, 0, 5) : i === 6 ? clamp(v | 0, 0, 1e7) : i === 4 || i === 7 ? clamp(v | 0, 0, 7) : clamp(v, -80, 1e4)); o.kAt = performance.now(); } } // racing a kart: where on the track (see race.js live)
+    { const c = Array.isArray(pr.c) && pr.c.length === 3 && pr.c.every(v => Number.isInteger(v)) && pr.c[0] > 0 && pr.c[1] >= 0 && pr.c[1] < 12 ? pr.c : null; if (!c) o.c = null; else if (!o.c || o.c.join() !== c.join()) o.c = [c[0], c[1], c[2] ? 1 : 0]; } // on the roller coaster
     const pp = Array.isArray(pr.p) ? pr.p : [0, 0, 0], key = pr._t || pp.join();
     if (Array.isArray(pr.p) && key !== o.key) { // news: carry on from there, and let the kitty glide over from where it is drawn now
       const w = Array.isArray(pr.w) ? pr.w : [0, 0]; const was = o.at; o.key = key; o.at = performance.now(); o.p0 = [fin(pp[0], -500, 500), fin(pp[1], -500, 500)]; o.v0 = pr.mv && !pr.si ? [fin(w[0], -30, 30), fin(w[1], -30, 30), fin(w[2], -3, 3)] : [0, 0, 0];
@@ -2530,7 +2534,7 @@ function updatePeers(dt) {
     if (!o.av) continue; o.av.g.visible = show; if (o.sc && !show) o.sc.g.visible = false; if (!show) continue;
     if (o.eo) { o.av.g.rotation.y -= o.eo[0]; o.av.g.position.y -= o.eo[1]; o.eo = null; }
     const g = o.av.g, q = peerAt(o), going = performance.now() - o.at < LEAD * 1000 + 150 ? Math.hypot(o.v0[0], o.v0[1]) : 0, d = Math.hypot(o.off[0], o.off[1]), ease = Math.exp(-dt * (going ? 5 : 4));
-    o.off[0] *= ease; o.off[1] *= ease; o.tgt.x = q[0]; o.tgt.z = q[1]; g.position.set(q[0] + o.off[0], g.position.y + (o.tgt.y - g.position.y) * Math.min(1, dt * 8), q[1] + o.off[1]);
+    o.off[0] *= ease; o.off[1] *= ease; o.tgt.x = q[0]; o.tgt.z = q[1]; g.position.set(q[0] + o.off[0], g.position.y + (o.tgt.y + (WORLD.Z && WORLD.Z.deckY ? WORLD.Z.deckY(q[0], q[1]) : 0) - g.position.y) * Math.min(1, dt * 8), q[1] + o.off[1]);
     const face = o.ry + (o.v0[2] || 0) * clamp((performance.now() - o.at) / 1000 - .15, 0, LEAD); let dr = angN(face - g.rotation.y); g.rotation.y += dr * Math.min(1, dt * 8);
     o.av.seated = !!o.si; o.av.ground = o.si === 2;
     const SSq = WORLD.Z && WORLD.Z.seesaw; if (o.ss && SSq) { const st = SSq.seats[o.ss[0]]; st.obj.getWorldPosition(SV); g.position.set(SV.x, SV.y - .1, SV.z); g.rotation.set(st.tilt(), st.ry, 0, 'YXZ'); } else if (g.rotation.x) g.rotation.x = 0;
@@ -3092,7 +3096,7 @@ function drawBig() {
   for (const m of Z.missions) { const mm = MISSIONS[m.id], d = DIFF[mm.diff], won = S.ms[m.id]; add(m.x, m.z, { icon: won ? 'done' : 'lock', col: d.color, t: mm.name, sub: d.name + (won ? ' · escaped' : ''), pri: 0, pt: { x: m.x, z: m.z, name: mm.name } }); }
   for (const q of Z.gates || []) add(q.x, q.z, { icon: 'gate', col: q === ng ? '#ff9d1f' : '#5ab8f0', t: 'To ' + ZONES[q.to].name, pri: 1, id: q.to });
   // places you can be guided to: tap one for a route along the paths
-  const SPOT = { vault: ['Wonder Vault', '#ffb400', 2], gacha: ['Kitty Gacha', '#ff5fa2', 3], fw: ['Fireworks', '#8a6ad8', 4], wish: ['Wishing fountain', '#4fb4ee', 4], snowman: ['Snowman', '#7fa8e8', 3], slide: ['Playground', '#5cc98a', 5], treat: ['Snack stall', '#ff8f6a', 6], fish: ['Shoot the Fish', '#2fa4e0', 2], kart: ['Kitty Kart', '#ff5c96', 2], ski: ['Kitty Ski', '#6f9cf0', 2] };
+  const SPOT = { vault: ['Wonder Vault', '#ffb400', 2], gacha: ['Kitty Gacha', '#ff5fa2', 3], fw: ['Fireworks', '#8a6ad8', 4], wish: ['Wishing fountain', '#4fb4ee', 4], snowman: ['Snowman', '#7fa8e8', 3], slide: ['Playground', '#5cc98a', 5], treat: ['Snack stall', '#ff8f6a', 6], fish: ['Shoot the Fish', '#2fa4e0', 2], kart: ['Kitty Kart', '#ff5c96', 2], coaster: ['Whisker Whoosh', '#a06cf0', 2], ski: ['Kitty Ski', '#6f9cf0', 2] };
   for (const sp of Z.spots) { const k = SPOT[sp.kind]; if (!k || (sp.kind === 'snowman' && !(Z.snowman && Z.snowman.g && Z.snowman.g.visible))) continue; const nm = sp.nm ? sp.nm : sp.kind === 'treat' && sp.item ? 'Snack stall' : k[0]; add(sp.cx, sp.cz, { icon: sp.kind, col: k[1], t: nm, sub: sp.kind === 'ski' ? (wx.winter ? 'open now' : 'opens in snow') : undefined, pri: k[2], pt: { x: sp.x, z: sp.z, name: nm } }); }
   const [px, py] = tr(WP.pos.x, WP.pos.z);
   drawPins(g, pins, W2, H2, [[px - 13, py - 13, px + 13, py + 13], [W2 - 60, H2 - 112, W2, H2]]);
@@ -3222,13 +3226,13 @@ function updateFx(dt) {
 const MINI = initMini({
   $, S: () => S, uid: () => AUTH.user ? AUTH.user.id : '', name: () => myName(), look: () => myLook(), safe: safeStr, tab: TAB, online, winter: () => condAt().winter, save: () => save(), coin: () => coinSvg(), addFish: n => addFish(n), toast, modal, closeModal, transition, busy: () => overlayOpen(),
   WP, PS, joy: JOY, keys, touch: TOUCH, calm: RM, canvas: cvEl, el: $('#game'), q: () => S.q, get scene() { return scene; }, get camera() { return camera; }, signIn: () => canBind() ? bindEmail('up') : openBind('settings'), dm: (u, m) => SOC.lobby && SOC.lobby.dm(u, m), travel: raceTravel,
-  track: () => WORLD.Z && WORLD.Z.track, sun: (x, y, z) => { if (WORLD.Z) { camera.updateMatrixWorld(); sunFollow(WORLD.Z, SUNP.set(x, y, z), camera); } },
+  track: () => WORLD.Z && WORLD.Z.track, coaster: () => WORLD.Z && WORLD.Z.coaster, riders, myKey: () => AUTH.user ? AUTH.user.id.slice(0, 13) + '-' + TAB : 'me', sun: (x, y, z) => { if (WORLD.Z) { camera.updateMatrixWorld(); sunFollow(WORLD.Z, SUNP.set(x, y, z), camera); } },
   fog: f => { scene.fog = new THREE.Fog(...f); },
   // who can be invited: friends, party members and anyone in this area, as long as they are online
   friends() { const m = new Map(), me = AUTH.user && AUTH.user.id, put = (id, name) => { const o = id && id !== me && !m.has(id) && onlineOf(id); if (o) m.set(id, { id, name: safeStr(name, 16) || 'Kitty', where: where(o) }); }; for (const p of SOC.members) put(p.u, p.n); for (const f of SOC.friends) if (f.status === 'accepted') put(f.uid, f.ign); for (const o of PEERS.values()) if (o.z === S.zone) put(o.u, o.name); return [...m.values()]; },
   // the city makes room for the game
   stage(k) {
-    if (k === 'kart') { // the track is part of the map: everything stays, only your own kitty climbs into a kart
+    if (k === 'kart' || k === 'coaster') { // the track is part of the map: everything stays, only your own kitty climbs into a kart
       if (MODE === 'world') { if (WP.sit) { WP.sit.who = null; WP.sit = null; } WP.unsit = null; dropTreat(); clearLabels(); clearSnowballs(); } if (WP.av) WP.av.g.visible = false; if (RIDE.sc) RIDE.sc.g.visible = false; hideShadows();
       MODE = 'mini'; showHud(); for (const q in keys) keys[q] = false; JOY.x = JOY.y = 0; if (document.activeElement && document.activeElement !== cvEl) document.activeElement.blur(); cvEl.focus({ preventScroll: true }); lobbyPush(); return; // (the others are told in the next frame, when the kart is there)
     }
