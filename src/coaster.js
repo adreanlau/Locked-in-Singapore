@@ -52,7 +52,11 @@ function carGeo(kind, [a, b, deep]) {
   if (!kind) { // the front: a big round kitty face
     const n = Sp(1, A, 0, FLOOR + .36, 1.12, g, 28); n.scale.set(1.2, .66, .92); const mz = Sp(.42, W, 0, FLOOR + .22, 1.82, g, 18); mz.scale.set(1.15, .62, .5); Sp(.085, P, 0, FLOOR + .4, 2.03, g, 12).scale.set(1.35, .85, .7);
     for (const e of [-1, 1]) { const er = Co(.36, .62, A, e * .72, FLOOR + 1.02, .98, g, 18); er.rotation.z = -e * .3; er.scale.z = .55; const i2 = Co(.21, .4, P, e * .715, FLOOR + .98, 1.09, g, 14); i2.rotation.z = -e * .3; i2.scale.z = .45;
-      const ey = Sp(.165, D, e * .5, FLOOR + .52, 1.8, g, 16); ey.scale.set(.9, 1.1, .5); Sp(.06, W, e * .5 + .05, FLOOR + .6, 1.88, g, 10); Sp(.03, W, e * .5 - .05, FLOOR + .46, 1.88, g, 8); const ck = Sp(.15, P, e * .76, FLOOR + .3, 1.7, g, 12); ck.scale.set(1, .6, .45);
+      // big shiny eyes sitting on top of the cheeks, turned the way the face curves there
+      const ey = new THREE.Group(); ey.position.set(e * .47, FLOOR + .55, 1.9); ey.rotation.set(-.2, e * .42, 0); g.add(ey); Sp(.29, D, 0, 0, 0, ey, 22).scale.set(.9, 1.12, .46);
+      Sp(.105, W, e * -.02 + .07, .12, .115, ey, 14).scale.z = .45; Sp(.055, W, e * -.02 - .08, -.12, .12, ey, 10).scale.z = .45; Sp(.12, M('#a98bd8'), 0, -.17, .085, ey, 12).scale.set(1.2, .6, .4);
+      for (const q of [0, 1]) { const l = Cy(.02, .014, .17, D, e * (.235 + q * .03), .2 - q * .11, .03, ey, 6); l.rotation.z = -e * (.9 + q * .3); }
+      const ck = Sp(.17, P, e * .8, FLOOR + .22, 1.72, g, 12); ck.scale.set(1, .62, .5); ck.rotation.y = e * .7;
       for (const q of [-1, 0, 1]) { const w = Cy(.017, .017, .72, W, e * 1.12, FLOOR + .3 + q * .1, 1.66, g, 6); w.rotation.set(0, e * .55, PI / 2 + e * q * .16); }
       const mo = mesh(new THREE.TorusGeometry(.085, .018, 6, 12, PI), D, e * .085, FLOOR + .28, 2.02, g); mo.rotation.z = PI; }
     const bow = new THREE.Group(); bow.position.set(.72, FLOOR + 1.05, 1.22); bow.rotation.z = -.3; g.add(bow); for (const e of [-1, 1]) { const w = Sp(.17, G, e * .16, 0, 0, bow, 12); w.scale.set(1, .72, .5); } Sp(.08, W, 0, 0, .05, bow, 10); }

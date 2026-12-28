@@ -179,7 +179,14 @@ function applyQuality() {
 }
 // how many raindrops and snowflakes to draw
 function wxQuality() { const x = WORLD.Z && WORLD.Z.wx; if (x) for (const p of [x.rain, x.snow]) p.geometry.setDrawRange(0, Math.round(p.geometry.attributes.position.count * gq().wx)); }
-function resize() { if (!renderer) return; const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+// a phone held upright sees only a narrow slice: with the same lens everything sweeps past twice as fast as on its side and the kitty (and all that fur) fills
+// four times the picture. A wider lens upright keeps the turning calm, shows more of the town and is lighter to draw.
+const worldFov = () => { const a = innerWidth / innerHeight; return 65 + 15 * clamp((1 - a) / .45, 0, 1); };
+function resize() {
+  if (!renderer) return; const w = innerWidth, h = innerHeight, z = resize.z || (resize.z = [0, 0, 0]), pr = renderer.getPixelRatio();
+  if (z[0] !== w || z[1] !== h || z[2] !== pr) { z[0] = w; z[1] = h; z[2] = pr; renderer.setSize(w, h, false); } // phones send many resize messages with the same size: making the picture again each time is a hiccup
+  camera.aspect = w / h; if (MODE === 'world') camera.fov = worldFov(); camera.updateProjectionMatrix();
+}
 addEventListener('resize', resize);
 const render = () => renderer.render(scene, camera);
 
@@ -286,7 +293,7 @@ function enterZone(id, at) {
   scene.add(Z.group); scene.background = null; scene.environment = skyEnv(Z.night ? 'night' : 'day') || ENV; scene.environmentIntensity = Z.night ? .3 : .4;
   scene.fog = new THREE.Fog(Z.fog[0], Z.fog[1], Z.fog[2]); Z.fogObj = scene.fog; WP.sit = null; WP.unsit = null; wxKey = '';
   renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = Z.night ? .95 : .85; // neutral keeps the pastel colours
-  camera.near = .25; camera.far = 1000; camera.fov = 65; camera.updateProjectionMatrix();
+  camera.near = .25; camera.far = 1000; camera.fov = worldFov(); camera.updateProjectionMatrix();
   if (typeof at === 'string') { const g = (Z.gates || []).find(q => 'from:' + q.to === at); at = g ? [g.inX, g.inZ, g.yawIn] : null; NAV.armed = false; }
   const sp = at || Z.spawn; WP.pos.set(sp[0], 0, sp[1]); WP.yaw = sp[2]; WP.ry = sp[2] + PI; WP.vy = 0; WP.y = 0; WP.pitch = .3;
   MODE = 'world'; clearSnowballs(); if (!WP.av) rebuildMe(); else scene.add(WP.av.g); WP.av.g.visible = playing; if (RIDE.on && RIDE.sc) scene.add(RIDE.sc.g);
@@ -3261,7 +3268,7 @@ const MINI = initMini({
   },
   goBack(z, at, kill, done, stay) {
     if (stay) return transition(ZONES[z].name, ZONES[z].sub, () => { kill(); if (S.zone !== z || !WORLD.Z) { enterZone(z, at); lobbyPush(); setTimeout(done, 950); return; }
-      if (at) { WP.pos.set(at[0], 0, at[1]); WP.yaw = at[2]; WP.ry = at[2] + PI; } WP.vy = WP.y = 0; WP.camD = 0; camera.near = .25; camera.far = 1000; camera.fov = 65; camera.updateProjectionMatrix(); MODE = 'world'; WP.av.g.visible = true; if (RIDE.on && RIDE.sc) RIDE.sc.g.visible = true; PS.soft.clear(); PS.add.clear(); showHud(); mpPush(true); lobbyPush(); setTimeout(done, 950); });
+      if (at) { WP.pos.set(at[0], 0, at[1]); WP.yaw = at[2]; WP.ry = at[2] + PI; } WP.vy = WP.y = 0; WP.camD = 0; camera.near = .25; camera.far = 1000; camera.fov = worldFov(); camera.updateProjectionMatrix(); MODE = 'world'; WP.av.g.visible = true; if (RIDE.on && RIDE.sc) RIDE.sc.g.visible = true; PS.soft.clear(); PS.add.clear(); showHud(); mpPush(true); lobbyPush(); setTimeout(done, 950); });
     transition(ZONES[z].name, ZONES[z].sub, () => { kill(); enterZone(z, at); lobbyPush(); setTimeout(done, 950); }); }
 }), SUNP = new V3();
 
