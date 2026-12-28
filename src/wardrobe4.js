@@ -1,6 +1,6 @@
 // Five premium sets of nine matching pieces (January 2027): Crystal Ice Palace, Thunder Kitty, Butterfly Fairy, Candy Kingdom and Neon Robot.
 // Each set has its own trail (ice, thunder, butterfly, candy, neon). Moving parts look their best at t = 2, when pictures are taken.
-import { THREE, PI } from './core.js';
+import { THREE, PI, softTex } from './core.js';
 import { tiled, bits, mat, lit, fade, grp, paint, rngOf, flames, cyc } from './models.js';
 import { m as M, put, face } from './minis.js';
 import { tex, F, ring, dome, on, dot, hat, mouthG, fwd, hidden, collar, tools } from './wardrobe3.js';
@@ -41,7 +41,7 @@ function butterfly(P, parent, s, c, x, y, z, rz = 0, sp = 7, o = {}) {
   P.upd(t => { const k = .35 + (sin((t - 2) * sp - .6) * .5 + .5) * (o.amp || .75); W[0].rotation.y = k; W[1].rotation.y = -k; }); return g;
 }
 // soft glow that breathes: a flat disc that always sits behind the thing
-const halo = (P, parent, r, c, z = -.02, op = .45, y = 0) => { const t = paint('halo', 64, 64, (g, W) => { const q = g.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, '#fff'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, W, W); }), m = new THREE.Mesh(new THREE.CircleGeometry(r, 24), new THREE.MeshBasicMaterial({ map: t, color: c, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); m.position.set(0, y, z); m.userData.noSnow = true; parent.add(m); P.upd(q => { m.scale.setScalar(1 + sin(q * 3 - 5) * .14); }); return m; };
+let haloT = null; const halo = (P, parent, r, c, z = -.02, op = .45, y = 0) => { const t = haloT || (haloT = softTex(64, [[0, 255, 255, 255, 1], [1, 255, 255, 255, 0]], { srgb: true })), m = new THREE.Mesh(new THREE.CircleGeometry(r, 24), new THREE.MeshBasicMaterial({ map: t, color: c, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); m.position.set(0, y, z); m.userData.noSnow = true; parent.add(m); P.upd(q => { m.scale.setScalar(1 + sin(q * 3 - 5) * .14); }); return m; };
 // flashes like lightning: bright most of the time in pictures
 const flash = (t, o = 0) => { const u = cyc(t, 2.2, .1 + o); return u < .12 ? 1.6 : u < .2 ? .35 : u < .34 ? 1.7 : .55; };
 const boltM = () => mat({ roughness: .3, emissive: '#ffc81a', emissiveIntensity: .6 });

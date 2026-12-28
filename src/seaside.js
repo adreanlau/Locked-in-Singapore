@@ -1,6 +1,6 @@
 // East Coast Park sea life: big ships sailing along the horizon, sailboats and a tug further out, little
 // boats with kitties paddling and putting about near the shore, plus a beach camp with a BBQ pit and a tent.
-import { THREE, CTX, PI, M, mesh, box, cyl, sph, grp } from './core.js';
+import { THREE, CTX, PI, M, mesh, box, cyl, sph, grp, softTex } from './core.js';
 import { makeAvatar, randomLook } from './avatar.js';
 import { rbox } from './props.js';
 import { batchStatic } from './town.js';
@@ -29,9 +29,7 @@ function wakeTex() {
   const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(56, 0, 16, 256);
   return c;
 }
-function smokeTex() {
-  const [c, g] = cv(64, 64); const gr = g.createRadialGradient(32, 32, 2, 32, 32, 30); gr.addColorStop(0, 'rgba(235,235,235,.7)'); gr.addColorStop(.6, 'rgba(220,220,220,.25)'); gr.addColorStop(1, 'rgba(220,220,220,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return c;
-}
+const smokeTex = () => softTex(64, [[0, 235, 235, 235, .7], [.6, 220, 220, 220, .25], [1, 220, 220, 220, 0]], { r0: 2, r: 30, srgb: true });
 
 /* ---------- hulls ---------- */
 // top-view outline with a pointed bow at +x, extruded up into a hull; y=0 is the keel
@@ -148,7 +146,7 @@ function bbqPit(x, z, ry, Z, addBox) {
   for (let i = 0; i < 7; i++) { const sg = new THREE.Group(); sg.position.set(-.5 + i * .12, .9, -.1); sg.rotation.y = .08 * (i % 2 ? 1 : -1); g.add(sg); { const st = cyl(.008, .008, .6, stick, 0, 0, 0, sg, 4); st.rotation.x = PI / 2; st.position.set(0, 0, 0); } for (let k = 0; k < 4; k++) { const m = sph(.04, sat, 0, 0, -.12 + k * .075, sg, 7, 5); m.scale.set(1, .8, 1.2); } }
   for (let i = 0; i < 4; i++) { const w = sph(.08, K(M('#c87a3a', { roughness: .5 })), .35 + (i % 2) * .2, .92, -.2 + (i >> 1) * .22, g, 8, 6); w.scale.set(1.4, .7, 1); }
   // smoke
-  const sm = K(new THREE.SpriteMaterial({ map: tex(smokeTex()), transparent: true, depthWrite: false, opacity: .5 })), puffs = [];
+  const sm = K(new THREE.SpriteMaterial({ map: smokeTex(), transparent: true, depthWrite: false, opacity: .5 })), puffs = [];
   for (let i = 0; i < 7; i++) { const s = new THREE.Sprite(sm.clone()); s.position.set(0, 1, 0); g.add(s); puffs.push({ s, t: i / 7 }); }
   const glow = new THREE.Sprite(K(new THREE.SpriteMaterial({ map: CTX.DOT, color: '#ff8a3a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .6 }))); glow.scale.set(2.6, 1.4, 1); glow.position.y = .85; g.add(glow);
   Z.upd.push((dt, t) => { coalM.emissiveIntensity = 1.1 + Math.sin(t * 7) * .15 + Math.sin(t * 13.1) * .1; glow.material.opacity = .45 + Math.sin(t * 5.3) * .08;

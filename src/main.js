@@ -1,7 +1,7 @@
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { preloadArt, loadSkies, skyEnv } from './art.js';
 import { drawLayers, drawRoute, findRoute, drawPic, drawPins, drawBadge, landmark, MAP_PAD } from './mapdraw.js';
-import { THREE, CTX, api, PI, V3, clamp, ease, esc, mkRng, fx, dispose } from './core.js';
+import { THREE, CTX, api, PI, V3, clamp, ease, esc, mkRng, fx, dispose, softTex } from './core.js';
 import { memoryPuzzle } from './memory.js';
 import { A, audioInit, unlockAudio, trackState, trackSeek, setVol, playSong, startAmb, stopAmb, sfx, setWeather } from './audio.js';
 import { condAt, updateWeather, condLabel } from './weather.js';
@@ -3358,7 +3358,7 @@ async function boot() {
   // signs are painted once, so the fonts must be here first. The font list itself loads late (media=print), and asking before it arrives finds nothing
   try { const fl = document.querySelector('link[rel=stylesheet][href*="fonts.googleapis"]'), t0 = Date.now(); while (fl && fl.media === 'print' && Date.now() - t0 < 3500) await new Promise(r => setTimeout(r, 40)); } catch (e) { }
   try { await Promise.race([Promise.all(['700 40px Caveat', '600 40px Caveat', '40px "Special Elite"', '700 40px Fredoka', '600 40px Fredoka', '800 20px Nunito'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 2500))]); } catch (e) { }
-  CTX.DOT = new THREE.CanvasTexture(P.dot());
+  CTX.DOT = softTex(64, [[0, 255, 255, 255, 1], [.4, 255, 255, 255, .4], [1, 255, 255, 255, 0]]);
   initGL();
   if (glOK) { msg.textContent = 'Planting the Supertrees…'; bar.style.width = '96%'; await new Promise(r => setTimeout(r, 30)); enterZone(S.zone); }
   $('#load').hidden = true;

@@ -3,7 +3,7 @@
 //  - street lamps after dark: every kitty near you (scooter included) throws a shadow away from each lamp close by.
 //    A lamp's-eye silhouette is drawn into a small picture, then laid on the ground: sharp at the feet, softer further out.
 //  - a soft contact shadow right under paws and wheels, so nobody floats, whatever the weather
-import { THREE, PI, CTX, clamp } from './core.js';
+import { THREE, PI, CTX, clamp, softTex } from './core.js';
 import { groundY, onWater } from './snow.js';
 
 // the sun's shadow fades out at the edge of the area it covers instead of stopping at a line
@@ -91,8 +91,7 @@ function make(scene) {
   for (let i = 0; i < SH.n; i++) { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(12), 3)); geo.setIndex([0, 1, 2, 2, 1, 3]);
     const m = new THREE.Mesh(geo, decalMat()); m.frustumCulled = false; m.renderOrder = 3; m.visible = false; const x = i % COLS, y = i / COLS | 0; m.material.uniforms.uT.value = SH.rt.texture; m.material.uniforms.uTile.value.set(x / COLS, y / rows, 1 / COLS, 1 / rows); SH.root.add(m); SH.slots.push({ m, x: x * TILE, y: y * TILE }); }
   // contact shadows
-  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 1, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.35, 'rgba(255,255,255,.75)'); gr.addColorStop(.7, 'rgba(255,255,255,.22)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
-  const pg = new THREE.PlaneGeometry(1, 1); pg.rotateX(-PI / 2); SH.cn = 40; SH.con = new THREE.InstancedMesh(pg, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), color: '#0c0a1c', transparent: true, opacity: .5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -60 }), SH.cn);
+    const pg = new THREE.PlaneGeometry(1, 1); pg.rotateX(-PI / 2); SH.cn = 40; SH.con = new THREE.InstancedMesh(pg, new THREE.MeshBasicMaterial({ map: softTex(64, [[0, 255, 255, 255, 1], [.35, 255, 255, 255, .75], [.7, 255, 255, 255, .22], [1, 255, 255, 255, 0]], { r0: 1 }), color: '#0c0a1c', transparent: true, opacity: .5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -60 }), SH.cn);
   SH.con.instanceMatrix.setUsage(THREE.DynamicDrawUsage); SH.con.frustumCulled = false; SH.con.renderOrder = 3; SH.root.add(SH.con); SH.hi = hi; scene.add(SH.root);
 }
 function drop() { if (!SH.slots) return; SH.root.removeFromParent(); for (const s of SH.slots) { s.m.geometry.dispose(); s.m.material.dispose(); } SH.con.geometry.dispose(); SH.con.material.map.dispose(); SH.con.material.dispose(); SH.rt.dispose(); SH.slots = null; }

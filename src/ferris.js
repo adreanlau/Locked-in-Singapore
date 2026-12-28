@@ -1,6 +1,6 @@
 // The Kitty Wheel of Poppiloo: 60 metres tall, sixteen round kitty cabins with four seats each. It turns by the same clock
 // for everybody, so friends sit in the same cabin at the same place in the sky, and from the top you see the other islands.
-import { THREE, CTX, PI, V3, mesh, clamp, glowSprite } from './core.js';
+import { THREE, CTX, PI, V3, mesh, clamp, glowSprite, softTex } from './core.js';
 import { kit, paint, kittyHead, RAINBOW } from './poppiloo.js';
 import { rideNow } from './coastpath.js';
 
@@ -77,7 +77,7 @@ void main() { float f = 1. - abs(vS); gl_FragColor = vec4(colour() * f * f * (.1
     const still = []; for (const e of [-1, 1]) { for (const f of [-1, 1]) { const g = new THREE.TubeGeometry(new THREE.LineCurve3(new V3(e * 7.82, 1.6, f * 11), new V3(e * 4.33, HY - 2.3, f * .85)), 24, .12, 6); still.push([g, (x, y) => [.25 + f * .25, y / HY, 2]]); }
       const g = new THREE.TorusGeometry(4.78, .13, 7, 72); g.rotateY(X); g.translate(e * 5.75, HY, 0); still.push([g, (x, y, z, i) => [(i % 73) / 72, .2, 3]]); }
     strips(still, neon, G); }
-  const dot = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), q = g.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, '#ffffff'); q.addColorStop(.22, '#ffffff'); q.addColorStop(.36, 'rgb(120,120,120)'); q.addColorStop(1, '#000000'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+  const dot = softTex(64, [[0, 255, 255, 255, 1], [.22, 255, 255, 255, 1], [.36, 120, 120, 120, 1], [1, 0, 0, 0, 1]], { srgb: true });
   const halo = glowSprite('#ff9fd0', 46, .5); halo.position.set(0, HY, 0); halo.renderOrder = 4; G.add(halo);
 
   /* ---------- a round kitty cabin, hanging from its own axle ---------- */

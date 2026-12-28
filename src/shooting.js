@@ -1,9 +1,9 @@
 // Shooting stars over every map after dark: a plump little star with a long candy trail, now and then a small shower of them.
-import { THREE, PI, clamp } from './core.js';
+import { THREE, PI, clamp, softTex } from './core.js';
 
 const N = 6, D = 380, SEG = 14, COL = ['#fff3b8', '#ffc2dd', '#b9e4ff', '#d9c8ff', '#c4f5d2', '#ffe0b0'], O = new THREE.Vector3(), F = new THREE.Vector3(), H = new THREE.Vector3(), T = new THREE.Vector3(), U = new THREE.Vector3(), C = new THREE.Color(), C2 = new THREE.Color();
-let tex = null; const starTex = () => { if (tex) return tex; const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 128, 128); const q = g.createRadialGradient(64, 64, 4, 64, 64, 64); q.addColorStop(0, 'rgb(150,150,150)'); q.addColorStop(.4, 'rgb(52,52,52)'); q.addColorStop(1, '#000'); g.fillStyle = q; g.fillRect(0, 0, 128, 128);
-  g.beginPath(); for (let i = 0; i <= 10; i++) { const a = -PI / 2 + i * PI / 5, r = i % 2 ? 15 : 33; g.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r); } g.closePath(); g.lineJoin = 'round'; g.lineWidth = 9; g.strokeStyle = g.fillStyle = '#fff'; g.fill(); g.stroke(); tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; return tex; };
+let tex = null; const starTex = () => { if (tex) return tex; const star = (x, y) => { let v = 0; for (let k = 0; k < 9; k++) { const X = x + (k % 3 - 1) / 3, Y = y + ((k / 3 | 0) - 1) / 3, a = Math.abs(((Math.atan2(X, Y) / (PI * .4) % 1) + 1.5) % 1 - .5) * PI * .4, ax = 36, bx = 18 * Math.cos(PI / 5), by = 18 * Math.sin(PI / 5), r = Math.hypot(X, Y), px = r * Math.cos(a), py = r * Math.sin(a); if ((bx - ax) * py - by * (px - ax) > 0) v++; } return v / 9; }; // a star with soft arms on a dim glow
+  return tex = softTex(128, [[0, 150, 150, 150, 1], [.4, 52, 52, 52, 1], [1, 0, 0, 0, 1]], { r0: 4, srgb: true, over: star }); };
 function make(Z) {
   const G = new THREE.Group(); G.userData.noCull = true; G.userData.noSnow = true; Z.group.add(G); const list = [];
   for (let i = 0; i < N; i++) { const g = new THREE.BufferGeometry(), n = (SEG + 1) * 2, ix = []; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); for (let k = 0; k < SEG; k++) { const a = k * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } g.setIndex(ix);

@@ -380,6 +380,7 @@ export function dressTown(H) {
       for (let j = 0; j < L.length; j++) { if (j === i || used.has(j)) continue; const d = Math.hypot(L[i].x - L[j].x, L[i].z - L[j].z); if (d > 5 && d < 16 && d < bd && (Math.abs(L[i].x - L[j].x) < .6 || Math.abs(L[i].z - L[j].z) < .6)) { bd = d; best = j; } }
       if (best < 0) continue; used.add(i); used.add(best);
       const a = L[i], b = L[best], y0 = Math.min(a.h, b.h) - .15, N = Math.round(bd / .55), dx = (b.x - a.x) / bd, dz = (b.z - a.z) / bd;
+      if (Z.missions.some(m => { const s = Math.sin(m.ry), c = Math.cos(m.ry); for (let k = 0; k <= 8; k++) { const x = a.x + (b.x - a.x) * k / 8 - m.x, z = a.z + (b.z - a.z) * k / 8 - m.z, f = x * s + z * c; if (f > -2 && f < 24 && Math.abs(x * c - z * s) < 3.4 + f * .12) return true; } return false; })) continue; // no flags across an escape room's door and signs
       const yAt = u => y0 - Math.sin(u * PI) * .9;
       for (let k = 0; k < N; k++) { const u0 = k / N, u1 = (k + 1) / N; rope.push(a.x + (b.x - a.x) * u0, yAt(u0), a.z + (b.z - a.z) * u0, a.x + (b.x - a.x) * u1, yAt(u1), a.z + (b.z - a.z) * u1); }
       for (let k = 1; k < N; k++) { const u = k / N, cx = a.x + (b.x - a.x) * u, cz = a.z + (b.z - a.z) * u, cy = yAt(u), c = cols[k % cols.length];

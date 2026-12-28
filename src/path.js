@@ -59,14 +59,14 @@ export const SKI = {
 };
 const KS = 1.42, SS = 1.25, HALF = 7.6; // how much bigger than the drawings above the tracks are built, and half the width of the road
 // where each track lies on its map, right beside the edge kitties can walk to. m turns the drawing (x, z) into metres on the map;
-// at: the middle of the start line; n: the way to the map from there; edge: where the old map stops; deck: the viewing deck along the start straight; stand: how long the stands are; gate: where the banner over the way in stands (else the middle of the deck); stop: where a town road ends in front of the track (u, v, how wide)
+// at: the middle of the start line; n: the way to the map from there; edge: where the old map stops; deck: the viewing deck along the start straight; stand: how long the stands are; gate: where the banner over the way in stands; join: the race entrance; scr: the big screen across the road (from the gate you see past the start arch at u = 0 and past the entrance, straight at it); stop: where a town road ends in front of the track (u, v, how wide)
 export const PLACE = {
-  gardens: { m: [1, 0, 0, -1], at: [0, 117], n: [0, -1], edge: 90, deck: [-34, 30], gate: 0, tint: '#7fcf8f' },
-  punggol: { m: [1, 0, 0, 1], at: [30, 107], n: [0, -1], edge: 80, deck: [-16, 38], tint: '#8fd69a' },
-  amk: { m: [1, 0, 0, -1], at: [0, 102], n: [0, -1], edge: 75, deck: [-60, -9], stop: [0, 17, 10], tint: '#94da8e', more: [700, 400, 0, 380] },
-  ecp: { m: [1, 0, 0, 1], at: [0, -77], n: [0, 1], edge: -50, deck: [-34, 30], tint: '#94da8e' },
-  changi: { m: [0, -1, -1, 0], at: [112, -18], n: [-1, 0], edge: 85, deck: [-24, 16], stand: 14, tint: '#8fd69a', more: [500, 700, 440, -100] },
-  poppiloo: { m: [1, 0, 0, 1], at: [-32, -77], n: [0, 1], edge: -50, deck: [-26, 20], tint: '#a4e6a6' }
+  gardens: { m: [1, 0, 0, -1], at: [0, 117], n: [0, -1], edge: 90, deck: [-34, 30], gate: 0, join: -13, scr: -27, tint: '#7fcf8f' },
+  punggol: { m: [1, 0, 0, 1], at: [30, 107], n: [0, -1], edge: 80, deck: [-16, 38], gate: 11, join: 25, scr: 11, tint: '#8fd69a' },
+  amk: { m: [1, 0, 0, -1], at: [0, 102], n: [0, -1], edge: 75, deck: [-60, -9], gate: -35, join: -21, scr: -35, stop: [0, 17, 10], tint: '#94da8e', more: [700, 400, 0, 380] },
+  ecp: { m: [1, 0, 0, 1], at: [0, -77], n: [0, 1], edge: -50, deck: [-34, 30], gate: 2, join: 15, scr: 28, tint: '#94da8e' },
+  changi: { m: [0, -1, -1, 0], at: [112, -18], n: [-1, 0], edge: 85, deck: [-24, 16], gate: -4, join: -17, scr: -9, stand: 14, tint: '#8fd69a', more: [500, 700, 440, -100] },
+  poppiloo: { m: [1, 0, 0, 1], at: [-32, -77], n: [0, 1], edge: -50, deck: [-26, 20], gate: 0, join: -13, scr: -27, tint: '#a4e6a6' }
 };
 // the road never dips under the ground of the map
 const lift = y => .4 + (y + Math.sqrt(y * y + .05)) / 2;

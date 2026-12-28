@@ -2,7 +2,7 @@
 // RGB LED strips, an underglow, spinning wheels and a stem with a headlight. Each design then gets its own
 // colours, LED palette, head decoration and extras (armour plates, thrusters, glowing rims, clouds, a tail...).
 // main.js adds the spark trail and the mini fireworks with the shared particle systems.
-import { THREE, PI } from './core.js';
+import { THREE, PI, softTex } from './core.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { XB, SVGX } from './scooterx.js';
 import { X2, S2 } from './rides2.js';
@@ -12,7 +12,7 @@ Object.assign(XB, X2, X3); Object.assign(SVGX, S2, S3);
 const std = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .45 }, o));
 const glowM = c => new THREE.MeshBasicMaterial({ color: c });
 let DOT = null, STARS = null;
-function dotTex() { if (DOT) return DOT; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.35, 'rgba(255,255,255,.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); DOT = new THREE.CanvasTexture(c); return DOT; }
+function dotTex() { return DOT || (DOT = softTex(64, [[0, 255, 255, 255, 1], [.35, 255, 255, 255, .5], [1, 255, 255, 255, 0]])); }
 // deep space paint with nebula clouds and little stars, for the Galaxy Star
 function starTex() {
   if (STARS) return STARS; const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');

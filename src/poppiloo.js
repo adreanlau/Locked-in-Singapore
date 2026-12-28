@@ -1,12 +1,13 @@
 // Poppiloo: the cutest corner of the island. You step out of the portal into a passage between two cake-like cliffs with
 // waterfalls on both sides, walk under the big "Welcome to POPPILOO" rainbow arch, and find a koi river, a beach full of
 // little ships, and the tall kitty wheel (ferris.js). The other places of the game stand across the water.
-import { THREE, CTX, PI, V3, M, mesh, TX, clamp, mkRng, glowSprite } from './core.js';
+import { THREE, CTX, PI, V3, M, mesh, TX, clamp, mkRng, glowSprite, softTex } from './core.js';
 import * as A from './art.js';
 import { rowboat, swanBoat, hullGeo } from './seaside.js';
 import { batchStatic } from './town.js';
 import { buildWheel } from './ferris.js';
 import { kartPath } from './path.js';
+import { led, strip } from './led.js';
 
 const K = m => { m.userData.keep = true; return m; };
 const cv = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); return c; };
@@ -36,6 +37,9 @@ export function kit() {
 }
 // painted plastic that can glow softly in its own colours after dark
 export function paint(rough = .5, side) { const m = K(new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: rough, emissive: '#ffffff', emissiveIntensity: 0, side: side || THREE.FrontSide })); m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance *= vColor.rgb;'); }; m.customProgramCacheKey = () => 'coaster'; return m; }
+
+// the same paint, but snow settles on it in winter
+export function paintSnow(rough) { const m = paint(rough); m.userData.pre = m.onBeforeCompile; m.userData.preKey = 'coaster'; return m; }
 
 // a round kitty head looking along +z (s = its half height)
 export function kittyHead(b, x, y, z, s, col = '#ffffff', o = {}) {
@@ -106,9 +110,17 @@ export function buildPoppiloo(H) {
   { const s = mesh(flatGeo(BANK, 7), wet, 0, -.13, 0, live); s.castShadow = false; s.receiveShadow = false; s.renderOrder = 3; }
   Z.upd.push((dt, t) => { wn.offset.set(t * .015, t * .05); });
   // round stones and tufts of flowers along the bank
-  { const geo = new THREE.IcosahedronGeometry(1, 2), sc = ['#fff4f8', '#e9ddff', '#ffe3ec', '#e4f0ff', '#fff1dc'], pts = BANK.filter(([x, z]) => !(Math.abs(z - BR.z) < BR.w + .1 && Math.abs(x - BR.x) < BR.half)), im = new THREE.InstancedMesh(geo, K(M('#ffffff', { roughness: .8 })), pts.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
-    pts.forEach(([x, z], i) => { const s = .3 + R() * .16; q.setFromEuler(new THREE.Euler(R() * .4, R() * 6, R() * .4)); m.compose(new V3(x + (R() - .5) * .12, .1 + R() * .05, z + (R() - .5) * .12), q, new V3(s * 1.12, s * .8, s)); im.setMatrixAt(i, m); im.setColorAt(i, c.set(sc[Math.floor(R() * 5)])); }); im.castShadow = im.receiveShadow = true; im.userData.noCull = true; G.add(im);
-    const b = kit(); for (let i = 0; i < BANK.length; i += 7) { const [x, z] = BANK[i]; const p = BANK[(i + 1) % BANK.length], dx = p[0] - x, dz = p[1] - z, l = Math.hypot(dx, dz) || 1, sg = area(BANK) > 0 ? 1 : -1, ox = dz / l * sg, oz = -dx / l * sg, X = x + ox * .62, Zz = z + oz * .62; if (Math.abs(Zz - BR.z) < BR.w + .8 && Math.abs(X - BR.x) < BR.half + 1) continue; const h = RAINBOW[Math.floor(R() * 6)];
+  { const n = BANK.length, sg = area(BANK) > 0 ? 1 : -1, nr = BANK.map((p, i) => { const a = BANK[(i + n - 1) % n], q = BANK[(i + 1) % n], dx = q[0] - a[0], dz = q[1] - a[1], l = Math.hypot(dx, dz) || 1; return [dz / l * sg, -dx / l * sg, Math.atan2(dx, dz)]; }), under = ([x, z]) => Math.abs(z - BR.z) < BR.w + .1 && Math.abs(x - BR.x) < BR.half;
+    // the edge itself: one smooth rounded kerb all the way round, from the grass over the top and down under the water, so no bare wall shows between the stones
+    const prof = [[.78, -.04], [.7, .05], [.52, .11], [.3, .135], [.08, .12], [-.1, .04], [-.2, -.1], [-.24, -.34], [-.25, -.75]], pos = [], col = [], idx = [], c = new THREE.Color(), c2 = new THREE.Color('#e9ddf6'), K0 = prof.length;
+    for (let i = 0; i <= n; i++) { const p = BANK[i % n], q = nr[i % n], u = under(p); prof.forEach(([o, y], k) => { pos.push(p[0] + q[0] * o, u ? Math.min(y, .04) : y, p[1] + q[1] * o); c.set(k < 2 ? '#c4eac0' : k > 6 ? '#b9a8dc' : '#efe2f4').lerp(c2, .4 * (.5 + .5 * Math.sin(i * 1.7 + k))); col.push(c.r, c.g, c.b); }); if (i < n) for (let k = 0; k < K0 - 1; k++) { const a = i * K0 + k, b2 = a + K0; sg > 0 ? idx.push(a, a + 1, b2, a + 1, b2 + 1, b2) : idx.push(a, b2, a + 1, a + 1, b2, b2 + 1); } }
+    const kg = new THREE.BufferGeometry(); kg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); kg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); kg.setIndex(idx); kg.computeVertexNormals(); const kerb = mesh(kg, paintSnow(.85), 0, 0, 0, G); kerb.userData.noCull = true; kerb.material.side = THREE.DoubleSide;
+    // two rows of smooth round stones on it, big ones on top and small ones at the waterline, each touching the next
+    const geo = new THREE.IcosahedronGeometry(1, HI ? 4 : 3), sc = ['#fff4f8', '#e9ddff', '#ffe3ec', '#e4f0ff', '#fff1dc', '#dff5ea'], rows = []; { const v = new V3(), g2 = geo.attributes.position; for (let i = 0; i < g2.count; i++) { v.fromBufferAttribute(g2, i); const w = 1 + .05 * Math.sin(v.x * 3 + v.z * 2.2) + .04 * Math.sin(v.z * 4 - v.y * 2); g2.setXYZ(i, v.x * w, v.y * w, v.z * w); } }
+    const Rb = mkRng(815); for (let i = BANK.filter(p => !under(p)).length * 8; i > 0; i--) R(); // (its own dice, so nothing else on the map moves)
+    BANK.forEach((p, i) => { if (under(p)) return; const [nx, nz, a] = nr[i], big = .3 + Rb() * .09, j = (Rb() - .5) * .1; rows.push([p[0] + nx * (.27 + j), .13 + Rb() * .04, p[1] + nz * (.27 + j), a, big * .92, big * .74, .37 + Rb() * .05]); const q = BANK[(i + 1) % n], sm2 = .2 + Rb() * .05; if (!under(q)) rows.push([(p[0] + q[0]) / 2 - nx * .12, -.06 + Rb() * .03, (p[1] + q[1]) / 2 - nz * .12, a, sm2, sm2 * .9, .31]); });
+    const im = new THREE.InstancedMesh(geo, K(M('#ffffff', { roughness: .8 })), rows.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(); rows.forEach(([x, y, z, a, sx, sy, sz], i) => { q.setFromEuler(new THREE.Euler((Rb() - .5) * .14, a + (Rb() - .5) * .3, (Rb() - .5) * .14)); m.compose(new V3(x, y, z), q, new V3(sx, sy, sz)); im.setMatrixAt(i, m); im.setColorAt(i, c.set(sc[Math.floor(Rb() * 6)])); }); im.castShadow = im.receiveShadow = true; im.userData.noCull = true; G.add(im);
+    const b = kit(); for (let i = 0; i < BANK.length; i += 7) { const [x, z] = BANK[i]; const p = BANK[(i + 1) % BANK.length], dx = p[0] - x, dz = p[1] - z, l = Math.hypot(dx, dz) || 1, sg = area(BANK) > 0 ? 1 : -1, ox = dz / l * sg, oz = -dx / l * sg, X = x + ox * .95, Zz = z + oz * .95; if (Math.abs(Zz - BR.z) < BR.w + .8 && Math.abs(X - BR.x) < BR.half + 1) continue; const h = RAINBOW[Math.floor(R() * 6)];
       for (let k = 0; k < 5; k++) { const a = R() * 6.28, d = R() * .3, y = .28 + R() * .22, fx = X + Math.cos(a) * d, fz = Zz + Math.sin(a) * d; b.cyl(.018, y, '#7ccf7c', fx, y / 2, fz, undefined, 5); for (let j = 0; j < 5; j++) { const t = j / 5 * PI * 2; b.ball(.065, k % 2 ? '#ffffff' : h, fx + Math.cos(t) * .075, y, fz + Math.sin(t) * .075, [1, .5, 1], undefined, 6); } b.ball(.045, '#ffd35a', fx, y + .025, fz, undefined, undefined, 6); } }
     b.mesh(PM, G).userData.noCull = true; }
   // lily pads and lotus flowers
@@ -185,10 +197,16 @@ export function buildPoppiloo(H) {
   /* ---------- a cute bridge over the river ---------- */
   const bh = x => { const u = (x - BR.x) / BR.half; return Math.abs(u) >= 1 ? 0 : BR.h * (.5 + .5 * Math.cos(PI * u)); };
   Z.deckY = (x, z) => Math.abs(z - BR.z) < BR.w + .25 && Math.abs(x - BR.x) < BR.half ? bh(x) + .06 : 0;
-  { const b = kit(), pl = ['#ffc4dc', '#fff4f8', '#ffd9b8', '#fff4f8', '#cfeefc', '#fff4f8', '#ddd0ff', '#fff4f8'], n = 28; for (let i = 0; i < n; i++) { const x = BR.x - BR.half + (i + .5) / n * BR.half * 2, s = (bh(x + .05) - bh(x - .05)) / .1; b.box(BR.half * 2 / n - .02, .16, BR.w * 2 + .3, pl[i % 8], x, bh(x) - .02, BR.z, [0, 0, Math.atan(s)]); }
-    for (const e of [-1, 1]) { const z = BR.z + e * (BR.w + .02), rail = []; for (let i = 0; i <= 10; i++) { const x = BR.x - BR.half + .3 + i / 10 * (BR.half * 2 - .6); rail.push([x, bh(x) + 1.02, z]); b.cyl(.075, 1.02, '#ffffff', x, bh(x) + .5, z, undefined, 8); b.ball(i % 5 ? .12 : .2, RAINBOW[i % 6], x, bh(x) + (i % 5 ? 1.08 : 1.16), z, undefined, undefined, 12); if (i < 10) { const X = x + (BR.half * 2 - .6) / 20, y = bh(X) + .52; for (const q of [-1, 1]) b.ball(.15, '#ff8fb8', X + q * .11, y + .06, z, [1, 1, .5], undefined, 10); b.cone(.225, .3, '#ff8fb8', X, y - .12, z, [PI, 0, 0], [1, 1, .4], 10); } } b.tube(rail, .065, '#ff9fc4', 8, false, 40); b.tube(rail.map(p => [p[0], p[1] - .82, p[2]]), .05, '#ffffff', 6, false, 40); b.tube(rail.map(p => [p[0], p[1] - 1.22, p[2]]), .15, '#ffb3d0', 8, false, 40);
+  { const b = kit(), l = kit(), BM = paintSnow(.55), BL = paint(.4), pl = ['#ffc4dc', '#fff4f8', '#ffd9b8', '#fff4f8', '#cfeefc', '#fff4f8', '#ddd0ff', '#fff4f8'], n = 28; for (let i = 0; i < n; i++) { const x = BR.x - BR.half + (i + .5) / n * BR.half * 2, s = (bh(x + .05) - bh(x - .05)) / .1; b.box(BR.half * 2 / n - .02, .16, BR.w * 2 + .3, pl[i % 8], x, bh(x) - .02, BR.z, [0, 0, Math.atan(s)]); }
+    for (const e of [-1, 1]) { const z = BR.z + e * (BR.w + .02), rail = []; for (let i = 0; i <= 10; i++) { const x = BR.x - BR.half + .3 + i / 10 * (BR.half * 2 - .6); rail.push([x, bh(x) + 1.02, z]); b.cyl(.075, 1.02, '#ffffff', x, bh(x) + .5, z, undefined, 8); l.ball(i % 5 ? .13 : .22, RAINBOW[i % 6], x, bh(x) + (i % 5 ? 1.08 : 1.16), z, undefined, undefined, 12); if (i < 10) { const X = x + (BR.half * 2 - .6) / 20, y = bh(X) + .52; for (const q of [-1, 1]) b.ball(.15, '#ff8fb8', X + q * .11, y + .06, z, [1, 1, .5], undefined, 10); b.cone(.225, .3, '#ff8fb8', X, y - .12, z, [PI, 0, 0], [1, 1, .4], 10); } } b.tube(rail, .065, '#ff9fc4', 8, false, 40); b.tube(rail.map(p => [p[0], p[1] - .82, p[2]]), .05, '#ffffff', 6, false, 40); b.tube(rail.map(p => [p[0], p[1] - 1.22, p[2]]), .15, '#ffb3d0', 8, false, 40);
       addBox(BR.x, z, BR.half * 2 - .3, .2); }
-    b.mesh(PM, G); Z.paths.push({ x: BR.x, z: BR.z, w: BR.half * 2, d: BR.w * 2, ry: 0, y: null, kind: 'deck', col: '#f8c8dc' }); }
+    // its lights: shining balls on every post, a rainbow running along both rails and both edges of the deck, strings of little bulbs, and their glow on the planks and the water
+    lit.push([BM, 0, .34], [BL, .35, 1.25]); const LE = led(Z, { rain: 1, n: 2.4, s: .22 }), glow = (w, d, x, y, z, c, a) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(w, d), K(new THREE.MeshBasicMaterial({ map: softTex(64, [[0, ...c, a], [.45, ...c, a * .5], [1, ...c, 0]], { r0: 2 }), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }))); q.rotation.x = -PI / 2; q.position.set(x, y, z); q.renderOrder = 4; q.visible = false; q.userData.noSnow = true; G.add(q); (Z.venGlow = Z.venGlow || []).push(q); };
+    for (const e of [-1, 1]) { const z = BR.z + e * (BR.w + .02), line = (y, dz) => Array.from({ length: 21 }, (_, i) => { const x = BR.x - BR.half + .3 + i / 20 * (BR.half * 2 - .6); return [x, bh(x) + y, z + dz]; }); strip(line(1.1, 0), .032, LE, G, { seg: 60 }); strip(line(.1, -e * .13), .035, LE, G, { seg: 60 }); strip(line(-.2, e * .16), .035, LE, G, { seg: 60 });
+      for (let i = 0; i < 10; i++) for (let k = 1; k < 5; k++) { const x = BR.x - BR.half + .3 + (i + k / 5) / 10 * (BR.half * 2 - .6), y = bh(x) + .93 - .2 * Math.sin(k / 5 * PI); l.ball(.045, ['#fff0bd', '#ffc2dd', '#c2ecff', '#fff0bd'][k - 1], x, y, z - e * .07, undefined, undefined, 8); }
+      for (const x of [-BR.half + .3, 0, BR.half - .3]) { const s = glowSprite(x ? '#ff9fc4' : '#ffd98a', x ? 2 : 1.6, BR.x + x, bh(BR.x + x) + 1.16, z, G); s.visible = false; s.material.opacity = 0; s.userData.noSnow = true; (Z.venGlow = Z.venGlow || []).push(s); }
+      glow(7.5, 5, BR.x, -.1, BR.z + e * 4.1, [255, 170, 215], .55); glow(5, 5, BR.x + e * (BR.half + 1.2), .075, BR.z, [255, 214, 170], .6); }
+    const bo = b.mesh(BM, G); bo.userData.snowCov = .45; l.mesh(BL, G); Z.paths.push({ x: BR.x, z: BR.z, w: BR.half * 2, d: BR.w * 2, ry: 0, y: null, kind: 'deck', col: '#f8c8dc' }); }
 
   /* ---------- paths, plazas ---------- */
   const candy = cv(256, 512, (g, w, h) => { const cs = ['#ffd0e2', '#ffe2cc', '#fff4cc', '#d6f4dc', '#d2ecfc', '#e6dcff'], n = 6, s = h / n; for (let i = 0; i < n; i++) for (let k = -1; k < 3; k++) { const x = k * 128 + (i % 2) * 64, y = i * s; g.fillStyle = '#fffaf8'; g.fillRect(x, y, 128, s); g.fillStyle = cs[i]; g.beginPath(); g.roundRect(x + 3, y + 3, 122, s - 6, 14); g.fill(); g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.roundRect(x + 10, y + 9, 108, s * .28, 8); g.fill(); } }); candy.__art = 1; candy.kind = 'path'; candy.col = '#ffe0ea';

@@ -1,6 +1,6 @@
 // The things kitties race on: a little kart with a cat's face, and a pair of skis with poles.
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { THREE, PI, M, mesh, TX } from './core.js';
+import { THREE, PI, M, mesh, TX, softTex } from './core.js';
 import { batchStatic } from './town.js';
 import { rbox } from './props.js';
 
@@ -9,7 +9,7 @@ let hubT = null, blobT = null;
 const hub = () => { if (hubT) return hubT; const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#fff8fb'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#ff8fbc'; g.beginPath(); g.ellipse(64, 78, 26, 21, 0, 0, 7); g.fill(); for (const [x, y] of [[32, 50], [52, 32], [76, 32], [96, 50]]) { g.beginPath(); g.ellipse(x, y, 10, 13, 0, 0, 7); g.fill(); } hubT = TX(c); return hubT; };
 // a soft round shadow, for the lighter graphics settings
 export function blob(r = 1.2, k = .34) {
-  if (!blobT) { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(70,30,80,1)'); gr.addColorStop(.55, 'rgba(70,30,80,.6)'); gr.addColorStop(1, 'rgba(70,30,80,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); blobT = TX(c); }
+  if (!blobT) blobT = softTex(64, [[0, 70, 30, 80, 1], [.55, 70, 30, 80, .6], [1, 70, 30, 80, 0]], { srgb: true });
   const m = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2), new THREE.MeshBasicMaterial({ map: blobT, transparent: true, opacity: k, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -10 })); m.rotation.x = -PI / 2; m.rotation.order = 'YXZ'; m.renderOrder = 1; return m;
 }
 const S = (r, m, x, y, z, p, s = 14) => mesh(new THREE.SphereGeometry(r, s, Math.round(s * .7)), m, x, y, z, p);

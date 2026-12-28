@@ -1,7 +1,7 @@
 // The three places to play in every area: the Shoot the Fish stall, the Kitty Kart garage and the Kitty Ski hut.
 // They are placed last, on free ground near the spawn, so nothing that was already in the area moves. The ski hut is
 // always there; it opens when it snows.
-import { THREE, PI, M, mesh, TX, CTX } from './core.js';
+import { THREE, PI, M, mesh, TX, CTX, softTex } from './core.js';
 import * as P from './tex.js';
 import { rbox } from './props.js';
 import { batchStatic } from './town.js';
@@ -13,7 +13,7 @@ export function addVenues(H) {
   const { Z, lotClear, addBox, id, blockedW, onRoad, town } = H, T = THEME[id], S0 = Z.hub || Z.spawn, sx = S0[0], sz = S0[1], fx = -Math.sin(S0[2]), fz = -Math.cos(S0[2]);
   const MT = {}, mat = (c, o = {}) => MT[c + JSON.stringify(o)] || (MT[c + JSON.stringify(o)] = keep(M(c, Object.assign({ roughness: .55 }, o)))), keep = m => { m.userData.keep = true; return m; };
   // after dark the places light themselves up: signs and bulbs shine, walls glow softly, and a warm pool of light lies in front
-  const lit = Z.venLit = Z.venLit || [], glows = Z.venGlow = [], seen = new Set(); const shine = (m, n) => { if (!m || seen.has(m) || !m.emissive || m.userData.noShine) return; seen.add(m); const d = m.emissive.getHex() ? m.emissiveIntensity : 0; if (!d) { m.emissive.copy(m.color); if (m.map) m.emissiveMap = m.map; m.emissiveIntensity = 0; } lit.push([m, d, Math.max(n, d)]); };
+  const lit = Z.venLit = Z.venLit || [], glows = Z.venGlow = Z.venGlow || [], seen = new Set(); const shine = (m, n) => { if (!m || seen.has(m) || !m.emissive || m.userData.noShine) return; seen.add(m); const d = m.emissive.getHex() ? m.emissiveIntensity : 0; if (!d) { m.emissive.copy(m.color); if (m.map) m.emissiveMap = m.map; m.emissiveIntensity = 0; } lit.push([m, d, Math.max(n, d)]); };
   const rect = (p, x, z) => { const c = Math.cos(-p.ry), s = Math.sin(-p.ry), dx = x - p.x, dz = z - p.z; return [Math.abs(dx * c - dz * s) - p.w / 2, Math.abs(dx * s + dz * c) - p.d / 2]; };
   // not on a footpath either (big squares and lawns are fine)
   const onPath = (x, z, r) => (Z.paths || []).some(p => { if (p.kind === 'grass' || p.kind === 'sand' || Math.min(p.w, p.d) > 14) return false; const [a, b] = rect(p, x, z); return a < r && b < r; });
@@ -30,7 +30,7 @@ export function addVenues(H) {
   };
   const root = (x, z, ry, r) => { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; Z.group.add(g); (Z.noLot = Z.noLot || []).push([x, z, r]); tidy(x, z, r + .15); // a soft round floor
     const fl = new THREE.Mesh(new THREE.CylinderGeometry(r - .3, r - .1, .09, 40), mat('#fff1f6', { roughness: .85 })); fl.position.y = .045; fl.receiveShadow = true; g.add(fl); const ri = new THREE.Mesh(new THREE.TorusGeometry(r - .2, .09, 8, 48), mat(T.acc)); ri.rotation.x = PI / 2; ri.position.y = .06; g.add(ri); return g; };
-  let gT = null; const light = (g, r) => { if (!gT) { const c = document.createElement('canvas'); c.width = c.height = 128; const q = c.getContext('2d'), gr = q.createRadialGradient(64, 64, 4, 64, 64, 64); gr.addColorStop(0, 'rgba(255,226,170,.95)'); gr.addColorStop(.45, 'rgba(255,205,150,.45)'); gr.addColorStop(1, 'rgba(255,190,140,0)'); q.fillStyle = gr; q.fillRect(0, 0, 128, 128); gT = TX(c); }
+  let gT = null; const light = (g, r) => { if (!gT) gT = softTex(128, [[0, 255, 226, 170, .95], [.45, 255, 205, 150, .45], [1, 255, 190, 140, 0]], { r0: 4, srgb: true });
     const p = new THREE.Mesh(new THREE.PlaneGeometry(r * 3.6, r * 3.6), new THREE.MeshBasicMaterial({ map: gT, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })); p.rotation.x = -PI / 2; p.position.set(0, .13, r * .75); p.renderOrder = 2; p.visible = false; g.add(p); glows.push(p); g.traverse(o => { if (o.isMesh && o !== p) for (const m of [].concat(o.material)) shine(m, m.emissiveMap ? .95 : m.emissive && m.emissive.getHex() ? 1.5 : .3); }); };
   const sign = (text, w, h, x, y, z, p, a = T.acc, b = T.acc2, ry = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; p.add(g); rbox(w + .24, h + .24, .2, .12, mat('#ffffff', { roughness: .4 }), 0, -h / 2 - .12, 0, g); const c = bannerTex(text, a, b, false), m = keep(new THREE.MeshStandardMaterial({ map: TX(c), roughness: .5, emissive: '#ffffff', emissiveMap: TX(c), emissiveIntensity: .22 })); for (const e of [1, -1]) { const f = mesh(new THREE.PlaneGeometry(w, h), m, 0, 0, e * .112, g); if (e < 0) f.rotation.y = PI; f.castShadow = false; } return g; };
   const ears = (x, y, z, s, m, p) => { for (const e of [-1, 1]) { const a = CO(.42 * s, .72 * s, m, e * x, y, z, p, 4); a.rotation.y = PI / 4; a.scale.z = .5; const b = CO(.25 * s, .46 * s, mat('#ffb3cf'), e * x, y + .03, z + .09 * s, p, 4); b.rotation.y = PI / 4; b.scale.z = .5; } };

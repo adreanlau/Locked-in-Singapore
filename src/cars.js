@@ -2,7 +2,7 @@
 // a paw spoiler and a glowing underglow. They drive on the left (like Singapore) along the long
 // roads, U-turn at the far ends, keep a gap from the car in front, stop for kitties and scooters
 // in their lane, and take turns at crossings with traffic lights. Each car is solid (blockedW).
-import { THREE, PI } from './core.js';
+import { THREE, PI, softTex } from './core.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const CAR_LIVERIES = [
@@ -49,8 +49,7 @@ function textures() {
   r.beginPath(); r.arc(128, 128, 44, 0, 7); r.fill(); r.fillStyle = '#ff6f9a'; r.beginPath(); r.ellipse(128, 138, 15, 12, 0, 0, 7); r.fill(); for (const [px, py] of [[-17, -6], [-6, -18], [6, -18], [17, -6]]) { r.beginPath(); r.arc(128 + px, 128 + py, 6, 0, 7); r.fill(); }
   const rt = new THREE.CanvasTexture(rim); rt.colorSpace = THREE.SRGBColorSpace;
   // underglow: a soft oval
-  const gl = document.createElement('canvas'); gl.width = gl.height = 128; const q = gl.getContext('2d'); const gr = q.createRadialGradient(64, 64, 4, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.55, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); q.fillStyle = gr; q.fillRect(0, 0, 128, 128);
-  const gt = new THREE.CanvasTexture(gl);
+  const gt = softTex(128, [[0, 255, 255, 255, 1], [.55, 255, 255, 255, .45], [1, 255, 255, 255, 0]], { r0: 4 });
   TX = { atlas: at, rim: rt, glow: gt }; return TX;
 }
 
