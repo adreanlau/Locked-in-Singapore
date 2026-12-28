@@ -144,6 +144,13 @@ export function groundY(Z, x, z) {
   for (const d of Z.discs || []) if (Math.hypot(x - d.x, z - d.z) < d.r) y = Math.max(y, d.y);
   return Z.deckY ? Math.max(y, Z.deckY(x, z)) : y;
 }
+// things that lie flat on the ground (mats, towels, chalk drawings, paw prints): just above whatever floor is under them.
+// Z.lay: [{ m, x, z, r, disc }], in the order they are stacked; disc: the floor entry the thing itself made
+export function layDown(Z) {
+  for (const L of Z.lay || []) { L.m.updateWorldMatrix(true, false); const w = new THREE.Vector3().setFromMatrixPosition(L.m.matrixWorld), x = L.x ?? w.x, z = L.z ?? w.z; let y = 0; if (L.disc) L.disc.y = 0;
+    for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) if (i * i + j * j < 10) y = Math.max(y, groundY(Z, x + i / 3 * L.r, z + j / 3 * L.r));
+    y = Math.max(y + .008, .03); L.m.position.y += y - w.y; if (L.disc) L.disc.y = y; }
+}
 export const onWater = (Z, x, z) => !(Z.deckY && Z.deckY(x, z)) && (Z.wet || []).some(([x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1);
 // Z.sand: beach rectangles [x0, x1, z0, z1, wetZ]: past wetZ the sand is damp and the sea washes prints away sooner
 const onSand = (Z, x, z) => (Z.sand || []).find(([x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1);

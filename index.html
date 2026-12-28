@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="2b45616038"><head><meta charset="utf-8">
+<html lang="en" data-build="bb6dfe5b1e"><head><meta charset="utf-8">
 <script>
 // www.lockedinsg.com and lockedinsg.com are two addresses, each with its own saves. Google sign-in always comes back to
 // the one without www, so play there from the start and take the guest save along (once, or its fish could be moved twice).
@@ -446,6 +446,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline-color:#f
 .hs.on{border-color:var(--pink);background:#ffeaf3;box-shadow:0 0 0 3px #ff8fbc44}
 #hold button,.seg button[aria-pressed=true]{background:var(--pink);color:#fff}
 .seg button{border:2px solid #ffd6e6;color:#b0457a;border-radius:999px}body:has(#setp:not([hidden])) #nbBtn{visibility:hidden}#qSeg{margin-top:4px;gap:5px}#qSeg button{padding:0 2px;font-size:14px;min-width:0;min-height:44px}
+#setp label.fpsl{display:flex;align-items:center;gap:8px;min-height:40px;margin-top:4px}.fpsl input{width:20px;height:20px;accent-color:#ff5c96}#fpsB{position:fixed;left:50%;bottom:max(4px,calc(env(safe-area-inset-bottom) - 16px));transform:translateX(-50%);z-index:30;pointer-events:none;white-space:nowrap;background:#3a2438cc;color:#fff;border-radius:999px;padding:3px 12px;font:800 12px Nunito,sans-serif;font-variant-numeric:tabular-nums}
 #setp input[type=range]{accent-color:var(--acc)}
 #help{background:#6b2a5244;backdrop-filter:blur(3px)}
 #flash{background:radial-gradient(circle,#fff8fb,#ffc2d800 70%)}
@@ -1028,16 +1029,25 @@ if (location.hostname === 'adreanlau.github.io' || /\.workers\.dev$/.test(locati
 </script>
 <div id="intro" role="dialog" aria-label="TOPAZIQ presents ZYNTEX">
   <img class="poster" src="zyntex-logo.jpg" alt="ZYNTEX" draggable="false">
-  <video id="introV" src="zyntex-intro.mp4" playsinline webkit-playsinline preload="auto" disablepictureinpicture aria-hidden="true"></video>
+  <video id="introV" src="zyntex-intro-v.mp4" muted playsinline webkit-playsinline preload="auto" disablepictureinpicture aria-hidden="true"></video>
   <p class="copy">© 2026 ZYNTEX. All rights reserved.</p>
   <div class="parent" id="introP"><img src="topaziq-logo.png" alt="TOPAZIQ" draggable="false"></div>
 </div>
 <script>
 // Launch intro, like most games: first the parent company's logo (TOPAZIQ) on its own for a moment, then the
-// ZYNTEX studio video. The video tries to play with sound; where the browser only allows silent autoplay (most
-// phones before the first touch), it plays silently and the sound comes on the moment the screen is touched
+// ZYNTEX studio video. The picture is a silent video and its sound plays beside it, through the game's own sound engine (a video with
+// sound would show up as "music playing" in the Dynamic Island). Where the browser wants a touch first, the sound comes on with that touch
 // (a touch while the TOPAZIQ logo shows also counts). If the video can't play at all (e.g. iPhone Low Power
 // Mode), the ZYNTEX logo shows briefly instead.
+// iPhones mute games when the ring switch is on silent. A half-second loop of silence keeps the sound on; it is too short to count as music.
+window.__hold = (function () {
+  var ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform || '') && navigator.maxTouchPoints > 1), a = null;
+  return function (on) {
+    if (!ios) return;
+    if (!a) { if (!on) return; var n = 4000, h = [82, 73, 70, 70, 36 + n & 255, 36 + n >> 8, 0, 0, 87, 65, 86, 69, 102, 109, 116, 32, 16, 0, 0, 0, 1, 0, 1, 0, 64, 31, 0, 0, 64, 31, 0, 0, 1, 0, 8, 0, 100, 97, 116, 97, n & 255, n >> 8, 0, 0], s = String.fromCharCode.apply(null, h); for (var i = 0; i < n; i++) s += '\x80'; a = document.createElement('audio'); a.src = 'data:audio/wav;base64,' + btoa(s); a.loop = true; a.disableRemotePlayback = true; a.setAttribute('playsinline', ''); }
+    if (on) { if (a.paused) { var p = a.play(); if (p && p.catch) p.catch(function () {}); } } else a.pause();
+  };
+})();
 (function () {
   var box = document.getElementById('intro'), v = document.getElementById('introV'), par = document.getElementById('introP'), done = false, safety, started = false, touched = false;
   if (navigator.webdriver && !/[?&]intro=1/.test(location.search)) { box.remove(); window.__introDone = true; return; } // automated tests skip it
@@ -1046,25 +1056,25 @@ if (location.hostname === 'adreanlau.github.io' || /\.workers\.dev$/.test(locati
   function finish() { if (done) return; done = true; clearTimeout(safety); try { v.pause(); } catch (e) {} box.classList.add('out'); window.__introDone = true; window.dispatchEvent(new Event('introdone')); setTimeout(function () { box.remove(); }, 550); }
   function arm(ms) { clearTimeout(safety); safety = setTimeout(finish, ms); }
   function still() { box.classList.add('still'); arm(2200); } // the logo on its own, then into the game
-  function playing() { box.classList.add('playing'); arm(8000); }
+  function playing() { box.classList.remove('still'); box.classList.add('playing'); arm(8000); sound(); }
   v.addEventListener('ended', function () { if (started) finish(); }); v.addEventListener('error', function () { if (started) still(); else v.dataset.bad = 1; });
+  var AC = null, buf = null, src = null, C = window.AudioContext || window.webkitAudioContext; v.muted = true;
+  try { AC = window.__ac = new C(); } catch (e) {}
+  if (AC) fetch('zyntex-intro.m4a').then(function (r) { return r.arrayBuffer(); }).then(function (b) { AC.decodeAudioData(b, function (q) { buf = q; sound(); }, function () {}); }).catch(function () {});
+  function sound() { // from wherever the picture is now
+    if (src || !buf || done || v.paused || !box.classList.contains('playing') || AC.state !== 'running' || v.currentTime > buf.duration - .3) return;
+    src = AC.createBufferSource(); src.buffer = buf; src.connect(AC.destination); src.start(0, v.currentTime);
+  }
   function touch() {
-    if (done) return;
-    if (!started) { // still on the TOPAZIQ logo: let the video play with sound later (phones need it started from a touch)
-      if (touched) return; touched = true; v.muted = false;
-      var q = v.play(); v.pause(); try { v.currentTime = 0; } catch (e) {} if (q && q.catch) q.catch(function () {}); // play+pause inside the touch unlocks sound for this video
-      return;
-    }
-    if (!box.classList.contains('playing') || (!v.muted && !v.paused)) return; v.muted = false; var r = v.play(); if (r && r.catch) r.catch(function () { v.muted = true; v.play().catch(function () {}); });
+    if (done) return; window.__hold(true); if (AC && AC.state !== 'running') { var q = AC.resume(); if (q && q.then) q.then(sound, function () {}); } else sound();
+    if (started && v.paused && !v.ended) { var r = v.play(); if (r && r.then) r.then(playing, function () {}); }
   }
   box.addEventListener('touchend', touch); box.addEventListener('click', touch);
   function startVideo() {
     if (started || done) return; started = true; par.classList.add('gone');
     if (v.dataset.bad) return still();
     try { v.currentTime = 0; } catch (e) {}
-    v.muted = false; var p = v.play();
-    if (p && p.then) p.then(playing, function () { v.muted = true; v.play().then(playing, still); });
-    else playing();
+    var p = v.play(); if (p && p.then) p.then(playing, still); else playing();
     arm(10000);
   }
   // hold the TOPAZIQ logo about 2 seconds once it has loaded (never wait more than 1.5 s for the picture)
@@ -1119,16 +1129,17 @@ if (location.hostname === 'adreanlau.github.io' || /\.workers\.dev$/.test(locati
   <button id="eatB" hidden aria-label="Eat"><svg class="ei" viewBox="0 0 40 40" aria-hidden="true"><path d="M13 20l7 17 7-17z" fill="#ffcf8a" stroke="#a5643c" stroke-width="1.8" stroke-linejoin="round"/><path d="M10 19a10 10 0 0 1 20 0q-2.500 3.500-5 .7-2.500 3.300-5 0-2.500 3.300-5 0-2.500 2.800-5-.7z" fill="#ff9cc4" stroke="#c24f80" stroke-width="1.800"/><circle cx="20" cy="7" r="2.800" fill="#ff4f6a"/></svg><svg class="ed" viewBox="0 0 40 40" aria-hidden="true"><path d="M23 12l3-9" stroke="#ff5c96" stroke-width="3" stroke-linecap="round"/><path d="M9 13h22l-3 23q-8 2-16 0z" fill="#e2b48c" stroke="#8a5a3c" stroke-width="1.800" stroke-linejoin="round"/><path d="M7.500 10.500h25v4h-25z" fill="#fff" stroke="#8a5a3c" stroke-width="1.800" stroke-linejoin="round"/><g fill="#4a2c40"><circle cx="16" cy="32" r="2"/><circle cx="21" cy="33" r="2"/><circle cx="25" cy="31" r="2"/><circle cx="19" cy="28" r="2"/></g></svg><b>Eat</b><span>C</span></button>
   <button id="sbB" hidden aria-label="Throw a snowball"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="21" r="14" fill="#dfe8ff"/><circle cx="18" cy="19" r="12" fill="#fff"/><path d="M10 16c2-4 6-6 10-6" stroke="#dfe8ff" stroke-width="2.5" fill="none" stroke-linecap="round"/><circle cx="24" cy="25" r="2.2" fill="#c4d4f6"/><circle cx="14" cy="26" r="1.6" fill="#c4d4f6"/><circle cx="27" cy="16" r="1.4" fill="#c4d4f6"/></svg><svg class="wsv" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 5c5 7 10 12.5 10 18.5a10 10 0 0 1-20 0C10 17.5 15 12 20 5z" fill="#eaf8ff" stroke="#fff" stroke-width="2"/><path d="M15 24.5a5.5 5.5 0 0 0 5 5" stroke="#8fd3f7" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="8" cy="12" r="2.2" fill="#eaf8ff"/><circle cx="32.5" cy="10" r="1.8" fill="#eaf8ff"/><circle cx="34" cy="17" r="1.3" fill="#eaf8ff"/><path d="M3 35c3-2 5-2 8 0s5 2 8 0 5-2 8 0 5 2 8 0" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg><span>Q</span></button>
   <div class="glass" id="garP" hidden role="dialog" aria-label="My rides"></div>
+  <div id="fpsB" hidden aria-hidden="true"></div>
   <div class="glass" id="setp" hidden>
     <label>Music volume<input type="range" id="vMus" min="0" max="1" step="0.05"></label>
     <label>Sound effects<input type="range" id="vFx" min="0" max="1" step="0.05"></label>
     <label>Mouse speed<input type="range" id="vSens" min="0.4" max="2" step="0.1"></label>
-    <div><b style="font-size:14px">Graphics quality</b><div class="seg" id="qSeg" role="group" aria-label="Graphics quality"><button data-q="fast">Fast</button><button data-q="lite">Low</button><button data-q="mid">Mid</button><button data-q="high">High</button></div><p class="verl" id="qTxt" style="margin-top:6px"></p></div>
+    <div><b style="font-size:14px">Graphics quality</b><div class="seg" id="qSeg" role="group" aria-label="Graphics quality"><button data-q="fast">Fast</button><button data-q="lite">Low</button><button data-q="mid">Mid</button><button data-q="high">High</button></div><p class="verl" id="qTxt" style="margin-top:6px"></p><label class="fpsl"><input type="checkbox" id="fpsC"> Show speed</label></div>
     <div><b style="font-size:14px">Stuck somewhere?</b><button class="ghost" id="unstuckB" type="button" style="width:100%;margin-top:4px">Unstuck me</button></div>
     <div><b style="font-size:14px">Help us improve</b><button class="ghost" id="fbB" type="button" style="width:100%;margin-top:4px">Feedback / Report a problem</button></div>
     <div id="setAcct" hidden><b style="font-size:14px">Account</b><p class="verl" id="setWho" style="margin:2px 0 0"></p><div id="gbSet" class="oauth" hidden></div><button class="ghost" id="setOut" type="button" style="width:100%;margin-top:4px">Sign out</button></div>
     <p class="verl"><a class="legal" href="how-to-play" target="_blank" rel="noopener">How to play</a> · <a class="legal" href="faq" target="_blank" rel="noopener">Questions</a> · <a class="legal" href="news" target="_blank" rel="noopener">What's new</a> · <a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a></p>
-    <p class="verl">Locked In: Singapore <span class="ver" data-ver="long">Version 3.38.0 · build 2b45616</span></p>
+    <p class="verl">Locked In: Singapore <span class="ver" data-ver="long">Version 3.39.0 · build bb6dfe5</span></p>
     <button class="pri" id="setDone">Done</button>
   </div>
   <div id="help" hidden><div class="glass"><h3>How to play</h3><ul id="helpList"></ul><button class="pri" id="helpOk">Let's go</button></div></div>
@@ -1169,7 +1180,7 @@ if (location.hostname === 'adreanlau.github.io' || /\.workers\.dev$/.test(locati
   </div>
   <div class="rankp" id="rankp"></div>
   <p class="copy more"><a class="legal" href="how-to-play" target="_blank" rel="noopener">How to play</a> · <a class="legal" href="places" target="_blank" rel="noopener">Places</a> · <a class="legal" href="escape-rooms" target="_blank" rel="noopener">Escape rooms</a> · <a class="legal" href="faq" target="_blank" rel="noopener">Questions</a> · <a class="legal" href="news" target="_blank" rel="noopener">What's new</a> · <a class="legal" href="about" target="_blank" rel="noopener">About</a></p>
-  <p class="copy">© 2026 ZYNTEX. All rights reserved. · <a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a> · <span class="ver" data-ver="short">v3.38.0</span></p>
+  <p class="copy">© 2026 ZYNTEX. All rights reserved. · <a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a> · <span class="ver" data-ver="short">v3.39.0</span></p>
 </div></section>
 
 <section id="wv" hidden role="dialog" aria-modal="true" aria-labelledby="wvT"><div class="wvw">

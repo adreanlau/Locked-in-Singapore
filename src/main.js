@@ -9,6 +9,7 @@ import { SNOWU, trackFeet, trackRide, onWater } from './snow.js';
 import { holdTreat, setLeft, eatPose, eatEnd, eatFx, BITES, EAT_T } from './eat.js';
 import { initMini, GAMES } from './mini.js';
 import { guide, hideGuide, chipIcon } from './guide.js';
+import { makePace } from './pace.js';
 import { sunSetup, sunFollow, thinCasters, updateShadows, kartLight, hideShadows, watchSpeed, shadowState } from './shadow.js';
 import { POEMS, QITEM, QICON, QUEST_FISH, questModel } from './quest.js';
 import * as P from './tex.js';
@@ -125,7 +126,7 @@ const KITTY = l => Object.assign(cleanLook(l), { kitty: 1 });
 const needsMakeover = () => online() ? !(AUTH.profile.look && AUTH.profile.look.kitty) : !S.kitty;
 const NETCFG = (window.LOCKEDIN_CONFIG && /^https:\/\/[a-z0-9.-]+$/i.test(String(window.LOCKEDIN_CONFIG.supabaseUrl || '').replace(/\/$/, '')) && window.LOCKEDIN_CONFIG.supabaseKey) ? { supabaseUrl: String(window.LOCKEDIN_CONFIG.supabaseUrl).replace(/\/$/, ''), supabaseKey: String(window.LOCKEDIN_CONFIG.supabaseKey) } : null;
 const saveNow = () => { clearTimeout(saveT); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } };
-addEventListener('pagehide', saveNow); document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
+addEventListener('pagehide', saveNow); document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); else PACE.pause(2); });
 let saveT; const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }, 250); };
 // graphics settings. dpr: how sharp, lod: how soon kitties far away lose their fur, cull: how far things are drawn, wx: rain and snow,
 // full: other players drawn with fur, crowd: most players drawn at once, fur: layers in your own coat, sh: 0 real sun shadows, 1 kitty shadows only, 2 just a soft spot under the paws
@@ -161,7 +162,7 @@ function initGL() {
   cvEl.addEventListener('webglcontextlost', e => { e.preventDefault(); GL_LOST = true; try { saveNow(); } catch (_) { } glLostCard(); });
   cvEl.addEventListener('webglcontextrestored', () => { try { saveNow(); } catch (_) { } location.reload(); });
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.debug.checkShaderErrors = false; // (asking each program for its messages makes the phone wait for it)
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   camera = new THREE.PerspectiveCamera(70, 16 / 9, .1, 1000); camera.rotation.order = 'YXZ'; camera.layers.enable(1);
   const pm = new THREE.PMREMGenerator(renderer); ENV = pm.fromScene(new RoomEnvironment(), .04).texture; pm.dispose(); preloadArt(); loadSkies(renderer);
@@ -169,11 +170,14 @@ function initGL() {
   PS.soft = new Particles(9000, false); PS.add = new Particles(6000, true); scene.add(PS.soft.points, PS.add.points);
   FW.light = new THREE.PointLight('#ffffff', 0, 220, 1.3); scene.add(FW.light);
   // no bloom post-effect: it flickered black boxes on Mac Chrome (half-float targets) and phones never used it; the lamps have their own glow sprites
-  applyQuality();
+  applyQuality(true);
 }
-function applyQuality() {
+const PACE = makePace(() => resize());
+// how sharp the picture is: what the setting allows, a little less while the phone can't keep up (never under 1)
+const sharp = () => { const m = Math.min(devicePixelRatio || 1, gq().dpr); return Math.max(Math.min(1, m), m * PACE.k()); };
+function applyQuality(first) {
   if (!renderer) return; CTX.q = S.q;
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, gq().dpr));
+  if (first !== true) PACE.reset(); renderer.setPixelRatio(sharp());
   shadowState.lite = gq().sh > 0; shadowState.off = gq().sh > 1; wxQuality();
   if (WORLD.Z && WORLD.Z.sun) sunSetup(WORLD.Z.sun);
   resize();
@@ -184,7 +188,7 @@ function wxQuality() { const x = WORLD.Z && WORLD.Z.wx; if (x) for (const p of [
 // four times the picture. A wider lens upright keeps the turning calm, shows more of the town and is lighter to draw.
 const worldFov = () => { const a = innerWidth / innerHeight; return 65 + 15 * clamp((1 - a) / .45, 0, 1); };
 function resize() {
-  if (!renderer) return; const w = innerWidth, h = innerHeight, z = resize.z || (resize.z = [0, 0, 0]), pr = renderer.getPixelRatio();
+  if (!renderer) return; const w = innerWidth, h = innerHeight, z = resize.z || (resize.z = [0, 0, 0]); PACE.turned(h > w); const pr = sharp(); if (renderer.getPixelRatio() !== pr) renderer.setPixelRatio(pr);
   if (z[0] !== w || z[1] !== h || z[2] !== pr) { z[0] = w; z[1] = h; z[2] = pr; renderer.setSize(w, h, false); } // phones send many resize messages with the same size: making the picture again each time is a hiccup
   camera.aspect = w / h; if (MODE === 'world') camera.fov = worldFov(); camera.updateProjectionMatrix();
 }
@@ -213,6 +217,11 @@ document.addEventListener('pointerlockchange', () => { if (locked()) lockFails =
 document.addEventListener('pointerlockerror', lockFail);
 function updLockMsg() { $('#lockMsg').hidden = !(playing && lockOK && !lockBroken && !locked() && !overlayOpen() && !TOUCH && MODE !== 'mini'); $('#lockMsg').textContent = MODE === 'room' ? 'Click to look around · Esc frees the mouse' : 'Click to look around · Esc frees the mouse'; }
 const look = { yaw: 0, pitch: 0 };
+// a finger moves in little jumps that never line up with the pictures: the turning is spread over the next few pictures, so it glides
+const DRG = { x: 0, y: 0 };
+function lookTick(dt) { if (!DRG.x && !DRG.y) return; const k = 1 - Math.exp(-dt * 30), x = DRG.x * k, y = DRG.y * k; DRG.x -= x; DRG.y -= y; if (Math.abs(DRG.x) + Math.abs(DRG.y) < 1e-4) DRG.x = DRG.y = 0; if (playing && !overlayOpen()) turn(x, y, 1); }
+// Settings, Show speed: how many pictures a second, and how sharp
+let fpsT = 0; function fpsShow(now) { const el = $('#fpsB'); if (el.hidden !== !S.fps) el.hidden = !S.fps; if (!S.fps || now - fpsT < 500) return; fpsT = now; el.textContent = `${innerHeight > innerWidth ? 'Upright' : 'Sideways'}: ${PACE.live.fps || '…'} pictures a second · sharpness ${Math.round(PACE.k() * 100)}%`; }
 function turn(dx, dy, k) { const s = k * S.sens; if (MODE === 'world') { WP.yaw -= dx * s; WP.pitch = clamp(WP.pitch + dy * s, -.55, 1.25); } else if (MODE === 'room') { PL.yaw -= dx * s; PL.pitch = clamp(PL.pitch - dy * s, -1.35, 1.35); } }
 document.addEventListener('mousemove', e => {
   if (!playing || overlayOpen()) return;
@@ -244,7 +253,7 @@ cvEl.addEventListener('pointermove', e => {
   const q = PTRS.get(e.pointerId); if (!q) return;
   const dx = e.clientX - q.x, dy = e.clientY - q.y; q.x = e.clientX; q.y = e.clientY;
   if (!q.drag && Math.hypot(e.clientX - q.sx, e.clientY - q.sy) > 8) q.drag = true;
-  if (q.drag) turn(dx, dy, .006);
+  if (q.drag) { const u = innerHeight > innerWidth ? .0051 : .006; DRG.x += dx * u; DRG.y += dy * u; } // (upright, everything slides past faster: turn a touch slower)
 });
 const endPtr = e => { const q = PTRS.get(e.pointerId); if (!q) return; PTRS.delete(e.pointerId); if (!PTRS.size) ptr.id = null; if (q.drag || overlayOpen() || performance.now() - q.t > 500 || !playing) return; if (MODE === 'room') act(...ndc(e.clientX, e.clientY)); else if (MODE === 'world') worldTap(...ndc(e.clientX, e.clientY)); };
 const dropPtr = e => { PTRS.delete(e.pointerId); if (!PTRS.size) ptr.id = null; };
@@ -297,7 +306,7 @@ function enterZone(id, at) {
   camera.near = .25; camera.far = 1000; camera.fov = worldFov(); camera.updateProjectionMatrix();
   if (typeof at === 'string') { const g = (Z.gates || []).find(q => 'from:' + q.to === at); at = g ? [g.inX, g.inZ, g.yawIn] : null; NAV.armed = false; }
   const sp = at || Z.spawn; WP.pos.set(sp[0], 0, sp[1]); WP.yaw = sp[2]; WP.ry = sp[2] + PI; WP.vy = 0; WP.y = 0; WP.pitch = .3;
-  MODE = 'world'; clearSnowballs(); if (!WP.av) rebuildMe(); else scene.add(WP.av.g); WP.av.g.visible = playing; if (RIDE.on && RIDE.sc) scene.add(RIDE.sc.g);
+  PACE.pause(4); MODE = 'world'; clearSnowballs(); if (!WP.av) rebuildMe(); else scene.add(WP.av.g); WP.av.g.visible = playing; if (RIDE.on && RIDE.sc) scene.add(RIDE.sc.g);
   $('#zname').textContent = ZONES[id].name; $('#zsub').textContent = ZONES[id].sub;
   showHud();
   if (playing) { playSong(S.muted ? null : ZONES[id].song); startAmb(ZONES[id].amb); }
@@ -1849,7 +1858,8 @@ function roomCleared() {
 }
 function transition(title, sub, fn) {
   freeLock(); $('#fadeT').textContent = title; $('#fadeS').textContent = sub; const f = $('#fade'); f.classList.add('on');
-  setTimeout(() => { try { fn(); } catch (e) { console.error(e); } setTimeout(() => { f.classList.remove('on'); updLockMsg(); }, 900); }, 380);
+  // fn may give back a promise: the curtain stays down until that is ready (12 seconds at most)
+  setTimeout(async () => { try { await Promise.race([fn(), new Promise(r => setTimeout(r, 12000))]); } catch (e) { console.error(e); } setTimeout(() => { f.classList.remove('on'); updLockMsg(); }, f.dataset.quick ? 250 : 900); delete f.dataset.quick; }, 380);
 }
 function finishMission() {
   const mid = MS.mid, m = MISSIONS[mid], d = DIFF[m.diff], total = MS.elapsed + MS.pen, prev = S.ms[mid];
@@ -2496,6 +2506,7 @@ $('#vMus').oninput = e => { S.vol.music = +e.target.value; setVol(); save(); };
 $('#vFx').oninput = e => { S.vol.sfx = +e.target.value; setVol(); save(); sfx.click(); };
 $('#vSens').oninput = e => { S.sens = +e.target.value; save(); };
 const qBtns = () => { $$('#qSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.q === S.q)); $('#qTxt').textContent = gq().t; };
+{ const f = $('#fpsC'), set = () => { f.checked = !!S.fps; }; set(); f.onchange = () => { S.fps = f.checked ? 1 : 0; save(); if (!S.fps) $('#fpsB').hidden = true; }; }
 $('#qSeg').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; S.q = b.dataset.q; save(); qBtns(); applyQuality(); rebuildMe(); }); qBtns();
 
 /* ================= keyboard ================= */
@@ -3263,12 +3274,22 @@ for (const ev of ['pointerdown', 'touchend', 'click', 'keydown']) document.addEv
 /* ================= main loop ================= */
 let last = performance.now();
 let lobbyT = 0;
+// getting a new scene ready without freezing: the graphics programs are made side by side in the background, then the pictures go
+// to the graphics chip a few at a time. While HOLD is on nothing is drawn (the curtain is down)
+let HOLD = false; const nap = ms => new Promise(r => setTimeout(r, ms));
+async function warmUp(sc, ms) {
+  const end = performance.now() + ms, left = () => Math.max(0, end - performance.now());
+  try { await Promise.race([renderer.compileAsync(sc, camera), nap(ms)]); } catch (e) { console.error(e); }
+  const tx = new Set(); sc.traverse(o => { for (const m of [].concat(o.material || [])) for (const k in m) if (m[k] && m[k].isTexture && !m[k].isRenderTargetTexture && m[k].image && m[k].image.complete !== false) tx.add(m[k]); });
+  let t0 = performance.now(); for (const t of tx) { if (!left()) break; try { renderer.initTexture(t); } catch (e) { } if (performance.now() - t0 > 12) { await nap(8); t0 = performance.now(); } }
+}
 function frame(now) {
-  requestAnimationFrame(frame);
+  requestAnimationFrame(frame); if (HOLD) { last = now; PACE.pause(1); return; }
   const last0 = last, dt = Math.min(.05, (now - last) / 1000); last = now; const t = now / 1000;
   if (MODE === 'world') { updateWorld(dt, t); updatePeers(dt); miniT += dt; if (miniT > .1) { miniT = 0; drawMini(); } lodT += dt; if (lodT > .25) { lodT = 0; lodTick(); if (WORLD.Z) thinCasters(WORLD.Z, WP.pos); } }
   else if (MODE === 'room') updateRoom(dt, t);
   else if (MODE === 'mini') { MINI.update(t); if (MINI.town()) { townTick(dt, t); updateFireworks(dt); shadeTick(dt, now); } mpPush(); }
+  if (MODE !== 'none' && !GL_LOST && !overlayOpen()) { PACE.tick((now - last0) / 1000); fpsShow(now); } lookTick(dt);
   MINI.tick();
   if (MODE === 'world') { updateFireworks(dt); shadeTick(dt, now); watchSpeed((now - last0) / 1000, WORLD.Z); }
   updateFx(dt);
@@ -3307,6 +3328,9 @@ const MINI = initMini({
   WP, PS, joy: JOY, keys, touch: TOUCH, calm: RM, canvas: cvEl, el: $('#game'), q: () => S.q, get scene() { return scene; }, get camera() { return camera; }, signIn: () => canBind() ? bindEmail('up') : openBind('settings'), dm: (u, m) => SOC.lobby && SOC.lobby.dm(u, m), travel: raceTravel,
   track: () => WORLD.Z && WORLD.Z.track, coaster: () => WORLD.Z && WORLD.Z.coaster, riders, myKey: () => AUTH.user ? AUTH.user.id.slice(0, 13) + '-' + TAB : 'me', sun: (x, y, z) => { if (WORLD.Z) { camera.updateMatrixWorld(); sunFollow(WORLD.Z, SUNP.set(x, y, z), camera); } },
   fog: f => { scene.fog = new THREE.Fog(...f); },
+  // a course that isn't on screen yet: the same light, fog and reflections as in the race, so what is prepared here fits there
+  async warm(C) { const s = new THREE.Scene(); s.environment = ENV; s.fog = new THREE.Fog(...C.fog); C.sun.castShadow = !shadowState.lite; s.add(C.group, new THREE.PointLight('#ffffff', 0, 220, 1.3)); await warmUp(s, 8000); if (C.group.parent === s) s.remove(C.group); },
+  async ready() { HOLD = true; try { await warmUp(scene, 8000); } finally { HOLD = false; } $('#fade').dataset.quick = 1; let n = 0, l = performance.now(); const e = l + 2500; while (n < 3 && l < e) { await new Promise(r => requestAnimationFrame(r)); const t = performance.now(); n = t - l < 90 ? n + 1 : 0; l = t; } },
   // who can be invited: friends, party members and anyone in this area, as long as they are online
   friends() { const m = new Map(), me = AUTH.user && AUTH.user.id, put = (id, name) => { const o = id && id !== me && !m.has(id) && onlineOf(id); if (o) m.set(id, { id, name: safeStr(name, 16) || 'Kitty', where: where(o) }); }; for (const p of SOC.members) put(p.u, p.n); for (const f of SOC.friends) if (f.status === 'accepted') put(f.uid, f.ign); for (const o of PEERS.values()) if (o.z === S.zone) put(o.u, o.name); return [...m.values()]; },
   // the city makes room for the game
@@ -3317,13 +3341,15 @@ const MINI = initMini({
     }
     if (WP.sit) { WP.sit.who = null; WP.sit = null; } WP.unsit = null; dropTreat(); if (WORLD.Z) { cullRestore(); scene.remove(WORLD.Z.group); } if (WP.av) WP.av.g.visible = false; clearLabels(); hidePeers(); PS.soft.clear(); PS.add.clear(); FW.shows = []; if (FW.light) FW.light.intensity = 0;
     const fish = k === 'fish'; scene.background = fish ? new THREE.Color('#ffe9f3') : null; scene.fog = null; scene.environment = ENV; scene.environmentIntensity = .35;
-    renderer.toneMapping = fish ? THREE.NeutralToneMapping : THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = fish ? .95 : k === 'ski' ? 1.08 : 1.05; camera.near = .2; camera.far = 1000; camera.updateProjectionMatrix();
+    renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = fish ? .95 : .86; // (the same way of mixing colours as in the city, so the phone can use the programs it already has)
+    camera.near = .2; camera.far = 1000; camera.updateProjectionMatrix();
     MODE = 'mini'; clearSnowballs(); wxSnd = ''; setWeather(0, k === 'ski' ? .45 : 0); stopAmb(); showHud(); for (const q in keys) keys[q] = false; JOY.x = JOY.y = 0; if (document.activeElement && document.activeElement !== cvEl) document.activeElement.blur(); cvEl.focus({ preventScroll: true }); mpPush(true); lobbyPush();
   },
-  goBack(z, at, kill, done, stay) {
-    if (stay) return transition(ZONES[z].name, ZONES[z].sub, () => { kill(); if (S.zone !== z || !WORLD.Z) { enterZone(z, at); lobbyPush(); setTimeout(done, 950); return; }
-      if (at) { WP.pos.set(at[0], 0, at[1]); WP.yaw = at[2]; WP.ry = at[2] + PI; } WP.vy = WP.y = 0; WP.camD = 0; camera.near = .25; camera.far = 1000; camera.fov = worldFov(); camera.updateProjectionMatrix(); MODE = 'world'; WP.av.g.visible = true; if (RIDE.on && RIDE.sc) RIDE.sc.g.visible = true; PS.soft.clear(); PS.add.clear(); showHud(); mpPush(true); lobbyPush(); setTimeout(done, 950); });
-    transition(ZONES[z].name, ZONES[z].sub, () => { kill(); enterZone(z, at); lobbyPush(); setTimeout(done, 950); }); }
+  // back to the map: it is still there, exactly as you left it
+  goBack(z, at, kill, done) {
+    transition(ZONES[z].name, ZONES[z].sub, () => { kill(); const Z = WORLD.Z; if (S.zone !== z || !Z || Z.id !== z) { enterZone(z, at); lobbyPush(); setTimeout(done, 950); return; }
+      if (!Z.group.parent) { scene.add(Z.group); scene.background = null; scene.environment = skyEnv(Z.night ? 'night' : 'day') || ENV; scene.environmentIntensity = Z.night ? .3 : .4; scene.fog = Z.fogObj; renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = Z.night ? .95 : .85; wxKey = wxSnd = ''; clearPeers(); if (!WP.av.g.parent) scene.add(WP.av.g); startAmb(ZONES[z].amb); }
+      if (at) { WP.pos.set(at[0], 0, at[1]); WP.yaw = at[2]; WP.ry = at[2] + PI; } WP.vy = WP.y = 0; WP.camD = 0; camera.near = .25; camera.far = 1000; camera.fov = worldFov(); camera.updateProjectionMatrix(); MODE = 'world'; WP.av.g.visible = true; if (RIDE.on && RIDE.sc) RIDE.sc.g.visible = true; PS.soft.clear(); PS.add.clear(); showHud(); mpPush(true); lobbyPush(); setTimeout(done, 950); }); }
 }), SUNP = new V3();
 
 /* ================= boot ================= */

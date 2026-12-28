@@ -32,7 +32,7 @@ export function addTrack(H) {
 
   /* ---------- the viewing deck ---------- */
   Z.apron = (([a, b], [c, d]) => [Math.min(a, c), Math.max(a, c), Math.min(b, d), Math.max(b, d)])(at(d0, FE), at(d1, ED + 3));
-  { const [x, z] = at(mid, (FE - .4 + ED + 1) / 2), w = d1 - d0 + 1, d = ED + 1.4 - FE; const fl = patch(paving, x, z, nx ? d : w, nx ? w : d, nx ? [d / 5, w / 5] : [w / 5, d / 5]); fl.position.y = Z.paths[Z.paths.length - 1].y = .05; low(fl); }
+  { const [x, z] = at(mid, (FE - .4 + ED + 1) / 2), w = d1 - d0 + 1, d = ED + 1.4 - FE; const fl = patch(paving, x, z, nx ? d : w, nx ? w : d, nx ? [d / 5, w / 5] : [w / 5, d / 5]); fl.position.y = Z.paths[Z.paths.length - 1].y = .039; low(fl); }
   const face = Math.atan2(-nx, -nz), away = Math.atan2(nx, nz), g0 = new THREE.Group(); Z.group.add(g0); const T = C.T, MT = {}, mat = (c, o = {}) => MT[c] || (MT[c] = M(c, { roughness: .55, ...o })), W = mat('#ffffff');
   const cy = (a, b, h, m, x, y, z, p, s = 14) => mesh(new THREE.CylinderGeometry(a, b, h, s), m, x, y + h / 2, z, p), co = (r, h, m, x, y, z, p, s = 12) => mesh(new THREE.ConeGeometry(r, h, s), m, x, y + h / 2, z, p);
   for (let u = d0 + 6; u < d1 - 4; u += 7.5) if (Math.abs(u - mid) > 3) bench(...at(u, FE + 2.2), face); // (kitties can sit here and watch)

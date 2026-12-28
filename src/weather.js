@@ -129,10 +129,10 @@ export function initWeather(Z) {
   let pools = null;
   if ((Z.lamps || []).length) {
     const c = document.createElement('canvas'); c.width = c.height = 128; const q = c.getContext('2d'), g = q.createRadialGradient(64, 64, 4, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.45, 'rgba(255,255,255,.7)'); g.addColorStop(.8, 'rgba(255,255,255,.22)'); g.addColorStop(1, 'rgba(255,255,255,0)'); q.fillStyle = g; q.fillRect(0, 0, 128, 128);
-    const m = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), color: '#ffcf8a', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -14, polygonOffsetUnits: -80 }); // above every ground patch (they stack their own offsets)
+    const m = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), color: '#ffcf8a', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -40 });
     const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
-    pools = new THREE.InstancedMesh(geo, m, Z.lamps.length); const m4 = new THREE.Matrix4();
-    Z.lamps.forEach((l, i) => { const s = 5 + l.h * .9; m4.makeScale(s, 1, s).setPosition(l.x, .16, l.z); pools.setMatrixAt(i, m4); });
+    pools = new THREE.InstancedMesh(geo, m, Z.lamps.length); const m4 = new THREE.Matrix4(), top = Math.max(.05, ...[...(Z.paths || []), ...(Z.discs || [])].map(p => p.y || 0)) + .012; // above every path and plaza
+    Z.lamps.forEach((l, i) => { const s = 5 + l.h * .9; m4.makeScale(s, 1, s).setPosition(l.x, top, l.z); pools.setMatrixAt(i, m4); });
     pools.frustumCulled = false; pools.renderOrder = 2; pools.castShadow = pools.receiveShadow = false; pools.userData.noSnow = true; m.userData.keep = true; pools.visible = false; pools.userData.noCull = true; Z.group.add(pools);
   }
   Z.wx = { ov, bow, rain, snow, base, bowK: 0, t: 0, c: null, k: null, fogFar: Z.fog[2], pools, lampK: -1 };

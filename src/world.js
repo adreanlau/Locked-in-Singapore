@@ -7,6 +7,7 @@ import * as A from './art.js';
 import { MISSIONS, DIFF } from './rooms.js';
 import { initWeather } from './weather.js';
 import { dressTown, batchStatic } from './town.js';
+import { layDown, groundY } from './snow.js';
 import { leafyTree, palmTree } from './trees.js';
 import { dressSea } from './seaside.js';
 import { dressChangi } from './changi.js';
@@ -53,7 +54,9 @@ const SAND = Object.assign((rx, ry) => A.sandMat(rx * 3, ry * 2.5), { kind: 'san
 const deck = c => { c.__deck = true; return c; };
 const KIND = c => c.kind || (c.__art ? 'road' : c.__deck ? 'deck' : 'path');
 const SURF = (c, rx, ry, o = {}) => typeof c === 'function' ? c(rx, ry) : M(o.col || '#fff', { map: PT(c, rx, ry), roughness: o.rough ?? .9 });
-let ovN = 0; const OV = m => { ovN++; m.material.polygonOffset = true; m.material.polygonOffsetFactor = -1 - ovN * .5; m.material.polygonOffsetUnits = -2 - ovN * 2; m.renderOrder = ovN; return m; };
+// Paths and plazas are stacked by HEIGHT (a few millimetres each). The depth offset must stay tiny: its factor is the number of
+// screen pixels the floor paints over whatever stands on it, so a big one eats the feet of everything seen from far away.
+let ovN = 0; const layY = () => .03 + ovN * .006, OV = m => { m.material.polygonOffset = true; m.material.polygonOffsetFactor = -1; m.material.polygonOffsetUnits = -2 - ovN; ovN++; m.renderOrder = ovN; return m; };
 // soften every plain colour in the zone into a pastel toy palette
 function cutify(root) {
   const seen = new Set(), hsl = {};
@@ -93,9 +96,9 @@ function mushroom(x, z, s = 1) {
 }
 // paw prints along a path
 function pawPath(x0, z0, x1, z1, n = 12, col = '#ffb3cf') {
-  const t = TX(P.paw(col)), m = new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: .3, roughness: .9, depthWrite: false }); m.userData.keep = true;
+  const t = TX(P.paw(col)), m = new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: .3, roughness: .9, depthWrite: false }); m.userData.keep = true; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -40;
   const ang = Math.atan2(x1 - x0, z1 - z0);
-  for (let i = 0; i < n; i++) { const k = i / (n - 1), side = i % 2 ? .3 : -.3; const x = x0 + (x1 - x0) * k + Math.cos(ang) * side, z = z0 + (z1 - z0) * k - Math.sin(ang) * side; const d = OV(plane(.55, .55, m.clone(), x, .06, z)); d.rotation.set(-PI / 2, 0, ang + PI); d.receiveShadow = true; }
+  for (let i = 0; i < n; i++) { const k = i / (n - 1), side = i % 2 ? .3 : -.3; const x = x0 + (x1 - x0) * k + Math.cos(ang) * side, z = z0 + (z1 - z0) * k - Math.sin(ang) * side; const d = plane(.55, .55, m, x, .06, z); d.rotation.set(-PI / 2, 0, ang + PI); d.receiveShadow = true; d.renderOrder = 45; (Z.lay = Z.lay || []).push({ m: d, x, z, r: .4 }); }
 }
 
 /* ================= world helpers ================= */
@@ -129,8 +132,8 @@ export function blockedW(x, z, r = .35, noCars = false) {
   return false;
 }
 function ground(canvas, rep, col = '#fff', size = 600) { ovN = 0; Z.groundKind = KIND(canvas) === 'road' ? 'tarmac' : KIND(canvas); Z.groundCol = canvas.col; const g = plane(size, size, SURF(canvas, rep, rep, { col, rough: .95 }), 0, 0, 0); g.rotation.x = -PI / 2; g.receiveShadow = true; return g; }
-function patch(canvas, x, z, w, d, rep = [1, 1], y = .02, ry = 0, rough = .9) { (Z.paths = Z.paths || []).push({ x, z, w, d, ry, y: .03 + ovN * .012, kind: KIND(canvas), col: canvas.col }); const p = plane(w, d, SURF(canvas, rep[0], rep[1], { rough }), x, .03 + ovN * .012, z); p.rotation.set(-PI / 2, 0, ry); p.receiveShadow = true; return OV(p); }
-function disc(canvas, x, z, r, rep = 4, y = .03) { (Z.discs = Z.discs || []).push({ x, z, r, y: .03 + ovN * .012, kind: KIND(canvas), col: canvas.col }); const p = mesh(new THREE.CircleGeometry(r, 48), SURF(canvas, rep, rep), x, .03 + ovN * .012, z); p.rotation.x = -PI / 2; p.castShadow = false; p.receiveShadow = true; return OV(p); }
+function patch(canvas, x, z, w, d, rep = [1, 1], y = .02, ry = 0, rough = .9) { (Z.paths = Z.paths || []).push({ x, z, w, d, ry, y: layY(), kind: KIND(canvas), col: canvas.col }); const p = plane(w, d, SURF(canvas, rep[0], rep[1], { rough }), x, layY(), z); p.rotation.set(-PI / 2, 0, ry); p.receiveShadow = true; return OV(p); }
+function disc(canvas, x, z, r, rep = 4, y = .03) { (Z.discs = Z.discs || []).push({ x, z, r, y: layY(), kind: KIND(canvas), col: canvas.col }); const p = mesh(new THREE.CircleGeometry(r, 48), SURF(canvas, rep, rep), x, layY(), z); p.rotation.x = -PI / 2; p.castShadow = false; p.receiveShadow = true; return OV(p); }
 // Water sits just above the ground plane (it used to be under it, so grass covered every sea and river).
 // Waves are moved on the GPU: they only rise from the base level and calm down near the edges, so the
 // ground never shows through a trough and the shoreline stays put.
@@ -163,7 +166,7 @@ function foam(x, z, w) {
   g.fillStyle = gr; g.beginPath(); g.moveTo(0, 64); for (let i = 0; i <= 512; i += 16) g.lineTo(i, 14 + Math.sin(i * .09) * 8 + Math.sin(i * .031) * 6); g.lineTo(512, 64); g.fill();
   const bands = [0, 1].map(k => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.set(w / 30, 1); t.offset.x = k * .37;
     const mt = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, opacity: 0 }); mt.userData.keep = true;
-    const m = mesh(new THREE.PlaneGeometry(w, 3.2), mt, x, .075 + k * .004, z); m.rotation.x = -PI / 2; m.castShadow = m.receiveShadow = false; return { m, mt, t, k }; });
+    const m = mesh(new THREE.PlaneGeometry(w, 3.2), mt, x, Math.max(.075, layY() + .01) + k * .004, z); m.rotation.x = -PI / 2; m.castShadow = m.receiveShadow = false; return { m, mt, t, k }; });
   Z.upd.push((dt, tt) => { for (const b of bands) { const ph = ((tt * .16 + b.k * .5) % 1); const e = Math.sin(ph * PI); b.m.position.z = z + 3.2 - ph * 6.5; b.mt.opacity = e * .9; b.t.offset.x += dt * .004 * (b.k ? -1 : 1); } });
 }
 function sky(stops, stars = false, sun = null, cloud = 14, cloudCol = '#ffffff') {
@@ -306,7 +309,7 @@ function missionDoor(id, x, z, ry, doorCol = '#5b3a22', signZ = .16) {
   const bub = new THREE.MeshStandardMaterial({ color: '#e8f8ff', transparent: true, opacity: .35, roughness: .1, emissive: '#bfe8ff', emissiveIntensity: .4 }); bub.userData.keep = true; for (let k = 0; k < 3; k++) sph(.07 + k * .03, bub, .75 + k * .12, .35 + k * .3, 0, tok, 10, 8);
   glowSprite(col, 3, 0, 0, 0, tok);
   const beam = mesh(new THREE.CylinderGeometry(.35, .6, 60, 16, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .12, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }), 0, 30, 0, tok); fx(beam);
-  const pad = mesh(new THREE.RingGeometry(.9, 1.3, 32), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .55, depthWrite: false }), 0, .05, 1.4, g); pad.rotation.x = -PI / 2;
+  const pad = mesh(new THREE.RingGeometry(.9, 1.3, 32), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .55, depthWrite: false }), 0, .05, 1.4, g); pad.rotation.x = -PI / 2; pad.renderOrder = 45; (Z.lay = Z.lay || []).push({ m: pad, r: 1.3 });
   const wp = new V3(0, 0, 1.6).applyAxisAngle(new V3(0, 1, 0), ry); camBox(x, z, 1.9, 4.4, .32, ry); // the door frame and its name sign
   Z.missions.push({ id, x: x + wp.x, z: z + wp.z, ry, tok, coin });
   Z.upd.push((dt, t) => { tok.rotation.y = t * 1.6; tok.position.y = 5.8 + Math.sin(t * 2) * .15; fish.tail.rotation.y = Math.sin(t * 9) * .45; fish.g.rotation.z = Math.sin(t * 2) * .12; pad.material.opacity = .35 + Math.sin(t * 3) * .2; });
@@ -517,7 +520,7 @@ const BUILD = {
 // view over the fence (and from the control tower's windows) is a real airfield
 function airfield() {
   const GR = GRASS('#8fd69a');
-  for (const q of [patch(GR, 0, 117, 600, 66, [60, 7]), ...[-1, 1].map(s => patch(GR, s * 200, -2, 196, 120, [20, 12])), patch(GR, 0, -182, 600, 236, [60, 24])]) { q.position.y = .03; low(q); }
+  for (const q of [patch(GR, 0, 117, 600, 66, [60, 7]), ...[-1, 1].map(s => patch(GR, s * 200, -2, 196, 120, [20, 12])), patch(GR, 0, -182, 600, 236, [60, 24])]) { q.position.y = .027; low(q); }
   water(0, 300, 640, 300, '#3a9fe0', .2);
   const far = grp(0, 0, 0), wall = M('#f6f1fb', { roughness: .7 }), dark = M('#7d8bb8', { roughness: .5 }), yl = M('#ffd23a', { roughness: .8 }); for (const m of [wall, dark, yl]) m.userData.keep = true;
   const pal = ['#ffb3d0', '#c9b2ff', '#9fdcf0', '#ffd98a'], prev = CTX.g;
@@ -958,6 +961,7 @@ export function buildZone(id) {
   clearTrack(Z, id); clearCoaster(Z, id);
   // how big and where every tree crown and bush is, so the camera never sits inside the leaves
   Z.crowns = Z.crowns || []; { const bb = new THREE.Box3(); for (const g of [Z.treeG, Z.flowerG]) if (g) { g.updateMatrixWorld(true); for (const o of g.children) { bb.setFromObject(o); const w = Math.min(bb.max.x - bb.min.x, bb.max.z - bb.min.z), h = bb.max.y - bb.min.y; if (!(w > .9 && w < 14 && h > .7)) continue; const r = Math.min(w, h) * .47; Z.crowns.push([(bb.min.x + bb.max.x) / 2, bb.max.y - r, (bb.min.z + bb.max.z) / 2, r + .25]); } } }
+  layDown(Z); if (Z.flowerG) for (const o of [...Z.flowerG.children]) if (groundY(Z, o.position.x, o.position.z) > 0) { Z.flowerG.remove(o); if (o.geometry) o.geometry.dispose(); } // no flowers through a path, a plaza or the playground mat
   batchStatic(Z.flowerG); batchStatic(Z.treeG); batchStatic(town);
   dressShowroom();
   makeNPCs(id, CTX.q === 'high' ? 15 : 12);

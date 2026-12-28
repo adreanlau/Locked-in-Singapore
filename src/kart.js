@@ -69,10 +69,18 @@ export function makeKart(i = 0) {
   };
 }
 
+export const POLE = .92;
 // skis sit under the paws; poles go in the paws (added to the arms by the pose, see race.js)
 export function makeSkis(i = 0) {
   const [a, b] = KCOL[i % KCOL.length], g = new THREE.Group(), A = M(a, { roughness: .3 }), W = M('#ffffff', { roughness: .35 }), D = M('#5b4460', { roughness: .6 }), out = [];
   for (const e of [-1, 1]) { const k = new THREE.Group(); k.position.set(e * .22, 0, 0); g.add(k); rbox(.2, .05, 2.1, .025, A, 0, .02, .1, k); { const v = new THREE.CatmullRomCurve3([[.03, 1.1], [.045, 1.2], [.1, 1.32], [.2, 1.42], [.27, 1.45]].map(q => new THREE.Vector3(0, q[0] + .015, q[1]))), t = mesh(new THREE.TubeGeometry(v, 14, .1, 10), A, 0, 0, 0, k); t.geometry.scale(1, 1, 1); const q = t.geometry.attributes.position, nrm = v; for (let i = 0; i < q.count; i++) { const ring = Math.floor(i / 11), c = v.getPointAt(Math.min(1, ring / 14)), tn = v.getTangentAt(Math.min(1, ring / 14)), y = q.getY(i) - c.y, z = q.getZ(i) - c.z, up = y * tn.z - z * tn.y; q.setXYZ(i, q.getX(i), c.y + up * .28 * tn.z, c.z - up * .28 * tn.y); } t.geometry.computeVertexNormals(); } rbox(.1, .012, 1.7, .006, W, 0, .068, .05, k); rbox(.21, .1, .34, .04, D, 0, .06, -.02, k); batchStatic(k); out.push(k); }
-  const pole = e => { const p = new THREE.Group(); C(.018, .014, 1.25, W, 0, -.5, 0, p, 8); C(.032, .032, .2, A, 0, .06, 0, p, 10); const r = mesh(new THREE.TorusGeometry(.075, .016, 6, 14), A, 0, -1.02, 0, p); r.rotation.x = PI / 2; batchStatic(p); return p; };
+  // a chunky candy-cane pole: a paw grip with a pompom and a strap, a twisted stripe, and a flower basket above the tip
+  const Yl = M('#ffd76a', { roughness: .4 }), Pk = M('#ffb3cf', { roughness: .45 }), Bs = M(b, { roughness: .45 });
+  const pole = e => { const p = new THREE.Group(), L = POLE, S = (r, m, x, y, z, k) => { const q = mesh(new THREE.SphereGeometry(r, 14, 10), m, x, y, z, p); if (k) q.scale.set(...k); return q; };
+    C(.036, .03, L - .06, W, 0, -L / 2 + .03, 0, p, 12);
+    { const pts = []; for (let i = 0; i <= 60; i++) { const u = i / 60, t = u * PI * 2 * 4.5, r = .034 - u * .004; pts.push(new THREE.Vector3(Math.cos(t) * r, -.13 - u * (L - .3), Math.sin(t) * r)); } mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 90, .0135, 6), A, 0, 0, 0, p); }
+    C(.052, .046, .2, A, 0, .0, 0, p, 14); for (const y of [-.06, 0, .06]) { const r = mesh(new THREE.TorusGeometry(.05, .01, 6, 16), Bs, 0, y, 0, p); r.rotation.x = PI / 2; } S(.075, W, 0, .14, 0); for (const f of [-1, 1]) { S(.026, Pk, 0, .128, f * .066, [1.15, .9, .5]); for (const x of [-.03, 0, .03]) S(.0115, Pk, x, .162 - Math.abs(x) * .3, f * .062, [1, 1, .6]); }
+    { const c = new THREE.CatmullRomCurve3([[0, .09, .03], [e * .07, .06, .07], [e * .1, -.03, .07], [e * .05, -.1, .05], [0, -.07, .03]].map(q => new THREE.Vector3(...q))); mesh(new THREE.TubeGeometry(c, 18, .011, 6), Pk, 0, 0, 0, p); }
+    const y = -L + .13; for (let i = 0; i < 6; i++) { const t = i / 6 * PI * 2; S(.052, i % 2 ? W : A, Math.cos(t) * .078, y, Math.sin(t) * .078, [1, .38, 1]); } S(.05, Yl, 0, y, 0, [1, .55, 1]); const tip = mesh(new THREE.ConeGeometry(.03, .13, 12), M('#c9d2e6', { metalness: .6, roughness: .3 }), 0, -L - .004, 0, p); tip.rotation.x = PI; batchStatic(p); return p; };
   return { g, skis: out, poles: [pole(-1), pole(1)] };
 }

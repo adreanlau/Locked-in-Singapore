@@ -135,9 +135,9 @@ export function dressTown(H) {
     if (p) {
       const [x, z] = p, ry = face(x, z), g = grp(x, 0, z, ry);
       Z.playground = { x, z, ry };
-      const mm = K(new THREE.MeshStandardMaterial({ color: '#ffc6dc', roughness: .95, polygonOffset: true, polygonOffsetFactor: -30, polygonOffsetUnits: -60 }));
-      (Z.discs = Z.discs || []).push({ x, z, r: 6.2, y: .07 });
-      const mat0 = mesh(new THREE.CircleGeometry(6.2, 40), mm, 0, .045, 0, g); mat0.rotation.x = -PI / 2; mat0.castShadow = false; mat0.renderOrder = 40;
+      const mm = K(new THREE.MeshStandardMaterial({ color: '#ffc6dc', roughness: .95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -20 })), disc0 = { x, z, r: 6.2, y: .05 };
+      (Z.discs = Z.discs || []).push(disc0);
+      const mat0 = mesh(new THREE.CircleGeometry(6.2, 40), mm, 0, .045, 0, g); mat0.rotation.x = -PI / 2; mat0.castShadow = false; mat0.renderOrder = 40; (Z.lay = Z.lay || []).push({ m: mat0, x, z, r: 6.2, disc: disc0 });
       const post = mat('#8fd0ff'), plat = mat('#fff1a8'), red = mat('#ff8fa8'), yel = mat('#ffd84a', { roughness: .4 });
       // a big slide on the left: a chunky play tower with real stairs at the back, solid railings with round windows,
       // a striped roof, and a deep curved chute whose LED strips light up and chase the kitty all the way down.
@@ -189,21 +189,27 @@ export function dressTown(H) {
         mesh(cg, mat('#ffd84a', { roughness: .28, side: THREE.DoubleSide }), 0, 0, 0, sl);
         const cg2 = cg.clone(); cg2.translate(0, -.06, 0); mesh(cg2, mat('#f0b830', { roughness: .5, side: THREE.DoubleSide }), 0, 0, 0, sl);
         for (const sx of [-1, 1]) { const pts = []; for (let i = 0; i <= 30; i++) { const zl = Z0 + (Z1 - Z0) * i / 30; pts.push(new THREE.Vector3(sx * (CW + .02), sh(zl) + CD + .02, zl)); } mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, .07, 10), mat('#ff8fa8', { roughness: .4 }), 0, 0, 0, sl); }
+        // a thick rolled lip round both open ends of the trough, and round caps on the rails, so no thin edge is left sticking out
+        for (const [zl, y] of [[Z0, H], [Z1, HE]]) { const pts = []; for (let j = 0; j <= 20; j++) { const a = j / 20 * PI; pts.push(new THREE.Vector3((CW + .01) * Math.cos(a), y + CD - (CD + .02) * Math.sin(a), zl)); }
+          mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, .055, 10), mat('#ffc94a', { roughness: .35 }), 0, 0, 0, sl); for (const sx of [-1, 1]) sph(.095, mat('#ff8fa8', { roughness: .4 }), sx * (CW + .02), y + CD + .02, zl, sl, 14, 10); }
         // sturdy legs with a cross bar under the chute
         for (const zl of [D + 1.4, D + 2.7]) { for (const sx of [-1, 1]) cyl(.07, .07, sh(zl), post, sx * .5, 0, zl, sl, 10); const cb = mesh(new THREE.CylinderGeometry(.05, .05, 1.0, 8), post, 0, sh(zl) * .45, zl, sl); cb.rotation.z = PI / 2; }
       }
-      // LED strips along both rolled edges: soft rainbow twinkle, and a bright chase that follows anyone sliding down
-      const LN = 30, ledG = new THREE.SphereGeometry(.05, 10, 8), ledM = K(new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }));
-      const leds = new THREE.InstancedMesh(ledG, ledM, LN * 2); leds.userData.live = true; leds.castShadow = false; leds.frustumCulled = false; sl.add(leds);
-      const LZ = [], o3 = new THREE.Object3D(), lc = new THREE.Color();
-      for (let i = 0; i < LN; i++) { const zl = Z0 + .15 + (Z1 - Z0 - .3) * i / (LN - 1); LZ.push(zl); for (const s of [0, 1]) { o3.position.set((s ? 1 : -1) * (CW + .03), sh(zl) + CD + .1, zl); o3.updateMatrix(); leds.setMatrixAt(i * 2 + s, o3.matrix); leds.setColorAt(i * 2 + s, lc.set('#ffffff')); } }
+      // LED strips along both rolled edges: one smooth line of light each (separate bulbs turned into jagged dots from far away),
+      // a soft rainbow that drifts, and a bright chase that follows anyone sliding down
+      const LN = 44, RS = 7, ledM = K(new THREE.MeshBasicMaterial({ color: '#ffffff', vertexColors: true, side: THREE.DoubleSide, toneMapped: false }));
+      const LZ = [], lc = new THREE.Color(), WHT = new THREE.Color('#ffffff'), strips = [];
+      for (let i = 0; i < LN; i++) LZ.push(Z0 + .12 + (Z1 - Z0 - .24) * i / (LN - 1));
+      for (const s of [-1, 1]) { // rings of the strip sit exactly on the LZ rows, so row i is one colour
+        const pos = [], col = new Float32Array(LN * RS * 3).fill(1), idx = []; for (let i = 0; i < LN; i++) { const zl = LZ[i], sl0 = (sh(zl + .02) - sh(zl - .02)) / .04, n = Math.hypot(1, sl0), ny = 1 / n, nz = -sl0 / n; for (let j = 0; j < RS; j++) { const a = j / (RS - 1) * PI, u = Math.cos(a) * .042, v = Math.sin(a) * .034 + .06; pos.push(s * (CW + .02) + u, sh(zl) + CD + .02 + ny * v, zl + nz * v); if (i < LN - 1 && j < RS - 1) { const q = i * RS + j; idx.push(q, q + RS, q + 1, q + 1, q + RS, q + RS + 1); } } }
+        const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); lg.setAttribute('color', new THREE.BufferAttribute(col, 3)); lg.setIndex(idx); lg.computeVertexNormals(); const lm = mesh(lg, ledM, 0, 0, 0, sl); lm.userData.live = true; lm.castShadow = false; strips.push(lg.attributes.color); }
       const glows = [-1, 1].map(s => { const sp = new THREE.Sprite(K(new THREE.SpriteMaterial({ map: CTX.DOT, color: '#ff7ad0', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }))); sp.scale.setScalar(1.1); sp.userData.live = true; sp.userData.s = s; sl.add(sp); return sp; });
       const riders = [];
       Z.upd.push((dt, t) => {
         for (let i = 0; i < LN; i++) { let k = 0; for (const r of riders) { const d = LZ[i] - r; if (d > -1.8 && d < .5) k = Math.max(k, d > 0 ? 1 - d / .5 : 1 + d / 1.8); }
-          const hue = (i / LN * .9 + t * (k > 0 ? .6 : .08)) % 1, tw = .28 + .14 * Math.sin(t * 3 + i * 1.7);
-          lc.setHSL(hue, .85, .55); lc.multiplyScalar(tw + (1.6 - tw) * k); leds.setColorAt(i * 2, lc); leds.setColorAt(i * 2 + 1, lc); }
-        leds.instanceColor.needsUpdate = true;
+          lc.setHSL((i / LN * .9 - t * .06 + 9e3) % 1, .95, .72 + .04 * Math.sin(t * 2.2 - i * .35)); if (k > 0) lc.lerp(WHT, k * .75).multiplyScalar(1 + k * .5);
+          for (const c of strips) for (let j = 0; j < RS; j++) c.setXYZ(i * RS + j, lc.r, lc.g, lc.b); }
+        for (const c of strips) c.needsUpdate = true;
         const r = riders[0]; for (const sp of glows) { sp.material.opacity += ((r != null ? .9 : 0) - sp.material.opacity) * Math.min(1, dt * 8); if (r != null) { const zl = clamp(r, Z0, Z1); sp.position.set(sp.userData.s * (CW + .03), sh(zl) + CD + .1, zl); sp.material.color.setHSL((t * .6) % 1, .9, .6); } }
       });
       const W = (lx, lz) => rot(x, z, ry, TX + lx, TZ + lz);
@@ -274,8 +280,8 @@ export function dressTown(H) {
       // hopscotch drawn next to it
       const hc = document.createElement('canvas'); hc.width = 128; hc.height = 512; const hx = hc.getContext('2d'); hx.strokeStyle = '#ffffff'; hx.lineWidth = 6; hx.fillStyle = '#ffffff'; hx.font = 'bold 34px sans-serif'; hx.textAlign = 'center';
       [[0, 1], [1, 1], [2, 2], [3, 1], [4, 2], [5, 1]].forEach(([r, k], i) => { const y = 512 - (r + 1) * 82; for (let j = 0; j < k; j++) { const w = 128 / k; hx.strokeRect(j * w + 6, y + 4, w - 12, 74); hx.fillText(String(i * 1 + j + 1 + (i > 2 ? 1 : 0) + (i > 4 ? 1 : 0)), j * w + w / 2, y + 54); } });
-      const ht = new THREE.CanvasTexture(hc); ht.colorSpace = THREE.SRGBColorSpace; const hm = K(new THREE.MeshStandardMaterial({ map: ht, transparent: true, roughness: .9, polygonOffset: true, polygonOffsetFactor: -32, polygonOffsetUnits: -64, depthWrite: false }));
-      const hp = plane(1.2, 4.6, hm, 0, .05, 0, 0, g); hp.rotation.set(-PI / 2, 0, 0); hp.position.set(-1.2, .05, 4.6 + 2.2); hp.renderOrder = 41; hp.userData.live = true;
+      const ht = new THREE.CanvasTexture(hc); ht.colorSpace = THREE.SRGBColorSpace; const hm = K(new THREE.MeshStandardMaterial({ map: ht, transparent: true, roughness: .9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -40, depthWrite: false }));
+      const hp = plane(1.2, 4.6, hm, 0, .05, 0, 0, g); hp.rotation.set(-PI / 2, 0, 0); hp.position.set(-1.2, .05, 4.6 + 2.2); hp.renderOrder = 41; Z.lay.push({ m: hp, r: 2 }); hp.userData.live = true;
     }
   }
   function rot(x, z, ry, lx, lz) { return [x + lx * Math.cos(ry) + lz * Math.sin(ry), z - lx * Math.sin(ry) + lz * Math.cos(ry)]; }
@@ -471,7 +477,7 @@ export function dressTown(H) {
       });
     });
     for (let i = 0; i < 3; i++) { const p = lot(1.2, null, { zr: [22, 46] }); if (!p) continue; sandcastle(p[0], p[1]); }
-    for (let i = 0; i < 4; i++) { const p = lot(1.2, null, { zr: [22, 46] }); if (!p) continue; const g = grp(p[0], 0, p[1], RND() * PI); const tt = new THREE.CanvasTexture(P.stripes(pick(['#ff8fb8', '#8fd0ff', '#ffd84a']), '#ffffff', 6)); tt.colorSpace = THREE.SRGBColorSpace; const tw = plane(1.0, 1.9, K(new THREE.MeshStandardMaterial({ map: tt, roughness: .9, polygonOffset: true, polygonOffsetFactor: -34, polygonOffsetUnits: -68 })), 0, .055, 0, 0, g); tw.rotation.x = -PI / 2; tw.userData.live = true; tw.renderOrder = 42; }
+    for (let i = 0; i < 4; i++) { const p = lot(1.2, null, { zr: [22, 46] }); if (!p) continue; const g = grp(p[0], 0, p[1], RND() * PI); const tt = new THREE.CanvasTexture(P.stripes(pick(['#ff8fb8', '#8fd0ff', '#ffd84a']), '#ffffff', 6)); tt.colorSpace = THREE.SRGBColorSpace; const tw = plane(1.0, 1.9, K(new THREE.MeshStandardMaterial({ map: tt, roughness: .9, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -20 })), 0, .055, 0, 0, g); tw.rotation.x = -PI / 2; tw.userData.live = true; tw.renderOrder = 42; (Z.lay = Z.lay || []).push({ m: tw, r: 1 }); }
   }
   function sandcastle(x, z) {
     const g = grp(x, 0, z, RND() * PI), sand = mat('#f2d9a0', { roughness: 1 });

@@ -45,11 +45,39 @@ export function buildWheel(H, cx, cz) {
     for (let i = 0; i < CABINS; i++) { const a = i / CABINS * PI * 2; bar(P(a, R, -RX - .1), P(a, R, RX + .1), .16, '#ffffff', 8); for (const e of [-1, 1]) { bar(P(a, R - .7, e * RX), P(a, R + .1, e * RX), .2, '#ffffff'); b.ball(.42, '#ffd76a', ...P(a, R, e * (RX + .15)), undefined, undefined, 12); } bar(P(a, R - 5.4, -RX), P(a, R - 5.4, RX), .1, '#ffffff', 5); }
     const o = b.mesh(PM, rim); o.castShadow = false; }
 
-  /* ---------- LEDs that chase round the ring after dark (and twinkle softly by day) ---------- */
-  const led = []; { const nR = LO ? 80 : 128; for (const e of [-1, 1]) { for (let i = 0; i < nR; i++) { const a = i / nR * PI * 2; led.push([e * (RX + .28), R - .55, a, 0]); } for (let i = 0; i < CABINS; i++) for (let j = 1; j <= (LO ? 4 : 7); j++) led.push([e * (RX + .28 + .5 * (1 - j / 8)), 4.6 + j * (LO ? 3.7 : 2.3), i / CABINS * PI * 2, 1]); } }
-  const lg = new THREE.BufferGeometry(), lp = new Float32Array(led.length * 3), lc = new Float32Array(led.length * 3).fill(1); led.forEach(([x, r, a], i) => { lp[i * 3] = x; lp[i * 3 + 1] = -Math.cos(a) * r; lp[i * 3 + 2] = Math.sin(a) * r; }); lg.setAttribute('position', new THREE.BufferAttribute(lp, 3)); const lcA = new THREE.BufferAttribute(lc, 3); lcA.setUsage(THREE.DynamicDrawUsage); lg.setAttribute('color', lcA);
+  /* ---------- RGB light strips: neon tubes on both big rings, the hub ring, all sixteen spokes and the legs. The graphics chip works out
+     the colours, so the shows are smooth and cost nothing: a rainbow running round, rings of colour bursting outwards, comets chasing, ... ---------- */
+  const LU = { uT: { value: 0 }, uM: { value: 0 }, uN: { value: 0 }, uX: { value: 0 }, uK: { value: 0 } };
+  const show = `uniform float uT, uM, uN, uX, uK; varying vec3 vL; varying float vS;
+vec3 hue(float h) { return clamp(abs(mod(h * 6. + vec3(0., 4., 2.), 6.) - 3.) - 1., 0., 1.); }
+vec3 one(float m) { float a = vL.x, r = vL.y, s = vL.z; // a: how far round (0..1), r: how far out (0..1), s: which strip
+  if (m < .5) return hue(a - uT * .12 + r * .15);
+  if (m < 1.5) return hue(r * .9 - uT * .35) * (.55 + .45 * smoothstep(.2, .8, .5 + .5 * sin(r * 14. - uT * 5.)));
+  if (m < 2.5) { float c = pow(fract(a * 3. - uT * .45 + r * .35), 3.); return mix(hue(uT * .07 + .62) * .45, hue(uT * .07 + floor(mod(a * 3. - uT * .45 + r * .35, 3.)) / 3.) + .25, c); }
+  if (m < 3.5) { float q = mod(floor(a * 16. + .5) + floor(uT * 1.6), 3.); vec3 k = q < .5 ? vec3(1., .12, .3) : q < 1.5 ? vec3(.1, 1., .45) : vec3(.2, .4, 1.); return k * (.6 + .4 * smoothstep(-.3, .5, sin(uT * 10.05 + r * 6.))); } // red, green, blue in turn
+  float w = .5 + .5 * sin(a * 25.13 + r * 9. - uT * 3.); return mix(vec3(1., .25, .62), vec3(.35, .55, 1.), w) * (.7 + .3 * sin(uT * 2. + r * 5.)); }
+vec3 colour() { return mix(one(uM), one(uN), uX); }`;
+  const vsh = (extra = '') => `attribute vec3 aL; attribute float aS; varying vec3 vL; varying float vS; void main() { vL = aL; vS = aS; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); ${extra} }`;
+  const neon = K(new THREE.ShaderMaterial({ uniforms: LU, toneMapped: false, fog: false, vertexShader: vsh(), fragmentShader: show + `
+void main() { vec3 c = colour(); float l = max(c.r, max(c.g, c.b)); c = mix(c, vec3(1.), .16 + .2 * uK * l); gl_FragColor = vec4(c * (.86 + .3 * uK), 1.);\n#include <colorspace_fragment>\n }` }));
+  const aura = K(new THREE.ShaderMaterial({ uniforms: LU, toneMapped: false, fog: false, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: vsh(), fragmentShader: show + `
+void main() { float f = 1. - abs(vS); gl_FragColor = vec4(colour() * f * f * (.1 + .62 * uK), 1.); }` }));
+  // parts: [geometry, (x, y, z) => [round, out, strip], (vertex number) => side of a glow ribbon]
+  const strips = (parts, m, p) => { const P = [], L = [], S = [], I = []; let n = 0; for (const [g, f, side] of parts) { const q = g.attributes.position; for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i), z = q.getZ(i); P.push(x, y, z); L.push(...f(x, y, z, i)); S.push(side ? side(i) : 0); } for (let i = 0; i < g.index.count; i++) I.push(g.index.getX(i) + n); n += q.count; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aL', new THREE.Float32BufferAttribute(L, 3)); g.setAttribute('aS', new THREE.Float32BufferAttribute(S, 1)); g.setIndex(I); const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = false; o.frustumCulled = false; o.userData.noSnow = true; o.userData.noCull = true; p.add(o); return o; };
+  { const round = (x, y, z) => { const a = Math.atan2(z, -y) / (PI * 2); return a < 0 ? a + 1 : a; }, tube = [], glow = [], seg = LO ? 96 : 160;
+    // (a ring needs its first and last point twice, or the colours would run backwards through the seam)
+    const ringAt = (r, t, x) => { const g = new THREE.TorusGeometry(r, t, LO ? 5 : 7, seg); g.rotateY(X); g.translate(x, 0, 0); const k = seg + 1; return [g, (px, py, pz, i) => [(i % k) / seg, r / R, 0]]; };
+    const ribbon = (r, w, x) => { const p = [], ix = []; for (let i = 0; i <= seg; i++) { const a = i / seg * PI * 2; for (const e of [-1, 0, 1]) p.push(x, Math.sin(a) * (r + e * w), -Math.cos(a) * (r + e * w)); if (i < seg) { const q = i * 3; ix.push(q, q + 3, q + 1, q + 1, q + 3, q + 4, q + 1, q + 4, q + 2, q + 2, q + 4, q + 5); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); return [g, (px, py, pz, i) => [Math.floor(i / 3) / seg, r / R, 0], i => i % 3 - 1]; };
+    for (const e of [-1, 1]) { for (const [r, t, w] of [[R - .55, .2, 1.7], [R - 5.4, .13, 1.1], [9, .14, 1]]) { const x = e * (r === 9 ? RX * 1.2 + .16 : RX + (r > 25 ? .24 : .13)); tube.push(ringAt(r, t, x)); glow.push(ribbon(r, w, x + e * .06)); }
+      for (let i = 0; i < CABINS; i++) { const a = i / CABINS * PI * 2, r0 = 4.7, r1 = R - 1, x0 = e * (2.9 - .85 * r0 / R + .24), x1 = e * (RX + .2), n = 12, c = -Math.cos(a), s = Math.sin(a), g = new THREE.TubeGeometry(new THREE.LineCurve3(new V3(x0, c * r0, s * r0), new V3(x1, c * r1, s * r1)), n, .11, 5); tube.push([g, (x, y, z) => [i / CABINS, Math.hypot(y, z) / R, 1]]);
+        const p = [], ix = []; for (let j = 0; j <= n; j++) { const u = j / n, r = r0 + (r1 - r0) * u, xx = x0 + (x1 - x0) * u + e * .05; for (const q of [-1, 0, 1]) p.push(xx, c * r - s * q * .8, s * r + c * q * .8); if (j < n) { const q = j * 3; ix.push(q, q + 3, q + 1, q + 1, q + 3, q + 4, q + 1, q + 4, q + 2, q + 2, q + 4, q + 5); } } const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); gg.setIndex(ix); glow.push([gg, (x, y, z) => [i / CABINS, Math.hypot(y, z) / R, 1], k => k % 3 - 1]); } }
+    strips(tube, neon, rim); const o = strips(glow, aura, rim); o.renderOrder = 5;
+    // the legs, and a ring round each kitty face
+    const still = []; for (const e of [-1, 1]) { for (const f of [-1, 1]) { const g = new THREE.TubeGeometry(new THREE.LineCurve3(new V3(e * 7.82, 1.6, f * 11), new V3(e * 4.33, HY - 2.3, f * .85)), 24, .12, 6); still.push([g, (x, y) => [.25 + f * .25, y / HY, 2]]); }
+      const g = new THREE.TorusGeometry(4.78, .13, 7, 72); g.rotateY(X); g.translate(e * 5.75, HY, 0); still.push([g, (x, y, z, i) => [(i % 73) / 72, .2, 3]]); }
+    strips(still, neon, G); }
   const dot = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), q = g.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, '#ffffff'); q.addColorStop(.22, '#ffffff'); q.addColorStop(.36, 'rgb(120,120,120)'); q.addColorStop(1, '#000000'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
-  const lm = K(new THREE.PointsMaterial({ map: dot, size: 1.5, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false, opacity: .3 })), pts = new THREE.Points(lg, lm); pts.frustumCulled = false; pts.renderOrder = 5; rim.add(pts);
   const halo = glowSprite('#ff9fd0', 46, .5); halo.position.set(0, HY, 0); halo.renderOrder = 4; G.add(halo);
 
   /* ---------- a round kitty cabin, hanging from its own axle ---------- */
@@ -77,11 +105,9 @@ export function buildWheel(H, cx, cz) {
   const W = Z.wheel = { cx, cz, R, HY, gate, seats: Array.from({ length: CABINS }, (_, c) => Array.from({ length: PER }, (_, s) => seat(c, s))), off: c => wrap(th(c)), eye(c, v) { put(c, v); v.y += FLOOR + 1.72; return v; }, height: c => R - Math.cos(th(c)) * R, tick,
     // the cabin at the platform right now (or -1 while the next one is still coming)
     atGate(w = .125) { tick(); for (let i = 0; i < CABINS; i++) if (Math.abs(wrap(th(i))) < w) return i; return -1; } };
-  let acc = 1; const Q = new THREE.Quaternion(), E = new THREE.Euler(), P1 = new V3(), S1 = new V3(1, 1, 1);
+  const Q = new THREE.Quaternion(), E = new THREE.Euler(), P1 = new V3(), S1 = new V3(1, 1, 1);
   const turn = () => { tick(); rim.rotation.x = -A; const cpA = cg.attributes.position; for (let i = 0; i < CABINS; i++) { put(i, P1); P1.x -= cx; P1.z -= cz; cpA.setXYZ(i, P1.x, P1.y - 1.9, P1.z); m.compose(P1, Q.setFromEuler(E.set(swing(i), 0, 0)), S1); cT.setMatrixAt(i, m); cF.setMatrixAt(i, m); } cT.instanceMatrix.needsUpdate = cF.instanceMatrix.needsUpdate = cpA.needsUpdate = true; };
-  turn(); Z.upd.push((dt, t) => { turn(); T += dt; { const e = Z.eyeUp; for (const s of Z.isles || []) if (s.visible = !!e && e.y > 9) { s.position.copy(e).lerp(s.userData.at, .3); s.scale.set(25, 6.25, 1); } } const k = Z.wx ? Math.max(0, Z.wx.lampK) : 0; lm.opacity = .28 + .72 * k; lm.size = 1.1 + .7 * k; cm.opacity = .55 * k; halo.visible = k > .03; halo.material.opacity = .3 * k; tm.emissive.set('#ff9fc4'); tm.emissiveIntensity = .14 * k;
-    acc += dt; if (acc < (LO ? .12 : .07)) return; acc = 0; const md = Math.floor(T / 9) % 4; // four light shows, nine seconds each
-    led.forEach(([, r, a, sp], i) => { const u = a / (PI * 2); let h, l = .62, s = .95; if (md === 0) { h = u - t * .1; } else if (md === 1) { h = r / 26 - t * .22; l = .6; } else if (md === 2) { h = .92 + .06 * Math.sin(a * 2 + t); l = .45 + .35 * Math.max(0, Math.sin(a * 8 - t * 4)); } else { h = Math.floor(u * CABINS + .5) / 6; l = .4 + .35 * Math.max(0, Math.sin(t * 3 - r * .35)); } col.setHSL(((h % 1) + 1) % 1, s, l); lc[i * 3] = col.r; lc[i * 3 + 1] = col.g; lc[i * 3 + 2] = col.b; }); lcA.needsUpdate = true; });
+  turn(); Z.upd.push((dt, t) => { turn(); T += dt; { const e = Z.eyeUp; for (const s of Z.isles || []) if (s.visible = !!e && e.y > 9) { s.position.copy(e).lerp(s.userData.at, .3); s.scale.set(25, 6.25, 1); } } const k = Z.wx ? Math.max(0, Z.wx.lampK) : 0; LU.uT.value = T; LU.uK.value = k; { const u = T / 9, i = Math.floor(u); LU.uM.value = i % 5; LU.uN.value = (i + 1) % 5; LU.uX.value = clamp((u - i - .86) / .14, 0, 1); } cm.opacity = .55 * k; halo.visible = k > .03; halo.material.opacity = .3 * k; tm.emissive.set('#ff9fc4'); tm.emissiveIntensity = .14 * k; });
   Z.spots.push({ kind: 'wheel', x: gate[0], z: gate[1], cx: cx, cz: cz, r: 1 });
   return W;
 }

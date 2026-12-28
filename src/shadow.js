@@ -50,7 +50,7 @@ const FAR = 24, SUN_D = 14;
 const silMat = () => new THREE.ShaderMaterial({ side: THREE.DoubleSide, blending: THREE.NoBlending,
   vertexShader: 'varying float vD; void main(){ vec4 p = vec4(position, 1.);\n#ifdef USE_INSTANCING\n p = instanceMatrix * p;\n#endif\n vec4 v = modelViewMatrix * p; vD = length(v.xyz); gl_Position = projectionMatrix * v; }',
   fragmentShader: `varying float vD; void main(){ gl_FragColor = vec4(vD / ${FAR.toFixed(1)}, 0., 0., 1.); }` });
-const decalMat = () => new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -15, polygonOffsetUnits: -90, // over the lamp's pool of light
+const decalMat = () => new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -60, // over the lamp's pool of light
   uniforms: { uT: { value: null }, uM: { value: new THREE.Matrix4() }, uTile: { value: new THREE.Vector4() }, uL: { value: new THREE.Vector3() }, uA: { value: 0 }, uF: { value: 1 }, uR: { value: new THREE.Vector3() }, uC: { value: new THREE.Color('#0a0820') } },
   vertexShader: 'varying vec3 vW; void main(){ vW = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
   // uR: size of the light, where the light starts to fade, where it is gone
@@ -67,6 +67,7 @@ void main(){
   gl_FragColor = vec4(uC, a);
 }` });
 const floorY = (Z, x, z) => Math.max(groundY(Z, x, z), Z.heapY ? Z.heapY(x, z) : 0); // paths, plazas and heaped snow
+const flat = (Z, x, z, r) => Math.max(floorY(Z, x, z), floorY(Z, x + r, z), floorY(Z, x - r, z), floorY(Z, x, z + r), floorY(Z, x, z - r)); // the highest floor a flat shadow lies over
 const PROX = new WeakMap();
 // stand-ins for a kitty or a scooter: the same shapes, plain, sharing the real parts' geometry and place
 function proxies(g, now) {
@@ -91,7 +92,7 @@ function make(scene) {
     const m = new THREE.Mesh(geo, decalMat()); m.frustumCulled = false; m.renderOrder = 3; m.visible = false; const x = i % COLS, y = i / COLS | 0; m.material.uniforms.uT.value = SH.rt.texture; m.material.uniforms.uTile.value.set(x / COLS, y / rows, 1 / COLS, 1 / rows); SH.root.add(m); SH.slots.push({ m, x: x * TILE, y: y * TILE }); }
   // contact shadows
   const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 1, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.35, 'rgba(255,255,255,.75)'); gr.addColorStop(.7, 'rgba(255,255,255,.22)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
-  const pg = new THREE.PlaneGeometry(1, 1); pg.rotateX(-PI / 2); SH.cn = 40; SH.con = new THREE.InstancedMesh(pg, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), color: '#0c0a1c', transparent: true, opacity: .5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -15, polygonOffsetUnits: -90 }), SH.cn);
+  const pg = new THREE.PlaneGeometry(1, 1); pg.rotateX(-PI / 2); SH.cn = 40; SH.con = new THREE.InstancedMesh(pg, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), color: '#0c0a1c', transparent: true, opacity: .5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -60 }), SH.cn);
   SH.con.instanceMatrix.setUsage(THREE.DynamicDrawUsage); SH.con.frustumCulled = false; SH.con.renderOrder = 3; SH.root.add(SH.con); SH.hi = hi; scene.add(SH.root);
 }
 function drop() { if (!SH.slots) return; SH.root.removeFromParent(); for (const s of SH.slots) { s.m.geometry.dispose(); s.m.material.dispose(); } SH.con.geometry.dispose(); SH.con.material.map.dispose(); SH.con.material.dispose(); SH.rt.dispose(); SH.slots = null; }
@@ -110,7 +111,7 @@ export function updateShadows(renderer, scene, cam, Z, who, light, now, dt) {
   /* contact shadows */
   let n = 0; const sun = clamp(1 - k, 0, 1);
   for (const { w, p, d } of near) { if (n >= SH.cn) break; if (onWater(Z, p.x, p.z)) continue; const gy = floorY(Z, p.x, p.z), h = Math.max(0, p.y - (w.ride ? .15 : 0) - gy), f = clamp(1 - h / 1.3, 0, 1) * clamp((45 - d) / 10, 0, 1); if (f < .05) continue;
-    qq.setFromAxisAngle(UP, w.g.rotation.y); C3.set(p.x, gy + .02, p.z); s3.set((w.ride ? .72 : 1.12) * f, 1, (w.ride ? 1.95 : 1.05) * f); SH.con.setMatrixAt(n++, mm.compose(C3, qq, s3)); }
+    qq.setFromAxisAngle(UP, w.g.rotation.y); C3.set(p.x, flat(Z, p.x, p.z, .45) + .02, p.z); s3.set((w.ride ? .72 : 1.12) * f, 1, (w.ride ? 1.95 : 1.05) * f); SH.con.setMatrixAt(n++, mm.compose(C3, qq, s3)); }
   SH.con.count = n; SH.con.instanceMatrix.needsUpdate = true; SH.con.material.opacity = .5;
 
   /* pick who gets a shadow from which light */
@@ -135,7 +136,9 @@ export function updateShadows(renderer, scene, cam, Z, who, light, now, dt) {
       SH.rt.viewport.set(s.x, s.y, TILE, TILE); SH.rt.scissor.set(s.x, s.y, TILE, TILE); renderer.setRenderTarget(SH.rt); renderer.render(SH.stage, c);
       // the patch of ground the shadow can reach
       let dx = j.p.x - L3.x, dz = j.p.z - L3.z; const d = Math.hypot(dx, dz) || 1e-4; dx /= d; dz /= d; const H = L3.y - gy, ht = Math.min(H - .7, base + top), m = H / (H - ht), x0 = Math.max(-1.5 * r, d - r * 1.3) - d, x1 = Math.min(j.sun ? 7 : 9, (d + r) * m - d + .4), wd = r * m * 1.12 + .2, a = s.m.geometry.attributes.position.array;
-      [[x0, -1], [x1, -1], [x0, 1], [x1, 1]].forEach(([u, v], q) => { a[q * 3] = j.p.x + dx * u - dz * wd * v; a[q * 3 + 1] = gy; a[q * 3 + 2] = j.p.z + dz * u + dx * wd * v; }); s.m.geometry.attributes.position.needsUpdate = true;
+      [[x0, -1], [x1, -1], [x0, 1], [x1, 1]].forEach(([u, v], q) => { a[q * 3] = j.p.x + dx * u - dz * wd * v; a[q * 3 + 2] = j.p.z + dz * u + dx * wd * v; });
+      let top2 = gy; for (let q = 0; q < 4; q++) top2 = Math.max(top2, floorY(Z, a[q * 3], a[q * 3 + 2]) + .02); for (let q = 0; q < 6; q++) { const u = x0 + (x1 - x0) * q / 5; top2 = Math.max(top2, floorY(Z, j.p.x + dx * u, j.p.z + dz * u) + .02); } for (let q = 0; q < 4; q++) a[q * 3 + 1] = Math.min(top2, gy + .12); // over the edge of the next path too
+       s.m.geometry.attributes.position.needsUpdate = true;
       U.uM.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); U.uL.value.copy(L3); U.uF.value = c.projectionMatrix.elements[5]; U.uA.value = j.a; if (j.sun) U.uR.value.set(.25, 90, 99); else U.uR.value.set(.34, 5.5, 13); s.m.visible = true; });
     SH.stage.children.length = 0; renderer.setRenderTarget(rt0); renderer.setClearColor(cc, ca); renderer.autoClear = ac; renderer.shadowMap.autoUpdate = sa;
   }

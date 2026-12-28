@@ -53,7 +53,7 @@ const ringTex = () => canvas(256, 256, g => { g.lineWidth = 22; g.strokeStyle = 
 let G = null;
 function make() {
   const root = new THREE.Group(), flat = new THREE.PlaneGeometry(1, 1); flat.rotateX(-PI / 2); // toes towards -z
-  const lay = { polygonOffset: true, polygonOffsetFactor: -14, polygonOffsetUnits: -80 }; // on top of every path and plaza patch
+  const lay = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -60 };
   const paws = new THREE.InstancedMesh(flat, basic({ map: pawTex(), ...lay }), N); paws.instanceMatrix.setUsage(THREE.DynamicDrawUsage); paws.frustumCulled = false; paws.renderOrder = 4;
   // the badge: never hidden behind a tree or a sign
   const top = o => basic({ depthTest: false, side: THREE.DoubleSide, ...o });

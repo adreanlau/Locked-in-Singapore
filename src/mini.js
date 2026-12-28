@@ -2,6 +2,8 @@
 // room and invites for friends, starts a game in place of the world, and puts you back in front of the stall afterwards.
 import { esc } from './core.js';
 import { makeRace, clock } from './race.js';
+import { dispose } from './core.js';
+import { buildCourse } from './course.js';
 import { makeShoot } from './shoot.js';
 import { makeRide } from './ride.js';
 import { COASTER } from './coastpath.js';
@@ -27,28 +29,35 @@ export function initMini(G) {
   const best = (k, z) => ((S().race || {})[k + '2-' + z]) || 0; // the 2: times on the bigger tracks (3.29)
   const wait = () => { const c = Date.now() % CYC; return Math.max(1, Math.ceil((CYC - c) / 60000)); };
 
+  /* ---------- the ski slope is made ready while you read the card, so the race opens at once ---------- */
+  let PRE = null, keepC = false;
+  const lose = () => { if (PRE) { const p = PRE; PRE = null; clearTimeout(p.tm); p.ready.then(() => dispose(p.C.group)); } };
+  function hold(C, z, ready) { lose(); PRE = { C, z, q: G.q(), ready }; PRE.tm = setTimeout(lose, 120000); }
+  function prep(z) { if (PRE && PRE.z === z && PRE.q === G.q()) { clearTimeout(PRE.tm); PRE.tm = setTimeout(lose, 120000); return; } setTimeout(() => { if (run || S().zone !== z || !$('#mgGo') || PRE && PRE.z === z && PRE.q === G.q()) return; try { const C = buildCourse('ski', z); hold(C, z, G.warm(C)); } catch (e) { console.error(e); } }, 260); }
+  async function take(k, z) { if (k !== 'ski' || !PRE) return null; const p = PRE; if (p.z !== z || p.q !== G.q()) { lose(); return null; } PRE = null; clearTimeout(p.tm); await p.ready; return p.C; }
+
   /* ---------- the card at each place ---------- */
   function card(k) {
     kind = k; zone = S().zone; sfx.click(); const b = best(k, zone), shut = k === 'ski' && !open();
     const H = { fish: ['Shoot bubbles at the fish swimming past. Every fish is <b>5 points</b>, but a rubber duck costs you 5.', `<b>Full marks</b> (all 20 fish) wins <b>${FULL_FISH} golden fish</b>!`],
       kart: ['<b>3 laps</b> of the big track at the edge of the map (everyone here can watch you), up and down the hills. Drift round the bends for a turbo, and grab the <b>milk teas</b> to fill your Boost.', G.touch ? 'Left stick: steer. Right side: <b>Boost</b> and <b>Brake</b>.' : '<b>A</b> <b>D</b> steer, <b>Space</b> boost, <b>S</b> brake and drift.'],
-      ski: ['Race down the mountain through the gates, over the jumps and round the trees. Each <b>milk tea</b> gives you a quick burst of speed.', G.touch ? 'Two sticks, one for each ski pole: <b>both up</b> to go faster, <b>one down</b> to turn.' : '<b>W</b> <b>S</b> is the left pole, <b>↑</b> <b>↓</b> the right one. Both up to go faster, one down to turn.'],
+      ski: ['Race down the mountain, over the jumps and round the trees. Every <b>gate</b> you ski through gives you a boost. Flags, trees and snowmen are solid, so mind your nose!', G.touch ? 'Hold <b>left</b> or <b>right</b> to turn, let go to speed up.' : '<b>A</b> <b>D</b> or <b>←</b> <b>→</b> to turn, let go to speed up.'],
       coaster: ['Our own kitty roller coaster: a <b>whooshing launch</b>, a hill as high as a block of flats, then swoops and hops all the way home.', '<b>45 seconds</b>, 12 seats, free for kitties. Everyone here can see you ride!'] }[k];
     G.modal(`<div class="mgame"><div class="mgart ${k}">${ART[k]}</div><h3>${GAMES[k]}</h3>${k === 'fish' || k === 'coaster' ? '' : `<p class="mgsub">${esc(courseName(k, zone))}</p>`}<p>${H[0]}</p><p>${H[1]}</p>${b ? `<p class="mgbest">Your best time: <b>${clock(b)}</b></p>` : ''}
     ${shut ? `<p class="mgshut">❄️ The slope opens when it snows. Next snow in about <b>${wait()} minutes</b>.</p><div class="acts"><button class="pri" data-close>OK</button></div>`
       : `<div class="acts">${k === 'fish' || k === 'coaster' ? `<button class="ghost" data-close>Not now</button><button class="pri" id="mgGo">${k === 'fish' ? 'Play' : 'Get on'}</button>` : `<button class="ghost" id="mgFr">${G.online() ? 'Race with friends' : 'Race with friends (sign in)'}</button><button class="pri" id="mgGo">Race the kitties</button>`}</div>`}</div>`);
-    const go = $('#mgGo'), fr = $('#mgFr'); if (go) go.onclick = () => { G.closeModal(); k === 'fish' ? shoot() : k === 'coaster' ? coaster() : race(null); }; if (fr) fr.onclick = () => { if (!G.online()) { G.closeModal(); return G.signIn(); } lobby(k); };
+    if (k === 'ski' && !shut) prep(zone); const go = $('#mgGo'), fr = $('#mgFr'); if (go) go.onclick = () => { G.closeModal(); k === 'fish' ? shoot() : k === 'coaster' ? coaster() : race(null); }; if (fr) fr.onclick = () => { if (!G.online()) { G.closeModal(); return G.signIn(); } lobby(k); };
   }
 
   /* ---------- in and out ---------- */
-  function enter(title, sub, build) { back = back || [G.WP.pos.x, G.WP.pos.z, G.WP.yaw]; leaving = false; G.transition(title, sub, () => { drop(); try { build(); } catch (e) { console.error(e); G.toast('That game could not start. Please try again.'); run = { update() { }, dispose() { }, fake: 1 }; exit(); } }); }
-  function drop() { closeLobby(); if (run) { const r = run; run = null; r.dispose(); } }
+  function enter(title, sub, build) { back = back || [G.WP.pos.x, G.WP.pos.z, G.WP.yaw]; leaving = false; G.transition(title, sub, async () => { const c = drop(keepC), z = zone; if (c) hold(c, z, Promise.resolve()); keepC = false; try { await build(); } catch (e) { console.error(e); G.toast('That game could not start. Please try again.'); run = { update() { }, dispose() { }, fake: 1 }; exit(); } }); }
+  function drop(keep) { closeLobby(); if (run) { const r = run; run = null; return r.dispose(keep); } }
   function exit(then) {
     if (leaving) return; leaving = true; closeLobby(); if (net) { net.close(); net = null; } const at = back, z = zone; back = null; setMotor(0);
-    G.closeModal(); G.goBack(z, at, () => { drop(); look = null; }, () => { leaving = false; if (then) then(); }, onMap());
+    G.closeModal(); G.goBack(z, at, () => { drop(); look = null; }, () => { leaving = false; if (then) then(); });
   }
   const askLeave = () => { if (leaving) return; if (!run || run.kind === undefined || run.phase !== 'race') return exit(); G.modal(`<h3>Leave the race?</h3><p>${net ? 'Your friends will carry on without you.' : 'This race will not count.'}</p><div class="acts"><button class="ghost" id="mgQ">Leave</button><button class="pri" data-close>Keep racing</button></div>`); $('#mgQ').onclick = () => exit(); };
-  const paused = () => G.busy(), onMap = () => kind === 'kart' || kind === 'coaster'; // these two are real places on the map: it stays around you
+  const paused = () => G.busy();
   function coaster() { const z = zone; enter(COASTER, 'Paws in, tails in!', () => { const c = G.coaster(); if (!c || S().zone !== z) throw new Error('no coaster here'); G.stage('coaster'); run = makeRide(H(null, () => exit()), { coaster: c, me: { key: G.myKey(), name: G.name(), look: G.look() }, list: G.riders }); }); }
   function shoot() {
     enter(GAMES.fish, 'Get every fish for ' + FULL_FISH + ' golden fish', () => { G.stage('fish'); start(); });
@@ -57,8 +66,8 @@ export function initMini(G) {
   function H(onAgain, onExit) { return { scene: G.scene, camera: G.camera, el: G.el, PS: G.PS, sfx, motor: setMotor, sun: G.sun, joy: G.joy, keys: G.keys, touch: G.touch, q: G.q(), calm: G.calm, paused, onExit, onAgain }; }
   const record = (k, z) => (place, time) => { const s = S(), r = run; setTimeout(() => { if (run === r) $('#joy').hidden = true; }, 2200); s.race = s.race || {}; const q = k + '2-' + z; if (!s.race[q] || time < s.race[q]) { if (s.race[q]) setTimeout(() => G.toast(`New best time on <b>${esc(courseName(k, z))}</b>: <b>${clock(time)}</b>!`, [], 6000), 2600); s.race[q] = +time.toFixed(2); G.save(); } };
   function race() {
-    const k = kind, z = zone, go = first => { G.stage(k); run = makeRace(H(() => { drop(); G.canvas.focus({ preventScroll: true }); go(false); }, fin => fin ? exit() : askLeave()), { kind: k, zone: z, track: k === 'kart' ? G.track() : null, me: { id: 'me', name: G.name(), look: G.look() }, bots: 5, seed: (Math.random() * 1e6) | 0, onFinish: record(k, z) }); if (k !== 'kart') G.fog(run.C.fog); run.start(first ? 4.7 : 3.4); };
-    enter(courseName(k, z), k === 'kart' ? '3 laps · ready?' : 'Ready? Skis on!', () => go(true));
+    const k = kind, z = zone, go = async (first, pre) => { G.stage(k); const r = run = makeRace(H(() => { const c = drop(true); G.canvas.focus({ preventScroll: true }); go(false, c); }, fin => fin ? exit() : askLeave()), { kind: k, zone: z, pre, track: k === 'kart' ? G.track() : null, me: { id: 'me', name: G.name(), look: G.look() }, bots: 5, seed: (Math.random() * 1e6) | 0, onFinish: record(k, z) }); if (k !== 'kart') { G.fog(r.C.fog); await G.ready(); } if (run === r) r.start(first ? 3.5 : 3.4); }; // (the countdown starts when the phone has everything ready)
+    enter(courseName(k, z), k === 'kart' ? '3 laps · ready?' : 'Ready? Skis on!', async () => go(true, await take(k, z)));
   }
 
   /* ---------- a race with friends ----------
@@ -101,9 +110,9 @@ export function initMini(G) {
   /* ---------- the waiting room is the start line itself ---------- */
   function lobby(k) {
     kind = k; const z = zone = S().zone; if (k === 'ski' && !open()) return card(k); if (net) { net.close(); net = null; } G.closeModal();
-    enter(courseName(k, z), 'Race with friends', () => {
-      G.stage(k); const me = { id: G.uid(), name: G.name(), look: G.look() }; $('#joy').hidden = true;
-      run = makeRace(H(() => lobby(k), fin => fin ? exit() : askLeave()), { kind: k, zone: z, track: k === 'kart' ? G.track() : null, me, lobby: true, seed: 1, send: m => net && net.send(m), onFinish: record(k, z) }); if (k !== 'kart') G.fog(run.C.fog);
+    enter(courseName(k, z), 'Race with friends', async () => {
+      const pre = await take(k, z); G.stage(k); const me = { id: G.uid(), name: G.name(), look: G.look() }; $('#joy').hidden = true;
+      const r = run = makeRace(H(() => { keepC = true; lobby(k); }, fin => fin ? exit() : askLeave()), { kind: k, zone: z, pre, track: k === 'kart' ? G.track() : null, me, lobby: true, seed: 1, send: m => net && net.send(m), onFinish: record(k, z) }); if (k !== 'kart') { G.fog(r.C.fog); await G.ready(); if (run !== r) return; }
       const d = document.createElement('div'); d.className = 'lobp mgame'; d.innerHTML = `<h3>Race with friends</h3><p class="mgsub">${GAMES[k]} · ${esc(courseName(k, z))}</p><div id="mgL"></div>`; run.el.append(d); room(k, z);
     });
   }

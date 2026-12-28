@@ -1,5 +1,6 @@
+import { makePass } from './stream.js';
 // Music + sound effects. Each place in the world (and the Wonder Vault) plays its own song from music/*.mp3,
-// looped with a smooth crossfade; escape rooms and sound effects are synthesised with Web Audio.
+// looped with a smooth crossfade; escape rooms and sound effects are synthesised. All of it goes through Web Audio, so the phone sees a game and not a music app.
 export const A = { ctx: null, song: null, want: null, step: 0, next: 0, amb: [], vol: { music: .55, sfx: .8 }, muted: false, heat: .3 };
 const PI = Math.PI;
 const mf = n => 440 * 2 ** ((n - 69) / 12);
@@ -7,7 +8,7 @@ const mf = n => 440 * 2 ** ((n - 69) / 12);
 export function audioInit() {
   if (A.ctx) { if (A.ctx.state === 'suspended') A.ctx.resume(); return; }
   const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
-  try { A.ctx = new C(); } catch (e) { return; }
+  try { A.ctx = window.__ac && window.__ac.state !== 'closed' ? window.__ac : new C(); } catch (e) { return; }
   const c = A.ctx;
   A.master = c.createGain(); A.master.connect(c.destination);
   const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 3; comp.connect(A.master);
@@ -24,53 +25,27 @@ export function audioInit() {
   setVol();
   setInterval(tick, 25);
   A.trk = c.createGain(); A.trk.connect(comp); setVol();
-  document.addEventListener('visibilitychange', () => { if (!A.ctx) return; if (document.hidden) { A.ctx.suspend(); for (const d of TR.decks) d.el.pause(); } else { A.ctx.resume(); trackKick(); } });
+  document.addEventListener('visibilitychange', () => { if (!A.ctx) return; if (document.hidden) { A.ctx.suspend(); if (window.__hold) __hold(false); } else { A.ctx.resume(); if (window.__hold) __hold(true); } });
   if (A.want) playSong(A.want);
 }
 // Phones only let a page make sound after a touch: every touch / click / key resumes audio and (re)starts the song.
-export function unlockAudio() { audioInit(); if (!A.ctx) return; if (A.ctx.state !== 'running') A.ctx.resume().catch(() => { }); trackKick(true); }
+export function unlockAudio() { audioInit(); if (!A.ctx) return; if (A.ctx.state !== 'running') A.ctx.resume().catch(() => { }); if (window.__hold) __hold(true); }
 
 /* ---------- songs from files, looped with a crossfade ---------- */
 const TRACKS = { gardens: 'music/gardens.mp3', punggol: 'music/punggol.mp3', amk: 'music/amk.mp3', ecp: 'music/ecp.mp3', changi: 'music/changi.mp3', poppiloo: 'music/poppiloo.mp3', vault: 'music/vault.mp3' };
 const XF = 3.2;      // the songs fade out over their last ~3 s: the next pass starts there and they overlap
-const TR = { decks: [], cur: null, name: null, failed: {} };
-function deck() {
-  const el = new Audio(); el.preload = 'auto'; el.crossOrigin = 'anonymous'; el.setAttribute('playsinline', '');
-  const d = { el, g: null, busy: false };
-  try { const src = A.ctx.createMediaElementSource(el); d.g = A.ctx.createGain(); d.g.gain.value = 0; src.connect(d.g); d.g.connect(A.trk); } catch (e) { d.g = null; }
-  el.addEventListener('error', () => { if (TR.cur === d && TR.name) { TR.failed[TR.name] = 1; const n = TR.name; TR.name = null; TR.cur = null; A.song = null; playSong(n); } });
-  return d;
-}
-function decks() { if (!TR.decks.length) TR.decks = [deck(), deck()]; return TR.decks; }
-function ramp(d, to, sec) { const t = A.ctx.currentTime; if (d.g) { d.g.gain.cancelScheduledValues(t); d.g.gain.setValueAtTime(d.g.gain.value, t); d.g.gain.linearRampToValueAtTime(to, t + sec); } else d.el.volume = to; }
-function startDeck(d, url, fadeIn) {
-  if (d.el.getAttribute('src') !== url) d.el.src = url;
-  try { d.el.currentTime = 0; } catch (e) { }
-  d.busy = true; if (d.g) { d.g.gain.cancelScheduledValues(A.ctx.currentTime); d.g.gain.setValueAtTime(0, A.ctx.currentTime); }
-  const p = d.el.play(); if (p && p.catch) p.catch(() => { }); ramp(d, 1, fadeIn);
-}
-function stopDeck(d, sec) { if (!d || !d.busy) return; ramp(d, 0, sec); d.busy = false; clearTimeout(d.st); d.st = setTimeout(() => { if (!d.busy) d.el.pause(); }, sec * 1000 + 80); }
-function playTrack(name) {
-  if (TR.name === name && TR.cur) return trackKick();
-  const [a, b] = decks(), next = TR.cur === a ? b : a, old = TR.cur;
-  TR.name = name; TR.cur = next; clearTimeout(next.st);
-  startDeck(next, TRACKS[name], old ? 1.2 : 1.8); if (old) stopDeck(old, 1.4);
-}
-function stopTrack(sec = 1.2) { if (TR.cur) stopDeck(TR.cur, sec); TR.cur = null; TR.name = null; }
-// keep it going: a blocked play() is retried on the next touch, and near the end the next pass starts underneath
-function trackKick(gesture) {
-  if (!TR.cur) return; const d = TR.cur;
-  if (d.el.paused && A.ctx && (gesture || A.ctx.state === 'running')) { const p = d.el.play(); if (p && p.catch) p.catch(() => { }); }
-  if (gesture) for (const o of TR.decks) if (o !== d && !o.busy && o.el.getAttribute('src')) { const q = o.el.play(); if (q && q.then) q.then(() => { if (!o.busy) o.el.pause(); }, () => { }); } // unlock the spare deck too
-}
+const TR = { cur: null, name: null, failed: {}, old: [] };
+function start(name, fade) { const p = makePass(A.ctx, A.trk, TRACKS[name], TR.from || 0); TR.from = 0; p.onstart = () => p.ramp(1, fade); TR.cur = p; p.pump(); return p; }
+function stopPass(p, sec) { if (!p || !p.busy) return; p.busy = false; if (p.t0 == null) return p.kill(); p.ramp(0, sec); p.end = A.ctx.currentTime + sec + .1; TR.old.push(p); }
+function playTrack(name) { if (TR.name === name && TR.cur) return; const old = TR.cur; TR.name = name; start(name, old ? 1.2 : 1.8); stopPass(old, 1.4); }
+function stopTrack(sec = 1.2) { stopPass(TR.cur, sec); TR.cur = null; TR.name = null; }
 // for tests: what the song player is doing
-export function trackState() { return { name: TR.name, decks: TR.decks.map(d => ({ src: d.el.getAttribute('src'), t: +d.el.currentTime.toFixed(2), dur: +(d.el.duration || 0).toFixed(1), paused: d.el.paused, busy: d.busy, g: d.g ? +d.g.gain.value.toFixed(2) : null, cur: d === TR.cur })), ctx: A.ctx && A.ctx.state, failed: Object.keys(TR.failed) }; }
-export function trackSeek(sec) { if (TR.cur && TR.cur.el.duration) TR.cur.el.currentTime = TR.cur.el.duration - sec; }
+export function trackState() { const f = p => ({ src: p.url, t: +p.pos().toFixed(2), dur: +(p.dur() || 0).toFixed(1), k: p.k, fit: p.fit, bad: p.bad, late: p.late || 0, busy: p.busy, g: +p.g.gain.value.toFixed(2), cur: p === TR.cur }); return { name: TR.name, decks: [...TR.old, ...(TR.cur ? [TR.cur] : [])].map(f), ctx: A.ctx && A.ctx.state, failed: Object.keys(TR.failed) }; }
+export function trackSeek(sec) { const p = TR.cur, d = p && p.dur(); if (d) { p.kill(); TR.from = d - sec; start(TR.name, .1); } }
 function trackTick() {
-  const d = TR.cur; if (!d || !d.el.duration || !isFinite(d.el.duration) || d.el.paused) return;
-  const sp = TR.decks[0] === d ? TR.decks[1] : TR.decks[0], url = TRACKS[TR.name];
-  if (!sp.busy && sp.el.getAttribute('src') !== url && d.el.currentTime >= d.el.duration - XF - 25) { sp.el.src = url; sp.el.load(); } // fetch the next pass early
-  if (d.el.currentTime >= d.el.duration - XF) { const [a, b] = TR.decks, nx = d === a ? b : a; TR.cur = nx; clearTimeout(nx.st); startDeck(nx, TRACKS[TR.name], .9); stopDeck(d, XF); }
+  if (!A.ctx) return; const now = A.ctx.currentTime; for (let i = TR.old.length; i--;) { const o = TR.old[i]; if (now > o.end) { o.kill(); TR.old.splice(i, 1); } else o.pump(); }
+  const p = TR.cur; if (!p) return; p.pump(); if (p.err) { console.warn('song', String(p.err)); TR.failed[TR.name] = 1; const n = TR.name; p.kill(); TR.name = TR.cur = null; A.song = null; playSong(n); return; }
+  if (p.dur() && p.t0 != null && p.pos() >= p.dur() - XF) { start(TR.name, .9); stopPass(p, XF); }
 }
 
 export function setVol() {

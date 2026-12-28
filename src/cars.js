@@ -157,7 +157,7 @@ export function addCars(Z, opt = {}) {
   const poleG = new THREE.CylinderGeometry(.08, .1, 3.2, 10), headG = new THREE.BoxGeometry(.36, .95, .3), bulbG = new THREE.SphereGeometry(.1, 10, 8), pedG = new THREE.BoxGeometry(.3, .2, .2), pedHG = new THREE.BoxGeometry(.34, .5, .24);
   let pi = 0;
   for (const R of roads) {
-    const { p, ux, uz, lx, lz } = R, Wd = Math.min(p.w, p.d), y = (p.y || .03) + .006, ry = Math.atan2(ux, uz);
+    const { p, ux, uz, lx, lz } = R, Wd = Math.min(p.w, p.d), y = (p.y || .03) + .003, ry = Math.atan2(ux, uz);
     const n = Math.max(1, Math.min(2, Math.floor(R.len / 70))), want = [];
     for (const [x, z] of Z.pedAt || []) { const dx = x - p.x, dz = z - p.z, a = dx * ux + dz * uz; if (Math.abs(dx * lx + dz * lz) < Wd / 2 + 1 && a > R.a0 + 12 && a < R.a1 - 12) want.push(a); }
     for (let k = 0; k < n; k++) want.push(R.a0 + R.len * (k + 1) / (n + 1));
