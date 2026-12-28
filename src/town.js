@@ -4,6 +4,7 @@
 // Static pieces are merged by material afterwards (batchStatic) so phones draw them in a handful of calls.
 import { leafyTree } from './trees.js';
 import { THREE, CTX, PI, M, mesh, box, cyl, sph, grp, plane, clamp } from './core.js';
+import { putCastle } from './beach.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as P from './tex.js';
 import { marketStall, picnicMat, setUpd, rbox } from './props.js';
@@ -476,16 +477,10 @@ export function dressTown(H) {
         lg.attributes.position.needsUpdate = true;
       });
     });
-    for (let i = 0; i < 3; i++) { const p = lot(1.2, null, { zr: [22, 46] }); if (!p) continue; sandcastle(p[0], p[1]); }
+    for (let i = 0; i < 3; i++) { const p = lot(1.7, null, { zr: [22, 40] }); if (!p) continue; sandcastle(p[0], p[1]); }
     for (let i = 0; i < 4; i++) { const p = lot(1.2, null, { zr: [22, 46] }); if (!p) continue; const g = grp(p[0], 0, p[1], RND() * PI); const tt = new THREE.CanvasTexture(P.stripes(pick(['#ff8fb8', '#8fd0ff', '#ffd84a']), '#ffffff', 6)); tt.colorSpace = THREE.SRGBColorSpace; const tw = plane(1.0, 1.9, K(new THREE.MeshStandardMaterial({ map: tt, roughness: .9, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -20 })), 0, .055, 0, 0, g); tw.rotation.x = -PI / 2; tw.userData.live = true; tw.renderOrder = 42; (Z.lay = Z.lay || []).push({ m: tw, r: 1 }); }
   }
-  function sandcastle(x, z) {
-    const g = grp(x, 0, z, RND() * PI), sand = mat('#f2d9a0', { roughness: 1 });
-    cyl(.75, .85, .4, sand, 0, 0, 0, g, 16); cyl(.45, .5, .4, sand, 0, .4, 0, g, 14); for (let i = 0; i < 4; i++) { const a = i / 4 * PI * 2; cyl(.17, .2, .55, sand, Math.cos(a) * .6, .35, Math.sin(a) * .6, g, 10); }
-    for (let i = 0; i < 8; i++) { const a = i / 8 * PI * 2; box(.1, .1, .1, sand, Math.cos(a) * .4, .8, Math.sin(a) * .4, g); }
-    cyl(.012, .012, .6, mat('#ffffff'), 0, .8, 0, g, 4); const fl = plane(.22, .14, K(new THREE.MeshStandardMaterial({ color: '#ff6f9f', side: THREE.DoubleSide })), .11, 1.32, 0, 0, g);
-    addCirc(x, z, .85);
-  }
+  function sandcastle(x, z) { putCastle(stat, x, z, face(x, z) + (RND() - .5) * .5, (Z.sandN = (Z.sandN ?? 2) + 1) % 6, addCirc); }
   if (id === 'punggol') {
     // kayaks paddling along the waterway
     for (let i = 0; i < 3; i++) {

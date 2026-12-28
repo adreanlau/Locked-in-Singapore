@@ -39,6 +39,10 @@ export const ICON = {
   travel: svg(`<path d="M12 2.4 C6.6 2.4 4 6.4 4 10 C4 13.6 7.6 15.6 9.8 17.6 H14.2 C16.4 15.6 20 13.6 20 10 C20 6.4 17.4 2.4 12 2.4 Z" fill="#ffc4dc" ${O}/>
     <path d="M12 2.4 C9.6 4.6 9.2 13 9.8 17.6 H14.2 C14.8 13 14.4 4.6 12 2.4 Z" fill="#ffe08a" ${O}/>
     <path d="M9.9 17.6 L10.4 19.6 M14.1 17.6 L13.6 19.6" fill="none" ${O}/><rect x="9.4" y="19.4" width="5.2" height="3.2" rx="1" fill="#f0b47e" ${O}/>`),
+  // a pastel camera with a heart on the lens, and a round timer
+  camera: svg(`<path d="M8 6.6 L9.2 4.4 H14.8 L16 6.6 Z" fill="#ffe08a" ${O}/><rect x="2.6" y="6.4" width="18.8" height="13.4" rx="3.6" fill="#ffc4dc" ${O}/><circle cx="12" cy="13" r="4.6" fill="#fff" ${O}/><circle cx="12" cy="13" r="2.7" fill="#a9dcff" stroke="none"/>${heart(12, 13.1, .52, '#ff7fae', false)}<circle cx="18.2" cy="9.4" r="1" fill="${INK}"/>`),
+  timer: svg(`<path d="M9.8 2.8 H14.2 M12 2.8 V5.4 M18.4 5.6 L19.8 7" fill="none" ${O}/><circle cx="12" cy="13.2" r="8" fill="#fff" ${O}/><path d="M12 13.2 V8 A5.2 5.2 0 0 1 17.2 13.2 Z" fill="#ff9cc4"/><path d="M12 8.6 V13.2 H15.4" fill="none" ${O}/>`),
+  save: svg(`<path d="M12 3.4 V14 M7.6 9.8 L12 14.2 L16.4 9.8 M4.4 15.4 V18.4 Q4.4 20.4 6.4 20.4 H17.6 Q19.6 20.4 19.6 18.4 V15.4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`),
   music: svg(note('#ff9cc4', '#ffc4dc')),
   muted: svg(`<g opacity=".55">${note('#e6d6de')}</g><path d="M4 4 L20 20" stroke="#fff" stroke-width="4.4" stroke-linecap="round"/><path d="M4 4 L20 20" stroke="#ff5c96" stroke-width="2.2" stroke-linecap="round"/>`),
   settings: svg(`<path d="${gear(12, 12, 10, 7.4, 8)}" fill="#d4c0fa" ${O}/><circle cx="12" cy="12" r="4.4" fill="#fff" ${O}/>${heart(12, 12.2, .72, '#ff8fb8', false)}`),

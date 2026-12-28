@@ -9,7 +9,7 @@ import { initWeather } from './weather.js';
 import { dressTown, batchStatic } from './town.js';
 import { layDown, groundY } from './snow.js';
 import { leafyTree, palmTree } from './trees.js';
-import { dressSea } from './seaside.js';
+import { dressSea, beachFun } from './seaside.js';
 import { dressChangi } from './changi.js';
 import { addCars, carBlocks } from './cars.js';
 import { rbox } from './props.js';
@@ -514,13 +514,14 @@ const BUILD = {
     for (let i = 0; i < 30; i++) palm(-85 + i * 6 + RND() * 3, 16 + RND() * 8, .9 + RND() * .4);
     for (let i = 0; i < 14; i++) rainTree(-85 + i * 13 + RND() * 4, -30 - RND() * 14, 1 + RND() * .3);
     dressSea(Z, RND, { addBox, addCirc, lotClear });
-    for (let i = 0; i < 5; i++) { const x = -70 + i * 35; const um = grp(x, 0, 36); cyl(.05, .05, 2.4, M('#eee'), 0, 0, 0, um, 6); mesh(new THREE.ConeGeometry(1.6, .7, 10), M(pick(['#e64a3b', '#2f7ae5', '#f2b632', '#2fb36a'])), 0, 2.5, 0, um); }
+    const ecpBeach = () => beachFun(Z, Z.group, [['sun', -70, 34, .1, 1], ['sun', -37, 33, -.15, 0], ['sun', 2, 33, .12, 2], ['sun', 38, 34, -.1, 4], ['sun', 72, 34, .14, 3], ['boat', -62, 44, -.5, 1], ['float', -48, 44.6, -1.2, 0], ['boat', -16, 44, -2.4, 0], ['float', -8, 45, -1.6, 2], ['float', 9, 44.6, -1.9, 3], ['boat', 48, 44, -.7, 4], ['float', 57, 45, -1.3, 1], ['float', 80, 44.6, -1.8, 4]], { addBox, addCirc, lotClear });
     // lifeguard tower
     const lt = grp(18, 0, 34); for (const x of [-1.6, 1.6]) for (const z of [-1.6, 1.6]) box(.25, 3, .25, M('#b08a5a'), x, 0, z, lt);
     box(4.2, 2.6, 4.2, M('#fff', { map: PT(P.planks('#e04a3a'), 2, 1) }), 0, 3, 0, lt); box(3.2, 2.6, 3.2, M('#fff', { map: PT(P.planks('#f4f4f4'), 2, 1) }), 0, 0, 0, lt); const rf = mesh(new THREE.ConeGeometry(3.5, 1.2, 4), M('#f4f4f4'), 0, 6.2, 0, lt); rf.rotation.y = PI / 4;
     signBoard('LIFEGUARD', 18, 6.0, 31.85, PI, 3.2, .7, '#c8322b', '#fff');
     addBox(18, 34, 4, 4); camBox(18, 34, 3.2, 3, 3.2); camBox(18, 34, 4.3, 4, 4.3, 0, 2.6);
     missionDoor('tower', 18, 32.3, PI, '#e04a3a', .66, 7.7); // its name sign sits on the front of the hut, not hidden inside it
+    ecpBeach();
     // bunker in the dunes
     const bk = grp(-42, 0, -18); const bm = mesh(new THREE.SphereGeometry(9, 24, 10, 0, PI * 2, 0, PI / 2), M('#6f8a4a', { roughness: 1 }), 0, 0, 0, bk); bm.scale.y = .45; box(7, 3.4, 3, M('#fff', { map: PT(P.concrete('#8a877e'), 2, 1) }), 0, 0, 7.2, bk); addCirc(-42, -18, 8.6); camBox(-42, -10.8, 7, 3.4, 3); camCyl(-42, -18, 8.4, 1.6); camCyl(-42, -18, 7, 1.2, 1.6);
     missionDoor('bunker', -42, -18 + 8.75, 0, '#4a4a42');

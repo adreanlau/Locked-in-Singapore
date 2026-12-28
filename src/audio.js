@@ -306,6 +306,7 @@ const S0 = {
   mTick(t, k = 0) { tone(t, k ? 1180 : 820, .09, { type: 'square', g: k ? .05 : .034, pluck: 1, lp: 4000, out: A.fx }); noiz(t, .015, { g: .08, f: 3000, type: 'bandpass', q: 3 }); },
   mYes(t, k = 1) { [659, 784, 988].forEach((f, i) => tone(t + i * .06, f * (1 + (k - 1) * .06), .26, { type: 'triangle', g: .08, pluck: 1, out: A.fx })); },
   mLose(t) { [440, 370, 311, 220].forEach((f, i) => tone(t + .15 + i * .16, f, .3, { type: 'triangle', g: .07, pluck: 1, lp: 2400, out: A.fx })); },
+  shutter(t) { noiz(t, .035, { g: .16, f: 2600, type: 'bandpass', q: 1.2 }); noiz(t + .07, .05, { g: .13, f: 1700, type: 'bandpass', q: 1.1 }); tone(t + .13, 1568, .16, { g: .05, pluck: 1, out: A.fx }); tone(t + .2, 2093, .22, { g: .05, pluck: 1, out: A.fx }); },
   tick(t) { tone(t, 1600, .03, { type: 'square', g: .02, pluck: 1, lp: 4000, out: A.fx }); },
   // wading in the sea: a soft slosh plus a few rising droplet blips (big = landing a jump in the water)
   wade(t, big = 0) { const v = big ? 1 : .6; noiz(t, big ? .45 : .16, { g: .1 * v, f: 700 + Math.random() * 300, type: 'lowpass', q: 1.2 }); noiz(t + .01, big ? .3 : .1, { g: .045 * v, f: 2400, type: 'bandpass', q: 1.1 });

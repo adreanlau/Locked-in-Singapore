@@ -3,6 +3,8 @@
 import { THREE, CTX, PI, M, mesh, box, cyl, sph, grp, softTex } from './core.js';
 import { makeAvatar, randomLook } from './avatar.js';
 import { rbox } from './props.js';
+import { kit, paint } from './poppiloo.js';
+import { kittyBoat, kittyMotorboat, kittyKayak, floatGeo, oarGeo, sunSpot, putFloat, putBoat } from './beach.js';
 import { batchStatic } from './town.js';
 
 const K = m => { m.userData.keep = true; return m; };
@@ -98,40 +100,18 @@ function tugboat() {
 /* ---------- little boats with kitties ---------- */
 function kitty(R, s = .75) { const f = CTX.fur; CTX.fur = false; const av = makeAvatar(randomLook(R), { shells: 0, lowShells: 0 }); CTX.fur = f; // far out on the water: no fur shells needed
   av.g.scale.setScalar(s); av.g.userData.noSnow = true; av.seated = true; av.ground = true; return av; }
+const boatM = () => paint(.5); // vertex colours: these stay whole when a boat is joined together
+function made(f, R, L, seat, more = {}) { const g = new THREE.Group(), b = kit(), i = (R() * 6) | 0, m = boatM(); f(b, i); b.mesh(m, g).userData.live = true; return { g, L, seat, m, i, ...more }; }
 export function rowboat(R) {
-  const g = new THREE.Group(), col = ['#ff8fb8', '#8fd0ff', '#ffd84a', '#9be3a8', '#c7a6ff'][(R() * 5) | 0];
-  const h = new THREE.Mesh(hullGeo(3, 1.25, .62, .32, .12), K(M(col, { roughness: .5 }))); h.position.y = -.3; g.add(h);
-  const inner = new THREE.Mesh(hullGeo(2.6, 1.0, .1, .3, .12), K(M('#b8875a', { roughness: .85 }))); inner.position.y = .24; g.add(inner);
-  const gun = K(M('#ffffff', { roughness: .5 })); const rim = new THREE.Mesh(hullGeo(3.05, 1.3, .08, .32, .12), gun); rim.position.y = .3; g.add(rim);
-  box(.3, .06, 1.1, K(M('#c99a6a')), -.25, .3, 0, g);
-  const oars = []; for (const sd of [-1, 1]) { const o = new THREE.Group(); o.userData.live = true; o.position.set(.05, .42, sd * .62); g.add(o); const sh = cyl(.025, .025, 1.6, K(M('#d8b07a')), 0, 0, 0, o, 5); sh.rotation.x = PI / 2 * sd; sh.position.set(0, 0, sd * .7); const bl = box(.14, .02, .4, K(M('#d8b07a')), 0, -.01, sd * 1.45, o); oars.push({ o, sd }); }
-  return { g, L: 3, oars, seat: [-.25, .24] };
+  const o = made(kittyBoat, R, 3.5, [-.4, .28], { oars: [] });
+  for (const sd of [-1, 1]) { const q = new THREE.Group(); q.userData.live = true; q.position.set(.1, .66, sd * .86); o.g.add(q); const m = mesh(oarGeo(sd), o.m, 0, 0, 0, q); m.rotation.x = sd * .3; m.userData.live = true; o.oars.push({ o: q, sd }); }
+  return o;
 }
-export function swanBoat(R) {
-  const g = new THREE.Group(), w = K(M('#ffffff', { roughness: .45 })), pk = K(M('#ffb3cf', { roughness: .5 }));
-  const b = sph(1, w, 0, .15, 0, g, 18, 12); b.scale.set(1.5, .55, 1); const sh = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 10, 0, PI * 2, PI / 2, PI / 2), w); sh.position.y = .15; sh.scale.set(1.5, .5, 1); g.add(sh);
-  const neck = new THREE.Mesh(new THREE.TorusGeometry(.6, .16, 8, 16, PI * 1.1), w); neck.position.set(1.1, .9, 0); neck.rotation.z = -.4; g.add(neck);
-  sph(.3, w, 1.62, 1.45, 0, g, 12, 10); const bk = mesh(new THREE.ConeGeometry(.1, .35, 8), K(M('#ff9a3a')), 1.9, 1.4, 0, g); bk.rotation.z = -PI / 2;
-  for (const sd of [-1, 1]) { sph(.05, K(M('#222')), 1.78, 1.53, sd * .2, g, 6, 5); const wing = sph(.7, pk, -.2, .55, sd * .78, g, 12, 8); wing.scale.set(1.2, .35, .3); wing.rotation.x = sd * .3; }
-  box(.9, .08, 1.2, K(M('#ffd1e6')), -.3, .55, 0, g);
-  return { g, L: 3, seat: [-.35, .55], swan: true };
-}
-function motorboat(R) {
-  const g = new THREE.Group(), col = ['#ffffff', '#e8f4ff'][(R() * 2) | 0];
-  const h = new THREE.Mesh(hullGeo(4.2, 1.7, .8, .38, .05), K(M(col, { roughness: .35 }))); h.position.y = -.35; g.add(h);
-  const st = new THREE.Mesh(hullGeo(4.21, 1.71, .12, .38, .05), K(M(['#2f6fb5', '#e64a6a', '#2fb39a'][(R() * 3) | 0], { roughness: .4 }))); st.position.y = .18; g.add(st);
-  box(2.4, .05, 1.3, K(M('#d8c8a8', { roughness: .8 })), -.3, .4, 0, g);
-  const ws = new THREE.Mesh(new THREE.PlaneGeometry(1.3, .45), K(new THREE.MeshStandardMaterial({ color: '#bfe6ff', transparent: true, opacity: .55, roughness: .05, side: THREE.DoubleSide }))); ws.position.set(.75, .7, 0); ws.rotation.set(0, PI / 2, .35); g.add(ws);
-  box(.3, .5, .4, K(M('#3a3a42')), -2.05, .1, 0, g); // outboard engine
-  return { g, L: 4.2, seat: [-.2, .4], motor: true };
-}
+export function swanBoat(R) { const o = made((b, i) => b.add(floatGeo(i % 5), '#fff', 0, -.18, 0), R, 2.9, [-.16, .2], { swan: true }); return o; }
+function motorboat(R) { return made(kittyMotorboat, R, 4.6, [-.32, .4], { motor: true }); }
 function kayak(R) {
-  const g = new THREE.Group(), col = ['#ffd84a', '#ff8a3a', '#e64a6a', '#3ab8e8'][(R() * 4) | 0];
-  const h = sph(1, K(M(col, { roughness: .35 })), 0, .05, 0, g, 18, 10); h.scale.set(1.7, .22, .32);
-  const ck = sph(1, K(M('#2a2a2a', { roughness: .8 })), 0, .2, 0, g, 12, 8); ck.scale.set(.45, .05, .24);
-  const pad = new THREE.Group(); pad.userData.live = true; pad.position.set(.2, .75, 0); g.add(pad); cyl(.025, .025, 2.2, K(M('#cfcfcf', { metalness: .4 })), 0, -1.1, 0, pad, 5).rotation.x = 0; pad.children[0].rotation.x = PI / 2; pad.children[0].position.set(0, 0, 0);
-  for (const sd of [-1, 1]) { const bl = box(.08, .02, .38, K(M('#ffffff')), 0, 0, sd * 1.15, pad); }
-  return { g, L: 3.4, seat: [0, .12], pad };
+  const o = made(kittyKayak, R, 3.9, [-.1, .22]), pad = new THREE.Group(); pad.userData.live = true; pad.position.set(.32, .98, 0); o.g.add(pad); const b = kit(); b.cyl(.026, 2.3, '#f0c795', 0, 0, 0, [PI / 2, 0, 0], 8); for (const e of [-1, 1]) b.ball(.15, '#ff9fc4', 0, 0, e * 1.2, [.8, .22, 1.5], undefined, 12); b.mesh(o.m, pad).userData.live = true;
+  return { ...o, pad };
 }
 
 /* ---------- beach camp: BBQ pit, tent, chairs ---------- */
@@ -241,4 +221,9 @@ export function dressSea(Z, R, { addBox, addCirc, lotClear, big = true }) {
     const cool = grp(x + 2.2, 0, z - 1.2, .3); rbox(.6, .42, .4, .05, K(M('#3ab8e8', { roughness: .4 })), 0, 0, 0, cool); rbox(.62, .08, .42, .04, K(M('#ffffff', { roughness: .4 })), 0, .42, 0, cool);
     CTX.g = pg; batchStatic(camp); Z.camp = { x, z }; break;
   }
+}
+// sun beds, floats and rowing boats on the sand, wherever there is room (list: [what, x, z, turn, which])
+export function beachFun(Z, G, list, { addBox, addCirc, lotClear, lit }) {
+  const pm = paint(.45); (Z.venLit = Z.venLit || []).push([pm, 0, .16]); const H = { addBox, addCirc };
+  for (const [w, x, z, ry, i] of list) { const r = w === 'sun' ? 3.1 : w === 'boat' ? 2.3 : 1.7; let at = null; for (const d of [0, 2, -2, 4, -4, 6, -6, 9, -9]) if (lotClear(x + d, z, r)) { at = x + d; break; } if (at == null) continue; (w === 'sun' ? sunSpot : w === 'boat' ? putBoat : putFloat)(Z, G, pm, at, z, ry, i, H); (Z.beachAt = Z.beachAt || []).push([w, at, z]); }
 }

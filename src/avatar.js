@@ -364,7 +364,7 @@ export function makeAvatar(look = {}, opt = {}) {
       }
       if (av.hasPlain && av._pf !== (on && near)) { av._pf = on && near; for (const o of av._pl.fine) o.visible = av._pf; }
     },
-    g, head, armL, armR, legL, legR, fx: fxOf(L), phase: Math.random() * 6, idle: { still: 0, next: 1.5 + Math.random() * 3, act: null, u: 0, last: '' },
+    g, rig, eyes, head, armL, armR, legL, legR, fx: fxOf(L), phase: Math.random() * 6, idle: { still: 0, next: 1.5 + Math.random() * 3, act: null, u: 0, last: '' },
     anim(speed, dt, busy) {
       av.phase += dt * (4 + speed * 2) * (speed > .05 ? 1 : 0); const t = performance.now() / 1000; av.speed = speed;
       for (const f of wearUps) f(CTX.pose ?? t); // (pose: shop pictures are all taken at the same moment of the show)
@@ -373,7 +373,7 @@ export function makeAvatar(look = {}, opt = {}) {
       const hop = Math.abs(Math.cos(av.phase)) * .06 * k; body.position.y = .62 + hop; head.position.y = 1.3 + hop * 1.2;
       head.rotation.set(0, 0, Math.sin(t * 1.3 + av.phase) * .05); tail.rotation.set(0, Math.sin(t * 1.7) * .2, Math.sin(t * 3) * .25);
       body.scale.y = 1.02 + Math.sin(t * 2.2) * .012 * (1 - k); // breathing
-      rig.rotation.set(0, 0, 0); rig.position.y = 0; tongue.visible = false; for (const e of eyes) e.scale.y = e.userData.sy;
+      rig.rotation.set(0, 0, 0); rig.position.set(0, 0, 0); tongue.visible = false; for (const e of eyes) e.scale.y = e.userData.sy;
       // sitting on a bench: feet out in front, swinging, paws in the lap, looking around
       // (blends in and out over a moment so sitting down and getting up look smooth)
       av.seatK = (av.seatK || 0) + ((av.seated ? 1 : 0) - (av.seatK || 0)) * Math.min(1, dt * 6);
@@ -385,6 +385,11 @@ export function makeAvatar(look = {}, opt = {}) {
         if (gnd) { legL.rotation.z = L2(0, .12); legR.rotation.z = L2(0, -.12); armL.rotation.x = L2(armL.rotation.x, .35); armR.rotation.x = L2(armR.rotation.x, .35); armL.rotation.z = L2(-.18, -.45); armR.rotation.z = L2(.18, .45); }
         else { armL.rotation.x = L2(armL.rotation.x, -.55); armR.rotation.x = L2(armR.rotation.x, -.55); }
         head.rotation.y = Math.sin(t * .45) * .4 * sk;
+        // lying on a sun bed: leaning far back, legs out, paws on the tummy, now and then a little nap in the sun
+        av.lieK = (av.lieK || 0) + ((av.lie && av.seated ? 1 : 0) - (av.lieK || 0)) * Math.min(1, dt * 5); const lk = sm(av.lieK) * sk;
+        if (lk > .002) { const Q = (a, b) => a + (b - a) * lk, br = Math.sin(t * 1.5) * .012, nap = sm((Math.sin(t * .33 + 1) + .35) * 2.2) * lk;
+          rig.rotation.x = Q(rig.rotation.x, -.85); rig.position.y = Q(rig.position.y, .05 + br); rig.position.z = .45 * lk; legL.rotation.x = Q(legL.rotation.x, -.78 + sw * .8); legR.rotation.x = Q(legR.rotation.x, -.78 - sw * .8);
+          armL.rotation.set(Q(armL.rotation.x, -.95), 0, Q(armL.rotation.z, .3)); armR.rotation.set(Q(armR.rotation.x, -.95), 0, Q(armR.rotation.z, -.3)); head.rotation.set(.3 * lk, head.rotation.y * (1 - nap * .8), head.rotation.z + Math.sin(t * .6) * .06 * nap); if (!CTX.photo) for (const e of eyes) e.scale.y = e.userData.sy * (1 - .92 * nap); } else rig.position.z = 0;
         if (av.seated) { av.idle.still = 0; av.idle.act = null; return; }
       }
       // idle: stand still for a moment and the kitty starts doing cat things

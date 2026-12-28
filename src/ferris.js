@@ -31,7 +31,7 @@ export function buildWheel(H, cx, cz) {
     for (const e of [-1, 1]) { b.cyl(.22, 3.5, '#ffffff', -W, 1.75, e * 1.75, undefined, 12); for (let i = 0; i < 4; i++) b.torus(.23, .07, RAINBOW[i], -W, .5 + i * .85, e * 1.75, [X, 0, 0], PI * 2, undefined, 6, 16); b.ball(.34, '#ffd76a', -W, 3.62, e * 1.75, undefined, undefined, 14); }
     b.box(.1, .12, 3.2, '#ff9fc4', -W, .82, 0); b.box(.1, .12, 3.2, '#ffffff', -W, .42, 0);
     const base = b.mesh(PM, G); base.castShadow = true; base.receiveShadow = true;
-    for (const e of [-1, 1]) { const f = kit(); f.cyl(4.3, .5, '#ff9fc4', 0, 0, -1.1, [X, 0, 0], 40); f.torus(4.3, .34, '#fff0a8', 0, 0, -1, undefined, PI * 2, undefined, 8, 48); for (let i = 0; i < 16; i++) { const a = i / 16 * PI * 2; f.ball(.52, i % 2 ? '#ffffff' : '#ffd0e2', Math.cos(a) * 4.3, Math.sin(a) * 4.3, -.9, undefined, undefined, 12); } kittyHead(f, 0, -.35, .5, 2.75, '#ffffff', { bow: e < 0 ? '#ff6f9f' : '#8f9cf5' }); const o = f.mesh(GL, G, e * 4.7, HY, 0, e * X); o.castShadow = false; } }
+    for (const e of [-1, 1]) { const f = kit(); f.cyl(4.3, .5, '#ff9fc4', 0, 0, -1.1, [X, 0, 0], 40); f.torus(4.3, .34, '#fff0a8', 0, 0, -1, undefined, PI * 2, undefined, 8, 48); for (let i = 0; i < 16; i++) { const a = i / 16 * PI * 2; f.ball(.52, i % 2 ? '#ffffff' : '#ffd0e2', Math.cos(a) * 4.3, Math.sin(a) * 4.3, -.9, undefined, undefined, 12); } kittyHead(f, 0, -.35, .5, 2.75, '#ffffff', { ear: e < 0 ? '#ff9fc0' : '#aab4fa', tabby: e < 0 ? '#ff9fc0' : '#aab4fa' }); const o = f.mesh(GL, G, e * 4.7, HY, 0, e * X); o.castShadow = false; } }
   signBoard(WHEEL, cx - 3.95, 3.95, cz, -X, 4.4, 1, '#ff8fc4', '#fff', .7);
   for (const e of [-1, 1]) camBox(cx, cz + e * 9, 7.6, 2.4, 8);
 
