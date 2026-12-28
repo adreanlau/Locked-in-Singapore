@@ -2,7 +2,7 @@
 // a white fence with cat ears on open ground, striped barriers across a road, a rope with floats in the sea, a railing along the river.
 import { THREE, PI, M } from './core.js';
 
-const COL = { gardens: ['#ff8fbf', '#c9a8ff'], punggol: ['#4fc3d9', '#ffb08a'], amk: ['#ff8a8f', '#ffd04a'], ecp: ['#ff8fbf', '#5fd0c4'], changi: ['#8fa8ff', '#ffc46a'] };
+const COL = { gardens: ['#ff8fbf', '#c9a8ff'], punggol: ['#4fc3d9', '#ffb08a'], amk: ['#ff8a8f', '#ffd04a'], ecp: ['#ff8fbf', '#5fd0c4'], changi: ['#8fa8ff', '#ffc46a'], poppiloo: ['#ff8fc4', '#a6b8ff'] };
 // many coloured boxes, balls and flat shapes in one mesh
 function kit() {
   const pos = [], nor = [], col = [], idx = [], c = new THREE.Color(), v = new THREE.Vector3(), q = new THREE.Vector3();

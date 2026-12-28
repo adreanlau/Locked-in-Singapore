@@ -20,6 +20,7 @@ const ZONE_BIRDS = {
   punggol: { flocks: [['myna', 7], ['pigeon', 8], ['egret', 3]], ground: 'pigeon' },
   amk: { flocks: [['pigeon', 9], ['myna', 6], ['swallow', 6]], ground: 'pigeon' },
   ecp: { flocks: [['gull', 6], ['gull', 5], ['myna', 5]], ground: 'myna', eagle: 1 },
+  poppiloo: { flocks: [['gull', 6], ['swallow', 7], ['egret', 4]], ground: 'myna' },
   changi: { flocks: [['swallow', 7], ['pigeon', 7], ['myna', 5]], ground: 'pigeon' }
 };
 

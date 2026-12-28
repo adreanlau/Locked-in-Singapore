@@ -1,4 +1,4 @@
-// Open world: five stylised Singapore places, avatars, walking NPCs.
+// Open world: six stylised Singapore places, avatars, walking NPCs.
 import { addVenues } from './venues.js';
 import { sunSetup } from './shadow.js';
 import { THREE, CTX, PI, V3, TX, M, mesh, box, cyl, sph, grp, plane, fx, glowSprite, mkRng, clamp, goldFish } from './core.js';
@@ -15,17 +15,20 @@ import { rbox } from './props.js';
 import { addTrack, clearTrack, low, offTrack } from './track.js';
 import { addCoaster, clearCoaster, coasterCap } from './coaster.js';
 import { addEdge, deckBoxes } from './edge.js';
+import { buildPoppiloo } from './poppiloo.js';
+import { setFall } from './audio.js';
 
 export const ZONES = {
   gardens: { name: 'Gardens by the Bay', sub: 'Marina South · starry evening', song: 'gardens', amb: 'night', map: [72, 64] },
   punggol: { name: 'Punggol', sub: 'Waterway · candy sunset', song: 'punggol', amb: 'city', map: [80, 20] },
   amk: { name: 'Ang Mo Kio Hub', sub: 'Town centre · sunny afternoon', song: 'amk', amb: 'city', map: [56, 32] },
   ecp: { name: 'East Coast Park', sub: 'Beach · bubblegum day', song: 'ecp', amb: 'beach', map: [86, 56] },
-  changi: { name: 'Changi Airport', sub: 'Terminal · peachy dusk', song: 'changi', amb: 'airport', map: [104, 40] }
+  changi: { name: 'Changi Airport', sub: 'Terminal · peachy dusk', song: 'changi', amb: 'airport', map: [104, 40] },
+  poppiloo: { name: 'Poppiloo', sub: 'Koi river · kitty wheel', song: 'poppiloo', amb: 'beach', map: [110, 11] }
 };
 export let Z = null;
-// roads between the five places: ride (or walk) through a gate at the edge of one to arrive at the next
-export const ROADS = [['gardens', 'ecp'], ['gardens', 'amk'], ['amk', 'punggol'], ['punggol', 'changi'], ['ecp', 'changi']];
+// roads between the places: ride (or walk) through a gate at the edge of one to arrive at the next
+export const ROADS = [['gardens', 'ecp'], ['gardens', 'amk'], ['amk', 'punggol'], ['punggol', 'changi'], ['ecp', 'changi'], ['punggol', 'poppiloo']];
 export const neighbours = id => ROADS.filter(r => r.includes(id)).map(r => r[0] === id ? r[1] : r[0]);
 // shortest list of places to pass through to get from a to b (both ends included)
 export function routeTo(a, b) { const prev = { [a]: null }, q = [a]; while (q.length) { const c = q.shift(); if (c === b) break; for (const n of neighbours(c)) if (!(n in prev)) { prev[n] = c; q.push(n); } } if (!(b in prev)) return null; const r = []; for (let c = b; c; c = prev[c]) r.unshift(c); return r; }
@@ -121,6 +124,7 @@ export function blockedW(x, z, r = .35, noCars = false) {
   // ring walls (the Jewel's glass and garden banks) with a doorway: blocked between r0 and r1 unless inside the doorway corridor
   if (Z.rings) for (const g of Z.rings) { const dx = x - g.x, dz = z - g.z, d = Math.hypot(dx, dz); if (d + r < g.r0 || d - r > g.r1) continue;
     const side = -dx * Math.sin(g.th) + dz * Math.cos(g.th), along = dx * Math.cos(g.th) + dz * Math.sin(g.th); if (along > 0 && Math.abs(side) < (g.k && d + r < g.rb ? Math.max(g.hw - r, d * g.k - r * 1.05) : g.hw - r)) continue; return true; }
+  if (Z.solid && Z.solid(x, z, r)) return true; // rivers and cliffs with a wavy edge (Poppiloo)
   if (!noCars && Z.cars && carBlocks(Z, x, z, r)) return true;
   return false;
 }
@@ -165,7 +169,11 @@ function foam(x, z, w) {
 function sky(stops, stars = false, sun = null, cloud = 14, cloudCol = '#ffffff') {
   const t = TX(P.skyGrad(stops)); if (cloud) clouds(cloud, cloudCol); const s = new THREE.Mesh(new THREE.SphereGeometry(480, 32, 16), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false, depthWrite: false })); s.renderOrder = -10; Z.group.add(s); Z.sky = s;
   // every zone gets stars: the day/night clock (weather.js) fades them in at night
-  { const st = new THREE.Mesh(new THREE.SphereGeometry(470, 32, 16, 0, PI * 2, 0, PI * .5), new THREE.MeshBasicMaterial({ map: TX(P.starfield(), 3, 1), side: THREE.BackSide, transparent: true, opacity: stars ? 1 : 0, fog: false, depthWrite: false, blending: THREE.AdditiveBlending })); st.renderOrder = -8; Z.group.add(st); Z.stars = st; }
+  // (round little points in soft pastel colours; a picture wrapped over the sky pulled them into dashes)
+  { const n = 1100, p = new Float32Array(n * 3), c = new Float32Array(n * 3), C = new THREE.Color(), pal = ['#ffffff', '#ffffff', '#fff3c4', '#ffd6ea', '#cfe6ff', '#e2d6ff']; let h = 7; const R = () => (h = (h * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < n; i++) { const a = R() * PI * 2, y = .03 + R() * .97, q = Math.sqrt(1 - y * y), k = .16 + .84 * R() ** 3.2; p.set([Math.cos(a) * q * 470, y * 470, Math.sin(a) * q * 470], i * 3); C.set(pal[Math.floor(R() * pal.length)]).multiplyScalar(k); c.set([C.r, C.g, C.b], i * 3); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    const st = new THREE.Points(g, new THREE.PointsMaterial({ map: CTX.DOT, size: 4.6, vertexColors: true, transparent: true, opacity: stars ? 1 : 0, fog: false, toneMapped: false, depthWrite: false, blending: THREE.AdditiveBlending })); st.frustumCulled = false; st.userData.noCull = true; st.renderOrder = -8; Z.group.add(st); Z.stars = st; }
   if (sun) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: CTX.DOT, color: sun.col, fog: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); sp.scale.set(sun.size, sun.size, 1); sp.position.copy(new V3(...sun.dir).normalize().multiplyScalar(440)); sp.renderOrder = -7; Z.group.add(sp); Z.sunSpr = sp; }
 }
 function lights({ hemi, sun, amb = 0 }) {
@@ -287,8 +295,8 @@ function signBoard(text, x, y, z, ry, w = 6, h = 1.4, bg = '#ff8fb8', fg = '#fff
 function missionDoor(id, x, z, ry, doorCol = '#5b3a22', signZ = .16) {
   const g = grp(x, 0, z, ry); const m = MISSIONS[id], col = DIFF[m.diff].color;
   const fr = M('#fff7fb', { roughness: .6 }); fr.userData.keep = true; const dc = new THREE.Color(doorCol), hsl = {}; dc.getHSL(hsl); dc.setHSL(hsl.h, Math.min(.7, hsl.s + .25), .72); const dm = M('#' + dc.getHexString(), { roughness: .55 }); dm.userData.keep = true;
-  box(1.7, 2.4, .3, fr, 0, 0, 0, g); const arch = mesh(new THREE.CylinderGeometry(.85, .85, .3, 28, 1, false, -PI / 2, PI), fr, 0, 2.4, 0, g); arch.rotation.x = PI / 2;
-  box(1.2, 2.2, .12, dm, 0, 0, .12, g); const ad = mesh(new THREE.CylinderGeometry(.6, .6, .12, 24, 1, false, -PI / 2, PI), dm, 0, 2.2, .12, g); ad.rotation.x = PI / 2;
+  box(1.7, 2.4, .3, fr, 0, 0, 0, g); const arch = mesh(new THREE.CylinderGeometry(.85, .85, .3, 28, 1, false, -PI / 2, PI), fr, 0, 2.4, 0, g); arch.rotation.x = -PI / 2;
+  box(1.2, 2.2, .12, dm, 0, 0, .12, g); const ad = mesh(new THREE.CylinderGeometry(.6, .6, .12, 24, 1, false, -PI / 2, PI), dm, 0, 2.2, .12, g); ad.rotation.x = -PI / 2;
   for (const s of [-1, 1]) { const e = mesh(new THREE.ConeGeometry(.32, .55, 4), fr, s * .55, 3.25, 0, g); e.rotation.set(0, PI / 4, -s * .35); e.scale.z = .5; const pi = mesh(new THREE.ConeGeometry(.18, .34, 4), M('#ffb3cf'), s * .55, 3.22, .1, g); pi.rotation.set(0, PI / 4, -s * .35); pi.scale.z = .3; pi.material.userData.keep = true; }
   const knob = sph(.08, M('#ffd84a', { roughness: .3 }), .42, 1.1, .22, g); knob.material.userData.keep = true;
   const pw = mesh(new THREE.CircleGeometry(.28, 24), new THREE.MeshStandardMaterial({ map: TX(P.paw('#ffffff')), transparent: true, alphaTest: .3 }), 0, 1.55, .19, g); pw.material.userData.keep = true; pw.castShadow = false;
@@ -397,7 +405,7 @@ const BUILD = {
     Z.fog = ['#f0c8d4', 90, 430];
     ground(GRASS('#8fd69a'), 120);
     // waterway along z with bridges
-    water(0, 0, 18, 200, '#45b2e6', .07); patch(deck(P.planks('#9a7a52')), -10.5, 0, 3, 200, [1, 40], .03); patch(deck(P.planks('#9a7a52')), 10.5, 0, 3, 200, [1, 40], .03);
+    water(0, -9, 18, 182, '#45b2e6', .07); patch(deck(P.planks('#9a7a52')), -10.5, -9, 3, 182, [1, 36.4], .03); patch(deck(P.planks('#9a7a52')), 10.5, -9, 3, 182, [1, 36.4], .03); // (it ends in a straight bank just behind the south fence, before the race track)
     for (const z of [-30, 30]) { box(18, .5, 4, M('#d8d0c0', { roughness: .7 }), 0, 0, z); for (const s of [-1.9, 1.9]) box(18, 1.1, .12, M('#ff7a2a'), 0, .5, z + s); }
     addBox(0, -60, 18, 56); addBox(0, 0, 18, 56); addBox(0, 60, 18, 56);
     const cols = ['#5ac8b8', '#ffb347', '#ff7fa8', '#7f9cf5', '#9ed36a', '#c38cf0'];
@@ -495,6 +503,14 @@ const BUILD = {
     for (const fx0 of [-62, -38, 46, 66]) flowers(fx0, -14, 2.2, 14);
     pawPath(0, 22, 0, -20, 14, '#ffb3cf');
     airfield();
+  },
+  poppiloo() {
+    Z.bounds = [-96, 84, -50, 58]; Z.spawn = [-83.4, -14, -PI / 2]; Z.hub = [-37, -14, -PI / 2]; // the hub: shops, fountain and stalls gather round this square, not round the portal
+    sky([[0, '#6ab4f4'], [.42, '#b4defc'], [.5, '#fbeffa'], [1, '#cfe6f4']], false, { col: '#fff4e4', size: 60, dir: [-.2, .8, .6] }, 22);
+    lights({ hemi: ['#f0f4ff', '#ffe0ec', .8], sun: { col: '#fff4e4', int: 1.8, dir: [-.35, .85, .5] } });
+    Z.fog = ['#e4effa', 130, 760];
+    const tree = (x, z, s, leaf, solid = true) => { leafyTree(x, z, s, RND, { kind: RND() < .3 ? 'rain' : 'round', leaf }, treeG()); if (solid) { addCirc(x, z, .5 * s); (Z.canopy = Z.canopy || []).push([x, z, 3 * s]); } return treeG().children[treeG().children.length - 1]; };
+    buildPoppiloo({ Z, RND, addBox, addCirc, camBox, camCyl, camWall, signBoard, lamp, bench, palm, flowers, patch, disc, deck: c => deck(P.planks(c)), PAVE, GRASS, SAND, tree, missionDoor, mushroom, strawberry, dressSea, lotClear, water, foam, ground, setFall });
   }
 };
 // Changi, past where kitties can walk: grass round the apron and the runway, trees, hangars and the sea, so the
@@ -520,9 +536,10 @@ const LOCAL = {
   punggol: ["The LRT come very fast one.", "Cycling along the waterway damn shiok.", "Block 268 storeroom ah? The town council lock everything.", "The boathouse one quite easy. Good for start."],
   amk: ["Hawker centre got the best char kway teow.", "Waiting for my bus so long already.", "The cinema upstairs? Hard one. Four, five rooms with timer.", "Uncle at the back kitchen always lock up early."],
   ecp: ["Later go eat satay by the lagoon.", "People say the old bunker got four rooms inside. And a timer!", "The lifeguard tower one is easy. Try that first.", "Wah the sea breeze very nice."],
+  poppiloo: ["Wah, the kitty wheel so tall! From the top can see Changi Airport.", "I come here every day to feed the koi. They know my face already.", "The waterfall at the entrance very shiok, right?", "You see the pirate ship on the beach? Captain Whiskers lock people inside one!", "Sunset at Poppiloo, then shooting stars. So nice."],
   changi: ["Flight delayed again. Never mind, can explore.", "The indoor waterfall very nice ah.", "Control Tower Lockdown is Extreme. Must be fast to get the bonus.", "Baggage Hall B got four or five rooms. Don't play play."]
 };
-function freePoint(r = .6) { for (let k = 0; k < 60; k++) { const b = Z.bounds; const x = b[0] + 4 + RND() * (b[1] - b[0] - 8), z = b[2] + 4 + RND() * (b[3] - b[2] - 8); if (!blockedW(x, z, r + .4)) return [x, z]; } return [Z.spawn[0], Z.spawn[1]]; }
+function freePoint(r = .6) { for (let k = 0; k < 60; k++) { const b = Z.bounds; const x = b[0] + 4 + RND() * (b[1] - b[0] - 8), z = b[2] + 4 + RND() * (b[3] - b[2] - 8); if (Z.hub && x < Z.spawn[0] + 9) continue; if (!blockedW(x, z, r + .4)) return [x, z]; } return [Z.spawn[0], Z.spawn[1]]; }
 function makeNPCs(id, n = 10) {
   for (let i = 0; i < n; i++) {
     const look = randomLook(RND); const av = makeAvatar(look, { shells: 12, lowShells: 8 }); const [x, z] = freePoint(); av.g.position.set(x, 0, z); Z.group.add(av.g);
@@ -531,7 +548,7 @@ function makeNPCs(id, n = 10) {
 }
 export function updateNPCs(dt, t, px, pz) {
   for (const n of Z.npcs) {
-    const p = n.av.g.position; let sp = 0;
+    const p = n.av.g.position; let sp = 0; if (Z.deckY) p.y = Z.deckY(p.x, p.z); // (over the bridge)
     const dP = Math.hypot(px - p.x, pz - p.z);
     if (n.face && t < n.face) { n.ry = Math.atan2(px - p.x, pz - p.z); }
     else if (n.wait > 0) n.wait -= dt;
@@ -572,7 +589,7 @@ function lotClear(x, z, r) {
 // The gate to the next zone: a rounded kitty arch (pastel with a white rim, ears on top and a paw badge), filled with a
 // softly swirling pastel portal, sparkles drifting up through it, a glow on the ground and a little signpost beside it.
 const PORTAL_V = `varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
-const PORTAL_F = `uniform float uT; uniform vec3 uA, uB, uC; varying vec2 vP;
+const PORTAL_F = `uniform float uT, uO; uniform vec3 uA, uB, uC; varying vec2 vP;
 float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 void main(){
   vec2 q = vP - vec2(0., 2.55); float r = length(q * vec2(1., .82)), a = atan(q.y, q.x);
@@ -580,7 +597,7 @@ void main(){
   vec3 col = mix(uA, uB, sw); col = mix(col, uC, sw2 * .45);
   col = mix(col, vec3(1.), smoothstep(1.4, 0., r) * .55);                       // a bright heart in the middle
   vec2 g = floor(vP * 9.), f = fract(vP * 9.) - .5; float tw = step(.97, h(g)) * (.5 + .5 * sin(uT * 4. + h(g + 3.) * 30.)) * smoothstep(.22, .0, length(f)); col += tw * .8; // round twinkles
-  gl_FragColor = vec4(col, .86); }`;
+  gl_FragColor = vec4(col, .86 * uO); }`;
 function portalGate(g, name) {
   const W = 2.2, Hs = 2.55, T = .42; // opening half-width, straight height, frame thickness
   const arch = w => { const sh = new THREE.Shape(); sh.moveTo(-w, 0); sh.lineTo(-w, Hs); sh.absarc(0, Hs, w, PI, 0, true); sh.lineTo(w, 0); sh.closePath(); return sh; };
@@ -601,7 +618,7 @@ function portalGate(g, name) {
   for (const s of [-1, 1]) { const b = mesh(new THREE.CircleGeometry(.36, 28), bm, 0, Hs + W + T / 2, s * .34, g); b.rotation.y = s > 0 ? 0 : PI; b.castShadow = false; }
   // the portal: fills the opening exactly, swirling pastel
   const pm = new THREE.ShaderMaterial({ vertexShader: PORTAL_V, fragmentShader: PORTAL_F, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-    uniforms: { uT: { value: 0 }, uA: { value: new THREE.Color('#ffb8dc') }, uB: { value: new THREE.Color('#b9c8ff') }, uC: { value: new THREE.Color('#bff0ff') } } });
+    uniforms: { uT: { value: 0 }, uO: { value: 1 }, uA: { value: new THREE.Color('#ffb8dc') }, uB: { value: new THREE.Color('#b9c8ff') }, uC: { value: new THREE.Color('#bff0ff') } } });
   const surf = mesh(new THREE.ShapeGeometry(arch(W - .01), 40), pm, 0, 0, 0, g); surf.castShadow = surf.receiveShadow = false; surf.renderOrder = 2;
   // sparkles drifting up through the opening
   const N = 26, sp = new Float32Array(N * 3), seed = Array.from({ length: N }, () => [Math.random() * 2 - 1, Math.random(), Math.random() * .5 + .4]);
@@ -615,6 +632,7 @@ function portalGate(g, name) {
     cyl(.075, .075, 2.75, rimM, px, 0, -.1, g, 10); sph(.11, rimM, px, 2.78, -.1, g, 12, 8);
     signBoard(name.toUpperCase(), tip + sw / 2, 2.2, .1, 0, sw, .72, '#5ac8e8', '#fff', .9, g, { arrow: -1 }); }
   Z.upd.push((dt, t) => { pm.uniforms.uT.value = t; for (let i = 0; i < N; i++) { const [sx, s0, v] = seed[i], y = ((s0 + t * v * .25) % 1) * (Hs + W - .3) + .1, xr = W * Math.sqrt(Math.max(0, 1 - Math.max(0, y - Hs) ** 2 / (W * W))) * .9; sp.set([sx * xr + Math.sin(t * 1.5 + i) * .08, y, Math.sin(i * 7.3) * .12], i * 3); } sg.attributes.position.needsUpdate = true; });
+  return pm.uniforms.uO; // how solid the film is (see main.js: it clears when it stands between you and your kitty)
 }
 // The welcome stand of each zone: a pedestal with a 45° glass-topped LED display (like a museum or park info stand):
 // the place's name, a little about it, the escape rooms here and where the roads go, framed by colour-cycling LEDs.
@@ -623,7 +641,8 @@ const ZONE_INFO = {
   punggol: { col: '#5ac8e8', tag: 'Waterway town', lines: ['Punggol Waterway runs 4.2 km through the town', 'Boardwalks, bridges and candy sunsets', 'Kayaks and boathouses along the water'] },
   amk: { col: '#ff8fb8', tag: 'Town centre', lines: ['AMK Hub mall, cinema and bus interchange', 'Hawker centre: the best char kway teow', 'Busy, friendly and always something on'] },
   ecp: { col: '#5ac8e8', tag: 'Beach park', lines: ['About 15 km of coast along the east', 'Cycling, BBQ pits, satay and sea breeze', 'Ships waiting out at sea all day'] },
-  changi: { col: '#b08cf0', tag: 'Airport', lines: ['Jewel: the Rain Vortex falls 40 metres', 'Kitty jets take off over the runway', 'Kinetic Rain and the Sunflower Garden'] }
+  changi: { col: '#b08cf0', tag: 'Airport', lines: ['Jewel: the Rain Vortex falls 40 metres', 'Kitty jets take off over the runway', 'Kinetic Rain and the Sunflower Garden'] },
+  poppiloo: { col: '#ff8fc4', tag: 'Seaside', lines: ['The kitty wheel is 60 metres tall: ride with a friend', 'Feed the koi from the candy bridge', 'Waterfalls, a beach and Captain Whiskers\' ship'] }
 };
 function infoStand(x, z, id) {
   const I = ZONE_INFO[id]; if (!I) return;
@@ -675,7 +694,7 @@ function infoStand(x, z, id) {
 }
 // a paved footpath out of the gate to the nearest road or path; with nothing close (or something in the way),
 // a short path that ends in a little round plaza instead of a road that stops in the grass
-const PATHC = { gardens: ['#d8c8ff', '#fff6fb'], amk: ['#ffb8d4', '#fff1f7'], punggol: ['#ffd2a8', '#fff6ea'], ecp: ['#f6d49a', '#fff8ea'], changi: ['#d9c8ee', '#fbf6ff'] };
+const PATHC = { gardens: ['#d8c8ff', '#fff6fb'], amk: ['#ffb8d4', '#fff1f7'], punggol: ['#ffd2a8', '#fff6ea'], ecp: ['#f6d49a', '#fff8ea'], changi: ['#d9c8ee', '#fbf6ff'], poppiloo: ['#ffd0e2', '#fff6fb'] };
 function gatePath(id, x, z, dx, dz) {
   const [a, b] = PATHC[id] || PATHC.amk, pc = PAVE(a, b), ry0 = Math.atan2(-dx, -dz);
   const fx0 = x - dx * 5, fz0 = z - dz * 5;
@@ -783,26 +802,26 @@ function roadGates(id) {
     const o = ZONES[nb].map; let dx = o[0] - me[0], dz = o[1] - me[1]; const l = Math.hypot(dx, dz); dx /= l; dz /= l;
     const tx = dx > 0 ? (b[1] - sx) / dx : dx < 0 ? (b[0] - sx) / dx : 1e9, tz = dz > 0 ? (b[3] - sz) / dz : dz < 0 ? (b[2] - sz) / dz : 1e9, t = Math.min(tx, tz) - 7;
     let ex = sx + dx * t, ez = sz + dz * t; const pref = Z.gatePref && Z.gatePref[nb]; if (pref) { [ex, ez, dx, dz] = pref; }
-    const px = -dz, pz = dx; let at = null;
+    const px = -dz, pz = dx; let at = pref && pref[4] ? [ex, ez] : null; // (true: it stands exactly there)
     // slide along the edge (and then inward) until there is room for the gate and its road
     for (let k = 0; k < 40 && !at; k++) { const side = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 3.5, inn = Math.floor(k / 14) * 6; const x = ex + px * side - dx * inn, z = ez + pz * side - dz * inn;
       if (lotClear(x, z, 3.2) && lotClear(x - dx * 6, z - dz * 6, 2.5) && !Z.gates.some(g => Math.hypot(g.x - x, g.z - z) < 12)) at = [x, z]; }
     if (!at) at = [ex, ez];
     const [x, z] = at, ry = Math.atan2(-dx, -dz), g = grp(x, 0, z, ry);
-    portalGate(g, ZONES[nb].name);
+    const film = portalGate(g, ZONES[nb].name);
     for (const s of [-2.55, 2.55]) addCirc(x + Math.cos(ry) * s, z - Math.sin(ry) * s, .5);
     gatePath(id, x, z, dx, dz);
-    Z.gates.push({ to: nb, x, z, dx, dz, inX: x - dx * 4.5, inZ: z - dz * 4.5, yawIn: Math.atan2(dx, dz) });
+    Z.gates.push({ to: nb, x, z, dx, dz, inX: x - dx * 4.5, inZ: z - dz * 4.5, yawIn: Math.atan2(dx, dz), film });
   }
 }
 function findLot(r, prefs) {
-  const [sx, sz, yaw] = Z.spawn, fx_ = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
+  const [sx, sz, yaw] = Z.hub || Z.spawn, fx_ = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
   for (let k = 0; k < 9; k++) for (const [sd, fw] of prefs) { const s = 1 + k * .2, x = sx + rx * sd * s + fx_ * fw * s, z = sz + rz * sd * s + fz * fw * s; if (lotClear(x, z, r)) return [x, z]; }
   for (let k = 0; k < 400; k++) { const a = RND() * PI * 2, d = 10 + RND() * 45, x = sx + Math.cos(a) * d, z = sz + Math.sin(a) * d; if (lotClear(x, z, r)) return [x, z]; }
   return null;
 }
 function wonderVault(x, z) {
-  const ry = Math.atan2(Z.spawn[0] - x, Z.spawn[1] - z), g = grp(x, 0, z, ry), L = (lx, lz) => toW(x, z, ry, lx, lz);
+  const S0 = Z.hub || Z.spawn, ry = Math.atan2(S0[0] - x, S0[1] - z), g = grp(x, 0, z, ry), L = (lx, lz) => toW(x, z, ry, lx, lz);
   const marble = KEEP(M('#fff4f8', { roughness: .45 })), pink = KEEP(M('#ffb8d6', { roughness: .5 })), gold = KEEP(M('#ffc94a', { metalness: .85, roughness: .25 })), dome = KEEP(M('#ffd6ea', { roughness: .3, metalness: .1 }));
   cyl(4.1, 4.3, .35, marble, 0, 0, 0, g, 48);
   cyl(3.3, 3.3, 4.2, pink, 0, .35, 0, g, 48);
@@ -845,7 +864,7 @@ function wonderVault(x, z) {
   Z.spots.push({ kind: 'vault', x: sx, z: sz, cx: x, cz: z, r: 4.6, peds });
 }
 function fireworksLauncher(x, z) {
-  const ry = Math.atan2(Z.spawn[0] - x, Z.spawn[1] - z), g = grp(x, 0, z, ry), L = (lx, lz) => toW(x, z, ry, lx, lz);
+  const S0 = Z.hub || Z.spawn, ry = Math.atan2(S0[0] - x, S0[1] - z), g = grp(x, 0, z, ry), L = (lx, lz) => toW(x, z, ry, lx, lz);
   cyl(2.3, 2.5, .3, KEEP(M('#8a6ad8', { roughness: .5 })), 0, 0, 0, g, 40);
   cyl(2.1, 2.1, .06, KEEP(M('#3a2a5a', { roughness: .8 })), 0, .3, 0, g, 40);
   const cols = ['#ff5c96', '#ffd84a', '#7fd3ff', '#9be58a', '#c9a6f7', '#ff9f5a', '#ff8fbc'];
@@ -927,10 +946,10 @@ export function buildZone(id) {
   RND = mkRng(id.length * 9173 + id.charCodeAt(0) * 31);
   Z = { id, group: new THREE.Group(), boxes: [], circs: [], upd: [], missions: [], npcs: [], spots: [], seats: [], showroom: [], wet: [], camBlock: [], bounds: [-80, 80, -80, 80], spawn: [0, 0, 0] };
   CTX.g = Z.group;
-  BUILD[id]();
-  const vl = findLot(4.8, [[-10, 15], [-13, 10], [10, 15], [-15, 19], [13, 10], [0, 21], [-7, 24]]); if (vl) wonderVault(vl[0], vl[1]);
-  const fl = findLot(3, [[10, 13], [13, 9], [-10, 13], [15, 17], [0, 17], [8, 21], [-13, 5], [16, 2], [4, 26]]); if (fl) fireworksLauncher(fl[0], fl[1]);
-  const sl = findLot(1.7, [[7, 9], [-7, 9], [5, 18], [-5, 18], [11, 6], [-11, 6], [0, 12], [9, 25], [-9, 25]]); if (sl) snowman(sl[0], sl[1]);
+  BUILD[id](); const AT = Z.at || {}; // (places the map chose itself)
+  const vl = AT.vault || findLot(4.8, [[-10, 15], [-13, 10], [10, 15], [-15, 19], [13, 10], [0, 21], [-7, 24]]); if (vl) wonderVault(vl[0], vl[1]);
+  const fl = AT.fw || findLot(3, [[10, 13], [13, 9], [-10, 13], [15, 17], [0, 17], [8, 21], [-13, 5], [16, 2], [4, 26]]); if (fl) fireworksLauncher(fl[0], fl[1]);
+  const sl = AT.snow || findLot(1.7, [[7, 9], [-7, 9], [5, 18], [-5, 18], [11, 6], [-11, 6], [0, 12], [9, 25], [-9, 25]]); if (sl) snowman(sl[0], sl[1]);
   const il = (Z.standAt || []).find(q => lotClear(q[0], q[1], 2.2)) || findLot(2.2, [[4.5, 7.5], [-4.5, 7.5], [6, 11], [-6, 11], [3.5, 14], [-8, 6], [8, 6], [0, 9]]); if (il) infoStand(il[0], il[1], id);
   roadGates(id);
   const town = dressTown({ Z, RND, lotClear, addBox, addCirc, flowers, id });
@@ -948,8 +967,8 @@ export function buildZone(id) {
   Z.coaster = addCoaster({ Z, id, addBox, addCirc, lamp, bench, patch, low, lawn: GRASS, paving: PAVE('#f1ebff', '#ffffff', '#cfc2f0', 14, .85) });
   // whatever stops a kitty can be seen: a fence round the map, barriers on the roads, floats in the sea, a railing on the river
   const isRoad = (x, z) => (Z.paths || []).some(p => { if (p.kind !== 'road') return false; const c = Math.cos(-p.ry), s = Math.sin(-p.ry), dx = x - p.x, dz = z - p.z; return Math.abs(dx * c - dz * s) < p.w / 2 + .2 && Math.abs(dx * s + dz * c) < p.d / 2 + .2; });
-  addEdge({ Z, id, onRoad: isRoad, sea: id === 'ecp' ? (x, z) => z > 50 : null, rails: id === 'punggol' ? [-1, 1].flatMap(e => [[e * 9.06, -80, -32, e], [e * 9.06, -28, 28, e], [e * 9.06, 32, 80, e]]) : [],
-    skip: (x, z, nx, nz, r) => (r === Z.apron && Z.track && Z.track.front(x, z)) || (r === Z.apron2 && (id === 'ecp' || Z.coaster.front(x, z))) || (id === 'punggol' && Math.abs(x) < 9.2 && nz) || (id === 'changi' && nz > 0 && r === Z.bounds) });
+  addEdge({ Z, id, onRoad: isRoad, sea: id === 'ecp' || id === 'poppiloo' ? (x, z) => z > 50 : null, rails: id === 'punggol' ? [-1, 1].flatMap(e => [[e * 9.06, -80, -32, e], [e * 9.06, -28, 28, e], [e * 9.06, 32, 80, e]]) : [],
+    skip: (x, z, nx, nz, r) => (r === Z.apron && Z.track && Z.track.front(x, z)) || (r === Z.apron2 && (id === 'ecp' || id === 'poppiloo' || Z.coaster.front(x, z))) || (id === 'punggol' && Math.abs(x) < 9.2 && nz) || (id === 'changi' && nz > 0 && r === Z.bounds) || (Z.solid && r === Z.bounds && Z.solid(x - nx * .5, z - nz * .5, .1)) });
   initWeather(Z);
   return Z;
 }

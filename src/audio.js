@@ -31,7 +31,7 @@ export function audioInit() {
 export function unlockAudio() { audioInit(); if (!A.ctx) return; if (A.ctx.state !== 'running') A.ctx.resume().catch(() => { }); trackKick(true); }
 
 /* ---------- songs from files, looped with a crossfade ---------- */
-const TRACKS = { gardens: 'music/gardens.mp3', punggol: 'music/punggol.mp3', amk: 'music/amk.mp3', ecp: 'music/ecp.mp3', changi: 'music/changi.mp3', vault: 'music/vault.mp3' };
+const TRACKS = { gardens: 'music/gardens.mp3', punggol: 'music/punggol.mp3', amk: 'music/amk.mp3', ecp: 'music/ecp.mp3', changi: 'music/changi.mp3', poppiloo: 'music/poppiloo.mp3', vault: 'music/vault.mp3' };
 const XF = 3.2;      // the songs fade out over their last ~3 s: the next pass starts there and they overlap
 const TR = { decks: [], cur: null, name: null, failed: {} };
 function deck() {
@@ -248,6 +248,7 @@ const SONGS = {
     if (st === 8 && bar % 2) piano(t, C[1] + 12, 3, .03);
   } }
 };
+SONGS.poppiloo = SONGS.ecp; // (only heard if the music file will not load)
 
 export function setHeat(v) { A.heat = Math.max(0, Math.min(1, v)); }
 export function playSong(name) {

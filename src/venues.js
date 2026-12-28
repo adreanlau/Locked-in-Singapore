@@ -10,10 +10,10 @@ import { makeKart, makeSkis } from './kart.js';
 
 const S = (r, m, x, y, z, p, s = 14) => mesh(new THREE.SphereGeometry(r, s, Math.round(s * .7)), m, x, y, z, p), C = (a, b, h, m, x, y, z, p, s = 16) => mesh(new THREE.CylinderGeometry(a, b, h, s), m, x, y + h / 2, z, p), CO = (r, h, m, x, y, z, p, s = 14) => mesh(new THREE.ConeGeometry(r, h, s), m, x, y + h / 2, z, p);
 export function addVenues(H) {
-  const { Z, lotClear, addBox, id, blockedW, onRoad, town } = H, T = THEME[id], sx = Z.spawn[0], sz = Z.spawn[1], fx = -Math.sin(Z.spawn[2]), fz = -Math.cos(Z.spawn[2]);
+  const { Z, lotClear, addBox, id, blockedW, onRoad, town } = H, T = THEME[id], S0 = Z.hub || Z.spawn, sx = S0[0], sz = S0[1], fx = -Math.sin(S0[2]), fz = -Math.cos(S0[2]);
   const MT = {}, mat = (c, o = {}) => MT[c + JSON.stringify(o)] || (MT[c + JSON.stringify(o)] = keep(M(c, Object.assign({ roughness: .55 }, o)))), keep = m => { m.userData.keep = true; return m; };
   // after dark the places light themselves up: signs and bulbs shine, walls glow softly, and a warm pool of light lies in front
-  const lit = Z.venLit = [], glows = Z.venGlow = [], seen = new Set(); const shine = (m, n) => { if (!m || seen.has(m) || !m.emissive || m.userData.noShine) return; seen.add(m); const d = m.emissive.getHex() ? m.emissiveIntensity : 0; if (!d) { m.emissive.copy(m.color); if (m.map) m.emissiveMap = m.map; m.emissiveIntensity = 0; } lit.push([m, d, Math.max(n, d)]); };
+  const lit = Z.venLit = Z.venLit || [], glows = Z.venGlow = [], seen = new Set(); const shine = (m, n) => { if (!m || seen.has(m) || !m.emissive || m.userData.noShine) return; seen.add(m); const d = m.emissive.getHex() ? m.emissiveIntensity : 0; if (!d) { m.emissive.copy(m.color); if (m.map) m.emissiveMap = m.map; m.emissiveIntensity = 0; } lit.push([m, d, Math.max(n, d)]); };
   const rect = (p, x, z) => { const c = Math.cos(-p.ry), s = Math.sin(-p.ry), dx = x - p.x, dz = z - p.z; return [Math.abs(dx * c - dz * s) - p.w / 2, Math.abs(dx * s + dz * c) - p.d / 2]; };
   // not on a footpath either (big squares and lawns are fine)
   const onPath = (x, z, r) => (Z.paths || []).some(p => { if (p.kind === 'grass' || p.kind === 'sand' || Math.min(p.w, p.d) > 14) return false; const [a, b] = rect(p, x, z); return a < r && b < r; });

@@ -35,7 +35,7 @@ function smokeTex() {
 
 /* ---------- hulls ---------- */
 // top-view outline with a pointed bow at +x, extruded up into a hull; y=0 is the keel
-function hullGeo(L, W, H, bow = .22, stern = .06) {
+export function hullGeo(L, W, H, bow = .22, stern = .06) {
   const s = new THREE.Shape(), b = L * bow, hw = W / 2;
   s.moveTo(-L / 2 + L * stern, -hw); s.lineTo(L / 2 - b, -hw); s.quadraticCurveTo(L / 2 - b * .25, -hw * .85, L / 2, 0); s.quadraticCurveTo(L / 2 - b * .25, hw * .85, L / 2 - b, hw);
   s.lineTo(-L / 2 + L * stern, hw); s.quadraticCurveTo(-L / 2, hw, -L / 2, hw * .6); s.lineTo(-L / 2, -hw * .6); s.quadraticCurveTo(-L / 2, -hw, -L / 2 + L * stern, -hw);
@@ -100,7 +100,7 @@ function tugboat() {
 /* ---------- little boats with kitties ---------- */
 function kitty(R, s = .75) { const f = CTX.fur; CTX.fur = false; const av = makeAvatar(randomLook(R), { shells: 0, lowShells: 0 }); CTX.fur = f; // far out on the water: no fur shells needed
   av.g.scale.setScalar(s); av.g.userData.noSnow = true; av.seated = true; av.ground = true; return av; }
-function rowboat(R) {
+export function rowboat(R) {
   const g = new THREE.Group(), col = ['#ff8fb8', '#8fd0ff', '#ffd84a', '#9be3a8', '#c7a6ff'][(R() * 5) | 0];
   const h = new THREE.Mesh(hullGeo(3, 1.25, .62, .32, .12), K(M(col, { roughness: .5 }))); h.position.y = -.3; g.add(h);
   const inner = new THREE.Mesh(hullGeo(2.6, 1.0, .1, .3, .12), K(M('#b8875a', { roughness: .85 }))); inner.position.y = .24; g.add(inner);
@@ -109,7 +109,7 @@ function rowboat(R) {
   const oars = []; for (const sd of [-1, 1]) { const o = new THREE.Group(); o.userData.live = true; o.position.set(.05, .42, sd * .62); g.add(o); const sh = cyl(.025, .025, 1.6, K(M('#d8b07a')), 0, 0, 0, o, 5); sh.rotation.x = PI / 2 * sd; sh.position.set(0, 0, sd * .7); const bl = box(.14, .02, .4, K(M('#d8b07a')), 0, -.01, sd * 1.45, o); oars.push({ o, sd }); }
   return { g, L: 3, oars, seat: [-.25, .24] };
 }
-function swanBoat(R) {
+export function swanBoat(R) {
   const g = new THREE.Group(), w = K(M('#ffffff', { roughness: .45 })), pk = K(M('#ffb3cf', { roughness: .5 }));
   const b = sph(1, w, 0, .15, 0, g, 18, 12); b.scale.set(1.5, .55, 1); const sh = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 10, 0, PI * 2, PI / 2, PI / 2), w); sh.position.y = .15; sh.scale.set(1.5, .5, 1); g.add(sh);
   const neck = new THREE.Mesh(new THREE.TorusGeometry(.6, .16, 8, 16, PI * 1.1), w); neck.position.set(1.1, .9, 0); neck.rotation.z = -.4; g.add(neck);
@@ -198,12 +198,12 @@ function campChair(x, z, ry, Z, col) {
 }
 
 /* ---------- put it all together ---------- */
-export function dressSea(Z, R, { addBox, addCirc, lotClear }) {
+export function dressSea(Z, R, { addBox, addCirc, lotClear, big = true }) {
   const movers = [];
   // big ships far out, crossing slowly in both directions (they loop round past the horizon)
   const kinds = ['container', 'tanker', 'container', 'cruise', 'container'];
-  kinds.forEach((k, i) => { const s = bigShip(k, R); const dir = i % 2 ? -1 : 1; s.g.position.set(-380 + i * 170 + R() * 40, WATER_Y - 1.6, 200 + i * 22 + R() * 10); s.g.rotation.y = dir > 0 ? 0 : PI; batchStatic(s.g); Z.group.add(s.g); movers.push({ ...s, dir, v: 2.2 + R() * 1.8, ph: R() * 6, big: true }); });
-  { const t = tugboat(); t.g.position.set(-60, WATER_Y, 190); batchStatic(t.g); Z.group.add(t.g); movers.push({ ...t, dir: 1, v: 3.4, ph: 1, mid: true }); }
+  if (big) kinds.forEach((k, i) => { const s = bigShip(k, R); const dir = i % 2 ? -1 : 1; s.g.position.set(-380 + i * 170 + R() * 40, WATER_Y - 1.6, 200 + i * 22 + R() * 10); s.g.rotation.y = dir > 0 ? 0 : PI; batchStatic(s.g); Z.group.add(s.g); movers.push({ ...s, dir, v: 2.2 + R() * 1.8, ph: R() * 6, big: true }); });
+  if (big) { const t = tugboat(); t.g.position.set(-60, WATER_Y, 190); batchStatic(t.g); Z.group.add(t.g); movers.push({ ...t, dir: 1, v: 3.4, ph: 1, mid: true }); }
   for (let i = 0; i < 4; i++) { const s = sailboat(R); const dir = i % 2 ? -1 : 1; s.g.position.set(-200 + i * 110, WATER_Y, 167 + R() * 16); s.g.rotation.y = dir > 0 ? 0 : PI; batchStatic(s.g); Z.group.add(s.g); movers.push({ ...s, dir, v: 1.6 + R() * 1.2, ph: R() * 6, sailing: true }); }
   // kitty boats near the shore, each going round its own lazy loop
   const makers = [rowboat, swanBoat, motorboat, kayak, rowboat, swanBoat];

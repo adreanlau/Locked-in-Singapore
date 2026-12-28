@@ -1,6 +1,7 @@
 // Day, night and weather. Everything comes from the clock, so every player sees the same sky:
 // a day lasts 24 real minutes, and the weather runs in a 90-minute cycle that starts with a
 // 35-minute winter (snow, a white ground, the snowman) followed by tropical spells of sun or rain.
+import { shootingStars } from './shooting.js';
 import { THREE, CTX, clamp } from './core.js';
 import * as P from './tex.js';
 import { SNOWU, snowify, makePrints, makeTracks, updatePrints } from './snow.js';
@@ -160,6 +161,7 @@ export function updateWeather(Z, dt, cam) {
   if (Z.sun) { Z.sun.color.copy(K.sc); Z.sun.intensity = K.si; }
   if (Z.sunSpr) { Z.sunSpr.material.color.copy(K.sc); Z.sunSpr.material.opacity = Math.max(.25, 1 - c.rain - c.snow * .6); }
   if (Z.stars) { Z.stars.material.opacity = K.st; Z.stars.visible = K.st > .02; Z.stars.position.set(cam.position.x, 0, cam.position.z); }
+  shootingStars(Z, dt, cam, K.st);
   if (Z.fogObj) { Z.fogObj.color.copy(K.fog); Z.fogObj.far = K.far; Z.fogObj.near = Math.min(Z.fog[1], K.far * .3); }
   // lamps: dim by day, glowing with a light pool at dusk and night (and a little in heavy rain)
   { const want = clamp(1 - L * 1.7 + c.rain * .35, 0, 1), k = W.lampK < 0 ? want : W.lampK + (want - W.lampK) * f;

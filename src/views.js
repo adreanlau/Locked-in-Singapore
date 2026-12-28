@@ -12,7 +12,7 @@ const SKY = { day: ['#7cc4f4', '#bfe3fb', '#eef8ff'], night: ['#18214d', '#33407
 const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
 
 const SPAN = 240, UP = .8, DOWN = -.62, RAD = 30, EYE = 1.35, VER = 2; // must match tools/pano.js; EYE = the height the horizon sits at
-const LIFT = { sea: 2.8, hdb: 4.5 }; // rooms whose windows are high up: raise the picture so the water shows, not only sky
+const LIFT = { sea: 2.8, hdb: 4.5, koiriver: 2.4, bay: 1.6 }; // rooms whose windows are high up: raise the picture so the water shows, not only sky
 const NEWER = { cloudforest: 3, cloudroof: 3 }; // pictures drawn again later than the others
 export const viewUrl = (key, cond) => `tex/views/${key}_${key === 'screen' ? 'day' : cond}.webp?v=${NEWER[key] || VER}`;
 const WARM = new Map(); // fetched ahead (when the mission card opens), so the picture is there when the door shuts behind you

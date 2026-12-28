@@ -1,7 +1,7 @@
 # Locked In: Singapore
 
 An open-world escape room game. Walk around Gardens by the Bay, Punggol, Ang Mo Kio Hub,
-East Coast Park and Changi Airport, find the doors marked by floating golden fish, and escape chains of rooms.
+East Coast Park, Changi Airport and Poppiloo, find the doors marked by floating golden fish, and escape chains of rooms.
 Create an account, design your character, and play together with friends online (Supabase).
 
 ## Play
@@ -80,7 +80,7 @@ npm run build      # bundles src/ into game.js
 npm start          # serves on http://localhost:8000
 ```
 
-Source: `src/main.js` (game, UI, controls), `src/world.js` (the five places, NPCs),
+Source: `src/main.js` (game, UI, controls), `src/world.js` (the six places, NPCs),
 `src/rooms.js` (procedural escape rooms and puzzles), `src/net.js` (Supabase multiplayer), `src/supa.js` (accounts and profiles), `src/avatar.js` (character looks),
 `src/audio.js` (music and sound effects), `src/tex.js` (procedural textures).
 

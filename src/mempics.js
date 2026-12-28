@@ -566,4 +566,82 @@ PICS.push({id:'runway',name:'the runway',bg:()=>r(0,0,360,320,0,'#6a5fae',0)+r(0
  ['the baggage cart',308,278,34,...[['#ff7bab','#ffd45e'],['#58c48a','#8f7bf0']].map(q=>r(-24,-18,24,20,4,q[0])+r(2,-12,22,14,3,q[1])+r(-32,2,64,9,3,'#8a93ad')+c(-20,16,6.500,'#fff')+c(20,16,6.500,'#fff')),r(-32,2,64,9,3,'#8a93ad')+c(-20,16,6.500,'#fff')+c(20,16,6.500,'#fff')],
  ['the cone',122,290,24,...['#ff9a3c','#ff5c96'].map(q=>p('M-6-20H6L14 14H-14Z',q)+`<path d="M-9-5H9L11 4H-11Z" fill="#fff"/>`+r(-20,13,40,8,3,q)),''],
  ['the bird on the runway',232,292,22,duck('#fff'),flip(duck('#fff')),'']]});
+/* ---------- Poppiloo: the tea house, the pirate ship and the place itself ---------- */
+const koiF=(a,b,d=1)=>g(0,0,p('M-20 0Q-14-11 0-10Q12-9 18-2L30-10Q28 0 30 10L18 3Q10 10-2 10Q-14 10-20 0Z',a)+p('M-3-10Q5-9 9-6Q6 1 0 0Q-6-4-3-10Z',b,' stroke="none"')+p('M8 3Q14 1 17 2Q13 7 9 7Z',b,' stroke="none"')+c(-13,-1.5,2,I,0)+p('M-2 10Q0 17 7 15Q5 10 3 9.5Z',a));
+const lampR=f=>l('M0-32V-20')+c(0,0,20,f)+l('M-13-15Q-19 0-13 15M13-15Q19 0 13 15M0-20V20',1.6)+r(-9,-23,18,6,2,'#c98f68')+r(-9,17,18,6,2,'#c98f68')+l('M0 23V31',3,'#ff5c96');
+const seg=(R,y,f,d='',a=4)=>{const x=Math.sqrt(R*R-y*y).toFixed(1);return p(`M-${x} ${y}Q${-x*.75} ${y-2*a} ${-x*.5} ${y}T0 ${y}T${x*.5} ${y}T${x} ${y}A${R} ${R} 0 0 1-${x} ${y}Z`,f)+d};
+const winR=q=>c(0,0,38,'#c9efff')+q+`<circle cx="0" cy="0" r="38" fill="none" stroke="#c98f68" stroke-width="7"/>`+c(0,0,41.5,'none')+c(0,0,34.5,'none');
+const scroll=q=>r(-22,-34,44,66,1,'#fffaf0')+q+r(-28,-39,56,8,4,'#c98f68')+r(-28,29,56,8,4,'#c98f68');
+const pillow=f=>p('M-34 0Q-38-12-26-12Q0-17 26-12Q38-12 34 0Q38 13 26 12Q0 17-26 12Q-38 13-34 0Z',f)+c(0,-1,4,'#fff');
+const bonsai=f=>p('M-2 6Q-14-4-2-14Q8-22 0-30H7Q16-20 6-10Q-2-2 7 6Z','#a8713f')+e(-15,-14,15,9,f)+e(14,-20,14,9,f)+e(0,-33,18,10,f)+p('M-20 6H20L15 20H-15Z','#8fb8e8');
+const mochi=n=>e(0,11,30,7,'#fff')+['#ffb3cf','#c6efb2','#fff6e0'].slice(0,n).map((f,i)=>p(`M${i*17-27} 8Q${i*17-28}-8 ${i*17-17}-8Q${i*17-6}-8 ${i*17-7} 8Z`,f)).join('');
+const teaTin=f=>r(-13,-15,26,32,4,f)+r(-15,-20,30,8,3,'#fff6e0')+c(0,3,7,'#fff')+g(0,2,paw(f),.5);
+const whisk=()=>p('M-5-26H5V-6H-5Z','#e8c078')+p('M-5-6L-11 18Q0 24 11 18L5-6Z','#f3d9a0')+l('M-4 0L-6 18M0 0V20M4 0L6 18',1.6);
+PICS.push({id:'teahouse',name:'the tea house',bg:()=>r(0,0,360,320,0,'#fff6ea',0)+rep(6,i=>r(i*62+2,6,56,150,3,i%2?'#fffaf2':'#ffeef3',0)+l(`M${i*62} 0V164`,4,'#d9a27a'))+l('M0 58H360M0 112H360',2.4,'#e4b994')+r(-4,160,368,58,0,'#e3b48e')+rep(7,i=>r(i*54+4,168,46,42,7,'#edc6a4',0))+r(-4,214,368,112,0,'#dbe3a6')+rep(9,i=>l(`M0 ${226+i*12}H360`,1.2,'#c3cc85'))+r(-4,244,368,8,0,'#f59ab8',0)+r(-4,214,368,7,0,'#c98f68'),
+ things:[
+ ['the left lantern',34,50,28,lampR('#ff8fb3'),lampR('#ffd45e'),lampR('#a5dcf5')],
+ ['the right lantern',326,50,28,lampR('#ff8fb3'),lampR('#b7e8b0'),''],
+ ['the round window',178,68,40,...[g(14,-12,sun(0),.42)+seg(36,8,'#8fd8a0','',7),g(-8,-12,moon(0),.8)+seg(36,8,'#8fd8a0','',7),seg(36,8,'#8fdcf3')+g(-2,4,sail('#ff9cc4','#ffd45e'),.75)].map(winR)],
+ ['the koi scroll',90,78,[28,40],...[[koiF('#ff8a5c','#fff'),70],[koiF('#fff','#ff6f6f'),70],[koiF('#ff8a5c','#fff'),-70]].map(q=>scroll(g(0,-2,rot(q[1],q[0]),.88)))],
+ ['the fan on the wall',268,84,30,...['#ff9cc4','#8fd0f5'].map(q=>p('M0 24L-30-8Q0-34 30-8Z',q)+l('M0 24L-16-18M0 24V-22M0 24L16-18',2,'#fff')+c(0,23,4,'#ffd45e'))],
+ ['the little tree',38,166,34,bonsai('#74cc84'),bonsai('#ffb3cf'),bonsai('#ffb45c')],
+ ['the tea tins',104,190,[34,20],...[['#ff9cc4','#8fd0f5'],['#ff9cc4','#b7a0f5'],['#8fd0f5','#ff9cc4']].map(q=>g(-17,0,teaTin(q[0]))+g(17,0,teaTin(q[1])))],
+ ['the tea kitty\'s face',192,176,30,...[0,1].map(q=>g(0,2,body('#8fd0b0'),.8)+g(0,0,head('#ffe2b8',q),.86))],
+ ['the kitty\'s flower',216,146,12,g(0,0,bloom('#ff5c96'),.8),g(0,0,bloom('#8f7bf0'),.8),''],
+ ['the koi bowl',300,186,34,...[koiF('#ff8a5c','#fff'),koiF('#ffd45e','#fff'),''].map(q=>p('M-22-24H22Q40 0 24 24H-24Q-40 0-22-24Z','#c9f3fd')+(q?g(-2,4,q,.8):'')+l('M-22-12Q-10-17 0-12T22-12',2.4,'#fff')+e(0,-24,22,5,'#eafaff'))],
+ ['the teapot',116,250,34,pot('#ff8fb3'),pot('#7cc6f2'),flip(pot('#ff8fb3'))],
+ ['the tea cup',182,256,24,cup('#ffd45e',1),cup('#ffd45e',0),cup('#a8e0b0',1)],
+ ['the mochi plate',248,256,32,mochi(3),mochi(2)],
+ ['the tea whisk',44,254,24,whisk(),''],
+ ['the pink pillow',86,298,[38,16],pillow('#ff9cc4'),pillow('#ffd45e'),pillow('#b7a0f5')],
+ ['the blue pillow',276,298,[38,16],pillow('#8fd0f5'),pillow('#a8e0b0'),'']]});
+const port=q=>c(0,0,30,'#c9efff')+q+`<circle cx="0" cy="0" r="30" fill="none" stroke="#ffd45e" stroke-width="7"/>`+c(0,0,33.5,'none')+c(0,0,26.5,'none')+rep(6,i=>c(Math.sin(i*1.047)*30,Math.cos(i*1.047)*30,1.6,I,0));
+const wav=(y=10)=>seg(29,y,'#7cc6f2');
+const swheel=f=>rep(4,i=>rot(i*45,l('M-37 0H37',7.4)+l('M-37 0H37',3.4,f)))+`<circle cx="0" cy="0" r="25" fill="none" stroke="${I}" stroke-width="11"/><circle cx="0" cy="0" r="25" fill="none" stroke="${f}" stroke-width="6.400"/>`+c(0,0,9,'#ffd45e');
+const pflag=(f,m)=>l('M-34-32V38',4.4,'#c98a5a')+p('M-32-30Q-14-38 4-30T40-30V14Q22 6 4 14T-32 14Z',f)+g(4,-8,m,.52);
+const barrelP=f=>p('M-20-26H20Q30 0 20 28H-20Q-30 0-20-26Z','#c98a5a')+p('M-23-16H23Q26-10 26-6H-26Q-26-10-23-16ZM-26 8H26Q25 14 23 18H-23Q-25 14-26 8Z',f)+e(0,-26,20,5,'#e8b98a');
+const cannonP=f=>p('M-24 14L20-6L28 12L-14 26Z','#c98a5a')+rot(-18,r(-26,-18,54,22,9,f)+r(24,-21,9,28,3,f)+c(-28,-7,6,f))+c(-10,24,11,'#e8b98a')+c(-10,24,3,I,0)+c(18,24,9,'#e8b98a')+c(18,24,2.6,I,0);
+const tmap=(x,y)=>p('M-40-24Q-28-18-14-24T14-24T40-24V22Q28 28 14 22T-14 22T-40 22Z','#ffeec4')+p('M-30 6Q-26-14-10-10Q2-20 14-8Q30-8 26 8Q14 18-2 12Q-20 18-30 6Z','#b7e8b0')+l('M-22 0Q-10-8-2 2T18 2',2.4)+l(`M${x-5} ${y-5}L${x+5} ${y+5}M${x+5} ${y-5}L${x-5} ${y+5}`,3.6,'#ff4d6d');
+const compass=a=>c(0,0,19,'#ffd45e')+c(0,0,14,'#fff')+rot(a,p('M0-12L4 0H-4Z','#ff5c5c')+p('M0 12L4 0H-4Z','#8fd0f5'));
+const phat=(f,q)=>p('M-46 4Q-44-12-27-12Q-20-33 0-33Q20-33 27-12Q44-12 46 4Q24-5 0-5Q-24-5-46 4Z',f)+l('M-41-4Q-22-12 0-12Q22-12 41-4',2.6,'#ffd45e')+g(0,-21,q,.9);
+PICS.push({id:'pirate',name:'the pirate ship',bg:()=>r(0,0,360,320,0,'#e2b48c',0)+rep(6,i=>l(`M0 ${i*34+20}H360`,2,'#c99569'))+rep(12,i=>l(`M${(i*67+20)%350} ${Math.floor(i/2)*34-14+(i%2?0:0)}v34`,2,'#c99569'))+r(-4,0,368,14,0,'#b8764a')+r(-4,204,368,120,0,'#c98f63')+rep(5,i=>l(`M0 ${226+i*22}H360`,2,'#a8714a'))+r(-4,198,368,10,3,'#a8683f')+r(116,0,14,204,2,'#b8764a')+r(242,0,14,204,2,'#b8764a'),
+ things:[
+ ['the left porthole',56,62,34,...[wav()+g(2,2,sail('#ff9cc4','#ffd45e'),.6),g(0,2,whale('#7f9df0'),.58)+wav(12),g(0,-7,sun(0),.42)+wav()].map(port)],
+ ['the right porthole',306,62,34,...[wav(4),g(0,8,p('M-20 4Q0-12 20 4Z','#f3d9a0'))+g(2,-1,palm(0),.24)+wav(10),c(0,0,29,'#4a4a8a',0)+g(0,-6,moon(0),.75)+wav(14)].map(port)],
+ ['the kitty flag',186,58,[42,40],...[['#5a4a78',head('#fff',1)],['#ff6f8f',head('#fff',1)],['#5a4a78',g(0,2,fish('#fff'),2.2)]].map(q=>pflag(q[0],q[1]))],
+ ['the ship\'s wheel',62,152,40,swheel('#c98a5a'),swheel('#ff9cc4'),swheel('#8fd0b0')],
+ ['the captain\'s face',184,176,30,...[0,1].map(q=>g(0,0,body('#7f8fe0')+l('M0 26V68',2.4)+c(0,38,3,'#ffd45e')+c(0,54,3,'#ffd45e'),.86)+g(0,0,head('#c9c2dc',q),.9))],
+ ['the captain\'s hat',184,146,[44,22],phat('#5a4a78',heart('#fff')),phat('#e0455f',heart('#fff')),phat('#5a4a78',star(7,'#ffd45e'))],
+ ['the parrot',250,170,30,parrot('#ff6f6f','#ffd45e'),parrot('#58c48a','#ffd45e'),''],
+ ['the treasure map',312,150,[42,28],tmap(18,2),tmap(-20,0),tmap(4,-8)],
+ ['the lantern',102,40,22,g(0,4,lantern('#ffe07a'),.62),g(0,4,lantern('#8ff0c8'),.62)],
+ ['the barrel',42,262,34,barrelP('#8f97b8'),barrelP('#ff9cc4'),''],
+ ['the treasure chest',118,268,32,g(0,4,chest(1),1.2),g(0,4,chest(0),1.2)],
+ ['the coins',182,296,[26,14],...[5,3].map(n=>rep(n,i=>e(-18+i*9,4-(i%2)*7,8,5,'#ffd45e')))],
+ ['the cannon',250,262,38,cannonP('#7a7698'),cannonP('#ff9cc4'),flip(cannonP('#7a7698'))],
+ ['the anchor',326,250,28,g(0,2,anchor('#8f97b8'),1.1),g(0,2,anchor('#ffd45e'),1.1),''],
+ ['the compass',312,300,18,g(0,-1,compass(30),.8),g(0,-1,compass(150),.8),g(0,-1,compass(-70),.8)]]});
+const wheelF=(a,b)=>p('M-6 0L-26 62H-16L0 14L16 62H26L6 0Z','#fff')+`<circle cx="0" cy="0" r="44" fill="none" stroke="${I}" stroke-width="8"/><circle cx="0" cy="0" r="44" fill="none" stroke="${a}" stroke-width="4"/>`+rep(4,i=>rot(i*45,l('M-44 0H44',2,I)))+rep(8,i=>{const q=i*.785,x=Math.sin(q)*44,y=-Math.cos(q)*44;return g(x,y,p('M-7-6L-6-11L-2-7H2L6-11L7-6V4Q0 9-7 4Z',i%2?a:b),1)})+c(0,0,8,'#ffd45e');
+const archP=f=>p('M-52 40V-4Q-50-44 0-46Q50-44 52-4V40H38V0Q36-28 0-30Q-36-28-38 0V40Z',f)+p('M-34-34L-36-54L-18-43ZM34-34L36-54L18-43Z',f)+t(0,-33,'POPPILOO',11);
+const fallsP=(f,w)=>p('M-34 46V-24Q-30-44-8-40Q10-50 26-36Q38-30 36 46Z',f)+p(`M${-w} 46V-36Q0-42 ${w} -36V46Z`,'#bdeaff')+l(`M${-w/2} -26V38M${w/2} -20V34`,2.6,'#fff')+e(0,46,w+12,7,'#fff');
+const shoot=k=>rot(k,p('M4-4L-44-1L4 5Z','#fff6c9',' stroke="none"')+g(8,0,star(13,'#ffe07a')));
+const tulip=f=>rep(3,i=>g(-16+i*16,i%2?-4:0,l('M0 18V0',3,'#4fae63')+p('M-7 2V-12L-3-6L0-13L3-6L7-12V2Q0 8-7 2Z',f)));
+PICS.push({id:'poppiloo',name:'Poppiloo',bg:()=>`<rect width="360" height="320" fill="#bfe6ff"/>`+e(70,196,120,66,'#a8e0b0',0)+e(292,200,130,74,'#9bd8a6',0)+r(-4,176,368,150,0,'#b7e8b0')+`<path d="M-4 236Q90 212 180 236T364 232V288Q270 306 180 286T-4 290Z" fill="#8fdcf3" ${O}/>`+l('M30 262Q42 256 54 262M300 256Q312 250 324 256M150 278Q162 272 174 278',2.4,'#fff'),
+ things:[
+ ['the shooting star',64,34,[34,18],shoot(20),shoot(160),''],
+ ['the cloud',176,28,[38,20],g(0,0,cloud(),.8),''],
+ ['the big wheel',278,92,52,wheelF('#ff9cc4','#8fd0f5'),wheelF('#b7a0f5','#ffd45e'),wheelF('#8fd0b0','#ff9cc4')],
+ ['the waterfall',46,128,40,fallsP('#c9b8d8',14),fallsP('#c9b8d8',7),fallsP('#ffc9a0',14)],
+ ['the welcome arch',156,130,[56,52],archP('#ff7bab'),archP('#7f9df0'),archP('#ffa94d')],
+ ['the kitty\'s face',156,152,24,...[0,1].map(q=>g(0,0,body('#ffd45e'),.6)+g(0,-2,head('#fff',q),.66))],
+ ['the balloon',208,152,22,g(0,-4,balloon('#ff5c5c'),.8),g(0,-4,balloon('#58c48a'),.8),g(0,-4,balloon('#ff5c5c',1),.8)],
+ ['the tree',338,164,28,g(0,0,tree('#ff9cc4'),.9),g(0,0,tree('#74cc84'),.9),''],
+ ['the tulips',70,206,[28,20],tulip('#ff5c96'),tulip('#ffd45e'),tulip('#b18cf5')],
+ ['the bench',250,206,[28,16],...['#c98a5a','#ff9cc4'].map(q=>r(-24,-14,48,8,3,q)+r(-26,-2,52,8,3,q)+l('M-18 6V14M18 6V14',4)),''],
+ ['the orange koi',72,264,[28,16],koiF('#ff8a5c','#fff'),koiF('#ffd45e','#ff8a5c'),flip(koiF('#ff8a5c','#fff'))],
+ ['the white koi',220,264,[28,16],koiF('#fff','#ff6f6f'),koiF('#fff','#5a5470'),''],
+ ['the lily pad',148,256,24,lily('#ff9cc4'),lily('')],
+ ['the little boat',310,266,30,g(0,0,sail('#ff9cc4','#ffd45e'),.9),g(0,0,sail('#8fd0f5','#fff'),.9),''],
+ ['the duck',270,302,22,g(0,0,duck(),.9),flip(g(0,0,duck(),.9)),g(0,0,duck('#fff'),.9)],
+ ['the bush',40,304,30,g(0,0,bush(),.8),g(0,0,bush()+c(-14,-6,4,'#ff5c96')+c(6,-8,4,'#ff5c96')+c(20,2,4,'#ff5c96'),.8)]]});
 export const picById=id=>PICS.find(q=>q.id===id);

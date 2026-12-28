@@ -13,8 +13,8 @@ import { sfx } from './audio.js';
 const rbox = (w, h, d, r, m, x, y, z, p) => mesh(new RoundedBoxGeometry(w, h, d, r > .12 ? 2 : 1, Math.min(r, w / 2, h / 2, d / 2) * .999), m, x, y + h / 2, z, p);
 const V3 = THREE.Vector3, FLOOR = .2, SX = .55, SY = .4, SZ = -.3, KS = .9; // where a kitty sits in a car (from the rails), and how big
 const COL = { // rails, spine, legs, two trains
-  gardens: ['#ff6fae', '#b18cf5', '#ffffff'], punggol: ['#4fc3d9', '#ff9f7a', '#fffaf2'], amk: ['#ff6f7f', '#ffc94a', '#ffffff'], ecp: ['#ff7fb0', '#5fd0c4', '#ffffff'], changi: ['#7f9cf5', '#ffb84a', '#ffffff']
-}, SIGN = { gardens: ['#ff7fb8', '#a884ff'], punggol: ['#4fc3d9', '#7f9cf5'], amk: ['#ff6f7f', '#ffb04a'], ecp: ['#3fb8e8', '#8a8df5'], changi: ['#7f9cf5', '#c48af5'] }, TRAIN = [['#ff86b8', '#ffe6f0', '#ff5f9e'], ['#a98bf7', '#efe8ff', '#8a68ec']];
+  gardens: ['#ff6fae', '#b18cf5', '#ffffff'], punggol: ['#4fc3d9', '#ff9f7a', '#fffaf2'], amk: ['#ff6f7f', '#ffc94a', '#ffffff'], ecp: ['#ff7fb0', '#5fd0c4', '#ffffff'], changi: ['#7f9cf5', '#ffb84a', '#ffffff'], poppiloo: ['#ff8fc4', '#9fd8ff', '#ffffff']
+}, SIGN = { gardens: ['#ff7fb8', '#a884ff'], punggol: ['#4fc3d9', '#7f9cf5'], amk: ['#ff6f7f', '#ffb04a'], ecp: ['#3fb8e8', '#8a8df5'], changi: ['#7f9cf5', '#c48af5'], poppiloo: ['#ff7fb8', '#7fb8ff'] }, TRAIN = [['#ff86b8', '#ffe6f0', '#ff5f9e'], ['#a98bf7', '#efe8ff', '#8a68ec']];
 
 /* ---------- one mesh out of many coloured pieces ---------- */
 function builder() {
@@ -124,7 +124,7 @@ export function addCoaster(H) {
     for (let x = x0 + 1; x <= x1; x += 6.2) for (const z of [z0 + .4, z1 - .4]) Cy(.2, .2, 2.4, WH, x, -.85, z, pg, 10); for (const e of [-1, 1]) for (const z of [pz + 3.4, z0 - 3]) Cy(.16, .16, 2, WH, px + e * (pw - .3), -.65, z, pg, 10);
     const rail = (xa, za, xb, zb) => { const n = Math.max(1, Math.round(Math.hypot(xb - xa, zb - za) / 2.4)); for (let i = 0; i <= n; i++) { const x = xa + (xb - xa) * i / n, z = za + (zb - za) * i / n; Cy(.07, .07, 1, WH, x, F + .48, z, pg, 8); Sp(.12, mat(c1), x, F + 1.02, z, pg, 10); } const l = Math.hypot(xb - xa, zb - za); for (const h of [.45, .88]) { const m = mesh(new THREE.BoxGeometry(xa === xb ? .07 : l, .08, xa === xb ? l : .07), WH, (xa + xb) / 2, F + h, (za + zb) / 2, pg); m.castShadow = false; } addBox((xa + xb) / 2, (za + zb) / 2, Math.abs(xb - xa) + .16, Math.abs(zb - za) + .16); };
     for (const e of [-1, 1]) rail(px + e * (pw - .1), pz + 3, px + e * (pw - .1), z0 + .2); rail(x0 + .1, z0 + .2, px - pw + .1, z0 + .2); rail(px + pw - .1, z0 + .2, x1 - .1, z0 + .2); rail(x0 + .1, z0 + .2, x0 + .1, z1 - .3); rail(x1 - .1, z0 + .2, x1 - .1, z1 - .3); batchStatic(pg);
-    Z.deckY = (x, z) => x > x0 && x < x1 && z > z0 && z < z1 + 1 ? F : x > px - pw && x < px + pw && z > pz && z <= z0 ? F * clamp((z - pz) / 3, .01, 1) : 0;
+    const under = Z.deckY; Z.deckY = (x, z) => x > x0 && x < x1 && z > z0 && z < z1 + 1 ? F : x > px - pw && x < px + pw && z > pz && z <= z0 ? F * clamp((z - pz) / 3, .01, 1) : under ? under(x, z) : 0; // (under: a bridge the map has of its own)
     Z.paths.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, ry: 0, y: null, kind: 'deck', col: '#f3c9a0' }, { x: px, z: (pz + z0) / 2, w: pw * 2, d: z0 - pz, ry: 0, y: null, kind: 'deck', col: '#f3c9a0' }); }
   { const st = new THREE.Group(); g0.add(st); const w = 26; rbox(w, .2, 3.3, .08, mat('#e6dcff'), 0, F ? F - .22 : -.12, -8, st); // under the train
     rbox(w, 1.15, .3, .12, mat(c2), 0, F, -10.9, st); rbox(w + .2, .16, .5, .07, WH, 0, F + 1.12, -10.9, st);

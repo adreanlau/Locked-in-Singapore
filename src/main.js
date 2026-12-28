@@ -28,6 +28,7 @@ import { GACHA_PRICE, TEN, TEN_PRICE, PITY, RANK, TIERS, tierOf, itemPct, sellOf
 import { joinLobby, joinParty, newPartyId, PARTY_MAX, loadFriends, findPlayer, sendRequest, acceptRequest, removeFriendship, giftsFor, sendGiftRow, openGifts, sentTo, ownedBy, namesOf, isTester, topPlayers, aheadOf, LB_TOP, startCheckout, myPurchases, collectPurchase, guardAccount } from './social.js';
 import { sb, initSupa, pwChecks, pwOK, emailOK, IGN_RE, signUp, signIn, signInWith, linkWith, myLogins, dropEmpty, loginProviders, signOut, signOutHere, sendFeedback, sendReset, setPassword, currentSession, getProfile, ignTaken, createProfile, updateProfile } from './supa.js';
 import { ZONES, buildZone, blockedW, makeAvatar, SHIRTS, randomLook, updateNPCs, npcTalk, ROADS, routeTo } from './world.js';
+import { rideNow } from './coastpath.js';
 import * as WORLD from './world.js';
 import { angN } from './ang.js';
 
@@ -309,7 +310,7 @@ function showHud() {
   $('#nbBtn').hidden = !playing || mg; $('#setp').hidden = true; $('#tip').hidden = true; $('#hold').hidden = true;
   renderTok(); updLockMsg(); pocketBtn();
 }
-function jump() { if (MODE !== 'world') return; if (WP.sit) return standUp(); if (WP.y <= 0.001) { WP.vy = 6; if (RIDE.on) { miniBurst(WP.pos.x, WP.y + 1, WP.pos.z, 34); sfx.miniPop(); } } }
+function jump() { if (MODE !== 'world') return; if (WP.sit && WP.sit.fe) { WP.whV = !WP.whV; sfx.click(); return; } if (WP.sit) return standUp(); if (WP.y <= 0.001) { WP.vy = 6; if (RIDE.on) { miniBurst(WP.pos.x, WP.y + 1, WP.pos.z, 34); sfx.miniPop(); } } }
 const camRay = new THREE.Raycaster(); const CAMR = { r: new V3(), o: new V3(), offs: [0, .32, -.32] };
 // kitty car horns: loudness by distance (k: 0 = quick toot, 1 = honk honk, 2 = a long one from further back in the jam)
 function carHorn(pos, k) {
@@ -346,6 +347,7 @@ function updateWorld(dt, t) {
   }
   // movement
   let [f, s] = overlayOpen() || document.activeElement === $('#chatIn') ? [0, 0] : moveInput();
+  if (WP.sit && WP.sit.fe) f = s = 0; // up on the Kitty Wheel: only the Get off button gets you down
   if (WP.sit && (f || s) && !(SG && SG.ph !== 'wait')) standUp(); // walking gets you up off the bench (not in the middle of a see-saw game)
   if (SG && SG.ph !== 'wait') f = s = 0;
   if (WP.slideA) { f = s = 0; }
@@ -384,7 +386,7 @@ function updateWorld(dt, t) {
     if (A.ph === 'climb') { const c = Math.sin(A.t * 8); av.legL.rotation.x = -.35 - c * .55; av.legR.rotation.x = -.35 + c * .55; }
     if (A.ph === 'slide') { av.armL.rotation.x = av.armR.rotation.x = -2.7; av.armL.rotation.z = .5; av.armR.rotation.z = -.5; } }
   else if (RIDE.on) { av.anim(0, dt, true); av.armL.rotation.x = av.armR.rotation.x = -1.35; av.legL.rotation.x = .12; av.legR.rotation.x = -.2; } else av.anim(WP.y > 0 ? 0 : moved, dt, WP.y > 0);
-  eatTick(dt);
+  eatTick(dt); wheelTick();
   updateRide(dt, t, moved, ((angN(WP.ry - ry0)) / Math.max(dt, .001)) * .1); updateNav(dt, t);
   const snowy = SNOWU.uSnow.value > .3;
   const wet = !WP.sit && onWater(Z, WP.pos.x, WP.pos.z);
@@ -396,10 +398,11 @@ function updateWorld(dt, t) {
   wadeFx(Z, dt, wet, moved, run);
   updateSnowballs(Z, dt, t); rideBtn();
   // camera
-  const tgt = new V3(WP.pos.x, WP.y + (WP.slideY || 0) + (Z.deckY ? Z.deckY(WP.pos.x, WP.pos.z) : 0) + 1.65, WP.pos.z);
+  { const want = WP.sit && WP.sit.fe ? seatY - .75 : 0, d = want - (WP.rideY || 0); WP.rideY = Math.abs(d) > 5 || (!want && Math.abs(d) < .01) ? want : (WP.rideY || 0) + d * Math.min(1, dt * 7); } // up with the wheel
+  const tgt = new V3(WP.pos.x, WP.y + WP.rideY + (WP.slideY || 0) + (Z.deckY ? Z.deckY(WP.pos.x, WP.pos.z) : 0) + 1.65, WP.pos.z), flY = Z.deckY ? Z.deckY(WP.pos.x, WP.pos.z) : 0; // (flY: a bridge under the paws)
   const dir = new V3(Math.sin(WP.yaw) * Math.cos(WP.pitch), Math.sin(WP.pitch), Math.cos(WP.yaw) * Math.cos(WP.pitch));
   let dist = WP.dist;
-  if (dir.y < -.05) dist = Math.min(dist, Math.max(1.4, (tgt.y - .35) / -dir.y)); // looking up: come in closer instead of sinking into the ground
+  if (dir.y < -.05) dist = Math.min(dist, Math.max(1.4, (tgt.y - flY - .35) / -dir.y)); // looking up: come in closer instead of sinking into the ground
   // walls between the kitty and the camera: three side-by-side rays (so grazing a corner doesn't flick it in and out),
   // then glide there instead of jumping: in quickly, back out gently
   let cw = dist; const crt = CAMR.r.set(dir.z, 0, -dir.x).normalize();
@@ -408,8 +411,13 @@ function updateWorld(dt, t) {
   for (const [a, b, c, r] of Z.crowns || []) { const px = tgt.x + dir.x * cw - a, pz = tgt.z + dir.z * cw - c; if (px * px + pz * pz > r * r) continue; const py = tgt.y + dir.y * cw - b; if (px * px + py * py + pz * pz > r * r) continue; const ox = tgt.x - a, oy = tgt.y - b, oz = tgt.z - c, h = ox * dir.x + oy * dir.y + oz * dir.z, q = h * h - (ox * ox + oy * oy + oz * oz - r * r); if (q > 0) { const e = -h - Math.sqrt(q); if (e > 0) cw = Math.min(cw, Math.max(1.6, e)); } }
   if (!(WP.camD > 0) || WP.camZ !== Z) { WP.camD = cw; WP.camZ = Z; }
   WP.camD += (cw - WP.camD) * Math.min(1, dt * (cw < WP.camD ? 20 : 2.5)); dist = WP.camD;
-  camera.position.copy(tgt).addScaledVector(dir, dist); if (dir.y > -.05) camera.position.y += clamp(3.4 - dist, 0, 2) * .62; if (camera.position.y < .3) camera.position.y = .3;
+  camera.position.copy(tgt).addScaledVector(dir, dist); if (dir.y > -.05) camera.position.y += clamp(3.4 - dist, 0, 2) * .62; { const lo = .3 + flY; if (camera.position.y < lo) camera.position.y = lo; }
+  for (const g of Z.gates || []) if (g.film) { // just stepped out of a portal: its film would be right in front of the camera, so it turns clear
+    const c = (camera.position.x - g.x) * g.dx + (camera.position.z - g.z) * g.dz, k = (tgt.x - g.x) * g.dx + (tgt.z - g.z) * g.dz, hide = c > -.7 && k < c && Math.abs(c) < 9 && Math.hypot(tgt.x - g.x, tgt.z - g.z) < 12; g.film.value = hide ? .05 : Math.min(1, g.film.value + dt * 3); }
   camera.lookAt(tgt.x, tgt.y + .1 + Math.max(0, -dir.y - .1) * 4, tgt.z); // looking up: aim above the head so the sky is clear
+  // on the Kitty Wheel you look out from the middle of the cabin (Jump, now called View, swaps to the camera outside)
+  { const fe = WP.sit && WP.sit.fe, on = fe && !WP.whV ? 1 : 0; WP.whK = fe ? clamp((WP.whK || 0) + (on ? dt : -dt) / .7, 0, 1) : 0; if (!!fe !== !!WP.whB) { WP.whB = !!fe; $('#jumpB').textContent = fe ? 'View' : 'Jump'; }
+    if (WP.whK > 0) { const k = ease(WP.whK); Z.wheel.eye(fe[0], SV).addScaledVector(dir, .5); camera.position.lerp(SV, k); if (k > .5) camera.lookAt(camera.position.x - dir.x, camera.position.y - dir.y, camera.position.z - dir.z); } Z.eyeUp = fe ? camera.position : null; }
   camera.updateMatrixWorld(); sunFollow(Z, WP.pos, camera);
   if (Z.sky) Z.sky.position.set(camera.position.x, 0, camera.position.z);
   wxTick(Z, dt);
@@ -417,17 +425,19 @@ function updateWorld(dt, t) {
   let near = null, nd = 3.4;
   for (const m of Z.missions) { const d = Math.hypot(m.x - WP.pos.x, m.z - WP.pos.z); if (d < nd) { nd = d; near = { kind: 'mission', m }; } }
   for (const sp of Z.spots) { if (sp.off) continue; const d = Math.hypot(sp.x - WP.pos.x, sp.z - WP.pos.z) - (sp.rad || 0); if (d < nd) { nd = d; near = { kind: sp.kind, sp }; } }
+  if (WP.slW && (!near || near.kind !== 'slide') && !WP.slideA) WP.slW = 0;
   if (WP.slideA) near = null;
   else if (WP.sit) near = SG && (SG.ph === 'play' || SG.ph === 'ready') ? { kind: 'ssTap' } : { kind: 'stand' };
   else for (const st of Z.seats) { if (st.busy || seatTaken(st)) continue; const d = Math.hypot(st.x + st.fx * .5 - WP.pos.x, st.z + st.fz * .5 - WP.pos.z); if (d < Math.min(nd, 1.5)) { nd = d; near = { kind: 'seat', st }; } }
   if (!near) { nd = 2.8; for (const n of Z.npcs) { const p = n.av.g.position, d = Math.hypot(p.x - WP.pos.x, p.z - WP.pos.z); if (d < nd) { nd = d; near = { kind: 'npc', n }; } } }
   WP.near = near; setPrompt(near);
 }
-let promptKey = '';
+let promptKey = ''; const whQuiet = () => performance.now() - (WP.wh0 || 0) > 7000;
 function setPrompt(n) {
-  const k = n ? (n.kind === 'mission' ? 'm' + n.m.id : n.kind === 'vault' ? 'vault' : n.kind === 'fw' ? 'fw' + Math.ceil(fwCool()) : n.kind === 'seat' ? 'seat' + (n.st.label || (n.st.swing ? 'sw' : '')) : n.kind === 'stand' ? n.kind : n.kind === 'snowman' ? 'sm' + smState() + (S.quest ? S.quest.k : '') : n.kind === 'wish' ? 'wish' : n.kind === 'fish' || n.kind === 'kart' || n.kind === 'coaster' ? n.kind : n.kind === 'ski' ? 'ski' + condAt().winter : n.kind === 'treat' ? 't' + n.sp.item : n.kind === 'cat' ? 'c' + n.sp.name : n.kind === 'gacha' ? 'gacha' : n.kind === 'slide' ? 'slide' : n.kind === 'ssTap' ? 'ssTap' : 'n' + n.n.name) : '';
+  const k = n ? (n.kind === 'mission' ? 'm' + n.m.id : n.kind === 'vault' ? 'vault' : n.kind === 'fw' ? 'fw' + Math.ceil(fwCool()) : n.kind === 'seat' ? 'seat' + (n.st.label || (n.st.swing ? 'sw' : '')) : n.kind === 'stand' ? n.kind + (WP.sit && WP.sit.fe ? (whQuiet() ? 'q' : 'w') : '') : n.kind === 'wheel' ? 'wheel' + (WP.whT ? 1 : 0) + wheelRiders().length : n.kind === 'koi' ? 'koi' + (koiBusy() ? 1 : 0) : n.kind === 'snowman' ? 'sm' + smState() + (S.quest ? S.quest.k : '') : n.kind === 'wish' ? 'wish' : n.kind === 'fish' || n.kind === 'kart' || n.kind === 'coaster' ? n.kind : n.kind === 'ski' ? 'ski' + condAt().winter : n.kind === 'treat' ? 't' + n.sp.item : n.kind === 'cat' ? 'c' + n.sp.name : n.kind === 'gacha' ? 'gacha' : n.kind === 'slide' ? 'slide' + ((slideBy() || {}).name || '') : n.kind === 'ssTap' ? 'ssTap' : 'n' + n.n.name) : '';
   if (k === promptKey) return; promptKey = k; const p = $('#prompt');
-  const ab = $('#actB'), word = n ? { mission: 'Enter', vault: 'Shop', fw: 'Launch', npc: 'Talk', seat: 'Sit', stand: 'Stand', ssTap: 'Tap!', wish: 'Wish', treat: 'Get', cat: 'Pet', fish: 'Play', slide: 'Slide', kart: 'Race', coaster: 'Ride', ski: condAt().winter ? 'Ski' : 'Look', gacha: 'Gacha', snowman: { give: 'Give', take: 'Take out' }[smState()] || 'Talk' }[n.kind] : ''; ab.textContent = word || 'E'; ab.classList.toggle('word', !!word); ab.setAttribute('aria-label', word || 'Interact');
+  const ab = $('#actB'), word = n ? { mission: 'Enter', vault: 'Shop', fw: 'Launch', npc: 'Talk', seat: 'Sit', stand: WP.sit && WP.sit.fe ? 'Off' : 'Stand', ssTap: 'Tap!', wish: 'Wish', treat: 'Get', cat: 'Pet', fish: 'Play', slide: slideBy() ? 'Wait' : 'Slide', kart: 'Race', coaster: 'Ride', wheel: 'Ride', koi: 'Feed', ski: condAt().winter ? 'Ski' : 'Look', gacha: 'Gacha', snowman: { give: 'Give', take: 'Take out' }[smState()] || 'Talk' }[n.kind] : ''; ab.textContent = word || 'E'; ab.classList.toggle('word', !!word); ab.setAttribute('aria-label', word || 'Interact');
+  if (n && k === 'standq') { p.hidden = true; placePrompt(); return; } // up on the wheel: the Off button is enough, keep the view clear
   if (!n || overlayOpen()) { p.hidden = true; if (n) promptKey = '-'; placePrompt(); return; } // under a popup: look again once it is closed
   p.hidden = false; setTimeout(placePrompt); $('#pKey').textContent = TOUCH ? 'Tap' : 'E';
   if (n.kind === 'mission') { const m = MISSIONS[n.m.id], d = DIFF[m.diff]; $('#pTxt').textContent = 'Enter the room'; $('#pSub').textContent = `${m.name} · ${d.name} · ${roomRange(d)}`; }
@@ -439,11 +449,14 @@ function setPrompt(n) {
   else if (n.kind === 'fish') { $('#pTxt').textContent = 'Shoot the Fish'; $('#pSub').textContent = 'Full marks wins 5 golden fish'; }
   else if (n.kind === 'kart') { $('#pTxt').textContent = 'Kitty Kart'; $('#pSub').textContent = '3 laps, on your own or with friends'; }
   else if (n.kind === 'coaster') { $('#pTxt').textContent = 'Whisker Whoosh'; $('#pSub').textContent = 'Kitty roller coaster, 45 seconds of wheee!'; }
+  else if (n.kind === 'wheel') { const r = wheelRiders()[0]; $('#pTxt').textContent = WP.whT ? 'Your cabin is coming…' : 'Kitty Wheel'; $('#pSub').textContent = r ? `${r.name} is up there. Sit together!` : 'See the whole of Poppiloo, and the islands too'; }
+  else if (n.kind === 'koi') { $('#pTxt').textContent = koiBusy() ? 'Yum yum yum!' : 'Feed the koi'; $('#pSub').textContent = koiBusy() ? '' : 'Throw them a pawful of food'; }
   else if (n.kind === 'ski') { $('#pTxt').textContent = 'Kitty Ski'; $('#pSub').textContent = condAt().winter ? 'The slope is open! Race down with friends' : 'Opens when it snows'; }
-  else if (n.kind === 'slide') { $('#pTxt').textContent = 'Climb up the slide'; $('#pSub').textContent = 'Up the stairs, then wheee all the way down!'; }
+  else if (n.kind === 'slide') { const by = slideBy(); if (by) WP.slW = 1; $('#pTxt').textContent = by ? `${by.name} is on the slide` : WP.slW ? 'Your turn!' : 'Climb up the slide'; $('#pSub').textContent = by ? 'One kitty at a time. You are next!' : 'Up the stairs, then wheee all the way down!'; }
   else if (n.kind === 'gacha') { $('#pTxt').textContent = 'Kitty Gacha'; $('#pSub').textContent = `${GACHA_PRICE} golden fish for a surprise prize you can't buy anywhere`; }
   else if (n.kind === 'cat') { $('#pTxt').textContent = `Pet ${n.sp.name}`; $('#pSub').textContent = 'A community cat having a nap'; }
   else if (n.kind === 'ssTap') { p.hidden = true; return; }
+  else if (n.kind === 'stand' && WP.sit && WP.sit.fe) { $('#pTxt').textContent = 'Get off the wheel'; $('#pSub').textContent = 'or stay for another turn'; }
   else if (n.kind === 'stand') { $('#pTxt').textContent = 'Stand up'; $('#pSub').textContent = 'or just walk away'; }
   else if (n.kind === 'snowman') { const st = smState(), q = S.quest && QITEM[S.quest.k], pty = partyOn();
     $('#pTxt').textContent = { new: 'Talk to the snowman', ask: 'Hear the riddle again', take: `Take the ${q && q.n.toLowerCase()} out of your bag`, give: `Give the ${q && q.n.toLowerCase()} to the snowman` }[st];
@@ -457,7 +470,9 @@ function worldAct() {
   else if (n.kind === 'vault') openShop();
   else if (n.kind === 'fw') launchFireworks(n.sp);
   else if (n.kind === 'seat') sitOn(n.st);
-  else if (n.kind === 'stand') standUp();
+  else if (n.kind === 'stand') WP.sit && WP.sit.fe ? wheelOff() : standUp();
+  else if (n.kind === 'wheel') wheelAct();
+  else if (n.kind === 'koi') feedKoi(n.sp);
   else if (n.kind === 'ssTap') ssTap();
   else if (n.kind === 'snowman') snowmanAct();
   else if (n.kind === 'wish') makeWish(n.sp);
@@ -468,15 +483,35 @@ function worldAct() {
   else if (n.kind === 'slide') slideGo();
   else { const line = npcTalk(n.n, performance.now() / 1000); sfx.talk(); chatLine(n.n.name, line, 'npc'); }
 }
+/* ================= the koi in Poppiloo ================= */
+const koiBusy = () => { const f = WORLD.Z && WORLD.Z.koiFeed; return !!f && f.t > 3; };
+function feedKoi(sp) { const f = WORLD.Z && WORLD.Z.koiFeed; if (!f || f.t > 3) return; const a = Math.atan2(sp.cx - WP.pos.x, sp.cz - WP.pos.z), x = WP.pos.x + Math.sin(a) * 4.6, z = WP.pos.z + Math.cos(a) * 4.6; f.t = 16; f.x = x; f.z = z; WP.ry = a; sfx.click();
+  const y0 = (WORLD.Z.deckY ? WORLD.Z.deckY(WP.pos.x, WP.pos.z) : 0) + 1.1; for (let i = 0; i < 16; i++) { const t = .75 + Math.random() * .15, dx = x + (Math.random() - .5) * 2 - WP.pos.x, dz = z + (Math.random() - .5) * 2 - WP.pos.z; PS.soft.emit({ x: WP.pos.x + Math.sin(a) * .4, y: y0, z: WP.pos.z + Math.cos(a) * .4, vx: dx / t, vy: 2.6 + Math.random() * .6, vz: dz / t, color: i % 2 ? [1, .72, .4] : [1, .88, .55], life: t, size: .1, tile: 0, g: 9.8, drag: 0 }); } setTimeout(() => sfx.wade && sfx.wade(), 800); }
+
 /* ================= benches ================= */
 const SEAT_Y = .41, SV = new V3();
 /* ---------- the playground slide: climb the ladder, sit at the top, slide down the chute ----------
    Everything follows the slide's own shape (Z.slide.h), so the kitty never goes through it. */
+// one kitty at a time: from the first stair until they have hopped off at the bottom, everybody else waits
+function slideBy() {
+  const SL = WORLD.Z && WORLD.Z.slide; if (!SL) return null; const now = performance.now();
+  for (const o of PEERS.values()) { if (o.z !== S.zone || o.m) continue; if (o.sl && now - o.slAt < 20000) return o;
+    if (o.av && o.av.g.visible && o.av.g.position.y > .3 && !o.fe) { const p = o.av.g.position, [lx, lz] = SL.L(p.x, p.z); if (Math.abs(lx) < SL.CW + .3 && lz > SL.zb && lz < SL.Z1 + .4) return o; } }
+  return null;
+}
+// two pressed at the same moment: whoever was first goes on, the other one steps back down and is next
+function slideYield() {
+  const A = WP.slideA, SL = WORLD.Z && WORLD.Z.slide; if (!A || !SL || (A.ph !== 'walk' && A.ph !== 'climb')) return;
+  for (const o of PEERS.values()) if (o.sl && o.z === S.zone && !o.m && performance.now() - o.slAt < 20000 && (o.sl < A.at || (o.sl === A.at && (o.u || '') < ((AUTH.user && AUTH.user.id) || '')))) {
+    const [x, z] = SL.W(0, SL.zb - .9); WP.unsit = { x0: WP.pos.x, z0: WP.pos.z, x1: x, z1: z, y0: WP.slideY || 0, t: 0 }; WP.slideA = null; WP.slideY = 0; WP.slW = 1; mpPush(true); toast(`${o.name} was first. You are next!`); return; }
+}
 function slideGo() {
-  const Z = WORLD.Z, SL = Z && Z.slide; if (!SL || WP.slideA || WP.y > .01) return; if (RIDE.on) setRide(false); if (WP.sit) standUp();
-  WP.slideA = { t: 0, ph: 'walk', x0: WP.pos.x, z0: WP.pos.z, ry0: WP.ry, step: 0 }; sfx.click();
+  const by = slideBy(); if (by && !WP.slideA) { sfx.click(); WP.slW = 1; toast(`Please wait, ${by.name} is on the slide`); return; }
+  const Z = WORLD.Z, SL = Z && Z.slide; if (!SL || WP.slideA || WP.y > .01) return; WP.slW = 0; if (RIDE.on) setRide(false); if (WP.sit) standUp();
+  WP.slideA = { t: 0, ph: 'walk', x0: WP.pos.x, z0: WP.pos.z, ry0: WP.ry, step: 0, at: Math.round(rideNow() * 1000) }; sfx.click(); mpPush(true);
 }
 function slideTick(dt) {
+  slideYield(); if (!WP.slideA) return { y: 0, tilt: 0 };
   const A = WP.slideA, SL = WORLD.Z && WORLD.Z.slide; if (!SL) { WP.slideA = null; WP.slideY = 0; return { y: 0, tilt: 0 }; }
   A.t += dt; const H = SL.H, D = SL.D, sm = k => k * k * (3 - 2 * k), turn = (a, b, k) => a + (angN(b - a)) * k;
   const z0 = SL.zb - .35, z1 = -D + .15;
@@ -490,7 +525,7 @@ function slideTick(dt) {
   else if (t < T4) { A.ph = 'sit'; const k = sm((t - T3) / (T4 - T3)); y = H; lz = -.3 + (SL.Z0 + .2 + .3) * k; if (!A.sat) { A.sat = 1; sfx.pop && sfx.pop(); } }
   else if (t < T5) { A.ph = 'slide'; const k = (t - T4) / (T5 - T4), u = k * k * (1.6 - .6 * k); lz = SL.Z0 + .2 + (SL.Z1 - .35 - SL.Z0 - .2) * u; y = SL.h(lz); tilt = Math.atan2(SL.h(lz - .05) - SL.h(lz + .05), .1); A.lz = lz; if (!A.wh) { A.wh = 1; sfx.whoosh ? sfx.whoosh() : sfx.miniPop && sfx.miniPop(); } }
   else if (t < T6) { A.ph = 'hop'; const k = sm((t - T5) / (T6 - T5)); lz = SL.Z1 - .35 + .95 * k; y = SL.h(SL.Z1) * (1 - k) + Math.sin(k * PI) * .35; }
-  else { A.ph = 'done'; const [ex, ez] = SL.W(0, SL.Z1 + .6); WP.pos.set(ex, 0, ez); WP.slideA = null; WP.slideY = 0; WP.vy = 0; WP.y = 0; sfx.drop && sfx.drop(); return { y: 0, tilt: 0 }; }
+  else { A.ph = 'done'; const [ex, ez] = SL.W(0, SL.Z1 + .6); WP.pos.set(ex, 0, ez); WP.slideA = null; WP.slideY = 0; WP.vy = 0; WP.y = 0; mpPush(true); sfx.drop && sfx.drop(); return { y: 0, tilt: 0 }; }
   const [wx, wz] = SL.W(lx, lz); WP.pos.set(wx, 0, wz); WP.ry = SL.ry; WP.slideY = y; return { y, tilt };
 }
 // who is on the chute right now (me and other players), so its LEDs can chase them down
@@ -553,7 +588,7 @@ function ssTick(dt, t) {
   if (busy || mine) { SS.ang += (SS.tgt - SS.ang) * Math.min(1, dt * 7); SS.ctl = SS.ang; } else { SS.ctl = null; SS.tgt = SS.ang = 0; }
 }
 // another player already sits here (swings, benches): pick the next free seat instead of sitting on top of them
-function seatTaken(st) { for (const o of PEERS.values()) { if (!o.si || o.z !== S.zone || o.m || !o.av || !o.av.g.visible) continue; if (Math.hypot(o.tgt.x - st.x, o.tgt.z - st.z) < .55 || Math.hypot(o.av.g.position.x - st.x, o.av.g.position.z - st.z) < .55) return true; } return false; }
+function seatTaken(st) { if (st.fe) { for (const o of PEERS.values()) if (o.fe && o.z === S.zone && !o.m && o.fe[0] === st.fe[0] && o.fe[1] === st.fe[1]) return true; return false; } for (const o of PEERS.values()) { if (!o.si || o.z !== S.zone || o.m || !o.av || !o.av.g.visible) continue; if (Math.hypot(o.tgt.x - st.x, o.tgt.z - st.z) < .55 || Math.hypot(o.av.g.position.x - st.x, o.av.g.position.z - st.z) < .55) return true; } return false; }
 function sitOn(st) { if (seatTaken(st)) return; if (WP.y > .01) return; if (RIDE.on) setRide(false); WP.unsit = null; WP.sitFrom = { x: WP.pos.x, z: WP.pos.z, ry: WP.ry }; WP.sitT = 0; WP.sit = st; st.who = 'me'; WP.vy = 0; sfx.click(); mpPush(true); }
 // the nearest open spot to (x, z), searched in growing rings (null if none within r)
 // one step of walking or riding. Something in the way: slide along it; and something small (a bin, a post, a lamp, a tree trunk, often hidden behind the kitty
@@ -567,7 +602,23 @@ function walkStep(W, mx, mz, d, dt) {
   const a = open(1), b = open(-1); if (Math.min(a, b) > 2) return; const s = W.slip && (W.slip > 0 ? a : b) < 2 ? W.slip : a <= b ? 1 : -1, q = Math.min(d, 5 * dt); for (const k of [1.45, 1.57, 1.75]) if (at(k * s, q)) { W.slip = s; W.slipT = .4; return; }
 }
 function freeNear(x, z, r = 4) { if (!blockedW(x, z, .35, true)) return [x, z]; for (let d = .25; d <= r; d += .25) { const n = Math.max(8, Math.round(d * 10)); for (let i = 0; i < n; i++) { const a = i / n * PI * 2, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; if (!blockedW(px, pz, .35, true)) return [px, pz]; } } return null; }
-function standUp() { const st = WP.sit; if (!st) return; WP.sit = null; st.who = null; const d0 = st.y != null ? .55 : .85;
+/* ---------- the Kitty Wheel: hop into the cabin at the platform, or join a friend up in the sky ---------- */
+function wheelFree(c) { const W = WORLD.Z && WORLD.Z.wheel; return W ? W.seats[c].filter(st => !seatTaken(st)) : []; }
+function wheelRiders() { return [...PEERS.values()].filter(o => o.fe && o.z === S.zone && !o.m).sort((a, b) => (inMyParty(b.u) ? 1 : 0) - (inMyParty(a.u) ? 1 : 0)); }
+function wheelAct() { const fr = wheelRiders().filter(o => wheelFree(o.fe[0]).length), seen = new Set(), list = fr.filter(o => !seen.has(o.fe[0]) && seen.add(o.fe[0])).slice(0, 5); if (!list.length) return wheelOn();
+  modal(`<h3>Kitty Wheel</h3><p>Someone is up there already. Sit together?</p><div class="plist">${list.map(o => `<button data-wj="${o.fe[0]}"><span><b>Sit with ${esc(fr.filter(p => p.fe[0] === o.fe[0]).map(p => p.name).join(' and '))}</b><br><small>${wheelFree(o.fe[0]).length} free seat${wheelFree(o.fe[0]).length > 1 ? 's' : ''} in their cabin</small></span><span>Join ›</span></button>`).join('')}</div><div class="acts"><button class="pri" id="whOwn">Take my own cabin</button></div>`);
+  $('#whOwn').onclick = () => { closeModal(); wheelOn(); }; $$('#mdBody [data-wj]').forEach(b => b.onclick = () => { closeModal(); wheelJoin(+b.dataset.wj); }); }
+function wheelHint() { WP.whV = false; WP.wh0 = performance.now(); if (Math.abs(WP.pitch) > .2) WP.pitch = .08; if (!S.help.wheel) { S.help.wheel = 1; save(); setTimeout(() => { if (WP.sit && WP.sit.fe) toast('Drag to look around. The other places are across the water!'); }, 1500); } }
+function wheelOn() { const W = WORLD.Z && WORLD.Z.wheel; if (!W || WP.sit) return; WP.whT = performance.now() + 9000; wheelTick(); }
+// waiting at the gate for the next cabin with a free seat; and two kitties never keep the same seat
+function wheelTick() { const W = WORLD.Z && WORLD.Z.wheel; if (!W) { WP.whT = 0; return; }
+  if (WP.whT) { if (WP.sit || WP.unsit || performance.now() > WP.whT || Math.hypot(WP.pos.x - W.gate[0], WP.pos.z - W.gate[1]) > 4) { WP.whT = 0; return; } const c = W.atGate(); if (c < 0 || WP.y > .01) return; const all = wheelFree(c), st = all.length === 4 && all[0]; if (!st) return; WP.whT = 0; sitOn(st); if (WP.sit) wheelHint(); return; }
+  if (WP.sit && WP.sit.fe && AUTH.user) for (const o of PEERS.values()) if (o.fe && o.z === S.zone && !o.m && o.u && o.u < AUTH.user.id && o.fe[0] === WP.sit.fe[0] && o.fe[1] === WP.sit.fe[1]) { const n = wheelFree(o.fe[0])[0]; if (n) { WP.sit.who = null; WP.sit = n; n.who = 'me'; mpPush(true); } else wheelOff(); break; } }
+function wheelJoin(c) { if (!wheelFree(c).length) return toast('That cabin is full now.'); transition('Kitty Wheel', 'Going up…', () => { if (MODE !== 'world' || WP.sit) return; const st = wheelFree(c)[0]; if (!st) return toast('That cabin is full now.'); WP.y = 0; sitOn(st); WP.sitT = 1; WP.camD = 0; wheelHint(); }); }
+function wheelOff() { const st = WP.sit, W = WORLD.Z && WORLD.Z.wheel; if (!st || !st.fe || !W || WP.whOff) return; if (Math.abs(W.off(st.fe[0])) < .14) return standUp(); WP.whOff = 1; transition('Kitty Wheel', 'Back on the ground', () => { WP.whOff = 0; if (WP.sit === st) standUp(true); }); }
+function standUp(now) { const st = WP.sit; if (!st) return; WP.sit = null; st.who = null;
+  if (st.fe) { const g = [st.x, st.z], low = !now && WP.seatY < 6; WP.unsit = low ? { x0: WP.pos.x, z0: WP.pos.z, x1: g[0], z1: g[1], y0: WP.seatY, t: 0 } : null; if (!low) { WP.pos.set(g[0], 0, g[1]); WP.rideY = 0; WP.camD = 0; } WP.y = WP.vy = 0; mpPush(true); return; }
+  const d0 = st.y != null ? .55 : .85;
   // step off in front if there's room, else a bit further, to the sides or behind: never stay inside the seat
   let x = st.x + st.fx * d0, z = st.z + st.fz * d0, ok = !blockedW(x, z);
   if (!ok) { const sx = st.fz, sz = -st.fx; for (const [f, s2] of [[1.15, 0], [1.5, 0], [.85, .9], [.85, -.9], [0, 1.25], [0, -1.25], [-.9, 0]]) { const px = st.x + st.fx * f + sx * s2, pz = st.z + st.fz * f + sz * s2; if (!blockedW(px, pz)) { x = px; z = pz; ok = true; break; } } }
@@ -993,7 +1044,9 @@ function greet() {
   const step = () => {
     if (!playing || ++n > 240) return; if (!ok()) { setTimeout(step, 1000); return; }
     if (earlyDue() && !greet.seen) { greet.seen = true; openEarly(); setTimeout(step, 1000); return; }
-    if (canClaim()) openDaily(true);
+    if (canClaim() && !greet.day) { greet.day = true; openDaily(true); setTimeout(step, 1000); return; }
+    // once per device: there is a new place to visit
+    if (!S.sawPop) { S.sawPop = 1; save(); if (S.zone !== 'poppiloo') toast('<b>New place: Poppiloo!</b> Waterfalls, a koi river and a giant Ferris wheel.', [['Show me the way', () => setNav('poppiloo'), 'pri'], ['Later', () => { }]], 16000); }
   }; setTimeout(step, 1500);
 }
 /* ================= daily login reward: 7 days, then it starts again ================= */
@@ -1417,11 +1470,11 @@ function updateLabels(t) {
       const o = lab('npc' + n.name, 'bub'); if (o.txt !== n.bubble) { o.el.replaceChildren(); const b = document.createElement('b'); b.textContent = n.name; o.el.append(b, document.createTextNode(n.bubble)); o.txt = n.bubble; }
       place(o, p.x, 2.25, p.z, 26);
     }
-    if (chatMine && t < chatMine.until) { const o = lab('me-bub', 'bub'); if (o.txt !== chatMine.text) { o.el.replaceChildren(); const b = document.createElement('b'); b.textContent = myName(); o.el.append(b, document.createTextNode(chatMine.text)); o.txt = chatMine.text; } place(o, WP.pos.x, WP.y + 2.3, WP.pos.z, 40); }
+    if (chatMine && t < chatMine.until) { const o = lab('me-bub', 'bub'); if (o.txt !== chatMine.text) { o.el.replaceChildren(); const b = document.createElement('b'); b.textContent = myName(); o.el.append(b, document.createTextNode(chatMine.text)); o.txt = chatMine.text; } place(o, WP.pos.x, WP.y + 2.3 + (WP.rideY || 0), WP.pos.z, 40); }
     for (const [k, p] of PEERS) {
       if (!p.av || !p.av.g.visible) continue; const g = p.av.g.position;
-      const pt = inMyParty(p.u), nm = pt ? '★ ' + p.name : p.name; const o = lab('pn' + k, 'lbl'); if (o.txt !== nm) { o.el.textContent = nm; o.txt = nm; o.el.classList.toggle('pty', pt); } place(o, g.x, 2.15, g.z, pt ? 90 : 50);
-      if (p.say && t < p.sayUntil) { const ob = lab('pb' + k, 'bub'); if (ob.txt !== p.say) { ob.el.replaceChildren(); const b = document.createElement('b'); b.textContent = p.name; ob.el.append(b, document.createTextNode(p.say)); ob.txt = p.say; } place(ob, g.x, 2.55, g.z, 40); }
+      const pt = inMyParty(p.u), nm = pt ? '★ ' + p.name : p.name; const o = lab('pn' + k, 'lbl'); if (o.txt !== nm) { o.el.textContent = nm; o.txt = nm; o.el.classList.toggle('pty', pt); } place(o, g.x, 2.15 + (p.up || 0), g.z, pt ? 90 : 50);
+      if (p.say && t < p.sayUntil) { const ob = lab('pb' + k, 'bub'); if (ob.txt !== p.say) { ob.el.replaceChildren(); const b = document.createElement('b'); b.textContent = p.name; ob.el.append(b, document.createTextNode(p.say)); ob.txt = p.say; } place(ob, g.x, 2.55 + (p.up || 0), g.z, 40); }
     }
   }
   if (MODE === 'room' && !MEM.on) for (const [u, pa] of PAV) { if (!pa.av.g.visible) continue; const g = pa.av.g.position; const o = lab('pa' + u, 'lbl pty'); if (o.txt !== pa.n) { o.el.textContent = '★ ' + pa.n; o.txt = pa.n; } place(o, g.x, 2.05, g.z, 30); }
@@ -1435,7 +1488,7 @@ let CARP = null;
 let lodT = 0; const CULL = { z: null, info: new Map(), out: new Set() };
 function cullRestore() { for (const o of CULL.out) { const f = CULL.info.get(o); if (f) f.parent.add(o); } CULL.out.clear(); CULL.info.clear(); CULL.z = null; }
 function lodTick() {
-  const Z = WORLD.Z; if (!Z || window.__noCull) return; const cx = camera.position.x, cz = camera.position.z; // (__noCull: tools/pano.js photographs whole zones)
+  const Z = WORLD.Z; if (!Z || window.__noCull) return; const cx = camera.position.x, cz = camera.position.z, up = 1 + (WP.rideY || 0) / 22; // (from high up you see further; __noCull: tools/pano.js photographs whole zones)
   const lodAv = av => { if (av && av.lod) av.lod(Math.hypot(av.g.position.x - cx, av.g.position.z - cz) * gq().lod); };
   for (const n of Z.npcs) lodAv(n.av); for (const m of Z.showroom || []) lodAv(m);
   // other players: the nearest few with their fur, the rest in the simple version (a handful of draws each); friends in your party first
@@ -1452,7 +1505,7 @@ function lodTick() {
   const wp = CULL.v || (CULL.v = new THREE.Vector3());
   for (const [o, f] of CULL.info) {
     wp.copy(o.position).applyMatrix4(f.parent.matrixWorld);
-    const d = Math.hypot(wp.x + f.dx - cx, wp.z + f.dz - cz) - f.r, far = d > (70 + f.r * 3.5) * gq().cull, isOut = CULL.out.has(o);
+    const d = Math.hypot(wp.x + f.dx - cx, wp.z + f.dz - cz) - f.r, far = d > (70 + f.r * 3.5) * gq().cull * up, isOut = CULL.out.has(o);
     if (far && !isOut) { if (o.parent === f.parent) { f.parent.remove(o); CULL.out.add(o); } }
     else if (!far && isOut) { f.parent.add(o); CULL.out.delete(o); }
   }
@@ -1761,7 +1814,7 @@ function enterRoom(idx) {
   $('#luck').hidden = !MS.coins; $('#luck').innerHTML = coinSvg() + ' ×' + MS.coins;
   hintLabel(); hotbar(); resize();
   say(idx === 0 ? `${R.intro} ${MS.n > 1 ? `${MS.n} rooms to get through.` : 'One room. Find the way out.'}` : `Room ${idx + 1} of ${MS.n}. ${R.intro}`);
-  playSong(S.muted ? null : d.song); startAmb(['bunker', 'boat', 'tower'].includes(R.themeId) ? 'light' : ['store', 'baggage', 'control', 'kitchen'].includes(R.themeId) ? 'lab' : 'study');
+  playSong(S.muted ? null : d.song); startAmb(['bunker', 'boat', 'tower', 'ship'].includes(R.themeId) ? 'light' : ['store', 'baggage', 'control', 'kitchen'].includes(R.themeId) ? 'lab' : 'study');
   if (MS.party) S.run = null; else S.run = { mid: MS.mid, seed: MS.seed, cond: MS.cond, rot: MS.rot, idx: MS.idx, n: MS.n, elapsed: MS.elapsed, pen: MS.pen, hints: MS.hints, coins: MS.coins, wrong: MS.wrong, returnZone: MS.returnZone, returnAt: MS.returnAt }; save();
   if (!S.help.room) showHelp('room');
   mpPush(true); flushQueue(); lobbyPush();
@@ -1906,10 +1959,10 @@ function openProfile() {
   modal(`<h3>${esc(myName())}</h3><div class="prof"><div class="rankp">${rankPanel()}</div><b>Missions</b><div class="mlog">${byZone}</div><b>Ranks</b><div class="badges sm">${RANKS.slice(1).map(([n, name], i) => `<div class="bd${lifetime() >= n ? '' : ' lock'}">${badge(i + 1)}<b>${name}</b><span>${n} golden fish</span></div>`).join('')}</div><b>Levels</b>${diffTable()}</div><div class="acts"><button class="ghost" id="editLook">Dress up my kitty</button><button class="pri" data-close>Close</button></div>`);
   $('#editLook').onclick = () => { closeModal(); freeLock(); openCreator(); };
 }
-const MAP = { gardens: [66, 54], punggol: [84, 20], amk: [57, 29], ecp: [88, 46], changi: [107, 32] };
+const MAP = { gardens: [66, 54], punggol: [84, 20], amk: [57, 29], ecp: [88, 46], changi: [107, 32], poppiloo: [105, 6] };
 function openTravel() {
   const pins = Object.entries(ZONES).map(([id, z]) => { const [x, y] = MAP[id], n = Object.values(MISSIONS).filter(m => m.zone === id), done = Object.entries(MISSIONS).filter(([mid, m]) => m.zone === id && S.ms[mid]).length; return `<button class="pin${id === S.zone ? ' here' : ''}" data-go="${id}" style="left:${x / 120 * 100}%;top:${y / 75 * 100}%" aria-label="Travel to ${z.name}"><i></i><b>${z.name}</b><small>${done}/${n.length} golden fish</small></button>`; }).join('');
-  modal(`<h3>Travel</h3><div class="map"><svg viewBox="0 0 120 75" aria-hidden="true"><rect width="120" height="75" fill="#bfe0ef"/><path d="M6 38 12 29 24 23 38 18 54 15 70 13 84 16 98 18 110 24 117 33 113 40 101 45 91 51 79 56 67 54 56 58 44 56 31 52 19 50 9 46Z" fill="#cfe5c4" stroke="#8fb58a" stroke-width=".8"/><path d="M95 50 100 47 106 50 102 54Z" fill="#cfe5c4"/><path d="M40 60 46 62 44 65Z" fill="#cfe5c4"/><text x="60" y="71" font-size="4" text-anchor="middle" fill="#5a7a8a" font-family="Nunito">SINGAPORE</text></svg>${pins}</div>
+  modal(`<h3>Travel</h3><div class="map"><svg viewBox="0 0 120 75" aria-hidden="true"><rect width="120" height="75" fill="#bfe0ef"/><path d="M6 38 12 29 24 23 38 18 54 15 70 13 84 16 98 18 110 24 117 33 113 40 101 45 91 51 79 56 67 54 56 58 44 56 31 52 19 50 9 46Z" fill="#cfe5c4" stroke="#8fb58a" stroke-width=".8"/><path d="M95 50 100 47 106 50 102 54Z" fill="#cfe5c4"/><path d="M40 60 46 62 44 65Z" fill="#cfe5c4"/><path d="M96 6 100 2 108 1 114 4 114 9 108 12 100 11Z" fill="#ffd9ea" stroke="#e79fc0" stroke-width=".8"/><text x="60" y="71" font-size="4" text-anchor="middle" fill="#5a7a8a" font-family="Nunito">SINGAPORE</text></svg>${pins}</div>
   <div class="plist">${Object.entries(ZONES).map(([id, z]) => `<button data-go="${id}" ${id === S.zone ? 'aria-current="true"' : ''}><span><b>${z.name}</b><br><small>${z.sub} · ${Object.values(MISSIONS).filter(m => m.zone === id).map(m => DIFF[m.diff].name).join(' + ')}</small></span><span>${id === S.zone ? 'You are here' : 'Go ›'}</span></button>`).join('')}</div><div class="acts"><button class="ghost" id="tvRoutes">See the roads and plan a drive</button></div>`);
   $('#tvRoutes').onclick = () => { closeModal(); openMap('sg'); };
   $$('#mdBody [data-go]').forEach(b => b.onclick = () => { const id = b.dataset.go; closeModal(); if (id === S.zone) return; sfx.whoosh(); transition(ZONES[id].name, ZONES[id].sub, () => enterZone(id)); });
@@ -1921,7 +1974,7 @@ const AUTH = { user: null, profile: null, guest: false, tab: 'in', busy: false }
 const online = () => !!(AUTH.user && AUTH.profile);
 function myName() { return (online() ? AUTH.profile.ign : (S.name || '').trim()) || 'Player'; }
 function myLook() { return ownedOnly(online() ? cleanLook(AUTH.profile.look) : cleanLook(S.lk)); }
-function rebuildMe() { dropTreat(); if (WP.av) { scene.remove(WP.av.g); dispose(WP.av.g); } WP.av = makeAvatar(myLook(), { lowShells: gq().fur }); scene.add(WP.av.g); WP.av.g.visible = MODE === 'world' && playing; WP.holdM = null; attachHeld(); }
+function rebuildMe() { if (!scene) return; dropTreat(); if (WP.av) { scene.remove(WP.av.g); dispose(WP.av.g); } WP.av = makeAvatar(myLook(), { lowShells: gq().fur }); scene.add(WP.av.g); WP.av.g.visible = MODE === 'world' && playing; WP.holdM = null; attachHeld(); }
 
 function hideStartHud() { playing = false; document.body.classList.remove('playing'); freeLock(); $('#start').hidden = false; $('#whud').hidden = true; $('#nbBtn').hidden = true; $('#joy').hidden = $('#actB').hidden = $('#jumpB').hidden = true; if (WP.av) WP.av.g.visible = false; }
 // the start screen plays the song of the place behind it, as soon as the ZYNTEX intro has finished
@@ -2511,7 +2564,7 @@ function myVel(now) {
 function mpPush(force) {
   if (!ROOM) return; const now = performance.now(); if (!force && now - lastPush < 120) return;
   const inRoom = MODE === 'room' && MS;
-  const st = { v: 4, u: AUTH.user ? AUTH.user.id : '', n: myName().slice(0, 16), L: packLook(myLook()), z: playing ? S.zone : '', m: inRoom ? MISSIONS[MS.mid].name : MODE === 'mini' ? MINI.name() : null, k: MODE === 'mini' ? MINI.live() : 0, c: MODE === 'mini' ? MINI.ride() : 0, p: [Math.round(WP.pos.x * 10) / 10, Math.round(WP.pos.z * 10) / 10, Math.round(WP.ry * 100) / 100], w: myVel(now), mv: WP.speed > .3 ? 1 : 0, si: WP.sit ? (WP.sit.y != null ? 2 : 1) : WP.slideA && (WP.slideA.ph === 'sit' || WP.slideA.ph === 'slide') ? 2 : 0, sy: WP.slideA ? Math.round((WP.slideY || 0) * 10) / 10 : 0, ss: WP.sit && WP.sit.seesaw ? [WP.sit.idx, SG ? SG.hits : 0] : 0, s: chatMine ? chatMine.text : null, st: chatMine ? chatMine.at : 0, fw: FW.mine && FW.mine.z === S.zone && Date.now() - FW.mine.at < 20000 ? [FW.mine.id, FW.mine.at] : 0, wi: WISH.mine && WISH.mine.z === S.zone && Date.now() - WISH.mine.at < 8000 ? [WISH.mine.id, WISH.mine.at, WISH.mine.b] : 0, sb: SB.out.length && Date.now() - SB.out[SB.out.length - 1][7] < 2500 ? SB.out : 0, rd: RIDE.on && MODE === 'world' && RIDE.sc ? RIDE.sc.design : 0, tr: WP.treat ? [WP.treatK === 'boba' ? 2 : 1, WP.treatN, WP.eatId] : 0 };
+  const st = { v: 4, u: AUTH.user ? AUTH.user.id : '', n: myName().slice(0, 16), L: packLook(myLook()), z: playing ? S.zone : '', m: inRoom ? MISSIONS[MS.mid].name : MODE === 'mini' ? MINI.name() : null, k: MODE === 'mini' ? MINI.live() : 0, c: MODE === 'mini' ? MINI.ride() : 0, p: WP.sit && WP.sit.fe ? [WP.sit.x, WP.sit.z, WP.sit.ry] : [Math.round(WP.pos.x * 10) / 10, Math.round(WP.pos.z * 10) / 10, Math.round(WP.ry * 100) / 100], fe: WP.sit && WP.sit.fe || 0, sl: WP.slideA ? WP.slideA.at : 0, w: myVel(now), mv: WP.speed > .3 ? 1 : 0, si: WP.sit ? (WP.sit.y != null ? 2 : 1) : WP.slideA && (WP.slideA.ph === 'sit' || WP.slideA.ph === 'slide') ? 2 : 0, sy: WP.slideA ? Math.round((WP.slideY || 0) * 10) / 10 : 0, ss: WP.sit && WP.sit.seesaw ? [WP.sit.idx, SG ? SG.hits : 0] : 0, s: chatMine ? chatMine.text : null, st: chatMine ? chatMine.at : 0, fw: FW.mine && FW.mine.z === S.zone && Date.now() - FW.mine.at < 20000 ? [FW.mine.id, FW.mine.at] : 0, wi: WISH.mine && WISH.mine.z === S.zone && Date.now() - WISH.mine.at < 8000 ? [WISH.mine.id, WISH.mine.at, WISH.mine.b] : 0, sb: SB.out.length && Date.now() - SB.out[SB.out.length - 1][7] < 2500 ? SB.out : 0, rd: RIDE.on && MODE === 'world' && RIDE.sc ? RIDE.sc.design : 0, tr: WP.treat ? [WP.treatK === 'boba' ? 2 : 1, WP.treatN, WP.eatId] : 0 };
   const sig = JSON.stringify(st); if (sig === lastSig) return; lastSig = sig; lastPush = now;
   ROOM.presence(st).catch(() => { });
 }
@@ -2536,7 +2589,7 @@ function peersChanged(list) {
       const q = peerAt(o); if (o.av && o.off && was) { o.off[0] = o.av.g.position.x - q[0]; o.off[1] = o.av.g.position.z - q[1]; if (Math.hypot(o.off[0], o.off[1]) > 18) o.off = [0, 0]; } else o.off = [0, 0];
       o.tgt.set(q[0], 0, q[1]);
     } else if (!Array.isArray(pr.p)) o.at = 0; // here, but not heard from in this area yet
-    o.tgt.y = 0; o.ry = fin(pp[2], -100, 100); o.mv = pr.mv ? 1 : 0; o.si = pr.si === 2 ? 2 : pr.si ? 1 : 0; o.ss = Array.isArray(pr.ss) && (pr.ss[0] === 0 || pr.ss[0] === 1) ? [pr.ss[0], Math.round(fin(pr.ss[1], 0, 999))] : null; if (!o.ss) o.ssLast = null; if (o.si) o.tgt.y = o.si === 2 ? .09 : SEAT_Y; o.tgt.y += fin(pr.sy || 0, 0, 6); o.rd = Number.isInteger(pr.rd) && pr.rd >= 1 && pr.rd <= DESIGNS.length && !o.si ? pr.rd : 0;
+    o.tgt.y = 0; o.ry = fin(pp[2], -100, 100); o.mv = pr.mv ? 1 : 0; o.si = pr.si === 2 ? 2 : pr.si ? 1 : 0; o.ss = Array.isArray(pr.ss) && (pr.ss[0] === 0 || pr.ss[0] === 1) ? [pr.ss[0], Math.round(fin(pr.ss[1], 0, 999))] : null; if (!o.ss) o.ssLast = null; o.fe = Array.isArray(pr.fe) && Number.isInteger(pr.fe[0]) && pr.fe[0] >= 0 && pr.fe[0] < 16 && [0, 1, 2, 3].includes(pr.fe[1]) ? [pr.fe[0], pr.fe[1]] : null; { const sl = fin(pr.sl || 0, 0, 1e15); if (sl !== (o.sl || 0)) { o.sl = sl; o.slAt = performance.now(); } } if (o.si) o.tgt.y = o.si === 2 ? .09 : SEAT_Y; o.tgt.y += fin(pr.sy || 0, 0, 6); o.rd = Number.isInteger(pr.rd) && pr.rd >= 1 && pr.rd <= DESIGNS.length && !o.si ? pr.rd : 0;
     if (Array.isArray(pr.wi) && o.z === S.zone && !o.m && MODE === 'world') { const id = safeStr(pr.wi[0], 24), at = fin(pr.wi[1], 0, 1e15), bi = Math.floor(fin(pr.wi[2], 0, BLESS.length - 1)); const sp = WORLD.Z && WORLD.Z.spots.find(s => s.kind === 'wish'); if (id && sp && !WISH.seen.has(id) && Math.abs(Date.now() - at) < 10000) { WISH.seen.add(id); wishShow(sp, BLESS[bi] || BLESS[0], safeStr(pr.n, 16)); } }
     if (Array.isArray(pr.fw) && o.z === S.zone && !o.m) { const id = safeStr(pr.fw[0], 24), at = fin(pr.fw[1], 0, 1e15); if (id && !FW.seen.has(id) && Math.abs(Date.now() - at) < 25000 && startShow(id, at)) { const hol = holidayAt(at); chatSys(`${o.name} launched ${hol ? hol.name + " " : ""}fireworks!`); } }
     if (Array.isArray(pr.sb) && o.z === S.zone && !o.m) for (const e of pr.sb.slice(0, 4)) remoteSnowball(o, e);
@@ -2562,7 +2615,7 @@ function updatePeers(dt) {
     o.off[0] *= ease; o.off[1] *= ease; o.tgt.x = q[0]; o.tgt.z = q[1]; g.position.set(q[0] + o.off[0], g.position.y + (o.tgt.y + (WORLD.Z && WORLD.Z.deckY ? WORLD.Z.deckY(q[0], q[1]) : 0) - g.position.y) * Math.min(1, dt * 8), q[1] + o.off[1]);
     const face = o.ry + (o.v0[2] || 0) * clamp((performance.now() - o.at) / 1000 - .15, 0, LEAD); let dr = angN(face - g.rotation.y); g.rotation.y += dr * Math.min(1, dt * 8);
     o.av.seated = !!o.si; o.av.ground = o.si === 2;
-    const SSq = WORLD.Z && WORLD.Z.seesaw; if (o.ss && SSq) { const st = SSq.seats[o.ss[0]]; st.obj.getWorldPosition(SV); g.position.set(SV.x, SV.y - .1, SV.z); g.rotation.set(st.tilt(), st.ry, 0, 'YXZ'); } else if (g.rotation.x) g.rotation.x = 0;
+    const SSq = WORLD.Z && WORLD.Z.seesaw; if (o.ss && SSq) { const st = SSq.seats[o.ss[0]]; st.obj.getWorldPosition(SV); g.position.set(SV.x, SV.y - .1, SV.z); g.rotation.set(st.tilt(), st.ry, 0, 'YXZ'); } else if (o.fe && WORLD.Z && WORLD.Z.wheel) { const st = WORLD.Z.wheel.seats[o.fe[0]][o.fe[1]]; st.obj.getWorldPosition(SV); g.position.set(SV.x, SV.y - .1, SV.z); g.rotation.set(0, st.ry, 0); o.up = g.position.y; } else if (g.rotation.x) g.rotation.x = 0; if (o.up && !o.fe) { o.up = 0; o.off[0] = o.off[1] = 0; g.position.set(o.tgt.x, 0, o.tgt.z); }
     if (o.rd) { // riding: stand on their scooter, which lights up and sparks like mine
       if (o.sc && o.sc.design !== o.rd) { scene.remove(o.sc.g); o.sc.dispose(); o.sc = null; } if (!o.sc) { o.sc = makeScooter(o.rd); scene.add(o.sc.g); } o.sc.g.visible = true; o.sc.g.position.copy(g.position); o.sc.g.rotation.y = g.rotation.y; g.position.y = DECK;
       const spd = going || d * 3; o.av.anim(0, dt, true); o.av.armL.rotation.x = o.av.armR.rotation.x = -1.35; const c = o.sc.update(dt, performance.now() / 1000, Math.min(21, spd)); phoenixEmbers(o.sc, dt, spd);
@@ -3060,7 +3113,7 @@ function clearPartyAvatars() { for (const u of [...PAV.keys()]) removePartyAvata
 // view: 'zone' (this area, in detail) or 'sg' (all of Singapore with the roads between places).
 // Pinch, scroll or the +/- buttons zoom; zooming far out of the area switches to the Singapore view.
 const BMV = { view: 'zone', zoom: 1, px: 0, py: 0, ptrs: new Map(), pinch: 0, moved: 0, tick: 0, hit: [] };
-const ISLAND = new Path2D('M6 38 12 29 24 23 38 18 54 15 70 13 84 16 98 18 110 24 117 33 113 40 101 45 91 51 79 56 67 54 56 58 44 56 31 52 19 50 9 46Z'), ISL2 = new Path2D('M95 50 100 47 106 50 102 54Z'), ISL3 = new Path2D('M40 60 46 62 44 65Z');
+const ISLAND = new Path2D('M6 38 12 29 24 23 38 18 54 15 70 13 84 16 98 18 110 24 117 33 113 40 101 45 91 51 79 56 67 54 56 58 44 56 31 52 19 50 9 46Z'), ISL2 = new Path2D('M95 50 100 47 106 50 102 54Z'), ISL3 = new Path2D('M40 60 46 62 44 65Z'), ISL4 = new Path2D('M95 5 99 0 107 -2 114 2 115 8 109 12 100 11Z');
 function openMap(view) {
   if (!WORLD.Z) return; freeLock(); $('#bigmap').hidden = false; $('#mapPop').hidden = true; mapView(view || 'zone'); clearInterval(BMV.tick); BMV.tick = setInterval(() => { if ($('#bigmap').hidden) clearInterval(BMV.tick); else drawBig(); }, 400);
 }
@@ -3121,7 +3174,7 @@ function drawBig() {
   for (const m of Z.missions) { const mm = MISSIONS[m.id], d = DIFF[mm.diff], won = S.ms[m.id]; add(m.x, m.z, { icon: won ? 'done' : 'lock', col: d.color, t: mm.name, sub: d.name + (won ? ' · escaped' : ''), pri: 0, pt: { x: m.x, z: m.z, name: mm.name } }); }
   for (const q of Z.gates || []) add(q.x, q.z, { icon: 'gate', col: q === ng ? '#ff9d1f' : '#5ab8f0', t: 'To ' + ZONES[q.to].name, pri: 1, id: q.to });
   // places you can be guided to: tap one for a route along the paths
-  const SPOT = { vault: ['Wonder Vault', '#ffb400', 2], gacha: ['Kitty Gacha', '#ff5fa2', 3], fw: ['Fireworks', '#8a6ad8', 4], wish: ['Wishing fountain', '#4fb4ee', 4], snowman: ['Snowman', '#7fa8e8', 3], slide: ['Playground', '#5cc98a', 5], treat: ['Snack stall', '#ff8f6a', 6], fish: ['Shoot the Fish', '#2fa4e0', 2], kart: ['Kitty Kart', '#ff5c96', 2], coaster: ['Whisker Whoosh', '#a06cf0', 2], ski: ['Kitty Ski', '#6f9cf0', 2] };
+  const SPOT = { vault: ['Wonder Vault', '#ffb400', 2], gacha: ['Kitty Gacha', '#ff5fa2', 3], fw: ['Fireworks', '#8a6ad8', 4], wish: ['Wishing fountain', '#4fb4ee', 4], snowman: ['Snowman', '#7fa8e8', 3], slide: ['Playground', '#5cc98a', 5], treat: ['Snack stall', '#ff8f6a', 6], fish: ['Shoot the Fish', '#2fa4e0', 2], kart: ['Kitty Kart', '#ff5c96', 2], coaster: ['Whisker Whoosh', '#a06cf0', 2], wheel: ['Kitty Wheel', '#ff6fa8', 1], koi: ['Koi river', '#ff8f4a', 4], ski: ['Kitty Ski', '#6f9cf0', 2] };
   for (const sp of Z.spots) { const k = SPOT[sp.kind]; if (!k || (sp.kind === 'snowman' && !(Z.snowman && Z.snowman.g && Z.snowman.g.visible))) continue; const nm = sp.nm ? sp.nm : sp.kind === 'treat' && sp.item ? 'Snack stall' : k[0]; add(sp.cx, sp.cz, { icon: sp.kind, col: k[1], t: nm, sub: sp.kind === 'ski' ? (wx.winter ? 'open now' : 'opens in snow') : undefined, pri: k[2], pt: { x: sp.x, z: sp.z, name: nm } }); }
   const [px, py] = tr(WP.pos.x, WP.pos.z);
   drawPins(g, pins, W2, H2, [[px - 13, py - 13, px + 13, py + 13], [W2 - 60, H2 - 112, W2, H2]]);
@@ -3133,38 +3186,39 @@ function drawBig() {
   { const pu = .5 + .5 * Math.sin(performance.now() / 300); g.fillStyle = `rgba(255,92,150,${.18 + .14 * pu})`; g.beginPath(); g.arc(px, py, 17 + pu * 4, 0, 7); g.fill(); g.save(); g.translate(px, py); g.rotate(-WP.yaw); g.fillStyle = '#ff3f86'; g.strokeStyle = '#fff'; g.lineWidth = 3.5; g.lineJoin = 'round'; g.beginPath(); g.moveTo(0, -12); g.lineTo(9, 10); g.lineTo(0, 5); g.lineTo(-9, 10); g.closePath(); g.stroke(); g.fill(); g.restore(); }
   $('#mapT').textContent = ZONES[S.zone].name;
 }
-// all of Singapore: the island, the five places and the roads between them; your route glows gold
+// all of Singapore: the island, the places and the roads between them; your route glows gold
 // little trees and hills dotted over the island (map units), clear of the places and roads
 const SG_GREEN = [[14, 40], [19, 34], [23, 44], [28, 29], [31, 39], [36, 47], [39, 25], [42, 35], [45, 50], [47, 22], [64, 20], [69, 31], [72, 41], [78, 34], [92, 25], [97, 38], [55, 46], [50, 41], [76, 50], [33, 33], [26, 36], [98, 24], [66, 38], [113, 34]];
 function drawSg(g, W2, H2) {
   // zoomed to where the places are on a phone, the whole island on a wide screen
   const sc = BMV.sc = Math.max(Math.min(W2 / 120, H2 / 75), Math.min(W2 / 74, H2 / 80)) * BMV.zoom, t = performance.now() / 1000;
   BMV.px = clamp(BMV.px, -45 * sc, 62 * sc); BMV.py = clamp(BMV.py, -28 * sc, 28 * sc);
-  const cx = Math.max(60, Math.min(83, 122 - W2 / 2 / sc)), ox = W2 / 2 - cx * sc + BMV.px, oy = H2 / 2 - 38.5 * sc + BMV.py, tr = ([x, y]) => [ox + x * sc, oy + y * sc], snow = condAt().ground;
+  const cx = Math.max(60, Math.min(83, 122 - W2 / 2 / sc)), ox = W2 / 2 - cx * sc + BMV.px, oy = H2 / 2 - 36.2 * sc + BMV.py, tr = ([x, y]) => [ox + x * sc, oy + y * sc], snow = condAt().ground;
   const sea = g.createLinearGradient(0, 0, 0, H2); sea.addColorStop(0, '#a9dcf6'); sea.addColorStop(1, '#7cc3ee'); g.fillStyle = sea; g.fillRect(0, 0, W2, H2);
   g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 1.8; g.lineCap = 'round'; for (let i = 0; i < 46; i++) { const [x, y] = tr([(i * 37) % 170 - 25, (i * 23.7) % 120 - 22]), m = Math.sin(t + i) * 2; g.beginPath(); g.moveTo(x + m, y); g.quadraticCurveTo(x + m + 5, y - 4, x + m + 10, y); g.quadraticCurveTo(x + m + 15, y - 4, x + m + 20, y); g.stroke(); }
   // shallow water, beach, then grass
   g.save(); g.translate(ox, oy); g.scale(sc, sc); g.lineJoin = 'round';
-  for (const [w, c] of [[9, 'rgba(214,243,255,.45)'], [5.5, 'rgba(224,248,255,.7)'], [2.6, '#ffe9bd']]) { g.strokeStyle = c; g.lineWidth = w; for (const i of [ISLAND, ISL2, ISL3]) g.stroke(i); }
-  g.fillStyle = snow > .3 ? '#eef5f4' : '#c3e8a6'; for (const i of [ISLAND, ISL2, ISL3]) g.fill(i);
+  for (const [w, c] of [[9, 'rgba(214,243,255,.45)'], [5.5, 'rgba(224,248,255,.7)'], [2.6, '#ffe9bd']]) { g.strokeStyle = c; g.lineWidth = w; for (const i of [ISLAND, ISL2, ISL3, ISL4]) g.stroke(i); }
+  g.fillStyle = snow > .3 ? '#eef5f4' : '#c3e8a6'; for (const i of [ISLAND, ISL2, ISL3, ISL4]) g.fill(i);
   g.clip(ISLAND); g.fillStyle = snow > .3 ? 'rgba(215,230,240,.7)' : 'rgba(160,214,130,.55)'; for (const [x, y, a, b2] of [[22, 40, 13, 8], [44, 32, 15, 9], [70, 22, 14, 6], [97, 34, 13, 8], [62, 47, 16, 6]]) { g.beginPath(); g.ellipse(x, y, a, b2, 0, 0, 7); g.fill(); }
   g.restore();
   g.lineWidth = 1.2; for (const [i, q] of SG_GREEN.entries()) { const [x, y] = tr(q), r2 = (1 + (i % 3) * .22) * Math.min(1.5 * sc, 11); g.fillStyle = '#a8764f'; g.fillRect(x - r2 * .16, y, r2 * .32, r2 * .9); g.fillStyle = snow > .3 ? '#f8fcff' : ['#86cf7c', '#6fc28a', '#ffb3d0', '#9bd66e'][i % 4]; g.strokeStyle = 'rgba(90,70,90,.35)'; g.beginPath(); g.arc(x, y - r2 * .3, r2 * .75, 0, 7); g.fill(); g.stroke(); }
   // boats out at sea
-  for (const [x0, y0, c] of [[58, 66, '#ff8fb8'], [104, 58, '#ffd36a'], [30, 9, '#9b7af0'], [100, 7, '#5ab8f0'], [84, 68, '#7fd6a0']]) { const [x, y] = tr([x0 + Math.sin(t * .12 + x0) * 2, y0]); g.save(); g.translate(x, y + Math.sin(t * 1.6 + x0) * 1.2); g.strokeStyle = '#6e3b55'; g.lineWidth = 1.2; g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, -13); g.lineTo(8, -2); g.lineTo(0, -2); g.closePath(); g.fill(); g.stroke(); g.fillStyle = c; g.beginPath(); g.moveTo(-9, 0); g.lineTo(9, 0); g.lineTo(5, 5); g.lineTo(-6, 5); g.closePath(); g.fill(); g.stroke(); g.restore(); }
+  for (const [x0, y0, c] of [[58, 66, '#ff8fb8'], [104, 58, '#ffd36a'], [30, 9, '#9b7af0'], [62, 4, '#5ab8f0'], [84, 68, '#7fd6a0']]) { const [x, y] = tr([x0 + Math.sin(t * .12 + x0) * 2, y0]); g.save(); g.translate(x, y + Math.sin(t * 1.6 + x0) * 1.2); g.strokeStyle = '#6e3b55'; g.lineWidth = 1.2; g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, -13); g.lineTo(8, -2); g.lineTo(0, -2); g.closePath(); g.fill(); g.stroke(); g.fillStyle = c; g.beginPath(); g.moveTo(-9, 0); g.lineTo(9, 0); g.lineTo(5, 5); g.lineTo(-6, 5); g.closePath(); g.fill(); g.stroke(); g.restore(); }
   const route = NAV.to ? routeTo(S.zone, NAV.to) : null, onRoute = (a, b) => route && route.some((z, i) => i && ((route[i - 1] === a && z === b) || (route[i - 1] === b && z === a)));
   for (const [a, b] of ROADS) { const [x0, y0] = tr(MAP[a]), [x1, y1] = tr(MAP[b]), mx = (x0 + x1) / 2 + (y1 - y0) * .12, my = (y0 + y1) / 2 - (x1 - x0) * .12, hot = onRoute(a, b);
     g.lineCap = 'round'; g.strokeStyle = '#fff'; g.lineWidth = 12; g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(mx, my, x1, y1); g.stroke();
     g.strokeStyle = hot ? '#ffa62e' : '#a59fc4'; g.lineWidth = 8; g.stroke(); g.setLineDash([6, 7]); g.lineDashOffset = hot ? -t * 18 : 0; g.strokeStyle = hot ? '#fff3c4' : '#f3eed8'; g.lineWidth = 1.8; g.stroke(); g.setLineDash([]); g.lineDashOffset = 0; }
-  g.textAlign = 'center'; g.textBaseline = 'middle'; const R2 = clamp(5.2 * sc, 21, 40), tags = [], spots = Object.keys(ZONES).map(id => tr(MAP[id]));
+  g.textAlign = 'center'; g.textBaseline = 'middle'; const R2 = clamp(5.2 * sc, 21, 40), tags = [], placed = [], spots = Object.keys(ZONES).map(id => tr(MAP[id]));
   for (const [id, z] of Object.entries(ZONES).sort((a, b) => MAP[a[0]][1] - MAP[b[0]][1])) { const [x, y] = tr(MAP[id]), here = id === S.zone, dest = id === NAV.to, n = [...PEERS.values()].filter(p => p.z === id && !p.m).length, col = dest ? '#ffa62e' : here ? '#ff4f90' : '#ffb3d0';
     if (here) { g.fillStyle = `rgba(255,92,150,${.22 + .14 * Math.sin(t * 4)})`; g.beginPath(); g.arc(x, y, R2 + 8 + Math.sin(t * 4) * 3, 0, 7); g.fill(); }
     g.save(); g.shadowColor = 'rgba(70,30,60,.35)'; g.shadowBlur = 7; g.shadowOffsetY = 3; g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, R2, 0, 7); g.fill(); g.restore();
     g.fillStyle = '#e2f5ff'; g.beginPath(); g.arc(x, y, R2 - 4, 0, 7); g.fill(); g.strokeStyle = col; g.lineWidth = 3.5; g.beginPath(); g.arc(x, y, R2 - 2.5, 0, 7); g.stroke();
     const im = landmark(id), k = R2 * 1.36; if (im) g.drawImage(im, x - k / 2, y - k / 2 - 1, k, k);
-    const sub = here ? 'You are here' : dest ? 'Going here' : n ? `${n} player${n > 1 ? 's' : ''}` : ''; g.font = '800 12.5px Nunito,sans-serif'; const w1 = g.measureText(z.name).width; g.font = '800 10.5px Nunito,sans-serif'; const w = Math.max(w1, sub ? g.measureText(sub).width : 0) + 16, h = sub ? 32 : 20, lx = clamp(x, w / 2 + 4, W2 - w / 2 - 4);
-    // the name goes under its badge, or above it when a neighbour is in the way
-    const near = ly => spots.some(([bx, by]) => (bx !== x || by !== y) && bx + R2 > lx - w / 2 && bx - R2 < lx + w / 2 && by + R2 > ly && by - R2 < ly + h), lo = y + R2 + 4, hi = y - R2 - 4 - h, ly = near(lo) && !near(hi) ? hi : lo;
+    const sub = here ? 'You are here' : dest ? 'Going here' : n ? `${n} player${n > 1 ? 's' : ''}` : ''; g.font = '800 12.5px Nunito,sans-serif'; const w1 = g.measureText(z.name).width; g.font = '800 10.5px Nunito,sans-serif'; const w = Math.max(w1, sub ? g.measureText(sub).width : 0) + 16, h = sub ? 32 : 20, lx0 = clamp(x, w / 2 + 4, W2 - w / 2 - 4);
+    // the name goes under its badge, or above or beside it when a neighbour (or a neighbour's name) is in the way
+    const clear = ([X, Y]) => Y > 2 && Y + h < H2 - 2 && X - w / 2 > 2 && X + w / 2 < W2 - 2 && !spots.some(([bx, by]) => (bx !== x || by !== y) && bx + R2 > X - w / 2 && bx - R2 < X + w / 2 && by + R2 > Y && by - R2 < Y + h) && !placed.some(q => q[0] < X + w / 2 && q[1] > X - w / 2 && q[2] < Y + h && q[3] > Y);
+    const lo = [lx0, y + R2 + 4], [lx, ly] = [lo, [lx0, y - R2 - 4 - h], [x + R2 + 6 + w / 2, y - h / 2], [x - R2 - 6 - w / 2, y - h / 2]].find(clear) || lo; placed.push([lx - w / 2 - 2, lx + w / 2 + 2, ly - 2, ly + h + 2]);
     BMV.hit.push({ x, y, r: R2 + 6, id });
     tags.push(() => {
     g.save(); g.shadowColor = 'rgba(70,30,60,.3)'; g.shadowBlur = 4; g.shadowOffsetY = 1.5; g.fillStyle = 'rgba(255,255,255,.96)'; g.beginPath(); g.roundRect(lx - w / 2, ly, w, h, 10); g.fill(); g.restore();

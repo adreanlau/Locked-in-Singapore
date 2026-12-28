@@ -84,5 +84,23 @@
    4
   ],
   "yaw": 62
+ },
+ "koiriver": {
+  "zone": "poppiloo",
+  "pos": [
+   27.5,
+   2.3,
+   -3
+  ],
+  "yaw": 270
+ },
+ "bay": {
+  "zone": "poppiloo",
+  "pos": [
+   62,
+   3.6,
+   50.5
+  ],
+  "yaw": 180
  }
 }

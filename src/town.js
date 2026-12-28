@@ -48,7 +48,7 @@ const PASTEL = ['#ffb3cf', '#bfe3ff', '#c9f2c9', '#fff1a8', '#e2d0ff', '#ffd2b0'
 export function dressTown(H) {
   const { Z, RND, lotClear, addBox, addCirc, flowers, id } = H; for (const k in MAT) delete MAT[k];
   const pick = a => a[Math.floor(RND() * a.length)];
-  const [sx, sz] = Z.spawn, B = Z.bounds;
+  const [sx, sz] = Z.hub || Z.spawn, B = Z.bounds;
   const stat = new THREE.Group(); Z.group.add(stat); const prevG = CTX.g; CTX.g = stat;
   const live = (x, z, ry = 0) => { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; g.userData.live = true; stat.add(g); return g; };
   // narrow ground strips (roads, boardwalks, paths) stay clear; plazas and sand are fine
@@ -330,7 +330,7 @@ export function dressTown(H) {
 
   /* ---------- bushes (one instanced mesh) ---------- */
   {
-    const clusters = []; for (let i = 0; i < 34; i++) { const p = lot(1.4, i < 12 ? [8, 40] : null); if (!p) continue; if (id === 'changi') planter(p[0], p[1]); else { clusters.push(p); addCirc(p[0], p[1], .95); (Z.crowns = Z.crowns || []).push([p[0], .4, p[1], 1.6]); } }
+    const clusters = []; for (let i = 0; i < 34; i++) { const p = lot(1.4, i < 12 ? [8, 40] : null); if (!p || (id === 'poppiloo' && p[1] > 8)) continue; if (id === 'changi') planter(p[0], p[1]); else { clusters.push(p); addCirc(p[0], p[1], .95); (Z.crowns = Z.crowns || []).push([p[0], .4, p[1], 1.6]); } }
     const n = clusters.length * 3; if (n) {
       const im = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 14, 10), K(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .85 })), n); const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), col = new THREE.Color();
       const greens = ['#8fd69a', '#9fe0a8', '#7fcf8f', '#a8e8b8', '#b8e6a0'], blooms = ['#ffc1d9', '#d9c8ff', '#ffd1b0'];
@@ -343,7 +343,7 @@ export function dressTown(H) {
   for (let i = 0; i < 3; i++) {
     const p = lot(1.6, [10, 45]); if (!p) continue; const [x, z] = p, ry = RND() * PI * 2;
     picnicMat(x, z, ry, RND, stat);
-    (Z.discs = Z.discs || []).push({ x, z, r: 1.1, y: .11 });
+    (Z.discs = Z.discs || []).push({ x, z, r: 1.1, y: .11 }); if (id === 'poppiloo') (Z.noLot = Z.noLot || []).push([x, z, 1.8]); // nothing may be built on top of the mat
     const [bx, bz] = rot(x, z, ry, .72, -.5); addCirc(bx, bz, .32);                   // the basket
     for (const sx of [-.55, .55]) { const [wx, wz] = rot(x, z, ry, sx, .45); Z.seats.push({ x: wx, z: wz, ry, fx: Math.sin(ry), fz: Math.cos(ry), who: null, y: .09, label: 'Sit on the picnic mat' }); }
   }
@@ -427,7 +427,7 @@ export function dressTown(H) {
   // keep the first view clear: no tree in a cone in front of the spawn (or just behind it, where the camera sits)
   const yaw = Z.spawn[2] || 0, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
   const inView = (x, z) => { const dx = x - sx, dz = z - sz, d = Math.hypot(dx, dz), f = (dx * fx + dz * fz) / (d || 1); return d < 18 || (d < 34 && f > .72); };
-  if (id !== 'changi') for (let i = 0, n = 0; i < 60 && n < 22; i++) { const p = lot(2.4, n < 8 ? [14, 45] : null); if (p && !inView(p[0], p[1])) { townTree(p[0], p[1], .8 + RND() * .45); n++; } }
+  if (id !== 'changi') for (let i = 0, n = 0; i < 60 && n < 22; i++) { const p = lot(2.4, n < 8 ? [14, 45] : null); if (p && !inView(p[0], p[1]) && !(id === 'poppiloo' && p[1] > 8)) { townTree(p[0], p[1], .8 + RND() * .45); n++; } }
   function townTree(x, z, s) {
     const u = RND(); leafyTree(x, z, s, RND, { kind: u < .45 ? 'round' : u < .7 ? 'tall' : 'rain', leaf: pick(['green', 'green', 'lime', 'lime', 'pink', 'gold']) });
     addCirc(x, z, .4 * s); (Z.canopy = Z.canopy || []).push([x, z, 2.4 * s]);
@@ -435,7 +435,7 @@ export function dressTown(H) {
   }
 
   /* ---------- extras per area ---------- */
-  if (id === 'ecp') {
+  if (id === 'ecp' || id === 'poppiloo') {
     // kites over the beach, each flown by a kitty standing on the sand: the string runs from its raised paw up to the
     // kite with a gentle sag, the kite faces its flyer and bobs on the breeze, and the kitty gives it a little tug now and then
     const kc = [['#ff6f9f', '#ffd84a'], ['#7fc8ff', '#ffffff'], ['#9be36a', '#ff9a3a'], ['#c7a6ff', '#ff8fb8']];
@@ -483,11 +483,11 @@ export function dressTown(H) {
   if (id === 'punggol') {
     // kayaks paddling along the waterway
     for (let i = 0; i < 3; i++) {
-      const lane = (i - 1) * 4.5, z0 = i % 2 ? 40 : -95, kg = live(lane, z0, 0);
+      const lane = (i - 1) * 4.5, z0 = i % 2 ? 35 : -95, kg = live(lane, z0, 0);
       const hull = sph(.5, mat(['#ff9a3a', '#ffd84a', '#ff6f9f'][i], { roughness: .4 }), 0, .12, 0, kg, 16, 8); hull.scale.set(.75, .35, 4.2);
       const av = sph(.22, mat(PASTEL[i + 2]), 0, .45, 0, kg, 12, 10); sph(.17, mat('#ffe0c8'), 0, .78, 0, kg, 12, 10); cyl(.18, .18, .12, mat('#ff8fb8'), 0, .88, 0, kg, 12);
       const pd = new THREE.Group(); pd.position.set(0, .55, 0); kg.add(pd); const ps = cyl(.025, .025, 2.4, mat('#6e3b55'), 0, -1.2, 0, pd, 6); ps.rotation.z = PI / 2; ps.position.set(0, 0, 0); for (const s of [-1, 1]) { const bl = box(.08, .3, .18, mat('#8fd0ff'), s * 1.2, -.15, 0, pd); }
-      const spd = 1.4 + i * .3, len = 55, base = z0;
+      const spd = 1.4 + i * .3, len = i % 2 ? 43 : 55, base = z0; // (between the bridge and the south bank)
       Z.upd.push((dt, t) => { const u = (t * spd / len + i * .3) % 2, k = u < 1 ? u : 2 - u; kg.position.z = base + k * len; kg.rotation.y = u < 1 ? 0 : PI; pd.rotation.z = Math.sin(t * 3 + i) * .45; pd.rotation.y = Math.sin(t * 3 + i) * .2; kg.position.y = Math.sin(t * 2 + i) * .03; });
     }
     for (let i = 0; i < 4; i++) { const p = lot(1.1, [8, 40]); if (p) bike(p[0], p[1], RND() * PI); }
