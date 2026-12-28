@@ -13,9 +13,10 @@ const canvas = (w, h) => { const c = document.createElement('canvas'); c.width =
 
 const SPAN = 240, UP = .8, DOWN = -.62, RAD = 30, EYE = 1.35, VER = 2; // must match tools/pano.js; EYE = the height the horizon sits at
 const LIFT = { sea: 2.8, hdb: 4.5 }; // rooms whose windows are high up: raise the picture so the water shows, not only sky
-export const viewUrl = (key, cond) => `tex/views/${key}_${key === 'screen' ? 'day' : cond}.webp?v=${VER}`;
+const NEWER = { cloudforest: 3, cloudroof: 3 }; // pictures drawn again later than the others
+export const viewUrl = (key, cond) => `tex/views/${key}_${key === 'screen' ? 'day' : cond}.webp?v=${NEWER[key] || VER}`;
 const WARM = new Map(); // fetched ahead (when the mission card opens), so the picture is there when the door shuts behind you
-export function preloadView(key, cond) { if (!key) return; const u = viewUrl(key, cond); if (WARM.has(u)) return; const i = new Image(); i.src = u; WARM.set(u, i); if (WARM.size > 2) WARM.delete(WARM.keys().next().value); }
+export function preloadView(key, cond) { if (!key) return; if (key === 'cloudforest') preloadView('cloudroof', cond); const u = viewUrl(key, cond); if (WARM.has(u)) return; const i = new Image(); i.src = u; WARM.set(u, i); if (WARM.size > 4) WARM.delete(WARM.keys().next().value); }
 export function viewScreen(key, cond = 'day') {
   // straight sky or ground above and below the picture (its edge colours carry on)
   const N = 60, pos = [], uv = [], ix = [], rows = [[UP + 1.1, 1], [UP, 1], [DOWN, 0], [DOWN - .9, 0]];
@@ -25,39 +26,63 @@ export function viewScreen(key, cond = 'day') {
   const [c, g] = canvas(4, 64); g.fillStyle = key === 'screen' ? '#2a1428' : grad(g, 0, 64, SKY[cond] || SKY.day); g.fillRect(0, 0, 4, 64); // until the picture arrives: plain sky
   const t = new THREE.Texture(c); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
   const mat = new THREE.MeshBasicMaterial({ map: t, fog: false, toneMapped: false }), m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.userData.noRay = 1;
-  let gone = false; mat.addEventListener('dispose', () => { gone = true; });
-  const load = n => { const img = new Image(); img.src = viewUrl(key, cond) + (n ? '&r=' + n : ''); (img.decode ? img.decode() : new Promise((ok, no) => { img.onload = ok; img.onerror = no; })).then(() => { if (gone) return; t.dispose(); t.image = img; t.needsUpdate = true; }).catch(() => { if (!gone && n < 3) setTimeout(() => load(n + 1), 1500); }); };
-  load(0); return m;
+  picture(t, mat, () => viewUrl(key, cond)); if (key === 'cloudforest') m.add(fallsMoving(cond)); return m;
+}
+// swap a stand-in for its picture once that has arrived (three more tries if the connection drops)
+function picture(t, mat, url) {
+  let gone = false; mat.addEventListener('dispose', () => { gone = true; t.dispose(); });
+  const load = n => { const img = new Image(); img.src = url() + (n ? '&r=' + n : ''); (img.decode ? img.decode() : new Promise((ok, no) => { img.onload = ok; img.onerror = no; })).then(() => { if (gone) return; t.dispose(); t.image = img; t.needsUpdate = true; }).catch(() => { if (!gone && n < 3) setTimeout(() => load(n + 1), 1500); }); };
+  load(0);
 }
 const CACHE = {};
 const soft = (g, x, y, rad, a) => { const gr = g.createRadialGradient(x, y, 0, x, y, rad); gr.addColorStop(0, `rgba(255,255,255,${a})`); gr.addColorStop(.45, `rgba(255,255,255,${a * .8})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, rad, 0, 7); g.fill(); };
+// See-through drawings are kept as a solid grey picture that says how see-through each spot is (an alphaMap), with the
+// colour beside it. A canvas that is itself see-through comes out with coloured dots on iPhones: Safari adds a little
+// noise to canvases, and that noise grows where the paint is thin.
+const maskCanvas = (w, h) => { const [c, g] = canvas(w, h); g.fillStyle = '#000'; g.fillRect(0, 0, w, h); return [c, g]; };
+const maskTexture = c => { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
 // streaks (rain) or soft flakes (snow) that slide down behind the glass
+export const fallColor = kind => kind === 'rain' ? '#e6f2ff' : '#ffffff';
 export function fallTex(kind) {
   const id = 'fall' + kind; if (CACHE[id]) return CACHE[id];
-  const [c, g] = canvas(512, 512); RNG = rng(77);
+  const [c, g] = maskCanvas(512, 512); RNG = rng(77);
   const wrap = (x, y, f) => { for (const dx of [-512, 0, 512]) for (const dy of [-512, 0, 512]) if (x + dx > -60 && x + dx < 572 && y + dy > -80 && y + dy < 592) f(x + dx, y + dy); }; // tiles without a seam
-  if (kind === 'rain') for (let i = 0; i < 90; i++) { const l = r(40, 78), a = r(.18, .5), w = r(1.2, 2.4); wrap(r(0, 512), r(0, 512), (x, y) => { const gr = g.createLinearGradient(x, y, x - 7, y + l); gr.addColorStop(0, 'rgba(230,242,255,0)'); gr.addColorStop(1, `rgba(230,242,255,${a})`); g.strokeStyle = gr; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 7, y + l); g.stroke(); }); }
+  if (kind === 'rain') for (let i = 0; i < 90; i++) { const l = r(40, 78), a = r(.18, .5), w = r(1.2, 2.4); wrap(r(0, 512), r(0, 512), (x, y) => { const gr = g.createLinearGradient(x, y, x - 7, y + l); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, `rgba(255,255,255,${a})`); g.strokeStyle = gr; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 7, y + l); g.stroke(); }); }
   else for (let i = 0; i < 70; i++) { const s = i < 8 ? r(9, 13) : r(3, 7), a = i < 8 ? .75 : r(.7, 1); wrap(r(0, 512), r(0, 512), (x, y) => soft(g, x, y, s, a)); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return (CACHE[id] = t);
+  return (CACHE[id] = maskTexture(c));
 }
-// the pane itself: a soft diagonal shine; drops in the rain; frost creeping in from the corners in winter
-export function paneTex(cond) {
+// the pane itself: a soft diagonal shine; drops in the rain; frost creeping in from the corners in winter (a picture,
+// tools/frost.py). Gives the parts of a material: colours and how see-through they are.
+export function paneMaps(cond) {
   const id = 'pane' + cond; if (CACHE[id]) return CACHE[id];
-  const [c, g] = canvas(512, 512); RNG = rng(31); const k = cond === 'night' ? .5 : 1;
-  for (const [x, w, a] of [[90, 90, .2], [205, 26, .16], [390, 50, .1]]) { const gr = g.createLinearGradient(0, 0, 0, 512); gr.addColorStop(0, `rgba(255,255,255,${a * k})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.beginPath(); g.moveTo(x + 120, 0); g.lineTo(x + 120 + w, 0); g.lineTo(x - 60 + w, 512); g.lineTo(x - 60, 512); g.fill(); }
-  if (cond === 'rain') for (let i = 0; i < 70; i++) { const x = r(8, 504), y = r(8, 490), s = r(2, 7);
-    if (i % 7 === 0) { const gr = g.createLinearGradient(0, y - 90, 0, y); gr.addColorStop(0, 'rgba(235,245,255,0)'); gr.addColorStop(1, 'rgba(235,245,255,.3)'); g.fillStyle = gr; g.fillRect(x - s * .5, y - 90, s, 90); }
-    g.fillStyle = 'rgba(70,90,120,.35)'; g.beginPath(); g.ellipse(x, y, s, s * 1.25, 0, 0, 7); g.fill(); g.fillStyle = 'rgba(235,245,255,.55)'; g.beginPath(); g.ellipse(x, y + s * .3, s * .75, s * .8, 0, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x - s * .3, y - s * .5, s * .26, 0, 7); g.fill(); }
-  if (cond === 'snow') { for (const [x, y] of [[0, 512], [512, 512], [0, 0], [512, 0]]) { const R = y ? 250 : 130, gr = g.createRadialGradient(x, y, 0, x, y, R); gr.addColorStop(0, 'rgba(255,255,255,.85)'); gr.addColorStop(.4, 'rgba(255,255,255,.4)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 512, 512);
-      for (let i = 0; i < 9; i++) { const a = Math.atan2(256 - y, 256 - x) + r(-.75, .75), L = R * r(.4, .8); g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L); for (let q = .3; q < 1; q += .14) for (const sd of [-1, 1]) { const px = x + Math.cos(a) * L * q, py = y + Math.sin(a) * L * q, l = L * .16 * (1.1 - q); g.moveTo(px, py); g.lineTo(px + Math.cos(a + sd * .9) * l, py + Math.sin(a + sd * .9) * l); } g.stroke(); } } }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return (CACHE[id] = t);
+  const k = cond === 'night' ? .5 : 1, drops = cond === 'rain';
+  const draw = (g, mask) => { // the same drawing twice: how see-through (mask), and which colour
+    const paint = (rgb, a) => mask ? `rgba(255,255,255,${a})` : `rgb(${rgb})`; RNG = rng(31);
+    if (mask) for (const [x, w, a] of [[90, 90, .2], [205, 26, .16], [390, 50, .1]]) { const gr = g.createLinearGradient(0, 0, 0, 512); gr.addColorStop(0, `rgba(255,255,255,${a * k})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.beginPath(); g.moveTo(x + 120, 0); g.lineTo(x + 120 + w, 0); g.lineTo(x - 60 + w, 512); g.lineTo(x - 60, 512); g.fill(); }
+    if (drops) for (let i = 0; i < 70; i++) { const x = r(8, 504), y = r(8, 490), s = r(2, 7);
+      if (i % 7 === 0) { const gr = g.createLinearGradient(0, y - 90, 0, y); gr.addColorStop(0, paint('235,245,255', 0)); gr.addColorStop(1, paint('235,245,255', .3)); g.fillStyle = gr; g.fillRect(x - s * .5, y - 90, s, 90); }
+      g.fillStyle = paint('70,90,120', .35); g.beginPath(); g.ellipse(x, y, s, s * 1.25, 0, 0, 7); g.fill(); g.fillStyle = paint('235,245,255', .55); g.beginPath(); g.ellipse(x, y + s * .3, s * .75, s * .8, 0, 0, 7); g.fill(); g.fillStyle = paint('255,255,255', 1); g.beginPath(); g.arc(x - s * .3, y - s * .5, s * .26, 0, 7); g.fill(); }
+  };
+  const [c, g] = maskCanvas(512, 512); draw(g, true); const out = { color: '#ffffff', alphaMap: new THREE.CanvasTexture(c) };
+  if (cond === 'snow') { const i = new Image(), t = out.alphaMap; i.onload = () => { t.dispose(); t.image = i; t.needsUpdate = true; }; i.src = 'tex/views/frost.webp?v=1'; }
+  if (drops) { const [c2, g2] = canvas(512, 512); g2.fillStyle = '#fff'; g2.fillRect(0, 0, 512, 512); draw(g2, false); out.map = new THREE.CanvasTexture(c2); out.map.colorSpace = THREE.SRGBColorSpace; }
+  return (CACHE[id] = out);
 }
-// the dome's glass roof: sky through a white steel grid
-export function ceilTex(cond = 'day') {
-  const id = 'ceil' + cond; if (CACHE[id]) return CACHE[id];
-  const [c, g] = canvas(256, 256);
-  g.fillStyle = grad(g, 0, 256, (SKY[cond] || SKY.day).slice(0, 2)); g.fillRect(0, 0, 256, 256);
-  if (cond !== 'night') { g.fillStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.ellipse(90, 120, 70, 26, 0, 0, 7); g.fill(); }
-  g.strokeStyle = cond === 'night' ? '#8a90b0' : '#f8faf8'; g.lineWidth = 10; g.strokeRect(0, 0, 256, 256); g.lineWidth = 5; g.beginPath(); g.moveTo(0, 0); g.lineTo(256, 256); g.moveTo(256, 0); g.lineTo(0, 256); g.stroke();
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return (CACHE[id] = t);
+// the Cloud Forest's waterfalls: light streaks running down over the still picture, only where the water is (falls.webp)
+const FALLS = { u0: .4, u1: .64 }; // the part of the picture with water in it: must match tools/cloudforest-falls.py
+function fallsMoving(cond) {
+  const N = 16, pos = [], uv = [], ix = [], R = RAD - .3; for (const [t, v] of [[UP, 1], [DOWN, 0]]) for (let i = 0; i <= N; i++) { const a = (FALLS.u0 + (FALLS.u1 - FALLS.u0) * i / N - .5) * SPAN * PI / 180; pos.push(Math.sin(a) * R, EYE + t * R, -Math.cos(a) * R); uv.push(i / N, v); }
+  for (let i = 0; i < N; i++) ix.push(i, i + N + 1, i + 1, i + 1, i + N + 1, i + N + 2);
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(ix);
+  if (!CACHE.run) { const [c, g] = maskCanvas(512, 512); RNG = rng(9); for (let i = 0; i < 420; i++) { const x = r(0, 512), y = r(0, 512), l = r(60, 190), a = r(.12, .5), w = r(1, 2.6); for (const dy of [0, -512]) { const gr = g.createLinearGradient(0, y + dy, 0, y + dy + l); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(.7, `rgba(255,255,255,${a})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x, y + dy, w, l); } } CACHE.run = maskTexture(c); }
+  const t = CACHE.run.clone(), [mc] = maskCanvas(4, 4), mask = new THREE.Texture(mc); t.repeat.set(3, 1.6); t.needsUpdate = true; mask.generateMipmaps = false; mask.minFilter = THREE.LinearFilter; mask.needsUpdate = true;
+  const mat = new THREE.MeshBasicMaterial({ map: t, alphaMap: mask, color: { night: '#3f4f78', rain: '#525c66' }[cond] || '#5a6a74', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false }), m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.userData.noRay = 1; m.renderOrder = -1;
+  mat.addEventListener('dispose', () => t.dispose()); picture(mask, mat, () => 'tex/views/falls.webp?v=1'); m.onBeforeRender = () => { t.offset.y = performance.now() / 1000 * .55 % 1; };
+  return m;
+}
+// the dome's glass roof: the big dome and the sky above it (a picture looking straight up, from the same drawing as the view)
+export function roofMat(cond, w, d) {
+  const [c, g] = canvas(4, 64); g.fillStyle = grad(g, 0, 64, (SKY[cond] || SKY.day).slice(0, 2)); g.fillRect(0, 0, 4, 64);
+  const t = new THREE.Texture(c); t.colorSpace = THREE.SRGBColorSpace; t.repeat.set(w / 9, d / 7.74); t.offset.set((1 - w / 9) / 2, (1 - d / 7.74) / 2); t.needsUpdate = true; // the picture covers 9 x 7.74 m, the largest room
+  const mat = new THREE.MeshBasicMaterial({ map: t, fog: false, toneMapped: false }); picture(t, mat, () => viewUrl('cloudroof', cond)); return mat;
 }

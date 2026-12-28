@@ -5,7 +5,8 @@ import { doorScreen } from './memory.js';
 import * as P from './tex.js';
 import { sfx } from './audio.js';
 import { QITEM, questModel } from './quest.js';
-import { viewScreen, fallTex, paneTex, ceilTex, preloadView } from './views.js';
+import { orchidPlant, fernPlant, leafPlant } from './greenery.js';
+import { viewScreen, fallTex, fallColor, paneMaps, roofMat, preloadView } from './views.js';
 
 /* ================= difficulty + missions ================= */
 export const DIFF = {
@@ -164,7 +165,8 @@ function shell(th, wins = [], view = null, cond = 'day') {
   const wt = TX(th.wall());
   const ft = TX(th.floor(), ...th.floorRep);
   const f = plane(W, D, M('#fff', { map: ft, bumpMap: ft, bumpScale: 1.2, roughness: .6 }), 0, 0, 0); f.rotation.x = -PI / 2; f.receiveShadow = true; f.userData.floor = 1;
-  const c = plane(W, D, th.glassCeil ? new THREE.MeshBasicMaterial({ map: rep(ceilTex(cond), W / 2.4, D / 2.4), toneMapped: false }) : M('#fff', { map: TX(th.ceil(), 3, 3) }), 0, H, 0); c.rotation.x = PI / 2;
+  const c = plane(W, D, th.glassCeil ? roofMat(cond, W, D) : M('#fff', { map: TX(th.ceil(), 3, 3) }), 0, H, 0); c.rotation.x = PI / 2;
+  if (th.glassCeil) { const bm = M('#f7f9f8', { roughness: .4, emissive: '#f4f8fa', emissiveIntensity: cond === 'night' ? .06 : .38 }); for (let i = 1; i < 4; i++) box(.05, .08, D, bm, (i / 4 - .5) * W, H - .09, 0); for (let i = 1; i < 3; i++) box(W, .06, .05, bm, 0, H - .075, (i / 3 - .5) * D); for (const q of [-1, 1]) { box(.1, .12, D, bm, q * (W / 2 - .05), H - .12, 0); box(W, .12, .1, bm, 0, H - .12, q * (D / 2 - .05)); } } // the roof's white steel frame
   const wall = (w, h, x, y, z, ry) => { const t = rep(wt, w / th.wallRep, h / H); const p = plane(w, h, M('#fff', { map: t, bumpMap: t, bumpScale: 1, roughness: .85 }), x, y, z, ry); p.receiveShadow = true; return p; };
   // windows cut real openings into their wall; each one takes a wall slot, so nothing else hangs there
   const holes = { N: [], W: [], E: [] }, frames = [];
@@ -203,12 +205,12 @@ export const warmRoom = (mid, idx, cond) => { const v = viewOf(MISSIONS[mid], id
 const FRAME = { wood: ['#7a5532', .6, 0], steel: ['#9aa5ab', .4, .6], white: ['#f4f6f4', .35, .2], dark: ['#1a1214', .6, .2], concrete: ['#77746c', .95, 0] };
 function windowsOut(th, frames, view, cond, holes) {
   const [fc, fr, fm] = FRAME[th.frame] || FRAME.steel, fM = M(fc, { roughness: fr, metalness: fm });
-  const glass = new THREE.MeshBasicMaterial({ map: paneTex(cond), transparent: true, depthWrite: false, fog: false, toneMapped: false });
+  const glass = new THREE.MeshBasicMaterial({ ...paneMaps(cond), transparent: true, depthWrite: false, fog: false, toneMapped: false });
   R.group.add(viewScreen(view, cond));
   // rain or snow in the air: one sheet close to the glass, one further out, sliding at their own speeds
   const outdoors = view !== 'screen' && view !== 'cloudforest' && (cond === 'rain' || cond === 'snow'), sheets = [];
   const sheet = (w, h, z, far, y, g) => { const t = fallTex(cond).clone(); t.needsUpdate = true; const k = far ? .75 : 1.3; t.repeat.set(w * k, h * k); t.offset.set(far ? .37 : 0, 0); sheets.push([t, k, far]);
-    const p = plane(w, h, new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: far ? .75 : .9, depthWrite: false, fog: false, toneMapped: false }), 0, y, z, 0, g); p.userData.noRay = 1; fx(p); };
+    const p = plane(w, h, new THREE.MeshBasicMaterial({ color: fallColor(cond), alphaMap: t, transparent: true, opacity: far ? .75 : .9, depthWrite: false, fog: false, toneMapped: false }), 0, y, z, 0, g); p.userData.noRay = 1; fx(p); };
   if (outdoors) { let T = 0; R.upd.push(dt => { T += dt; for (const [t, k, far] of sheets) { t.offset.y = (t.offset.y + dt * k * (cond === 'rain' ? (far ? 4.5 : 6) : (far ? .28 : .42))) % 1; if (cond === 'snow') t.offset.x = (far ? .37 : 0) + Math.sin(T * .5 + (far ? 2 : 0)) * .06; } }); }
   const lit = { day: ['#fff6e0', 2.6], rain: ['#c9d6e8', 1.4], snow: ['#eef4ff', 2.2], night: ['#7f8fd0', .5] }[cond] || ['#fff6e0', 2.6];
   R.wins = frames.map(f => ({ x: f.sl.x, z: f.sl.z, ry: f.sl.ry, w: f.ww, y0: f.y0, h: f.hh }));
@@ -326,11 +328,15 @@ function coin(x, z, y = .003) {
   const c = goldFish(.05).g; c.position.set(x, y + .031, z); c.rotation.set(PI / 2, 0, RND() * 6); c.traverse(o => { o.castShadow = false; });
   inter(c, 'coin' + R.inter.length, 'Golden fish', { on: it => { removeIt(it); R.coins++; sfx.coin(); api.coinFound(); api.sync('coin', { id: it.id }); } });
 }
+const plantSeed = s => Math.round(Math.abs(s.x * 37 + s.z * 91) * 10) + 3; // each corner has its own plants, the same ones on every player's screen
 const PROPS = {
-  fern: s => { const g = s.g; cyl(.24, .18, .42, M('#c9a27a', { roughness: .8 }), 0, 0, .45, g); const lm = M('#4f9f5f', { roughness: .7, side: THREE.DoubleSide }); for (let i = 0; i < 9; i++) { const l = mesh(new THREE.PlaneGeometry(.16, .7), lm, 0, .62, .45, g); l.geometry.translate(0, .3, 0); l.rotation.set(-.7 - (i % 3) * .2, i * .7, 0); l.castShadow = false; } solid(g, .02); return 'lo'; },
-  orchids: s => { const g = s.g; box(1.2, .7, .45, M('#e9ece6', { roughness: .5 }), 0, 0, .3, g); for (const x of [-.4, 0, .4]) { cyl(.09, .07, .16, M('#f4f4f0', { roughness: .4 }), x, .7, .3, g); cyl(.006, .006, .45, M('#4f8f4f'), x, .86, .3, g, 6); for (let k = 0; k < 4; k++) sph(.035, M(['#ff9ec7', '#ffffff', '#c9a3ff'][(k + (x > 0 ? 1 : 0)) % 3], { roughness: .5 }), x + .05 * Math.sin(k * 2), 1.2 - k * .07, .3 + .05 * Math.cos(k * 2), g, 10, 8); } solid(g, .02); R.tops.push({ x: s.x + Math.sin(s.ry) * .3, z: s.z + Math.cos(s.ry) * .3, y: .7, w: 1.1, d: .35, ry: s.ry, desc: 'the orchid bench' }); return 'lo'; },
+  fern: s => { const g = s.g; cyl(.17, .15, .02, M('#e8dcd2', { roughness: .7 }), 0, 0, .45, g); solid(cyl(.22, .19, .4, M('#f6f1ec', { roughness: .5 }), 0, .02, .45, g, 28), .04); cyl(.235, .235, .05, M('#ffffff', { roughness: .4 }), 0, .4, .45, g, 28); cyl(.21, .21, .02, M('#6a4a3a', { roughness: 1 }), 0, .435, .45, g, 24); fernPlant(g, 0, .44, .45, 1.15, plantSeed(s), null).userData.plant = 'fern'; return 'lo'; },
+  orchids: s => { const g = s.g, wh = M('#fbf8f4', { roughness: .45 }), pk = M('#f8cfdd', { roughness: .55 }), n = plantSeed(s);
+    box(1.14, .05, .4, M('#d9cfc8', { roughness: .7 }), 0, 0, .3, g); box(1.12, .58, .4, wh, 0, .05, .3, g); for (const x of [-.36, 0, .36]) box(.31, .44, .02, pk, x, .12, .505, g); box(1.2, .07, .45, wh, 0, .63, .3, g); solid(g, .02);
+    [-.4, 0, .4].forEach((x, i) => { orchidPlant(g, x, .7, .24, 1, ['#ff8fc0', '#fff0f7', '#bf94f2'][(i + n) % 3], n + i).userData.plant = 'orchid' + i; }); R.tops.push({ x: s.x + Math.sin(s.ry) * .3, z: s.z + Math.cos(s.ry) * .3, y: .7, w: 1.1, d: .35, ry: s.ry, desc: 'the orchid bench' }); return 'lo'; },
   mister: s => { const g = s.g; cyl(.03, .03, 2.4, M('#b8c2c4', { metalness: .7, roughness: .3 }), 0, 0, .25, g, 10); cyl(.12, .14, .3, M('#5a8fa0', { metalness: .4 }), 0, 0, .25, g); for (const a of [0, 2.1, 4.2]) { const n = cyl(.02, .02, .2, M('#b8c2c4', { metalness: .7 }), Math.sin(a) * .1, 2.3, .25 + Math.cos(a) * .1, g, 8); n.rotation.z = .6; } const mi = glowSprite('#ffffff', 1.1, 0, 2.2, .3, g); mi.material.opacity = .35; R.upd.push((dt, t) => { mi.material.opacity = .22 + Math.sin(t * 1.3) * .12; }); solid(g, .02); return 'lo'; },
-  planter: s => { const g = s.g; box(1.5, .45, .5, M('#8a7a64', { roughness: .9 }), 0, 0, .3, g); box(1.44, .04, .44, M('#4a3626', { roughness: 1 }), 0, .45, .3, g); for (let i = 0; i < 7; i++) sph(.14 + (i % 3) * .03, M(['#4f9f5f', '#6cc07e', '#3f8f4f'][i % 3], { roughness: .8 }), -.6 + i * .2, .58, .3 + (i % 2 ? .08 : -.06), g, 12, 8); solid(g, .02); return 'lo'; },
+  planter: s => { const g = s.g, n = plantSeed(s), wh = M('#fbf8f4', { roughness: .5 }); box(1.46, .4, .46, M('#f8cfdd', { roughness: .6 }), 0, 0, .3, g); box(1.54, .07, .52, wh, 0, .39, .3, g); box(1.5, .05, .49, M('#d9cfc8', { roughness: .7 }), 0, 0, .3, g); solid(g, .02); box(1.42, .02, .4, M('#6a4a3a', { roughness: 1 }), 0, .452, .3, g);
+    for (let i = 0; i < 7; i++) { const x = -.6 + i * .2, z = .3 + (i % 2 ? .07 : -.06), k = (i + n) % 4; (k === 1 ? fernPlant(g, x, .46, z, .5, n + i, null) : leafPlant(g, x, .46, z, .85 + (i % 3) * .12, n + i, ['#4fa362', '', '#3f9668', '#e8668e'][k], k === 3 ? '#ffb9cf' : null)).userData.plant = 'planter' + i; } return 'lo'; },
   workbench: s => { const g = s.g; const m = wd('#7a5532'); box(1.6, .06, .6, m, 0, .86, .32, g); box(1.5, .7, .04, m, 0, .1, .1, g); for (const x of [-.72, .72]) box(.06, .86, .06, m, x, 0, .55, g); cyl(.08, .1, .2, M('#3f7a52', { metalness: .4 }), -.4, .92, .35, g); box(.3, .08, .12, M('#c8322b', { metalness: .3 }), .3, .92, .3, g); solid(g, .02); R.tops.push({ x: s.x + Math.sin(s.ry) * .32, z: s.z + Math.cos(s.ry) * .32, y: .89, w: .8, d: .4, ry: s.ry, desc: 'the workbench' }); return 'lo'; },
   sacks: s => { const g = s.g; const m = M('#b39b6b', { roughness: 1 }); for (let i = 0; i < 3; i++) { const b = sph(.28, m, -.5 + i * .5, .22 + (i === 1 ? .3 : 0), .35, g); b.scale.set(1, .7, .8); } solid(g, .02); return 'lo'; },
   toolrack: s => { const g = s.g; box(1.4, .6, .03, wd('#5a3a22'), 0, 1.5, .015, g); for (let i = 0; i < 5; i++) { cyl(.012, .012, .45, M('#7a5532'), -.5 + i * .25, 1.55, .06, g, 8); box(.12, .06, .02, IRON(), -.5 + i * .25, 1.98, .06, g); } return 'hi'; },

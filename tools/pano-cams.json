@@ -31,24 +31,6 @@
   ],
   "yaw": 36
  },
- "cloudforest": {
-  "zone": "changi",
-  "pos": [
-   -34.2,
-   3.4,
-   11.3
-  ],
-  "at": [
-   -34,
-   11
-  ],
-  "yaw": 296,
-  "within": [
-   -45,
-   6,
-   21
-  ]
- },
  "waterway": {
   "zone": "punggol",
   "pos": [
