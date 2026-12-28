@@ -864,6 +864,7 @@ function phoenixEmbers(sc, dt, sp) {
 function updateRide(dt, t, moved, turn) {
   if (!RIDE.on || !RIDE.sc) return;
   const g = RIDE.sc.g; RIDE.lean += (clamp(-turn * .18, -.28, .28) - RIDE.lean) * Math.min(1, dt * 6);
+  if (g.parent !== scene) scene.add(g); g.visible = true; // whatever put it away before (a race, a stall, the photo camera): riding means it is there. The photo camera hides it again for a scenery picture
   g.position.set(WP.pos.x, WP.y, WP.pos.z); g.rotation.set(0, WP.ry, RIDE.lean, 'YXZ');
   const col = RIDE.sc.update(dt, t, moved); phoenixEmbers(RIDE.sc, dt, moved);
   if (RIDE.xmT) { RIDE.xmT -= dt; if (RIDE.xmT <= 0) { RIDE.xmT = 45; xmasPop(); }
