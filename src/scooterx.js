@@ -1,5 +1,6 @@
 // The second wave of e-scooter designs (rs10 onwards). makeScooter() calls XB[design.x](ctx) to add each
 // design's own head and extras, and scooterSvg() uses SVGX[design.x] for the little Wonder Vault picture.
+import { streamer } from './streamer.js';
 import { THREE, PI } from './core.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -285,40 +286,20 @@ export function premium(c, P) {
   }
   if (P.tips) tipObjs.push(...P.tips);
   // streamers from each tip and a wide glowing band low behind the deck, in world space
-  const R = P.ribbons, pal = R.cols === 'rainbow' ? null : cols(R.cols), TN = 46, LIFE = R.life ?? 1.3;
+  const R = P.ribbons, pal = R.cols === 'rainbow' ? null : cols(R.cols), LIFE = R.life ?? 1.3;
   const colAt = (u, out) => { u = (u % 1 + 1) % 1; if (!pal) return out.setHSL(u, 1, .6); const k = u * pal.length, i = Math.floor(k), f = k - i; return out.copy(pal[i]).lerp(pal[(i + 1) % pal.length], f); };
   const ribbons = tipObjs.map((src, i) => ({ src, hw: R.hw ?? .09, off: i * .33, wave: R.wave ?? .06 }));
-  if (R.band !== false) ribbons.push({ src: null, local: new THREE.Vector3(0, .06, -.55), hw: R.bandW ?? .34, off: .6, wave: 0 });
-  for (const rb of ribbons) {
-    const pos = new Float32Array(TN * 6), col = new Float32Array(TN * 6), idx = [];
-    for (let i = 0; i < TN - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3).setUsage(THREE.DynamicDrawUsage)); geo.setIndex(idx); geo.setDrawRange(0, 0);
-    rb.mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
-    rb.mesh.frustumCulled = false; rb.mesh.renderOrder = 9; rb.mesh.userData.noSnow = true; rb.hist = []; c.extra.push(rb.mesh);
-  }
-  const wp = new THREE.Vector3(), side = new THREE.Vector3(), hc = new THREE.Color();
+  if (R.band !== false) ribbons.push({ src: null, local: new THREE.Vector3(0, .14, -.55), hw: R.bandW ?? .34, off: .6, wave: 0 });
+  for (const rb of ribbons) { rb.st = streamer({ hw: rb.hw * 1.1, wave: rb.wave, flat: !rb.src, life: LIFE, op: rb.src ? .95 : .6, colour: (i, t, out) => colAt(.35 + t * .1 + i * .022 + rb.off, out) }); c.extra.push(rb.st.mesh); }
+  const wp = new THREE.Vector3();
   live.push((dt, t, sp) => {
     if (W) { // the petals fan open as you go faster, and the wings flap
       const open = Math.min(1, (W.rest ?? .3) + sp / 8), fl = (W.flap ?? 1.8) + Math.min(12, sp) * .3, amp = (W.amp ?? .1) + Math.min(.18, sp * .015);
       for (const { wg, sx, ps } of wings) { ps.forEach((f, i) => f.rotation.z = -sx * ((W.a0 ?? .3) + i * W.da * open)); wg.rotation.z = -sx * (Math.sin(t * fl * PI) * amp - .05 + open * .12); wg.rotation.x = -.3 - Math.min(.28, sp * .022); }
     }
     if (!g.parent) return; // a picture, not the world
-    g.updateWorldMatrix(true, true); side.set(1, 0, 0).transformDirection(g.matrixWorld);
-    for (const rb of ribbons) {
-      if (rb.mesh.parent !== g.parent) g.parent.add(rb.mesh); rb.mesh.visible = g.visible;
-      if (rb.src) rb.src.getWorldPosition(wp); else wp.copy(rb.local).applyMatrix4(g.matrixWorld);
-      const H = rb.hist; if (!H.length || wp.distanceTo(H[0].p) > .1) H.unshift({ p: wp.clone(), s: side.clone(), age: 0 });
-      for (const h of H) h.age += dt; while (H.length > TN || (H.length && H[H.length - 1].age > LIFE)) H.pop();
-      const pos = rb.mesh.geometry.attributes.position, col = rb.mesh.geometry.attributes.color, n = H.length;
-      for (let i = 0; i < n; i++) {
-        const h = H[i], k = Math.pow(Math.max(0, 1 - h.age / LIFE), 1.4) * (1 - i / TN) * Math.min(1, i / 2 + .3), w = rb.hw * (1 - i / TN * .5);
-        const y = h.p.y + (rb.wave ? Math.sin(h.age * 7 + i * .45) * rb.wave : 0);
-        pos.setXYZ(i * 2, h.p.x - h.s.x * w, y, h.p.z - h.s.z * w); pos.setXYZ(i * 2 + 1, h.p.x + h.s.x * w, y + (rb.wave ? .03 : 0), h.p.z + h.s.z * w);
-        colAt(.35 + t * .1 + i * .022 + rb.off, hc).multiplyScalar(k * (rb.wave ? 1 : .7));
-        col.setXYZ(i * 2, hc.r, hc.g, hc.b); col.setXYZ(i * 2 + 1, hc.r * (rb.wave ? 1 : .6), hc.g * (rb.wave ? 1 : .6), hc.b);
-      }
-      pos.needsUpdate = col.needsUpdate = true; rb.mesh.geometry.setDrawRange(0, Math.max(0, n - 1) * 6);
-    }
+    g.updateWorldMatrix(true, true);
+    for (const { src, local, st } of ribbons) { if (st.mesh.parent !== g.parent) g.parent.add(st.mesh); st.mesh.visible = g.visible; if (src) src.getWorldPosition(wp); else wp.copy(local).applyMatrix4(g.matrixWorld); st.step(wp, dt, t); }
   });
   c.setTips(() => tipObjs.map(o => o.getWorldPosition(new THREE.Vector3())));
   c.setEmbers(P.embers.map(e => Object.assign({}, e, { cols: cols(e.cols) })));

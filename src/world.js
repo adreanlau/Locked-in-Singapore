@@ -1001,8 +1001,6 @@ export function buildZone(id) {
   for (const g of [Z.treeG, Z.group]) if (g) for (const o of [...g.children]) { if (g === Z.group && !o.userData.tree) continue; const { x, z } = o.position; if (!x && !z) continue;
     if (!Z.missions.some(m => { const s = Math.sin(m.ry), c = Math.cos(m.ry), dx = x - m.x, dz = z - m.z, f = dx * s + dz * c, w = Math.abs(dx * c - dz * s); return f > -1.6 && f < 15 && w < 3.2 + f * .16; })) continue;
     g.remove(o); for (let i = Z.circs.length - 1; i >= 0; i--) if (Math.hypot(Z.circs[i].x - x, Z.circs[i].z - z) < .05) Z.circs.splice(i, 1); if (Z.canopy) Z.canopy = Z.canopy.filter(q => Math.hypot(q[0] - x, q[1] - z) > .05); (Z.cutTrees = Z.cutTrees || []).push([x, z]); }
-  // how big and where every tree crown and bush is, so the camera never sits inside the leaves
-  Z.crowns = Z.crowns || []; { const bb = new THREE.Box3(); for (const g of [Z.treeG, Z.flowerG]) if (g) { g.updateMatrixWorld(true); for (const o of g.children) { bb.setFromObject(o); const w = Math.min(bb.max.x - bb.min.x, bb.max.z - bb.min.z), h = bb.max.y - bb.min.y; if (!(w > .9 && w < 14 && h > .7)) continue; const r = Math.min(w, h) * .47; Z.crowns.push([(bb.min.x + bb.max.x) / 2, bb.max.y - r, (bb.min.z + bb.max.z) / 2, r + .25]); } } }
   layDown(Z); if (Z.flowerG) for (const o of [...Z.flowerG.children]) if (groundY(Z, o.position.x, o.position.z) > 0) { Z.flowerG.remove(o); if (o.geometry) o.geometry.dispose(); } // no flowers through a path, a plaza or the playground mat
   batchStatic(Z.flowerG); batchStatic(Z.treeG); batchStatic(town);
   dressShowroom();

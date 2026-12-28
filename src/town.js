@@ -336,9 +336,9 @@ export function dressTown(H) {
 
   /* ---------- bushes (one instanced mesh) ---------- */
   {
-    const clusters = []; for (let i = 0; i < 34; i++) { const p = lot(1.4, i < 12 ? [8, 40] : null); if (!p || (id === 'poppiloo' && p[1] > 8)) continue; if (id === 'changi') planter(p[0], p[1]); else { clusters.push(p); addCirc(p[0], p[1], .95); (Z.crowns = Z.crowns || []).push([p[0], .4, p[1], 1.6]); } }
+    const clusters = []; for (let i = 0; i < 34; i++) { const p = lot(1.4, i < 12 ? [8, 40] : null); if (!p || (id === 'poppiloo' && p[1] > 8)) continue; if (id === 'changi') planter(p[0], p[1]); else { clusters.push(p); addCirc(p[0], p[1], .95); } }
     const n = clusters.length * 3; if (n) {
-      const im = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 14, 10), K(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .85 })), n); const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), col = new THREE.Color();
+      const im = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 14, 10), K(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .85 })), n); im.material.userData.fade = true; const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), col = new THREE.Color();
       const greens = ['#8fd69a', '#9fe0a8', '#7fcf8f', '#a8e8b8', '#b8e6a0'], blooms = ['#ffc1d9', '#d9c8ff', '#ffd1b0'];
       let k = 0; for (const [x, z] of clusters) { const bloom = RND() < .3; for (let j = 0; j < 3; j++) { const a = j * 2.1 + RND(), d = j ? .55 : 0, s = .55 + RND() * .35; mtx.compose(new THREE.Vector3(x + Math.cos(a) * d, s * .55, z + Math.sin(a) * d), q, new THREE.Vector3(s, s * .8, s)); im.setMatrixAt(k, mtx); im.setColorAt(k, col.set(bloom && j === 0 ? pick(blooms) : pick(greens))); k++; } }
       im.castShadow = true; im.receiveShadow = true; Z.group.add(im);
@@ -438,7 +438,6 @@ export function dressTown(H) {
   function townTree(x, z, s) {
     const u = RND(); leafyTree(x, z, s, RND, { kind: u < .45 ? 'round' : u < .7 ? 'tall' : 'rain', leaf: pick(['green', 'green', 'lime', 'lime', 'pink', 'gold']) });
     addCirc(x, z, .4 * s); (Z.canopy = Z.canopy || []).push([x, z, 2.4 * s]);
-    (Z.crowns = Z.crowns || []).push([x, (u < .45 ? 3.6 : u < .7 ? 5.4 : 3.6) * s, z, (u < .45 ? 2.5 : u < .7 ? 2.4 : 2.7) * s]);
   }
 
   /* ---------- extras per area ---------- */

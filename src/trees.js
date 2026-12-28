@@ -7,7 +7,7 @@ import { THREE, CTX, PI, M, mkRng } from './core.js';
 const C = {};
 const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
 const tex = (c, rx = 1, ry = 1) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = CTX.renderer ? Math.min(8, CTX.renderer.capabilities.getMaxAnisotropy()) : 4; return t; };
-const keep = m => { m.userData.keep = true; return m; };
+const keep = m => { m.userData.keep = m.userData.fade = true; return m; }; // (fade: see-through when it hangs in front of the camera, snow.js)
 let s0 = 11; const r = () => (s0 = (s0 * 16807) % 2147483647) / 2147483647;
 const mix = (a, b, k) => '#' + [0, 2, 4].map(i => Math.round(parseInt(a.substr(1 + i, 2), 16) * (1 - k) + parseInt(b.substr(1 + i, 2), 16) * k).toString(16).padStart(2, '0')).join('');
 

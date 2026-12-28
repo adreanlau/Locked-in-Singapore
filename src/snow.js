@@ -6,6 +6,17 @@ import { THREE } from './core.js';
 
 export const SNOWU = { uSnow: { value: 0 }, uSnowL: { value: 1 } };
 
+// trees, bushes and parasols (userData.fade): whatever hangs right in front of the camera, or between it and your kitty,
+// turns see-through. The camera itself stays where you put it.
+export const FADEU = { uEye: { value: new THREE.Vector3() }, uFade: { value: 0 } };
+const F_FADE = `
+  if (uFade > .5) {
+    vec3 fa = uEye - cameraPosition, fb = vSnW - cameraPosition; float fl = dot(fa, fa), ft = dot(fb, fa) / max(fl, .01);
+    float fd = length(fb - fa * clamp(ft, 0., 1.)), fr = mix(1.8, .8, clamp(ft, 0., 1.));
+    float fk = max(smoothstep(fr * .62, fr, fd), smoothstep(.8, .95, ft));
+    if (fk < .996 && fk <= fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))) discard;
+  }`;
+
 const V_HEAD = 'varying vec3 vSnW; varying vec3 vSnN;\n';
 const V_BODY = `
 #ifdef USE_INSTANCING
@@ -73,13 +84,13 @@ function okMat(m) {
   return true;
 }
 function patch(m, cov) {
-  m.userData.snowy = true; const pre = m.userData.pre, key = 'snow2' + (m.userData.preKey || '');
+  m.userData.snowy = true; const pre = m.userData.pre, fade = !!m.userData.fade, key = 'snow2' + (fade ? 'f' : '') + (m.userData.preKey || '');
   m.onBeforeCompile = sh => {
     if (pre) pre(sh);
-    sh.uniforms.uSnow = SNOWU.uSnow; sh.uniforms.uSnowL = SNOWU.uSnowL; sh.uniforms.uSnowCov = { value: cov };
+    sh.uniforms.uSnow = SNOWU.uSnow; sh.uniforms.uSnowL = SNOWU.uSnowL; sh.uniforms.uSnowCov = { value: cov }; if (fade) Object.assign(sh.uniforms, FADEU);
     sh.vertexShader = V_HEAD + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>' + V_BODY);
-    sh.fragmentShader = F_HEAD + sh.fragmentShader
-      .replace('#include <color_fragment>', '#include <color_fragment>' + F_REAL + F_COVER)
+    sh.fragmentShader = F_HEAD + (fade ? 'uniform vec3 uEye; uniform float uFade;\n' : '') + sh.fragmentShader
+      .replace('#include <color_fragment>', '#include <color_fragment>' + (fade ? F_FADE : '') + F_REAL + F_COVER)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>' + F_ROUGH)
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>' + F_METAL)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>' + F_SPARK);

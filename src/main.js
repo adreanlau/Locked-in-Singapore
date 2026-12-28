@@ -5,7 +5,7 @@ import { THREE, CTX, api, PI, V3, clamp, ease, esc, mkRng, fx, dispose, softTex 
 import { memoryPuzzle } from './memory.js';
 import { A, audioInit, unlockAudio, trackState, trackSeek, setVol, playSong, startAmb, stopAmb, sfx, setWeather } from './audio.js';
 import { condAt, updateWeather, condLabel } from './weather.js';
-import { SNOWU, trackFeet, trackRide, onWater } from './snow.js';
+import { SNOWU, FADEU, trackFeet, trackRide, onWater } from './snow.js';
 import { holdTreat, setLeft, eatPose, eatEnd, eatFx, BITES, EAT_T } from './eat.js';
 import { initMini, GAMES } from './mini.js';
 import { guide, hideGuide, chipIcon } from './guide.js';
@@ -416,8 +416,7 @@ function updateWorld(dt, t) {
   // then glide there instead of jumping: in quickly, back out gently
   let cw = dist; const crt = CAMR.r.set(dir.z, 0, -dir.x).normalize();
   for (const off of CAMR.offs) { CAMR.o.copy(tgt).addScaledVector(crt, off); camRay.set(CAMR.o, dir); camRay.far = dist; const hit = camRay.intersectObjects(Z.camBlock, false)[0]; if (hit) cw = Math.min(cw, Math.max(.8, hit.distance - .3)); }
-  // not inside a tree or a bush either: come in to just in front of it
-  for (const [a, b, c, r] of Z.crowns || []) { const px = tgt.x + dir.x * cw - a, pz = tgt.z + dir.z * cw - c; if (px * px + pz * pz > r * r) continue; const py = tgt.y + dir.y * cw - b; if (px * px + py * py + pz * pz > r * r) continue; const ox = tgt.x - a, oy = tgt.y - b, oz = tgt.z - c, h = ox * dir.x + oy * dir.y + oz * dir.z, q = h * h - (ox * ox + oy * oy + oz * oz - r * r); if (q > 0) { const e = -h - Math.sqrt(q); if (e > 0) cw = Math.min(cw, Math.max(1.6, e)); } }
+  // trees and bushes never move the camera: their leaves turn see-through in front of it (FADEU in snow.js)
   if (!(WP.camD > 0) || WP.camZ !== Z) { WP.camD = cw; WP.camZ = Z; }
   WP.camD += (cw - WP.camD) * Math.min(1, dt * (cw < WP.camD ? 20 : 2.5)); dist = WP.camD;
   camera.position.copy(tgt).addScaledVector(dir, dist); if (dir.y > -.05) camera.position.y += clamp(3.4 - dist, 0, 2) * .62; { const lo = .3 + flY; if (camera.position.y < lo) camera.position.y = lo; }
@@ -427,6 +426,7 @@ function updateWorld(dt, t) {
   // on the Kitty Wheel you look out from the middle of the cabin (Jump, now called View, swaps to the camera outside)
   { const fe = WP.sit && WP.sit.fe, on = fe && !WP.whV ? 1 : 0; WP.whK = fe ? clamp((WP.whK || 0) + (on ? dt : -dt) / .7, 0, 1) : 0; if (!!fe !== !!WP.whB) { WP.whB = !!fe; $('#jumpB').textContent = fe ? 'View' : 'Jump'; }
     if (WP.whK > 0) { const k = ease(WP.whK); Z.wheel.eye(fe[0], SV).addScaledVector(dir, .5); camera.position.lerp(SV, k); if (k > .5) camera.lookAt(camera.position.x - dir.x, camera.position.y - dir.y, camera.position.z - dir.z); } Z.eyeUp = fe ? camera.position : null; }
+  FADEU.uEye.value.set(tgt.x, tgt.y - .6, tgt.z); FADEU.uFade.value = WP.sit && WP.sit.fe ? 0 : 1;
   camera.updateMatrixWorld(); sunFollow(Z, WP.pos, camera);
   if (Z.sky) Z.sky.position.set(camera.position.x, 0, camera.position.z);
   wxTick(Z, dt);
@@ -3286,6 +3286,7 @@ async function warmUp(sc, ms) {
 function frame(now) {
   requestAnimationFrame(frame); if (HOLD) { last = now; PACE.pause(1); return; }
   const last0 = last, dt = Math.min(.05, (now - last) / 1000); last = now; const t = now / 1000;
+  FADEU.uFade.value = 0;
   if (MODE === 'world') { updateWorld(dt, t); updatePeers(dt); miniT += dt; if (miniT > .1) { miniT = 0; drawMini(); } lodT += dt; if (lodT > .25) { lodT = 0; lodTick(); if (WORLD.Z) thinCasters(WORLD.Z, WP.pos); } }
   else if (MODE === 'room') updateRoom(dt, t);
   else if (MODE === 'mini') { MINI.update(t); if (MINI.town()) { townTick(dt, t); updateFireworks(dt); shadeTick(dt, now); } mpPush(); }
