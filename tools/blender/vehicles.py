@@ -166,7 +166,7 @@ def finish1(name, budget, ground, half, aod, rays, share):
     # everything together, for the soft corner shadows
     VV, FF = [], []
     for o in os_:
-        if o['slot'] in ('glow', 'shine'): continue
+        if o['slot'] in ('glow', 'shine') or o.get('grp') == 'whisk': continue
         b = len(VV); VV += [v.co.copy() for v in o.data.vertices]; FF += [[b + i for i in p.vertices] for p in o.data.polygons]
     if ground: b = len(VV); VV += [Vector(q) for q in ((-40, -40, 0), (40, -40, 0), (40, 40, 0), (-40, 40, 0))]; FF.append([b, b + 1, b + 2, b + 3])
     ALL = BVHTree.FromPolygons(VV, FF); RND = []
@@ -547,12 +547,25 @@ def nap():                                               # a town cat asleep: bo
         tag(lambda: [ball((e * .1, .05, .36), .066, 'cream', (1, .72, 1.25), seg=18)] + [ball((e * .1 + dx, .05, .435), .026, 'cream', seg=10) for dx in (-.03, 0, .03)] + [ball((e * .2, .035, -.06), .06, 'cream', (.95, .62, 1.4), seg=16)], 'paws')
     q = ball((0, .13, .2), .15, 'cream', (.95, .8, .8)); q['grp'] = 'paws'
     finish('nap', {'body': 700, 'paws': 760}, aod=.25)
+def ribbon(on, ray, w, grp, lift, nu=18, nv=6):          # a painted-on stripe: ray(u, v) -> (from, towards) for u, v in -1..1; the edges sink into the skin, so it never looks stuck on
+    bm = bmesh.new(); G = []
+    for i in range(nu + 1):
+        u = -1 + 2 * i / nu; row = []; hw = w * max(.03, 1 - abs(u) ** 2.4) ** .8
+        for k in range(nv + 1):
+            v = -1 + 2 * k / nv; a, d = ray(u, v * hw); p, n, *_ = on.t.ray_cast(V(*a), V(*d)); e = 1 - max(abs(v), abs(u) ** 6) ** 2
+            row.append(bm.verts.new(p + n * (lift * (1.7 * e ** .5 - .7))))
+        G.append(row)
+    for a, b in zip(G, G[1:]):
+        for k in range(nv): bm.faces.new((a[k], a[k + 1], b[k + 1], b[k]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); m = sum(((f.calc_center_median() - Vector((0, 0, .02))).dot(f.normal) for f in bm.faces), 0.0)
+    if m < 0: bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
+    o = obj(bm, 'ribbon', 'rose'); o['grp'] = grp; o['whole'] = 1; return o
 def napstr():
     P = [tube([(0, .17, -.3), (0, .205, -.12), (0, .195, .08), (0, .18, .2)], [.19, .225, .205, .165], 'paint', seg=36)] + [ball((e * .17, .13, -.2), .15, 'paint', (.8, 1, 1.25)) for e in (-1, 1)] + [ball((e * .15, .08, .16), .1, 'paint', (.9, .85, 1.3)) for e in (-1, 1)]
-    o = melt(P, 'body', .012, 8); C = []
-    for z, w in ((-.36, .11), (-.22, .2), (-.08, .2), (.05, .17)):
-        for e in (-1, 1): C.append(prism([(e * .03, z - .03), (e * w, z + .0), (e * (w + .03), z + .025), (e * .03, z + .028)], 'y', .1, 1, .012))
-    patch(o, C, 'rose', .0085); [q.__setitem__('grp', 'str') for q in SC.objects if q is not o]; bpy.data.objects.remove(o); finish('napstr', {'str': 420, 'body': 420}, aod=.1)
+    o = melt(P, 'body', .012, 8); on = On(o)
+    for z, th, w in ((-.34, .8, .02), (-.215, 1.12, .024), (-.085, 1.15, .024), (.045, 1.0, .021)):
+        ribbon(on, lambda u, v: ((math.sin(u * th) * 2, .16 + math.cos(u * th) * 2, z + v + .045 * u * u), (-math.sin(u * th), -math.cos(u * th), 0)), w, 'str', .0032)
+    bpy.data.objects.remove(o); finish('napstr', {'str': 520}, half=False, aod=.1)
 def napcal():
     P = [tube([(0, .17, -.3), (0, .205, -.12), (0, .195, .08), (0, .18, .2)], [.19, .225, .205, .165], 'paint', seg=36)] + [ball((e * .17, .13, -.2), .15, 'paint', (.8, 1, 1.25)) for e in (-1, 1)] + [ball((e * .15, .08, .16), .1, 'paint', (.9, .85, 1.3)) for e in (-1, 1)]
     o = melt(P, 'body', .012, 8)
@@ -572,7 +585,10 @@ def naphead():                                           # the pivot (0, 0, 0) i
     finish('naphead', {'body': 460, 'face': 330, 'ear': 9e5, 'earW': 9e5, 'eyes': 260, 'whisk': 160}, ground=False, aod=.035)
 def naphstr():
     o = melt([ball((0, 0, 0), .2, 'paint', (1.13, .95, .98))] + [ball((e * .11, -.06, .06), .11, 'paint') for e in (-1, 1)], 'body', .009, 6)
-    patch(o, [prism([(a - w * .4, .155), (a + w * .4, .155), (a + w, .11), (a + w * .5, y), (a - w * .5, y), (a - w, .11)], 'z', 0, 1, .002) for a, w, y in ((0, .013, .065), (-.045, .011, .08), (.045, .011, .08))], 'rose', .006); bpy.data.objects.remove(o); finish('naphstr', {'body': 160}, half=False, ground=False, aod=.05)
+    on = On(o)
+    for x0, y0, y1, sl, w in ((0, .062, .16, 0, .0115), (-.046, .078, .152, -.12, .01), (.046, .078, .152, .12, .01)):
+        ribbon(on, lambda u, v: ((x0 + v + sl * (y1 - y0) * .5 * u, y0 + (y1 - y0) * (u * .5 + .5) + .35, 1), (0, -.35, -1)), w, 'body', .0028, 14, 6)
+    bpy.data.objects.remove(o); finish('naphstr', {'body': 330}, half=False, ground=False, aod=.05)
 def naptail(): tube([(0, .02, .03), (.14, 0, -.09), (.33, -.015, -.02), (.4, -.02, .2), (.36, -.02, .42), (.27, -.01, .5)], [.05, .056, .058, .058, .055, .045], 'paint', seg=14, res=6); finish('naptail', {'body': 420}, half=False, ground=False, aod=.05)
 
 if __name__ == '__main__':

@@ -98,7 +98,7 @@ function tugboat() {
 }
 
 /* ---------- little boats with kitties ---------- */
-function kitty(R, s = .75) { const f = CTX.fur; CTX.fur = false; const av = makeAvatar(randomLook(R), { shells: 0, lowShells: 0 }); CTX.fur = f; // far out on the water: no fur shells needed
+function kitty(R, s = .75) { const f = CTX.fur, n = CTX.newCat; CTX.fur = CTX.newCat = false; const av = makeAvatar(randomLook(R), { shells: 0, lowShells: 0 }); CTX.fur = f; CTX.newCat = n; /* the boat kittens keep their own simple look */ // far out on the water: no fur shells needed
   av.g.scale.setScalar(s); av.g.userData.noSnow = true; av.seated = true; av.ground = true; return av; }
 const boatM = () => paint(.5); // vertex colours: these stay whole when a boat is joined together
 function made(f, R, L, seat, more = {}) { const g = new THREE.Group(), b = kit(), i = (R() * 6) | 0, m = boatM(); f(b, i); b.mesh(m, g).userData.live = true; return { g, L, seat, m, i, ...more }; }

@@ -1,7 +1,7 @@
 // Shared 3D helpers. CTX.g is the group new meshes go into; CTX.R is the current escape-room runtime.
 import * as THREE from 'three';
 export { THREE };
-export const CTX = { g: null, R: null, renderer: null, DOT: null, q: 'high' };
+export const CTX = { g: null, R: null, renderer: null, DOT: null, q: 'high', newCat: true };
 export const api = {}; // UI functions main.js provides (say, lock, inspect, give, take, jot, roomCleared, ...)
 export const PI = Math.PI, V3 = THREE.Vector3;
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));

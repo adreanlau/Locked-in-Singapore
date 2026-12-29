@@ -302,7 +302,8 @@ export function makeAvatar(look = {}, opt = {}) {
       add(vehPart(n, 'bodyW'), earM, 0, 0, 0, q, true); add(vehPart(n, 'inW'), earIn, 0, 0, 0, q); }
     else if (L.ea === 1) { const r = add(S(.11, 14, 10), plainFur, 0, .06, 0, e, true); r.scale.set(1, .95, .55); add(S(.07, 12, 8), pink, 0, .05, .04, e).scale.set(1, .9, .4); }
     else { const c = add(new THREE.ConeGeometry(.12 * big, .22 * big, 4), plainFur, 0, .1 * big, 0, e, true); c.rotation.y = PI / 4; c.scale.z = .55; const i = add(new THREE.ConeGeometry(.075 * big, .15 * big, 4), pink, 0, .085 * big, .03, e); i.rotation.y = PI / 4; i.scale.z = .35; }
-    if (L.ea === 4 && s === 1) { const bowM = M(COLLAR_COLS[L.tc], { roughness: .6 }); for (const k of [-1, 1]) { const b = add(new THREE.ConeGeometry(.05, .09, 8), bowM, k * .045, .04, .05, e); b.rotation.z = k * PI / 2; } add(S(.022, 8, 6), bowM, 0, .04, .05, e); }
+    if (L.ea === 4 && s === 1) { const bowM = M(COLLAR_COLS[L.tc], { roughness: .6 }); if (NEW) { const bw = new THREE.Group(); bw.position.set(-.012, hooded ? .125 : .092, hooded ? .15 : .085); bw.rotation.set(-.12, .1, .3); bw.scale.setScalar(1.25); e.add(bw); for (const k of [-1, 1]) { const b = add(S(.045, 14, 10), bowM, k * .048, 0, 0, bw, true); b.scale.set(1.05, .85, .5); b.rotation.z = k * .22; } add(S(.024, 12, 8), bowM, 0, 0, .012, bw); }
+      else { for (const k of [-1, 1]) { const b = add(new THREE.ConeGeometry(.05, .09, 8), bowM, k * .045, .04, .05, e); b.rotation.z = k * PI / 2; } add(S(.022, 8, 6), bowM, 0, .04, .05, e); } }
   }
 
   // hood: a felt cap that frames the face, tilted back like a real hood
@@ -406,6 +407,7 @@ export function makeAvatar(look = {}, opt = {}) {
         if (gnd) { legL.rotation.z = L2(0, .12); legR.rotation.z = L2(0, -.12); armL.rotation.x = L2(armL.rotation.x, .35); armR.rotation.x = L2(armR.rotation.x, .35); armL.rotation.z = L2(-.18, -.45); armR.rotation.z = L2(.18, .45); }
         else { armL.rotation.x = L2(armL.rotation.x, -.55); armR.rotation.x = L2(armR.rotation.x, -.55); }
         head.rotation.y = Math.sin(t * .45) * .4 * sk;
+        tail.rotation.y = L2(tail.rotation.y, 1.78 + Math.sin(t * 1.7) * .08); tail.rotation.z = L2(tail.rotation.z, Math.sin(t * 2.2) * .07); // the tail curls round to the side, not through the backrest
         // lying on a sun bed: leaning far back, legs out, paws on the tummy, now and then a little nap in the sun
         av.lieK = (av.lieK || 0) + ((av.lie && av.seated ? 1 : 0) - (av.lieK || 0)) * Math.min(1, dt * 5); const lk = sm(av.lieK) * sk;
         if (lk > .002) { const Q = (a, b) => a + (b - a) * lk, br = Math.sin(t * 1.5) * .012, nap = sm((Math.sin(t * .33 + 1) + .35) * 2.2) * lk;
