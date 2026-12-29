@@ -3,13 +3,13 @@
 // roads, U-turn at the far ends, keep a gap from the car in front, stop for kitties and scooters
 // in their lane, and take turns at crossings with traffic lights. Each car is solid (blockedW).
 import { THREE, PI, softTex } from './core.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { vehMesh, deeper } from './vehicles.js';
 
 export const CAR_LIVERIES = [
   { body: '#ff8fc0', trim: '#ffd6e8', glow: '#ff4fb8' },   // pink
   { body: '#6fb0ff', trim: '#d6ecff', glow: '#4fd8ff' },   // blue
   { body: '#9a2a45', trim: '#f3c6d2', glow: '#ff4a6a' },   // maroon
-  { body: '#f7f4fb', trim: '#ffd6e8', glow: '#c08aff' },   // white
+  { body: '#f7f4fb', trim: '#ffd6e8', glow: '#c08aff', stripe: '#c3b2ea' },   // white
 ];
 // kitty taxis (Changi): Singapore taxi blue and yellow, with a glowing TAXI sign on the roof
 export const TAXI_LIVERIES = [
@@ -23,99 +23,24 @@ function taxiTex() {
   TAXI_TX = new THREE.CanvasTexture(c); TAXI_TX.colorSpace = THREE.SRGBColorSpace; return TAXI_TX;
 }
 
-/* ---------- shared textures (drawn once) ---------- */
-let TX = null;
-function textures() {
-  if (TX) return TX;
-  const atlas = document.createElement('canvas'); atlas.width = 1024; atlas.height = 512; const g = atlas.getContext('2d');
-  // left half: the kitty face for the front bumper (transparent around it)
-  g.clearRect(0, 0, 1024, 512);
-  g.fillStyle = '#fffafc'; g.beginPath(); g.ellipse(256, 300, 240, 170, 0, 0, 7); g.fill();
-  g.fillStyle = 'rgba(255,120,160,.45)'; for (const x of [96, 416]) { g.beginPath(); g.ellipse(x, 300, 50, 30, 0, 0, 7); g.fill(); }
-  g.strokeStyle = '#3a2433'; g.lineCap = 'round'; g.lineWidth = 16; for (const x of [160, 352]) { g.beginPath(); g.arc(x, 236, 46, PI * 1.12, PI * 1.88); g.stroke(); }
-  g.fillStyle = '#ff6f9a'; g.beginPath(); g.moveTo(232, 262); g.quadraticCurveTo(256, 252, 280, 262); g.quadraticCurveTo(270, 288, 256, 290); g.quadraticCurveTo(242, 288, 232, 262); g.fill();
-  g.fillStyle = '#8a1f3a'; g.beginPath(); g.moveTo(200, 304); g.quadraticCurveTo(256, 318, 312, 304); g.quadraticCurveTo(306, 384, 256, 390); g.quadraticCurveTo(206, 384, 200, 304); g.fill();
-  g.fillStyle = '#ff8fae'; g.beginPath(); g.ellipse(256, 366, 34, 20, 0, 0, 7); g.fill();
-  g.strokeStyle = '#3a2433'; g.lineWidth = 8; g.beginPath(); g.moveTo(256, 290); g.lineTo(256, 304); g.stroke();
-  g.lineWidth = 6; for (const s of [-1, 1]) for (const [dy, ey] of [[-8, -24], [8, 6], [24, 36]]) { g.beginPath(); g.moveTo(256 + s * 130, 312 + dy); g.lineTo(256 + s * 230, 312 + ey); g.stroke(); }
-  // right half: a white paw print
-  const paw = (cx, cy, s) => { g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(cx, cy + 40 * s, 70 * s, 58 * s, 0, 0, 7); g.fill(); for (const [px, py] of [[-78, -30], [-30, -78], [30, -78], [78, -30]]) { g.beginPath(); g.ellipse(cx + px * s, cy + py * s, 28 * s, 36 * s, px * .006, 0, 7); g.fill(); } };
-  paw(768, 270, 1.7);
-  const at = new THREE.CanvasTexture(atlas); at.colorSpace = THREE.SRGBColorSpace; at.anisotropy = 4;
-  // wheel rim: five spokes and a paw hub, tinted per car
-  const rim = document.createElement('canvas'); rim.width = rim.height = 256; const r = rim.getContext('2d');
-  r.fillStyle = '#ffffff'; r.beginPath(); r.arc(128, 128, 124, 0, 7); r.fill(); r.fillStyle = '#3a3448'; r.beginPath(); r.arc(128, 128, 100, 0, 7); r.fill();
-  r.fillStyle = '#ffffff'; for (let k = 0; k < 6; k++) { r.save(); r.translate(128, 128); r.rotate(k / 6 * PI * 2); r.beginPath(); r.moveTo(-14, -40); r.lineTo(14, -40); r.lineTo(9, -104); r.lineTo(-9, -104); r.fill(); r.restore(); }
-  r.beginPath(); r.arc(128, 128, 44, 0, 7); r.fill(); r.fillStyle = '#ff6f9a'; r.beginPath(); r.ellipse(128, 138, 15, 12, 0, 0, 7); r.fill(); for (const [px, py] of [[-17, -6], [-6, -18], [6, -18], [17, -6]]) { r.beginPath(); r.arc(128 + px, 128 + py, 6, 0, 7); r.fill(); }
-  const rt = new THREE.CanvasTexture(rim); rt.colorSpace = THREE.SRGBColorSpace;
-  // underglow: a soft oval
-  const gt = softTex(128, [[0, 255, 255, 255, 1], [.55, 255, 255, 255, .45], [1, 255, 255, 255, 0]], { r0: 4 });
-  TX = { atlas: at, rim: rt, glow: gt }; return TX;
-}
-
-/* ---------- one car: parts merged by material so a car costs about 8 draw calls ---------- */
-const MATS = new Map();
-function mats(L) {
-  if (MATS.has(L.body)) return MATS.get(L.body);
-  const T = textures();
-  const m = {
-    solid: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .32, metalness: .12 }),
-    lit: new THREE.MeshBasicMaterial({ vertexColors: true }),
-    decal: new THREE.MeshStandardMaterial({ map: T.atlas, transparent: true, roughness: .4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }),
-    rim: new THREE.MeshStandardMaterial({ map: T.rim, color: L.trim, roughness: .3, metalness: .3 }),
-    under: new THREE.MeshBasicMaterial({ map: T.glow, color: L.glow, transparent: true, opacity: .85, depthWrite: false, blending: THREE.AdditiveBlending }),
-  };
-  for (const k in m) m[k].userData.keep = true;
-  MATS.set(L.body, m); return m;
-}
-const tint = (geo, col) => { const g = geo.index ? geo.toNonIndexed() : geo, c = new THREE.Color(col), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2)); return g; };
-const at = (geo, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => { const o = new THREE.Object3D(); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.scale.set(sx, sy, sz); o.updateMatrix(); geo.applyMatrix4(o.matrix); return geo; };
-const uvHalf = (geo, right) => { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * .5 + (right ? .5 : 0)); return geo; };
-
+/* ---------- one car: a single model from Blender (see vehicles.js), four turning wheels and the glow under it ---------- */
+const UNDER = new Map(); let GLOWT = null, SIGN = null;
+const under = c => { if (!UNDER.has(c)) { GLOWT = GLOWT || softTex(128, [[0, 255, 255, 255, 1], [.55, 255, 255, 255, .45], [1, 255, 255, 255, 0]], { r0: 4 }); const m = new THREE.MeshBasicMaterial({ map: GLOWT, color: c, transparent: true, opacity: .85, depthWrite: false, blending: THREE.AdditiveBlending }); m.userData.keep = true; UNDER.set(c, m); } return UNDER.get(c); };
 export function makeKittyCar(L) {
-  const M = mats(L), solid = [], lit = [], decal = [];
-  const S = (geo, col, ...p) => solid.push(tint(at(geo, ...p), col)), Lt = (geo, col, ...p) => lit.push(tint(at(geo, ...p), col));
-  // body: a rounded side profile, extruded across the width
-  const sh = new THREE.Shape(); const P = [[-2.05, .3], [-2.12, .86], [-1.55, .98], [1.15, .94], [1.95, .7], [2.12, .5], [2.05, .3], [1.85, .2], [-1.85, .2]];
-  sh.moveTo(P[0][0], P[0][1]); for (let i = 1; i < P.length; i++) sh.lineTo(P[i][0], P[i][1]); sh.closePath();
-  const body = new THREE.ExtrudeGeometry(sh, { depth: 1.56, bevelEnabled: true, bevelSize: .14, bevelThickness: .14, bevelSegments: 4, curveSegments: 6 });
-  S(body, L.body, .78, 0, 0, 0, -PI / 2, 0);
-  // cabin: glass bubble with a body-coloured roof
-  const cs = new THREE.Shape(); cs.moveTo(-1.45, .92); cs.lineTo(-.75, 1.36); cs.lineTo(.35, 1.36); cs.lineTo(1.12, .92); cs.closePath();
-  S(new THREE.ExtrudeGeometry(cs, { depth: 1.28, bevelEnabled: true, bevelSize: .08, bevelThickness: .08, bevelSegments: 3 }), '#3a3458', .64, 0, 0, 0, -PI / 2, 0);
-  S(new THREE.BoxGeometry(1.36, .07, 1.2), L.body, 0, 1.43, -.2);
-  for (const x of [-.7, .7]) S(new THREE.BoxGeometry(.07, .5, .1), L.body, x, 1.18, -.27, -.5, 0, 0);
-  // cat ears on the roof, with pink insides
-  for (const s of [-1, 1]) { S(new THREE.ConeGeometry(.24, .46, 14), L.body, s * .42, 1.68, -.2, 0, 0, -s * .28, 1, 1, .5); S(new THREE.ConeGeometry(.15, .3, 12), '#ff9fbe', s * .41, 1.64, -.13, 0, 0, -s * .28, 1, 1, .3); }
-  // dark grille and side skirts, mirrors, spoiler
-  S(new THREE.BoxGeometry(1.3, .14, .1), '#2a2433', 0, .3, 2.13);
-  for (const s of [-1, 1]) { S(new THREE.BoxGeometry(.08, .1, 2.6), L.trim, s * .93, .24, 0); S(new THREE.SphereGeometry(.1, 10, 8), L.body, s * .95, 1.0, .85, 0, 0, 0, 1.4, .8, 1); }
-  for (const s of [-1, 1]) S(new THREE.BoxGeometry(.06, .3, .12), L.body, s * .55, 1.08, -1.85);
-  S(new THREE.BoxGeometry(1.7, .06, .36), L.body, 0, 1.24, -1.9); for (const s of [-1, 1]) S(new THREE.BoxGeometry(.06, .3, .42), L.body, s * .86, 1.18, -1.9);
-  // tyres (the rims spin separately)
-  const W = [[-.86, 1.32], [.86, 1.32], [-.86, -1.32], [.86, -1.32]];
-  for (const [x, z] of W) S(new THREE.CylinderGeometry(.38, .38, .3, 20), '#2a2632', x, .38, z, 0, 0, PI / 2);
-  // headlights, tail lights and glowing sill strips
-  for (const s of [-1, 1]) { Lt(new THREE.BoxGeometry(.46, .07, .08), '#ffffff', s * .56, .74, 1.98, 0, -s * .35, -s * .12); Lt(new THREE.BoxGeometry(.4, .08, .06), '#ff3a5a', s * .58, .8, -2.2); Lt(new THREE.BoxGeometry(.04, .04, 2.4), L.glow, s * .97, .19, 0); }
-  // decals: kitty face on the front, paws on the doors and spoiler end plates
-  decal.push(uvHalf(at(new THREE.PlaneGeometry(1.62, .98), 0, 1.0, 1.62, -PI / 2 + .3, 0, 0), false));
-  for (const s of [-1, 1]) { decal.push(uvHalf(at(new THREE.PlaneGeometry(.55, .55), s * .95, .62, -.25, 0, s * PI / 2, 0), true)); decal.push(uvHalf(at(new THREE.PlaneGeometry(.3, .3), s * .9, 1.2, -1.9, 0, s * PI / 2, 0), true)); }
-  const g = new THREE.Group(); g.userData.noCull = true;
-  const add = (list, m, shadow) => { const geo = mergeGeometries(list.map(x => (x.index ? x.toNonIndexed() : x)), false); const me = new THREE.Mesh(geo, m); me.castShadow = !!shadow; g.add(me); return me; };
-  add(solid, M.solid, true); add(lit, M.lit); add(decal.map(x => { x.deleteAttribute('color'); return x; }), M.decal);
-  const un = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 5), M.under); un.rotation.x = -PI / 2; un.position.y = .04; un.renderOrder = 3; g.add(un);
-  const rims = []; for (const [x, z] of W) { const r = new THREE.Mesh(new THREE.CircleGeometry(.3, 20), M.rim); r.position.set(x + Math.sign(x) * .16, .38, z); r.rotation.y = Math.sign(x) * PI / 2; g.add(r); rims.push(r); }
-  if (L.taxi) { // roof sign, behind the ears
-    const sm = new THREE.MeshBasicMaterial({ map: taxiTex() }); sm.userData.keep = true; const bm = new THREE.MeshStandardMaterial({ color: L.trim, roughness: .4 }); bm.userData.keep = true;
-    const sign = new THREE.Mesh(new THREE.BoxGeometry(.62, .24, .26), [bm, bm, bm, bm, sm, sm]); sign.position.set(0, 1.58, -.66); g.add(sign);
+  const g = new THREE.Group(), skin = { paint: L.body, rose: L.stripe || deeper(L.body, .82), glow: L.glow }; g.userData.noCull = true; vehMesh([['car']], skin, g);
+  const un = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 5), under(L.glow)); un.rotation.x = -PI / 2; un.position.y = .04; un.renderOrder = 3; g.add(un);
+  const rims = []; for (const [x, z] of [[-.86, 1.32], [.86, 1.32], [-.86, -1.32], [.86, -1.32]]) { const w = vehMesh([['wheel', 0, 0, 0, Math.sign(x) * .42, .38, .38]], skin, g); w.position.set(x, .38, z); rims.push(w); }
+  if (L.taxi) { // the lit roof sign, between the ears
+    if (!SIGN) { SIGN = new THREE.MeshBasicMaterial({ map: taxiTex() }); SIGN.userData.keep = true; }
+    vehMesh([['taxisign']], skin, g); for (const e of [1, -1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(.7, .26), SIGN); p.position.set(0, 2.03, -.36 + e * .125); if (e < 0) p.rotation.y = PI; g.add(p); }
   }
-  g.scale.setScalar(1.12);
-  return { g, rims };
+  g.scale.setScalar(1.12); return { g, rims };
 }
 
 /* ---------- traffic ---------- */
 // roads: Z.paths entries with kind 'road' at least 100 m long. Each becomes a loop: keep-left lane out,
 // a U-turn, the other lane back. Where two such roads cross, traffic lights take turns.
+const SIGSKIN = { paint: '#54467a', rose: '#cbb4ea' };  // the kitty traffic lights
 export function addCars(Z, opt = {}) {
   const long = (Z.paths || []).filter(p => p.kind === 'road' && Math.max(p.w, p.d) >= 100);
   if (!long.length) return;
@@ -144,16 +69,14 @@ export function addCars(Z, opt = {}) {
     c.lamps = [];
     for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
       const pg = new THREE.Group(); pg.position.set(c.x + sx * (c.half + .6), 0, c.z + sz * (c.half + .6)); Z.group.add(pg);
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(.08, .1, 3.2, 10), new THREE.MeshStandardMaterial({ color: '#5a5f70', roughness: .5, metalness: .4 })); pole.position.y = 1.6; pg.add(pole);
-      const hd = new THREE.Mesh(new THREE.BoxGeometry(.36, .95, .3), new THREE.MeshStandardMaterial({ color: '#2a2a33', roughness: .5 })); hd.position.y = 3.4; pg.add(hd);
+      vehMesh([['signal']], SIGSKIN, pg);
       const ls = ['#ff3a3a', '#ffc83a', '#3aff7a'].map((col, k) => { const m = new THREE.MeshBasicMaterial({ color: col }); const l = new THREE.Mesh(new THREE.SphereGeometry(.1, 10, 8), m); l.position.set(0, 3.7 - k * .3, .16); pg.add(l); const l2 = l.clone(); l2.position.z = -.16; pg.add(l2); return m; });
       c.lamps.push({ ls, road: (sx * sz > 0) ? 0 : 1, base: ls.map(m => m.color.clone()) });
     }
   }
   // zebra crossings with traffic lights on each long road (cars stop on red, kitties cross on the green man)
   const P = [], white = new THREE.MeshStandardMaterial({ color: '#f4f4f0', roughness: .85, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  const poleM = new THREE.MeshStandardMaterial({ color: '#5a5f70', roughness: .5, metalness: .4 }), headM = new THREE.MeshStandardMaterial({ color: '#2a2a33', roughness: .5 });
-  const poleG = new THREE.CylinderGeometry(.08, .1, 3.2, 10), headG = new THREE.BoxGeometry(.36, .95, .3), bulbG = new THREE.SphereGeometry(.1, 10, 8), pedG = new THREE.BoxGeometry(.3, .2, .2), pedHG = new THREE.BoxGeometry(.34, .5, .24);
+  const bulbG = new THREE.SphereGeometry(.1, 10, 8), pedG = new THREE.CylinderGeometry(.078, .078, .54, 14).rotateZ(PI / 2);
   let pi = 0;
   for (const R of roads) {
     const { p, ux, uz, lx, lz } = R, Wd = Math.min(p.w, p.d), y = (p.y || .03) + .003, ry = Math.atan2(ux, uz);
@@ -172,12 +95,10 @@ export function addCars(Z, opt = {}) {
       for (const d of [1, -1]) {
         const a = s - d * (half + .55), o = d * (Wd / 2 + .45), px = p.x + ux * a + lx * o, pz = p.z + uz * a + lz * o;
         const g = new THREE.Group(); g.position.set(px, 0, pz); g.rotation.y = ry; Z.group.add(g);
-        const pole = new THREE.Mesh(poleG, poleM); pole.position.y = 1.6; pole.castShadow = true; g.add(pole);
-        const hd = new THREE.Mesh(headG, headM); hd.position.y = 3.4; g.add(hd);
+        vehMesh([['signal2']], SIGSKIN, g);
         const ls = ['#ff3a3a', '#ffc83a', '#3aff7a'].map((col, i) => { const m = new THREE.MeshBasicMaterial({ color: col }); for (const fz of [.16, -.16]) { const l = new THREE.Mesh(bulbG, m); l.position.set(0, 3.7 - i * .3, fz); g.add(l); } return m; });
         c.lamps.push({ ls, base: ls.map(m => m.color.clone()) });
         // the kitty signal faces across the road: red kitty on top, green kitty below
-        const ph = new THREE.Mesh(pedHG, headM); ph.position.y = 2.35; g.add(ph);
         const rm = new THREE.MeshBasicMaterial({ color: '#ff4040' }), gm = new THREE.MeshBasicMaterial({ color: '#40ff80' });
         const r1 = new THREE.Mesh(pedG, rm); r1.position.y = 2.47; g.add(r1); const g1 = new THREE.Mesh(pedG, gm); g1.position.y = 2.23; g.add(g1);
         c.wait.push({ m: rm, b: rm.color.clone() }); c.walk.push({ m: gm, b: gm.color.clone() });
@@ -243,7 +164,7 @@ export function addCars(Z, opt = {}) {
         c.s = (c.s + c.v * dt) % R.loop; const n = place(R, c.s); c.q = n;
         c.g.position.set(n.x, 0, n.z); const ry = Math.atan2(n.hx, n.hz); c.g.rotation.y = ry;
         c.box = { x: n.x, z: n.z, c: Math.cos(ry), s: Math.sin(ry), hw: HW, hd: HD };
-        for (const r of c.rims) r.rotation.x -= c.v * dt / .34;
+        for (const r of c.rims) r.rotation.x += c.v * dt / .43;
       }
     }
   };

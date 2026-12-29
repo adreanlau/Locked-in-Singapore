@@ -1,18 +1,18 @@
 // The things kitties race on: a little kart with a cat's face, and a pair of skis with poles.
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { THREE, PI, M, mesh, TX, softTex } from './core.js';
+import { THREE, PI, M, mesh, softTex } from './core.js';
 import { batchStatic } from './town.js';
 import { rbox } from './props.js';
+import { vehMesh, deeper } from './vehicles.js';
 
 export const KCOL = [['#ff7fb0', '#ffe0ec'], ['#5cb8f5', '#dcf2ff'], ['#ffb83d', '#fff0c8'], ['#6fcf8f', '#ddf7e4'], ['#a78bfa', '#ebe4ff'], ['#ff8a5c', '#ffe4d6']];
-let hubT = null, blobT = null;
-const hub = () => { if (hubT) return hubT; const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#fff8fb'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#ff8fbc'; g.beginPath(); g.ellipse(64, 78, 26, 21, 0, 0, 7); g.fill(); for (const [x, y] of [[32, 50], [52, 32], [76, 32], [96, 50]]) { g.beginPath(); g.ellipse(x, y, 10, 13, 0, 0, 7); g.fill(); } hubT = TX(c); return hubT; };
+let blobT = null;
 // a soft round shadow, for the lighter graphics settings
 export function blob(r = 1.2, k = .34) {
   if (!blobT) blobT = softTex(64, [[0, 70, 30, 80, 1], [.55, 70, 30, 80, .6], [1, 70, 30, 80, 0]], { srgb: true });
   const m = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2), new THREE.MeshBasicMaterial({ map: blobT, transparent: true, opacity: k, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -10 })); m.rotation.x = -PI / 2; m.rotation.order = 'YXZ'; m.renderOrder = 1; return m;
 }
-const S = (r, m, x, y, z, p, s = 14) => mesh(new THREE.SphereGeometry(r, s, Math.round(s * .7)), m, x, y, z, p);
+
 const C = (a, b, h, m, x, y, z, p, s = 14) => mesh(new THREE.CylinderGeometry(a, b, h, s), m, x, y, z, p);
 
 // headlights for driving after dark: two lamps on the nose and their light on the road (one material for all karts, so one call dims them all)
@@ -20,47 +20,22 @@ let beamG = null, lampG = null; const beamM = new THREE.MeshBasicMaterial({ colo
 export function headlights(k) { beamK = k; beamM.opacity = .5 * k; }
 function beams() {
   if (!beamG) { const c = document.createElement('canvas'); c.width = 64; c.height = 128; const q = c.getContext('2d'), im = q.createImageData(64, 128); for (let y = 0; y < 128; y++) for (let x = 0; x < 64; x++) { const f = 1 - y / 127, w = .3 + f * .7, u = Math.abs(x / 31.5 - 1) / w, a = u < 1 ? (1 - u * u) ** 1.5 * Math.min(1, f * 9) * (1 - f) ** 1.25 : 0, i = (y * 64 + x) * 4; im.data[i] = im.data[i + 1] = im.data[i + 2] = 255; im.data[i + 3] = a * 255; } q.putImageData(im, 0, 0); beamM.map = new THREE.CanvasTexture(c); beamM.map.userData = { keep: true };
-    beamG = new THREE.PlaneGeometry(6.4, 12).rotateX(-PI / 2).rotateY(PI).translate(0, .1, 7.3); lampG = mergeGeometries([-1, 1].map(e => new THREE.SphereGeometry(.1, 10, 8).scale(1, 1, .6).translate(e * .5, .4, 1.5))); }
+    beamG = new THREE.PlaneGeometry(6.4, 12).rotateX(-PI / 2).rotateY(PI).translate(0, .1, 7.3); lampG = mergeGeometries([-1, 1].map(e => new THREE.SphereGeometry(.085, 12, 8).scale(1, 1, .6).translate(e * .77, .68, 1.29))); }
   const g = new THREE.Group(), b = new THREE.Mesh(beamG, beamM), l = new THREE.Mesh(lampG, lampM); b.renderOrder = 3; g.add(b, l); g.visible = false; g.userData.noSnow = true; for (const m of [beamM, lampM]) m.userData.keep = true; return g;
 }
 
 // faces +z; the seat is at the origin; about 2.7 m long
 export function makeKart(i = 0) {
   const [a, b] = KCOL[i % KCOL.length], g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-  const A = M(a, { roughness: .32 }), B = M(b, { roughness: .4 }), W = M('#ffffff', { roughness: .35 }), D = M('#5b4460', { roughness: .7 }), P = M('#ffb0c8', { roughness: .5 }), G = M('#ffd35a', { roughness: .3, metalness: .15 });
-  const st = new THREE.Group(); body.add(st);
-  rbox(1.25, .24, 2.35, .11, B, 0, .2, .02, st);                                       // floor
-  { const n = S(.62, A, 0, .52, 1.02, st, 24); n.scale.set(1.12, .68, .95); }          // round nose: the cat's face
-  for (const e of [-1, 1]) {
-    { const s = S(.36, A, e * .74, .42, -.05, st, 18); s.scale.set(.66, .72, 1.75); }  // cheeks along the sides
-    { const s = S(.2, W, e * .8, .48, .3, st, 12); s.scale.set(.5, .6, 1.1); }
-    { const er = mesh(new THREE.ConeGeometry(.2, .36, 14), A, e * .4, .98, .86, st); er.rotation.z = -e * .28; er.scale.z = .6; const i2 = mesh(new THREE.ConeGeometry(.11, .22, 12), P, e * .405, .97, .935, st); i2.rotation.z = -e * .28; i2.scale.z = .5; }
-    { const ey = S(.088, D, e * .27, .62, 1.52, st, 12); ey.scale.z = .5; S(.032, W, e * .27 + .025, .655, 1.57, st, 8); }
-    { const ck = S(.085, P, e * .43, .5, 1.46, st, 10); ck.scale.set(1, .6, .5); }
-    for (const q of [-1, 1]) { const w = C(.012, .012, .42, W, e * .56, .49 + q * .045, 1.44, st, 6); w.rotation.z = PI / 2 + e * q * .16; w.rotation.y = e * .5; }
-    { const ex = C(.085, .105, .34, G, e * .3, .42, -1.24, st, 14); ex.rotation.x = PI / 2; const ho = C(.062, .062, .02, D, e * .3, .42, -1.415, st, 12); ho.rotation.x = PI / 2; } // exhaust
-    C(.03, .03, .42, W, e * .36, .78, -1.02, st, 8);
-  }
-  { const n = S(.055, P, 0, .55, 1.6, st, 10); n.scale.set(1.3, .8, .7); }
-  { const bk = rbox(.95, .78, .22, .11, A, 0, .34, -.72, st); bk.rotation.x = -.14; const pd = rbox(.72, .56, .08, .04, W, 0, .44, -.6, st); pd.rotation.x = -.14; } // seat back
-  { const sp = rbox(1.42, .1, .36, .05, W, 0, .96, -1.06, st); for (const e of [-1, 1]) S(.13, A, e * .7, 1.01, -1.06, st, 12); }                                // tail wing
-  { const sh = C(.028, .028, .5, D, 0, .72, .5, st, 8); sh.rotation.x = -.85; }
-  C(.012, .012, .7, W, .5, 1.3, -1.06, st, 6); const star = S(.07, G, .5, 1.67, -1.06, st, 10);
-  batchStatic(st);
-  const wheel = new THREE.Group(); wheel.position.set(0, .86, .34); wheel.rotation.x = -.75; body.add(wheel); { const t = new THREE.Group(); wheel.add(t); mesh(new THREE.TorusGeometry(.17, .035, 8, 22), D, 0, 0, 0, t); const h = C(.055, .055, .04, P, 0, 0, 0, t, 12); h.rotation.x = PI / 2; batchStatic(t); }
+  const skin = { paint: a, rose: deeper(a, .86), pad: b }; body.add(vehMesh([['kart']], skin));
+  const wheel = new THREE.Group(); wheel.position.set(0, .9, .33); wheel.rotation.x = .5; body.add(wheel); wheel.add(vehMesh([['steer']], skin));
   // four chunky wheels with paw-print caps
-  const hm = M('#ffffff', { map: hub(), roughness: .5 }), wh = [];
-  for (const [x, z, r] of [[-.76, .82, .33], [.76, .82, .33], [-.8, -.82, .39], [.8, -.82, .39]]) {
-    const st2 = new THREE.Group(), sp = new THREE.Group(); st2.position.set(x, r, z); st2.add(sp); g.add(st2);
-    const ty = mesh(new THREE.TorusGeometry(r * .68, r * .33, 10, 22), D, 0, 0, 0, sp); ty.rotation.y = PI / 2; ty.scale.z = 1.15;
-    for (const e of [-1, 1]) { const c = mesh(new THREE.CircleGeometry(r * .6, 20), hm, e * r * .27, 0, 0, sp); c.rotation.y = e * PI / 2; } { const c = C(r * .62, r * .62, r * .5, W, 0, 0, 0, sp, 18); c.rotation.z = PI / 2; }
-    batchStatic(sp); wh.push({ st: st2, sp, front: z > 0, r });
-  }
+  const wh = []; for (const [x, z, r] of [[-.77, .82, .33], [.77, .82, .33], [-.8, -.82, .39], [.8, -.82, .39]]) { const st = new THREE.Group(), sp = new THREE.Group(); st.position.set(x, r, z); st.add(sp); g.add(st); sp.add(vehMesh([['wheel', 0, 0, 0, Math.sign(x) * r, r, r]], skin)); wh.push({ st, sp, front: z > 0, r }); }
   // boost flames: little hearts of fire behind the exhausts
   const fm = new THREE.MeshBasicMaterial({ color: '#ffb03a', transparent: true, opacity: .92, depthWrite: false }), f2 = new THREE.MeshBasicMaterial({ color: '#fff3a8', transparent: true, opacity: .95, depthWrite: false }), fl = [];
-  for (const e of [-1, 1]) for (const [m, r, l] of [[fm, .13, .8], [f2, .07, .5]]) { const c = new THREE.Mesh(new THREE.ConeGeometry(r, l, 12), m); c.geometry.translate(0, l / 2, 0); c.rotation.x = -PI / 2; c.position.set(e * .3, .42, -1.4); c.visible = false; body.add(c); fl.push(c); }
+  for (const e of [-1, 1]) for (const [m, r, l] of [[fm, .13, .8], [f2, .07, .5]]) { const c = new THREE.Mesh(new THREE.ConeGeometry(r, l, 12), m); c.geometry.translate(0, l / 2, 0); c.rotation.x = -PI / 2; c.position.set(e * .3, .42, -1.42); c.visible = false; body.add(c); fl.push(c); }
   const beam = beams(); g.add(beam);
-  return { g, body, wheel, wh, fl, star, beam, seat: new THREE.Vector3(0, .3, -.28),
+  return { g, body, wheel, wh, fl, beam, seat: new THREE.Vector3(0, .3, -.28),
     anim(dt, v, steer, boost, slip, t) {
       beam.visible = beamK > .05;
       for (const w of wh) { w.sp.rotation.x += v * dt / w.r; if (w.front) w.st.rotation.y = -steer * .42; }

@@ -12,6 +12,8 @@ import { leafyTree, palmTree } from './trees.js';
 import { dressSea, beachFun } from './seaside.js';
 import { dressChangi } from './changi.js';
 import { addCars, carBlocks } from './cars.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { vehMesh, deeper } from './vehicles.js';
 import { rbox } from './props.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { addTrack, clearTrack, low, offTrack } from './track.js';
@@ -758,60 +760,25 @@ function gatePath(id, x, z, dx, dz) {
   }
   patch(pc, x - dx * 6.5, z - dz * 6.5, 3.2, 13, [1, 4], .03, ry0); disc(pc, x - dx * 13.5, z - dz * 13.5, 2.6, 2);
 }
-// a cute city bus: rounded body, kitty face on the front, ears on the roof and a curly tail at the back
+// a cute city bus: the model comes from Blender (see vehicles.js); its words (route, number, plate) are one see-through picture
 const BUSTEX = {};
-function busTex(col, part) {
-  const k = col + part; if (BUSTEX[k]) return BUSTEX[k];
-  const c = document.createElement('canvas'), q = c.getContext('2d'), base = new THREE.Color(col), dk = '#' + base.clone().multiplyScalar(.62).getHexString(), rr = (x, y, w, h, r) => { q.beginPath(); if (q.roundRect) q.roundRect(x, y, w, h, r); else q.rect(x, y, w, h); };
-  if (part === 'side') {
-    c.width = 1280; c.height = 256; q.fillStyle = col; q.fillRect(0, 0, 1280, 256);
-    q.fillStyle = '#ffffff'; q.fillRect(0, 196, 1280, 60); q.fillStyle = dk; q.fillRect(0, 190, 1280, 6);
-    const glass = (x, w, h = 116) => { const g = q.createLinearGradient(0, 22, 0, 22 + h); g.addColorStop(0, '#5f7fae'); g.addColorStop(1, '#26324d'); q.fillStyle = g; rr(x, 22, w, h, 22); q.fill(); q.strokeStyle = '#ffffff'; q.lineWidth = 7; q.stroke(); q.save(); rr(x, 22, w, h, 22); q.clip(); q.fillStyle = 'rgba(255,255,255,.22)'; q.beginPath(); q.moveTo(x + w * .15, 22); q.lineTo(x + w * .42, 22); q.lineTo(x + w * .2, 22 + h); q.lineTo(x - w * .07, 22 + h); q.fill(); q.restore(); };
-    [[40, 230], [290, 220], [770, 220], [1010, 230]].forEach(([x, w]) => glass(x, w));
-    glass(540, 190, 164); q.fillStyle = '#ffffff'; q.fillRect(632, 26, 6, 158); // the middle door
-    q.font = '800 34px Fredoka, Nunito, sans-serif'; q.fillStyle = dk; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('AMK  ⇄  PUNGGOL', 300, 226); q.fillText('KITTY  BUS  ♥', 980, 226);
-    const paw = (x, y, s) => { q.fillStyle = 'rgba(255,255,255,.9)'; q.beginPath(); q.ellipse(x, y, 14 * s, 12 * s, 0, 0, 7); q.fill(); for (const [ox, oy] of [[-15, -16], [-5, -24], [6, -24], [16, -16]]) { q.beginPath(); q.ellipse(x + ox * s, y + oy * s, 5 * s, 6 * s, 0, 0, 7); q.fill(); } };
-    paw(640, 226, .8); paw(30, 165, .6); paw(1250, 165, .6);
-  } else if (part === 'front') {
-    c.width = 512; c.height = 600; q.fillStyle = col; q.fillRect(0, 0, 512, 600);
-    q.fillStyle = '#2a2230'; rr(56, 14, 400, 64, 18); q.fill(); q.fillStyle = '#ffb347'; q.font = '800 40px Nunito, sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('AMK INT ♥', 256, 47); // LED destination sign
-    const g = q.createLinearGradient(0, 96, 0, 330); g.addColorStop(0, '#6f8fbe'); g.addColorStop(1, '#25304a'); q.fillStyle = g; rr(30, 96, 452, 236, 60); q.fill(); q.strokeStyle = '#ffffff'; q.lineWidth = 9; q.stroke();
-    for (const ex of [170, 342]) { q.fillStyle = '#ffffff'; q.beginPath(); q.ellipse(ex, 222, 56, 62, 0, 0, 7); q.fill(); q.fillStyle = '#2b2035'; q.beginPath(); q.ellipse(ex + 4, 230, 38, 46, 0, 0, 7); q.fill(); q.fillStyle = '#ffffff'; q.beginPath(); q.arc(ex + 18, 208, 14, 0, 7); q.fill(); q.beginPath(); q.arc(ex - 10, 252, 7, 0, 7); q.fill(); }
-    q.fillStyle = 'rgba(255,120,160,.55)'; for (const bx of [92, 420]) { q.beginPath(); q.ellipse(bx, 392, 44, 24, 0, 0, 7); q.fill(); }
-    q.fillStyle = '#ff6f9f'; q.beginPath(); q.moveTo(232, 372); q.lineTo(280, 372); q.lineTo(256, 400); q.closePath(); q.fill();
-    q.strokeStyle = '#5a3346'; q.lineWidth = 8; q.lineCap = 'round'; q.beginPath(); q.arc(234, 404, 22, .15, PI - .15); q.stroke(); q.beginPath(); q.arc(278, 404, 22, .15, PI - .15); q.stroke();
-    q.lineWidth = 5; for (const sd of [-1, 1]) for (const k of [-1, 0, 1]) { q.beginPath(); q.moveTo(256 + sd * 70, 400 + k * 14); q.lineTo(256 + sd * 150, 392 + k * 26); q.stroke(); }
-    q.fillStyle = '#ffffff'; q.fillRect(0, 480, 512, 120); q.fillStyle = dk; q.fillRect(0, 474, 512, 6);
-    for (const hx of [70, 442]) { q.fillStyle = '#fff6c8'; q.beginPath(); q.arc(hx, 530, 30, 0, 7); q.fill(); q.strokeStyle = '#d8c8a0'; q.lineWidth = 5; q.stroke(); }
-    q.fillStyle = '#2a2230'; rr(186, 508, 140, 46, 8); q.fill(); q.fillStyle = '#fff'; q.font = '800 30px Nunito, sans-serif'; q.fillText('MEOW 88', 256, 532);
-  } else {
-    c.width = 512; c.height = 600; q.fillStyle = col; q.fillRect(0, 0, 512, 600);
-    const g = q.createLinearGradient(0, 60, 0, 260); g.addColorStop(0, '#6f8fbe'); g.addColorStop(1, '#25304a'); q.fillStyle = g; rr(70, 60, 372, 200, 40); q.fill(); q.strokeStyle = '#fff'; q.lineWidth = 8; q.stroke();
-    q.fillStyle = '#ffffff'; q.fillRect(0, 480, 512, 120); q.fillStyle = dk; q.fillRect(0, 474, 512, 6);
-    for (const hx of [60, 452]) { q.fillStyle = '#ff4a6a'; rr(hx - 34, 330, 68, 110, 30); q.fill(); q.fillStyle = '#ffc04a'; rr(hx - 24, 444, 48, 22, 10); q.fill(); }
-    q.fillStyle = '#ffffff'; q.font = '800 52px Fredoka, Nunito, sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('♥ 88 ♥', 256, 370);
-    q.fillStyle = '#2a2230'; rr(186, 508, 140, 46, 8); q.fill(); q.fillStyle = '#fff'; q.font = '800 30px Nunito, sans-serif'; q.fillText('MEOW 88', 256, 532);
-  }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return BUSTEX[k] = t;
+function busTex(col) {
+  if (BUSTEX[col]) return BUSTEX[col]; const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const q = c.getContext('2d'), dk = '#' + new THREE.Color(col).multiplyScalar(.5).getHexString();
+  q.textAlign = 'center'; q.textBaseline = 'middle';
+  q.fillStyle = '#ffb347'; q.font = '800 84px Nunito, sans-serif'; q.fillText('AMK INT ♥', 256, 64);                       // LED destination sign: 0-512, 0-128
+  q.fillStyle = '#ffffff'; q.beginPath(); q.roundRect(560, 16, 416, 96, 26); q.fill(); q.fillStyle = '#4a3a55'; q.font = '800 72px Nunito, sans-serif'; q.fillText('MEOW 88', 768, 68); // number plate
+  q.font = '700 86px Fredoka, Nunito, sans-serif'; q.fillStyle = dk; q.fillText('AMK  ⇄  PUNGGOL', 512, 192, 1000); q.fillText('KITTY  BUS  ♥', 512, 320, 1000); q.font = '700 110px Fredoka, Nunito, sans-serif'; q.fillStyle = '#ffffff'; q.fillText('♥ 88 ♥', 512, 448);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return BUSTEX[col] = t;
 }
 function kittyBus(x, z, ry, col) {
-  const g = grp(x, 0, z, ry), body = KEEP(M(col, { roughness: .42 })), white = KEEP(M('#ffffff', { roughness: .5 })), dark = KEEP(M('#2a2a33', { roughness: .7 }));
-  const L = 11, Wb = 2.6, H = 2.9, y0 = .42;
-  rbox(Wb, H, L, .45, body, 0, y0, 0, g);
-  rbox(2.2, .34, 8.6, .15, white, 0, y0 + H - .12, -.4, g); // roof pod (air-con)
-  const face = (part, w, h) => KEEP(new THREE.MeshStandardMaterial({ map: busTex(col, part), roughness: .45, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-  for (const sd of [-1, 1]) { const p = mesh(new THREE.PlaneGeometry(L - .95, H - .9), face('side'), sd * (Wb / 2 + .004), y0 + H / 2, 0, g); p.rotation.y = sd * PI / 2; p.castShadow = false; }
-  { const p = mesh(new THREE.PlaneGeometry(Wb - .9, H - .9), face('front'), 0, y0 + H / 2, L / 2 + .004, g); p.castShadow = false; }
-  { const p = mesh(new THREE.PlaneGeometry(Wb - .9, H - .9), face('back'), 0, y0 + H / 2, -L / 2 - .004, g); p.rotation.y = PI; p.castShadow = false; }
-  // ears on the roof, over the windscreen
-  const earG = new THREE.ConeGeometry(.42, .78, 20), inG = new THREE.ConeGeometry(.24, .5, 16), pink = KEEP(M('#ff9ec4', { roughness: .6 }));
-  for (const sd of [-1, 1]) { const e = mesh(earG, body, sd * .78, y0 + H + .28, L / 2 - 1.1, g); e.rotation.z = -sd * .28; const i = mesh(inG, pink, sd * .74, y0 + H + .22, L / 2 - .78, g); i.rotation.z = -sd * .28; i.castShadow = false; }
-  // a curly tail
-  const tail = new THREE.CatmullRomCurve3([new THREE.Vector3(0, y0 + H - .5, -L / 2 + .1), new THREE.Vector3(0, y0 + H - .3, -L / 2 - .45), new THREE.Vector3(0, y0 + H + .35, -L / 2 - .65), new THREE.Vector3(0, y0 + H + .8, -L / 2 - .3), new THREE.Vector3(0, y0 + H + .62, -L / 2 + .02)]);
-  mesh(new THREE.TubeGeometry(tail, 24, .14, 10), body, 0, 0, 0, g); sph(.17, body, 0, y0 + H + .62, -L / 2 + .02, g, 12, 8);
-  // wheels with pastel hub caps
-  const wG = new THREE.CylinderGeometry(.5, .5, .34, 20), hG = new THREE.CylinderGeometry(.24, .24, .36, 16), hub = KEEP(M('#fff2f8', { roughness: .4, metalness: .3 }));
-  for (const wz of [-3.4, 3.6]) for (const sd of [-1, 1]) { const w = mesh(wG, dark, sd * (Wb / 2 - .12), .5, wz, g); w.rotation.z = PI / 2; const h = mesh(hG, hub, sd * (Wb / 2 - .12), .5, wz, g); h.rotation.z = PI / 2; }
+  const g = grp(x, 0, z, ry), L = 11, Wb = 2.6, W = (a, b) => [['wheel', a, .5, b, .56, .5, .5], ['wheel', -a, .5, b, -.56, .5, .5]];
+  vehMesh([['bus'], ...W(1.16, 3.6), ...W(1.16, -3.4)], { paint: col, rose: deeper(col, .84) }, g);
+  // the words: one mesh for all of them
+  const q = [], put = (w, h, X, Y, Zz, r, u0, v0, u1, v1) => { const p = new THREE.PlaneGeometry(w, h), uv = p.attributes.uv; for (let i = 0; i < 4; i++) uv.setXY(i, (u0 + uv.getX(i) * (u1 - u0)) / 1024, 1 - (v1 + uv.getY(i) * (v0 - v1)) / 512); p.rotateY(r); p.translate(X, Y, Zz); q.push(p); };
+  put(1.5, .375, 0, 3.12, 5.36, 0, 0, 0, 512, 128); put(.9, .225, 0, .52, 5.6, 0, 544, 0, 992, 128);
+  for (const e of [-1, 1]) { put(2.5, .3125, e * 1.302, 1.36, e * 2.35, e * PI / 2, 0, 128, 1024, 256); put(2.5, .3125, e * 1.302, 1.36, e * -1.9, e * PI / 2, 0, 256, 1024, 384); }
+  put(1.5, .1875 * 1.5, 0, 1.55, -5.47, PI, 128, 384, 896, 512); put(.9, .225, 0, .52, -5.5, PI, 544, 0, 992, 128);
+  const m = KEEP(new THREE.MeshStandardMaterial({ map: busTex(col), transparent: true, alphaTest: .02, roughness: .45, emissive: '#ffffff', emissiveIntensity: .15, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.emissiveMap = m.map; const t = mesh(mergeGeometries(q), m, 0, 0, 0, g); t.castShadow = false; t.renderOrder = 2;
   addBox(x, z, Wb + .2, L + .4, ry);
   return g;
 }

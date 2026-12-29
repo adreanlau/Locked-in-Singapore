@@ -5,6 +5,7 @@
 import { leafyTree } from './trees.js';
 import { THREE, CTX, PI, M, mesh, box, cyl, sph, grp, plane, clamp } from './core.js';
 import { putCastle } from './beach.js';
+import { vehMesh, deeper } from './vehicles.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as P from './tex.js';
 import { marketStall, picnicMat, setUpd, rbox } from './props.js';
@@ -292,12 +293,9 @@ export function dressTown(H) {
   for (const c of carts) {
     const p = lot(1.8, [9, 26]) || lot(1.8, [20, 50]); if (!p) continue;
     const [x, z] = p, ry = face(x, z), g = grp(x, 0, z, ry);
-    const body = mat(c.c, { roughness: .5 }), wht = mat('#ffffff');
-    box(1.7, .85, .9, body, 0, .35, 0, g); box(1.8, .08, 1.0, wht, 0, 1.2, 0, g);
-    for (const s of [-1, 1]) { const w = mesh(new THREE.TorusGeometry(.22, .06, 8, 18), mat('#6e3b55'), s * .55, .24, .48, g); w.castShadow = false; }
-    const sg = plane(1.5, .38, K(new THREE.MeshStandardMaterial({ map: (() => { const t = new THREE.CanvasTexture(P.cuteSign(c.name, c.c, '#ffffff', 512, 128, 64)); t.colorSpace = THREE.SRGBColorSpace; return t; })(), roughness: .6 })), 0, .82, .456, 0, g);
-    cyl(.035, .035, 2.4, wht, .6, 1.2, -.3, g, 8);
-    const ut = new THREE.CanvasTexture(P.stripes(c.u[0], c.u[1], 12)); ut.colorSpace = THREE.SRGBColorSpace; const um = mesh(new THREE.ConeGeometry(1.45, .7, 24, 1, true), K(new THREE.MeshStandardMaterial({ map: ut, side: THREE.DoubleSide, roughness: .6 })), .6, 3.55, -.3, g);
+    vehMesh([['treatcart'], [c.k === 'boba' ? 'cups' : 'scoops'], ...[-1, 1].map(e => ['wheel', e * .56, .26, .4, .3, .26, .26, -PI / 2]), ...[-1, 1].map(e => ['wheel', e * .56, .26, -.4, .3, .26, .26, PI / 2])], { paint: c.c, rose: deeper(c.c, .86), ...(c.k === 'boba' ? {} : { bagD: '#e8b070' }) }, g); // the cart itself: a Blender model (vehicles.js)
+    const sgT = new THREE.CanvasTexture(P.cuteSign(c.name, c.c, '#ffffff', 512, 128, 64)); sgT.colorSpace = THREE.SRGBColorSpace; // (lit a little, so it reads at night too)
+    const sg = plane(1.5, .38, K(new THREE.MeshStandardMaterial({ map: sgT, emissive: '#ffffff', emissiveMap: sgT, emissiveIntensity: .22, roughness: .6, transparent: true })), 0, .8, .486, 0, g);
     // a big treat on top of the cart
     const top = new THREE.Group(); top.position.set(-.35, 1.28, 0); g.add(top); treatModel(c.k, top, 2.3);
     // balloons tied to the cart, bobbing
@@ -317,7 +315,20 @@ export function dressTown(H) {
     const cat = catModel(f, x, z, RND() * PI * 2); addCirc(x, z, .45);
     spots.push({ kind: 'cat', x, z, cx: x, cz: z, r: .8, rad: .2, name: nm, cat });
   }
+  // the redrawn town cats: asleep on their paws (Blender: nap… in tools/blender/vehicles.py)
+  function napCat([c1, c2], x, z, ry) {
+    const g = live(x, z, ry), cal = c2 === 'calico', w = cal ? '#ffffff' : c2, F = (c, r = .85) => [c, r, 0, 0], str = c1 === '#ffffff' ? '#f3dcc6' : c1 === '#3a3440' ? '#2a2530' : deeper(c1, .74); g.userData.noSnow = true;
+    const skin = { paint: F(c1), cream: F(w), rose: F(str), inner: F('#ffb3c8'), blush: F('#ff9ab5'), bagA: F('#f4a259'), bagB: F('#3a3440') }, hs = Object.assign({}, skin, { rose: F('#ff8fa8', .4) });
+    const body = new THREE.Group(); g.add(body); const b = vehMesh(cal ? [['nap'], ['napcal']] : [['nap'], ['napstr']], skin, body);
+    const head = new THREE.Group(); head.position.set(0, .3, .32); body.add(head); vehMesh([['naphead']], hs, head); if (!cal) vehMesh([['naphstr']], skin, head);
+    const tail = new THREE.Group(); tail.position.set(0, .08, -.42); body.add(tail); vehMesh([['naptail']], skin, tail);
+    const st = { t: RND() * 10, pet: 0 };
+    Z.upd.push((dt, t) => { b.scale.y = 1 + Math.sin(t * 1.6 + st.t) * .025; tail.rotation.y = Math.sin(t * .7 + st.t) * .05; head.rotation.z = Math.sin(t * .4 + st.t) * .05; head.rotation.x = 0; body.position.y = 0;
+      if (st.pet > 0) { st.pet = Math.max(0, st.pet - dt); head.rotation.x = -Math.sin(st.pet * 9) * .12; body.position.y = Math.abs(Math.sin(st.pet * 7)) * .05; tail.rotation.y += Math.sin(t * 12) * .12; } });
+    return st;
+  }
   function catModel([c1, c2], x, z, ry) {
+    if (CTX.newCat) return napCat([c1, c2], x, z, ry);
     const g = live(x, z, ry); g.userData.noSnow = true; const fur = mat(c1, { roughness: .9 }), pink = mat('#ffb3c8'), dark = mat('#2a2230');
     const body = new THREE.Group(); g.add(body);
     const b = sph(.32, fur, 0, .2, 0, body, 18, 12); b.scale.set(.85, .62, 1.25);
@@ -356,15 +367,13 @@ export function dressTown(H) {
   }
   for (let i = 0; i < 2; i++) {
     const p = lot(1, [8, 30]); if (!p) continue; const [x, z] = p, ry = face(x, z), g = grp(x, 0, z, ry);
-    box(.95, 1.95, .7, mat(pick(['#ff8fb8', '#8fd0ff', '#c7a6ff'])), 0, 0, 0, g);
-    const vc = document.createElement('canvas'); vc.width = 128; vc.height = 192; const vx = vc.getContext('2d'); vx.fillStyle = '#eaf6ff'; vx.fillRect(0, 0, 128, 192);
-    for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) { vx.fillStyle = ['#ff5a7a', '#ffb340', '#4ab0ff', '#5ad08a', '#b07aff'][(r * 4 + c) % 5]; vx.beginPath(); vx.roundRect(10 + c * 28, 12 + r * 34, 20, 28, 6); vx.fill(); }
-    vx.fillStyle = '#6e3b55'; vx.fillRect(14, 156, 100, 24); vx.fillStyle = '#ffe27a'; vx.font = 'bold 15px sans-serif'; vx.textAlign = 'center'; vx.fillText('100 FISH', 64, 174);
-    const vt = new THREE.CanvasTexture(vc); vt.colorSpace = THREE.SRGBColorSpace; plane(.76, 1.2, K(new THREE.MeshStandardMaterial({ map: vt, emissive: '#ffffff', emissiveMap: vt, emissiveIntensity: .45, roughness: .3 })), 0, 1.18, .356, 0, g);
+    { const gc = pick(['#ff8fb8', '#8fd0ff', '#c7a6ff']); vehMesh([['gacha']], { paint: gc, rose: deeper(gc, .8), bagA: '#ff7fa8', bagB: '#ffd84a', bagC: '#7fdca0', bagD: '#8fc4ff' }, g); }
+    const vc = document.createElement('canvas'); vc.width = 128; vc.height = 32; const vx = vc.getContext('2d'); vx.fillStyle = '#6e3b55'; vx.beginPath(); vx.roundRect(2, 2, 124, 28, 13); vx.fill(); vx.fillStyle = '#ffe27a'; vx.font = '700 19px Fredoka, Nunito, sans-serif'; vx.textAlign = 'center'; vx.textBaseline = 'middle'; vx.fillText('100 FISH', 64, 17);
+    const vt = new THREE.CanvasTexture(vc); vt.colorSpace = THREE.SRGBColorSpace; plane(.46, .115, K(new THREE.MeshStandardMaterial({ map: vt, emissive: '#ffffff', emissiveMap: vt, emissiveIntensity: .45, roughness: .3, transparent: true })), 0, .54, .402, 0, g);
     // a glowing GACHA sign on top: these are the Kitty Gacha machines
     const sc = document.createElement('canvas'); sc.width = 256; sc.height = 64; const sx2 = sc.getContext('2d'); sx2.fillStyle = '#ff5fa2'; sx2.beginPath(); sx2.roundRect(4, 4, 248, 56, 26); sx2.fill();
     sx2.fillStyle = '#fff'; sx2.font = 'bold 38px sans-serif'; sx2.textAlign = 'center'; sx2.textBaseline = 'middle'; sx2.fillText('★ GACHA ★', 128, 34);
-    const st = new THREE.CanvasTexture(sc); st.colorSpace = THREE.SRGBColorSpace; plane(.9, .225, K(new THREE.MeshStandardMaterial({ map: st, emissive: '#ffffff', emissiveMap: st, emissiveIntensity: .7, roughness: .4, transparent: true })), 0, 2.12, .2, 0, g);
+    const st = new THREE.CanvasTexture(sc); st.colorSpace = THREE.SRGBColorSpace; plane(.8, .2, K(new THREE.MeshStandardMaterial({ map: st, emissive: '#ffffff', emissiveMap: st, emissiveIntensity: .7, roughness: .4, transparent: true })), 0, 1.9, .43, 0, g);
     { const cb = box(1, 2.4, .8, K(new THREE.MeshBasicMaterial({ visible: false })), 0, 0, 0, g); Z.camBlock.push(cb); } // the camera stays in front of it too
     addBox(x, z, 1, .8, ry); const [fx, fz] = rot(x, z, ry, 0, 1.05); spots.push({ kind: 'gacha', x: fx, z: fz, cx: x, cz: z, r: 1.4, ry });
   }

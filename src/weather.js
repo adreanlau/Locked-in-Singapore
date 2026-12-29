@@ -1,6 +1,7 @@
 // Day, night and weather. Everything comes from the clock, so every player sees the same sky:
 // a day lasts 24 real minutes, and the weather runs in a 90-minute cycle that starts with a
 // 35-minute winter (snow, a white ground, the snowman) followed by tropical spells of sun or rain.
+import { vehNight } from './vehicles.js';
 import { shootingStars } from './shooting.js';
 import { THREE, CTX, clamp, softTex } from './core.js';
 import * as P from './tex.js';
@@ -166,6 +167,7 @@ export function updateWeather(Z, dt, cam) {
   { const want = clamp(1 - L * 1.7 + c.rain * .35, 0, 1), k = W.lampK < 0 ? want : W.lampK + (want - W.lampK) * f;
     if (Math.abs(k - W.lampK) > .002) { W.lampK = k;
       for (const o of Z.lampFx || []) { o.bulb.emissiveIntensity = .5 + 2.6 * k; o.glow.visible = k > .03; o.glow.material.opacity = k; const s = 2.4 + 1.8 * k; o.glow.scale.set(s, s, 1); }
+      vehNight(k);
       for (const m of Z.nightWin || []) m.emissiveIntensity = 1.15 * k;
       for (const [m, d, n] of Z.venLit || []) m.emissiveIntensity = d + (n - d) * k; for (const p of Z.venGlow || []) { p.visible = k > .03; p.material.opacity = .5 * k; }
       if (W.pools) { W.pools.visible = k > .03; W.pools.material.opacity = .85 * k; } } }

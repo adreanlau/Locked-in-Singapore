@@ -10,7 +10,7 @@ export function furify(parts, n = N) {
   for (const p of parts) addFur(p, n);
 }
 
-function addFur({ mesh, len, face = false, cov = [], soft = 1, order = -2 }, n) {
+function addFur({ mesh, len, face = false, fine = false, cov = [], soft = 1, order = -2 }, n) {
   const c = merge(cov), u = new THREE.Vector4(-1, -1, -1, -1);
   if (c[0]) { u.x = c[0][0]; u.y = c[0][1]; } if (c[1]) { u.z = c[1][0]; u.w = c[1][1]; }
   const base = mesh.material;
@@ -18,10 +18,10 @@ function addFur({ mesh, len, face = false, cov = [], soft = 1, order = -2 }, n) 
   const root = base.clone(); root.customProgramCacheKey = () => 'furroot';
   root.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\n reflectedLight.indirectDiffuse *= .74; reflectedLight.directDiffuse *= .8;'); };
   mesh.material = root;
-  const m = base.clone(); m.customProgramCacheKey = () => 'fur'; m.transparent = true; m.depthWrite = false;
+  const m = base.clone(); m.customProgramCacheKey = () => fine ? 'furF' : 'fur'; m.transparent = true; m.depthWrite = false;
   m.onBeforeCompile = sh => {
     sh.uniforms.uLen = { value: len }; sh.uniforms.uN = { value: n }; sh.uniforms.uCov = { value: u }; sh.uniforms.uFace = { value: face ? 1 : 0 }; sh.uniforms.uSoft = { value: soft };
-    sh.vertexShader = 'uniform float uLen; uniform float uN; uniform vec4 uCov; uniform float uFace; uniform float uSoft; varying vec3 vFp; varying float vK;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    sh.vertexShader = (fine ? 'varying float vM;\n' : '') + 'uniform float uLen; uniform float uN; uniform vec4 uCov; uniform float uFace; uniform float uSoft; varying vec3 vFp; varying float vK;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       float k = (float(gl_InstanceID) + 1.) / uN; vK = k; vFp = position;
       vec3 on = normalize(objectNormal);
       float th = acos(clamp(normalize(position).y, -1., 1.));
@@ -33,9 +33,9 @@ function addFur({ mesh, len, face = false, cov = [], soft = 1, order = -2 }, n) 
       // under clothes the fur lies flat (uSoft 1) or just gets shorter (under hats, so open crowns don't show a bald spot)
       msk *= 1. - uSoft * smoothstep(uCov.x - .08, uCov.x, th) * (1. - smoothstep(uCov.y, uCov.y + .08, th));
       msk *= 1. - uSoft * smoothstep(uCov.z - .08, uCov.z, th) * (1. - smoothstep(uCov.w, uCov.w + .08, th));
-      transformed += on * uLen * k * msk;
+      ${fine ? 'vM = smoothstep(.3, .85, msk);' : ''} transformed += on * uLen * k * msk;
       transformed.y -= uLen * k * k * .45 * msk;`);
-    sh.fragmentShader = 'varying vec3 vFp; varying float vK;\nfloat fh3(vec3 p){ p = fract(p * .1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }\n' + sh.fragmentShader
+    sh.fragmentShader = (fine ? 'varying float vM;\n' : '') + 'varying vec3 vFp; varying float vK;\nfloat fh3(vec3 p){ p = fract(p * .1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }\n' + sh.fragmentShader
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
         // soft wisps: each shell adds a little see-through fuzz, so edges blend instead of breaking into pixels
         vec3 fp = vFp * 105.; vec3 cl = floor(fp); float n = fh3(cl);
@@ -49,7 +49,7 @@ function addFur({ mesh, len, face = false, cov = [], soft = 1, order = -2 }, n) 
         float even = .55 * (1. - smoothstep(.4, 1., vK));
         furA = mix(mix(furA, even, .1), even, lod) * .92;
         if (furA < .01) discard;`)
-      .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= mix(.8, 1.1, vK) * mix(.86, 1.12, fh3(cl + 2.9)) * mix(.92, 1.05, clump); diffuseColor.a = furA;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= mix(.8, 1.1, vK) * ' + (fine ? 'mix(1., mix(.86, 1.12, fh3(cl + 2.9)) * mix(.92, 1.05, clump), .12 + .88 * vM)' : 'mix(.86, 1.12, fh3(cl + 2.9)) * mix(.92, 1.05, clump)') + '; diffuseColor.a = furA;')
       // light catching the fuzzy tips at the edges, like a real plush toy
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * pow(1. - abs(dot(normal, normalize(vViewPosition))), 2.5) * .16 * vK;')
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n reflectedLight.indirectDiffuse *= mix(.78, 1., vK);');
