@@ -3,6 +3,8 @@
 // so glossy paint, chrome, rubber, cloth, glass and lamps are one single thing to draw. Light from behind gives them a soft bright edge.
 import { THREE } from './core.js';
 import { VEH } from './gen/vehicles.js';
+import { VEH as STAR } from './gen/star.js';
+Object.assign(VEH, STAR);
 
 // how each surface looks: colour, roughness, metal, own light
 const SKIN = {
