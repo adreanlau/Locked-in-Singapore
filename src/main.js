@@ -1,7 +1,7 @@
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { preloadArt, loadSkies, skyEnv, skiesIn } from './art.js';
 import { makeTopbar } from './topbar.js';
-import { drawLayers, drawRoute, findRoute, drawPic, drawPins, drawBadge, landmark, MAP_PAD } from './mapdraw.js';
+import { drawLayers, drawRoute, findRoute, routeBlock, drawPic, drawPins, drawBadge, landmark, MAP_PAD } from './mapdraw.js';
 import { THREE, CTX, api, PI, V3, clamp, ease, esc, mkRng, fx, dispose, softTex } from './core.js';
 import { memoryPuzzle } from './memory.js';
 import { A, audioInit, unlockAudio, trackState, trackSeek, setVol, playSong, startAmb, stopAmb, sfx, setWeather } from './audio.js';
@@ -10,6 +10,7 @@ import { SNOWU, FADEU, trackFeet, trackRide, onWater } from './snow.js';
 import { holdTreat, setLeft, eatPose, eatEnd, eatFx, BITES, EAT_T } from './eat.js';
 import { initMini, GAMES } from './mini.js';
 import { guide, hideGuide, chipIcon } from './guide.js';
+import { autoWalker } from './autowalk.js';
 import { makePace } from './pace.js';
 import { sunSetup, sunFollow, thinCasters, updateShadows, kartLight, hideShadows, watchSpeed, shadowState } from './shadow.js';
 import { POEMS, QITEM, QICON, QUEST_FISH, questModel } from './quest.js';
@@ -226,7 +227,7 @@ const DRG = { x: 0, y: 0 };
 function lookTick(dt) { if (!DRG.x && !DRG.y) return; const k = 1 - Math.exp(-dt * 30), x = DRG.x * k, y = DRG.y * k; DRG.x -= x; DRG.y -= y; if (Math.abs(DRG.x) + Math.abs(DRG.y) < 1e-4) DRG.x = DRG.y = 0; if (playing && !overlayOpen()) turn(x, y, 1); }
 // Settings, Show speed: how many pictures a second, and how sharp
 let fpsT = 0; function fpsShow(now) { const el = $('#fpsB'); if (el.hidden !== !S.fps) el.hidden = !S.fps; if (!S.fps || now - fpsT < 500) return; fpsT = now; el.textContent = `${innerHeight > innerWidth ? 'Upright' : 'Sideways'}: ${PACE.live.fps || '…'} pictures a second · sharpness ${Math.round(PACE.k() * 100)}%`; }
-function turn(dx, dy, k) { const s = k * S.sens; if (MODE === 'world') { WP.yaw -= dx * s; WP.pitch = clamp(WP.pitch + dy * s, -.55, 1.25); } else if (MODE === 'room') { PL.yaw -= dx * s; PL.pitch = clamp(PL.pitch - dy * s, -1.35, 1.35); } }
+function turn(dx, dy, k) { const s = k * S.sens; if (MODE === 'world') { WP.lookAt = performance.now(); WP.yaw -= dx * s; WP.pitch = clamp(WP.pitch + dy * s, -.55, 1.25); } else if (MODE === 'room') { PL.yaw -= dx * s; PL.pitch = clamp(PL.pitch - dy * s, -1.35, 1.35); } }
 document.addEventListener('mousemove', e => {
   if (!playing || overlayOpen()) return;
   if (locked()) { if (Math.abs(e.movementX) < 400 && Math.abs(e.movementY) < 400) turn(e.movementX, e.movementY, .0024); }
@@ -300,7 +301,7 @@ function overlayOpen() { return !!(PH && PH.on) || !!GCH.show || MEM.on || !$('#
 const WP = { pos: new V3(), vy: 0, y: 0, yaw: 0, pitch: .32, ry: 0, dist: 5.2, speed: 0, av: null, near: null, stepAcc: 0, sit: null, hold: null, holdM: null };
 let worldLook = null;
 function enterZone(id, at) {
-  if (!glOK) return; NAV.pt = null; NAV.route = null; if (PH) PH.close();
+  if (!glOK) return; NAV.pt = null; NAV.route = null; NAV.here = false; if (NAV.auto) { AUTO.start(); if (!NAV.to || NAV.to === id) setAuto(false); } if (PH) PH.close();
   if (R) leaveRoomScene();
   if (WORLD.Z) { cullRestore(); scene.remove(WORLD.Z.group); dispose(WORLD.Z.group); }
   clearLabels(); clearPeers(); if (PS.soft) { PS.soft.clear(); PS.add.clear(); } FW.shows = []; if (FW.light) FW.light.intensity = 0;
@@ -367,12 +368,15 @@ function updateWorld(dt, t) {
   if (WP.sit && (f || s) && !(SG && SG.ph !== 'wait')) standUp(); // walking gets you up off the bench (not in the middle of a see-saw game)
   if (SG && SG.ph !== 'wait') f = s = 0;
   if (WP.slideA) { f = s = 0; }
-  const run = keys.ShiftLeft || keys.ShiftRight || Math.hypot(JOY.x, JOY.y) > .95;
+  // auto walk: the kitty follows the paw prints; the stick or the keys give it back to you at once
+  if (NAV.auto && (f || s)) { setAuto(false); if (!NAV.told) { NAV.told = 1; chatSys(`You have the lead now. Tap ${RIDE.on ? 'Auto ride' : 'Auto walk'} to let your kitty go by itself again.`); } }
+  const au = NAV.auto ? autoStep(dt) : null;
+  const run = au ? au.v > 5 : keys.ShiftLeft || keys.ShiftRight || Math.hypot(JOY.x, JOY.y) > .95;
   // on the scooter you speed up and slow down smoothly instead of starting at full speed
-  const want = RIDE.on ? (f || s ? (run ? 21 : 15) * Math.min(1, Math.hypot(f, s)) : 0) : 0; RIDE.v += (want - RIDE.v) * Math.min(1, dt * (want > RIDE.v ? 2.4 : 3));
-  const sp = RIDE.on ? RIDE.v : run ? 8 : 4.6; const ry0 = WP.ry;
+  const want = RIDE.on ? (au ? au.v : f || s ? (run ? 21 : 15) * Math.min(1, Math.hypot(f, s)) : 0) : 0; if (au && RIDE.v > au.v + 1) RIDE.v = Math.max(au.v + 1, RIDE.v - 40 * dt); RIDE.v += (want - RIDE.v) * Math.min(1, dt * (want > RIDE.v ? 2.4 : 3));
+  const sp = RIDE.on ? RIDE.v : au ? au.v : run ? 8 : 4.6; const ry0 = WP.ry;
   const fw = new V3(-Math.sin(WP.yaw), 0, -Math.cos(WP.yaw)), rt = new V3(Math.cos(WP.yaw), 0, -Math.sin(WP.yaw));
-  const mv = new V3().addScaledVector(fw, f).addScaledVector(rt, s);
+  const mv = au ? new V3(au.v ? au.x : 0, 0, au.v ? au.z : 0) : new V3().addScaledVector(fw, f).addScaledVector(rt, s);
   let moved = 0;
   // safety net: a kitty standing inside something (a seat, a wall, a prop) glides out to the nearest open spot
   if (MODE === 'world' && !WP.sit && !WP.unsit && !WP.slideA && blockedW(WP.pos.x, WP.pos.z, .35, true)) { WP.stuckT = (WP.stuckT || 0) + dt; if (WP.stuckT > .25) { WP.stuckT = 0; const f = freeNear(WP.pos.x, WP.pos.z, 6); if (f) WP.unsit = { x0: WP.pos.x, z0: WP.pos.z, x1: f[0], z1: f[1], y0: 0, t: 0 }; } } else WP.stuckT = 0;
@@ -382,6 +386,7 @@ function updateWorld(dt, t) {
     moved = Math.hypot(WP.pos.x - ox, WP.pos.z - oz) / dt;
     const ty = Math.atan2(mv.x, mv.z); let dr = angN(ty - WP.ry); WP.ry += dr * Math.min(1, dt * (RIDE.on ? 6 : 10));
   }
+  if (au && performance.now() - (WP.lookAt || 0) > 2200) { const back = angN(WP.ry + PI - WP.yaw); if (moved > .5) WP.yaw += back * Math.min(1, dt * 1.9); WP.pitch += (.3 - WP.pitch) * Math.min(1, dt * .8); } // the camera comes round behind the kitty, unless you are looking about
   WP.speed = moved;
   WP.vy -= 16 * dt; WP.y = Math.max(0, WP.y + WP.vy * dt); if (WP.y === 0) WP.vy = 0;
   // sitting down and getting up glide over a moment instead of snapping (with a little hop)
@@ -797,7 +802,7 @@ function remoteSnowball(o, e) {
 function splatScreen(water) { const el = $('#splat'); el.classList.remove('on'); el.classList.toggle('water', !!water); void el.offsetWidth; el.style.setProperty('--sx', (20 + Math.random() * 60) + '%'); el.style.setProperty('--sy', (25 + Math.random() * 45) + '%'); el.classList.add('on'); if (navigator.vibrate) try { navigator.vibrate(40); } catch (e) { } }
 /* ================= the e-scooter ================= */
 const RIDE = { on: false, sc: null, fwT: 4, lean: 0, said: 0, v: 0 };
-const NAV = { to: null, gate: null, armed: true, pt: null, route: null };
+const NAV = { to: null, gate: null, armed: true, pt: null, route: null, auto: false }, AUTO = autoWalker();
 function setRide(on, pick) {
   if (on && !ownsRide()) { toast(`E-scooters are in the Wonder Vault, in the <b>Rides</b> tab (5,000 golden fish).`); return; }
   if (pick && owns(pick)) { S.ride = pick; save(); }
@@ -882,26 +887,43 @@ function updateRide(dt, t, moved, turn) {
 // the next gate to drive to, if a route is set
 function navGate() { const Z = WORLD.Z; if (!NAV.to || !Z || !Z.gates) return null; const r = routeTo(S.zone, NAV.to); if (!r || r.length < 2) return null; return Z.gates.find(g => g.to === r[1]) || null; }
 function setNav(to) {
-  NAV.pt = null; NAV.route = null;
+  NAV.pt = null; NAV.route = null; setAuto(false);
   NAV.to = to && to !== S.zone ? to : null; navHud();
   if (NAV.to) { const r = routeTo(S.zone, NAV.to); chatSys(`Route to ${ZONES[NAV.to].name}: ${r.map(z => ZONES[z].name).join(' → ')}. Follow the glowing paw prints${ownsRide() ? ' (the scooter is faster!)' : ''}.`); }
 }
 function navHud() {
   const el = $('#navChip'), g = NAV.pt ? null : navGate(), at = NAV.pt || g, show = !!at && MODE === 'world' && playing;
   if (el.hidden === show) { el.hidden = !show; layoutHud(); } if (!show) return;
-  const d = Math.round(Math.hypot(at.x - WP.pos.x, at.z - WP.pos.z)), r = g ? routeTo(S.zone, NAV.to) : null;
-  const txt = `<b>${esc(g ? ZONES[NAV.to].name : NAV.pt.name)}</b><small>${r && r.length > 2 ? `via ${esc(ZONES[r[1]].name)} · ` : ''}${d} m</small>`; if (el.dataset.t !== txt) { el.dataset.t = txt; $('#navTxt').innerHTML = txt; navBar(); } }
+  { const w = RIDE.on ? 'ride' : 'walk'; if (el.dataset.w !== w) { el.dataset.w = w; $('#navMe').textContent = "I'll " + w; $('#navAuto').textContent = 'Auto ' + w; } }
+  const wt = NAV.auto && AUTO.wait, d = Math.round(Math.hypot(at.x - WP.pos.x, at.z - WP.pos.z)), r = g ? routeTo(S.zone, NAV.to) : null;
+  const txt = `<b>${esc(g ? ZONES[NAV.to].name : NAV.pt.name)}</b><small>${wt ? (wt === 'light' ? 'Waiting for the green light' : 'Letting a car go first') : `${r && r.length > 2 ? `via ${esc(ZONES[r[1]].name)} · ` : ''}${d} m`}</small>`; if (el.dataset.t !== txt) { el.dataset.t = txt; $('#navTxt').innerHTML = txt; navBar(); } }
 // how far down the route bar reaches, when it is wide enough to cover the middle of the screen
 function navBar() { const el = $('#navChip'), r = el.getBoundingClientRect(); NAV.bar = !el.hidden && r.right > innerWidth / 2 - 90 ? (r.bottom + 8) / innerHeight : 0; }
 $('#navChip .kit').append(chipIcon());
-$('#navX').addEventListener('click', () => { NAV.to = null; NAV.pt = null; NAV.route = null; navHud(); });
+$('#navX').addEventListener('click', () => { setAuto(false); NAV.to = null; NAV.pt = null; NAV.route = null; navHud(); });
+// who walks: you, or the kitty by itself along the paw prints (autowalk.js)
+function setAuto(on) {
+  if (on && WP.sit && WP.sit.fe) { toast('Get off the Kitty Wheel first, then your kitty can go.', [], 5000); on = false; }
+  if (on && !navTarget()) on = false; if (on && WP.sit && !(SG && SG.ph !== 'wait')) standUp(); if (on && !NAV.auto) { AUTO.start(); WP.lookAt = 0; }
+  NAV.auto = !!on; $('#navMe').setAttribute('aria-pressed', !on); $('#navAuto').setAttribute('aria-pressed', !!on);
+}
+tapBtn($('#navMe'), () => setAuto(false)); tapBtn($('#navAuto'), () => { if (!NAV.auto) setAuto(true); });
+function autoStep(dt) {
+  if (!navTarget() || (WP.sit && WP.sitT >= 1 && !(SG && SG.ph !== 'wait'))) { setAuto(false); return null; } // arrived, or sat down on the way
+  if (overlayOpen() || WP.sit || WP.unsit || WP.slideA) return null;
+  const pts = navRoute(); if (NAV.route.pts.cut && pts.length > 1) pts.pop(); const r = AUTO.step(WORLD.Z, WP.pos, pts, dt, RIDE.on);
+  if (r.round) { const t = navTarget(); NAV.route = { x: t.x, y: t.z, z: WORLD.Z, i: 1, pts: findRoute(WORLD.Z, WP.pos.x, WP.pos.z, t.x, t.z, true) }; }
+  if (r.redo) { routeBlock(WORLD.Z, r.redo[0], r.redo[1]); NAV.route = null; }
+  if (r.end || r.lost) { const d = Math.hypot(NAV.pt ? NAV.pt.x - WP.pos.x : 99, NAV.pt ? NAV.pt.z - WP.pos.z : 99); if (r.end && d < 9) NAV.here = true; else { setAuto(false); toast("Your kitty can't find a way through here. Please walk this bit yourself.", [], 6000); } return null; }
+  return r;
+}
 function updateNav(dt, t) {
   const Z = WORLD.Z; if (!Z || !Z.gates) return;
   // gates: arriving through one, you have to step away from it before it works again
   let near = 1e9; for (const g of Z.gates) { const d = Math.hypot(g.x - WP.pos.x, g.z - WP.pos.z); near = Math.min(near, d); if (NAV.armed && d < 2.3 && !WP.sit && !overlayOpen()) { useGate(g); return; } }
   if (near > 5) NAV.armed = true;
   // the kitten guide: paw prints along the route, an arrow over your head, a pin at the place (guide.js)
-  if (NAV.pt && Math.hypot(NAV.pt.x - WP.pos.x, NAV.pt.z - WP.pos.z) < 3.5) { chatSys(`You made it to ${NAV.pt.name}!`); miniBurst(NAV.pt.x, 1.6, NAV.pt.z, 34, ['#ff5fa0', '#ffb3d0', '#ffd84a', '#ffffff']); if (sfx.chime) sfx.chime(); NAV.pt = null; NAV.route = null; }
+  if (NAV.pt && (NAV.here || Math.hypot(NAV.pt.x - WP.pos.x, NAV.pt.z - WP.pos.z) < (NAV.auto ? 2.2 : 3.5))) { NAV.here = false; setAuto(false); chatSys(`You made it to ${NAV.pt.name}!`); miniBurst(NAV.pt.x, 1.6, NAV.pt.z, 34, ['#ff5fa0', '#ffb3d0', '#ffd84a', '#ffffff']); if (sfx.chime) sfx.chime(); NAV.pt = null; NAV.route = null; }
   const tg = navTarget(); let g = null;
   if (tg) { const pts = navRoute() || [[WP.pos.x, WP.pos.z], [tg.x, tg.z]]; g = { x: tg.x, z: tg.z }; for (let i = 1; i < pts.length; i++) if (Math.hypot(pts[i][0] - WP.pos.x, pts[i][1] - WP.pos.z) > 3 || i === pts.length - 1) { g = { x: pts[i][0], z: pts[i][1] }; break; } }
   if (tg && MODE === 'world' && playing) {
@@ -1572,8 +1594,11 @@ const mini = $('#mini'), mg = mini.getContext('2d'); let miniT = 0;
 // where the gold route goes: a picked place on this map (NAV.pt) or the road out to the next area
 function navTarget() { if (NAV.pt) return NAV.pt; const g = navGate(); return g ? { x: g.x, z: g.z } : null; }
 function navRoute() { const Z = WORLD.Z, t = navTarget(); if (!Z || !t) { NAV.route = null; return null; }
-  const R0 = NAV.route; if (!R0 || R0.t !== t || Math.hypot(R0.fx - WP.pos.x, R0.fz - WP.pos.z) > 2.5 || R0.z !== Z) { const pts = findRoute(Z, WP.pos.x, WP.pos.z, t.x, t.z); NAV.route = { t, z: Z, fx: WP.pos.x, fz: WP.pos.z, pts }; }
-  const pts = NAV.route.pts.slice(); pts[0] = [WP.pos.x, WP.pos.z]; return pts; }
+  // (found once, then followed: only looked up again when you leave it)
+  let R0 = NAV.route; if (R0 && (R0.z !== Z || R0.x !== t.x || R0.y !== t.z)) R0 = null;
+  if (R0) { const x = WP.pos.x, z = WP.pos.z; let best = 1e9, bi = 0, far = 0; for (let i = R0.i; i < R0.pts.length && far < 6; i++) { const a = R0.pts[i - 1], b = R0.pts[i], ux = b[0] - a[0], uz = b[1] - a[1], l2 = ux * ux + uz * uz || 1e-6, u = clamp(((x - a[0]) * ux + (z - a[1]) * uz) / l2, 0, 1), d = Math.hypot(a[0] + ux * u - x, a[1] + uz * u - z); if (d < best - .05) { best = d; bi = i; } far += i > R0.i ? Math.sqrt(l2) : Math.sqrt(l2) * (1 - u); } if (best < 1.8) R0.i = bi; else R0 = null; }
+  if (!R0) R0 = NAV.route = { x: t.x, y: t.z, z: Z, i: 1, pts: findRoute(Z, WP.pos.x, WP.pos.z, t.x, t.z) };
+  const pts = [[WP.pos.x, WP.pos.z], ...R0.pts.slice(R0.i)]; return pts; }
 function drawMini() {
   const Z = WORLD.Z; if (!Z || MODE !== 'world' || !playing) return;
   const W2 = mini.width, c = W2 / 2, sc = c / 55; mg.clearRect(0, 0, W2, W2);
@@ -1989,10 +2014,10 @@ function updateRoom(dt, t) {
 /* ================= help ================= */
 function showHelp(which) {
   const desk = which === 'world'
-    ? ['<kbd>W A S D</kbd> walk · <kbd>Shift</kbd> run · <kbd>Space</kbd> jump', 'Move the mouse to look around (click once to grab the mouse, <kbd>Esc</kbd> to let go)', '<kbd>E</kbd> or click: enter a room, talk to people', 'Follow the glowing coins: each one is an escape mission', '<kbd>M</kbd> map · <kbd>T</kbd> travel · <kbd>P</kbd> profile · <kbd>N</kbd> notebook · <kbd>V</kbd> photo · <kbd>Enter</kbd> chat']
+    ? ['<kbd>W A S D</kbd> walk · <kbd>Shift</kbd> run · <kbd>Space</kbd> jump', 'Move the mouse to look around (click once to grab the mouse, <kbd>Esc</kbd> to let go)', '<kbd>E</kbd> or click: enter a room, talk to people', 'Follow the glowing coins: each one is an escape mission', 'Click a place on the map: walk there yourself, or choose Auto walk', '<kbd>M</kbd> map · <kbd>T</kbd> travel · <kbd>P</kbd> profile · <kbd>N</kbd> notebook · <kbd>V</kbd> photo · <kbd>Enter</kbd> chat']
     : ['<kbd>W A S D</kbd> walk · move the mouse to look', '<kbd>E</kbd> or click: look at, open, pick up or drag what\'s in the middle of the screen', '<kbd>1</kbd>–<kbd>4</kbd> hold an item from your pockets', '<kbd>H</kbd> hint · <kbd>N</kbd> notebook · <kbd>Esc</kbd> frees the mouse', 'Each mission is several rooms in a row. Codes change every run.'];
   const touch = which === 'world'
-    ? ['Left stick: walk (push all the way to run)', 'Drag anywhere else: look around', 'Tap the E button near a door or a person', 'Tap a floating coin label to see its mission', 'Travel button: go to another part of Singapore', 'Camera button: take a photo and save it']
+    ? ['Left stick: walk (push all the way to run)', 'Drag anywhere else: look around', 'Tap the E button near a door or a person', 'Tap a floating coin label to see its mission', 'Tap a place on the map: walk there yourself, or choose Auto walk', 'Travel button: go to another part of Singapore', 'Camera button: take a photo and save it']
     : ['Left stick: walk · drag to look', 'Tap things to look, open, pick up or drag', 'Tap an item in your pockets to hold it', 'Notes button: your notebook · Hint button when stuck', 'Each mission is several rooms in a row. Codes change every run.'];
   $('#helpList').innerHTML = (TOUCH ? touch : desk).map(x => `<li>${x}</li>`).join('');
   $('#help').dataset.w = which; freeLock(); $('#help').hidden = false; $('#helpOk').focus();
@@ -3254,14 +3279,15 @@ function mapTap(e) {
   const r = $('#bigCv').getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, h = BMV.hit.map(q => ({ q, d: Math.hypot(q.x - x, q.y - y) })).filter(o => o.d < o.q.r).sort((a, b) => a.d - b.d).map(o => o.q)[0]; // the nearest pin
   const pop = $('#mapPop'); if (!h) { pop.hidden = true; return; }
   if (h.pt) { const far = Math.round(Math.hypot(h.pt.x - WP.pos.x, h.pt.z - WP.pos.z));
-    pop.innerHTML = `<h4>${esc(h.pt.name)}</h4><p>${far} m away</p><div class="acts"><button class="pri" id="mpWay">Show me the way</button></div>`;
+    pop.innerHTML = `<h4>${esc(h.pt.name)}</h4><p>${far} m away. Show me the way:</p><div class="acts"><button class="pri sm" id="mpAuto">${RIDE.on ? 'Auto ride' : 'Auto walk'}</button><button class="ghost sm" id="mpWay">${RIDE.on ? "I'll ride" : "I'll walk"}</button></div>`;
     pop.hidden = false; const cr = $('#bigmap .mapcard').getBoundingClientRect(); pop.style.left = clamp(e.clientX - cr.left - 100, 8, cr.width - 230) + 'px'; pop.style.top = clamp(e.clientY - cr.top + 14, 50, cr.height - 140) + 'px';
-    $('#mpWay').onclick = () => { NAV.pt = { x: h.pt.x, z: h.pt.z, name: h.pt.name }; NAV.route = null; closeMap(); chatSys(`Follow the glowing paw prints to ${h.pt.name}!`); };
+    const go = auto => { NAV.pt = { x: h.pt.x, z: h.pt.z, name: h.pt.name }; NAV.route = null; closeMap(); setAuto(auto); chatSys(auto ? `Your kitty is on the way to ${h.pt.name}. Use the ${TOUCH ? 'stick' : 'walking keys'} any time to take over.` : `Follow the glowing paw prints to ${h.pt.name}!`); };
+    $('#mpWay').onclick = () => go(false); $('#mpAuto').onclick = () => go(true);
     return; }
   const id = h.id, here = id === S.zone, route = routeTo(S.zone, id), n = Object.values(MISSIONS).filter(m => m.zone === id).length, scoot = ownsRide();
-  pop.innerHTML = `<h4>${esc(ZONES[id].name)}</h4><p>${here ? 'You are here.' : `${route.length - 1} road${route.length > 2 ? 's' : ''} away${route.length > 2 ? ` (via ${route.slice(1, -1).map(z => esc(ZONES[z].name)).join(', ')})` : ''} · ${n} mission${n > 1 ? 's' : ''}`}</p>${here ? '' : `<div class="acts"><button class="pri sm" id="mpDrive">${scoot ? 'Drive there' : 'Walk there'}</button><button class="ghost sm" id="mpGo">Travel now</button></div>`}`;
+  pop.innerHTML = `<h4>${esc(ZONES[id].name)}</h4><p>${here ? 'You are here.' : `${route.length - 1} road${route.length > 2 ? 's' : ''} away${route.length > 2 ? ` (via ${route.slice(1, -1).map(z => esc(ZONES[z].name)).join(', ')})` : ''} · ${n} mission${n > 1 ? 's' : ''}`}</p>${here ? '' : `<div class="acts"><button class="pri sm" id="mpAuto">${scoot ? 'Auto ride' : 'Auto walk'}</button><button class="ghost sm" id="mpDrive">${scoot ? "I'll ride" : "I'll walk"}</button><button class="ghost sm" id="mpGo">Travel now</button></div>`}`;
   pop.hidden = false; const cr = $('#bigmap .mapcard').getBoundingClientRect(); pop.style.left = clamp(e.clientX - cr.left - 100, 8, cr.width - 230) + 'px'; pop.style.top = clamp(e.clientY - cr.top + 14, 50, cr.height - 140) + 'px';
-  const d = $('#mpDrive'); if (d) d.onclick = () => { setNav(id); if (scoot && !RIDE.on) setRide(true); closeMap(); };
+  const go = auto => { setNav(id); if (scoot && !RIDE.on) setRide(true); closeMap(); setAuto(auto); }, d = $('#mpDrive'); if (d) { d.onclick = () => go(false); $('#mpAuto').onclick = () => go(true); }
   const g = $('#mpGo'); if (g) g.onclick = () => { closeMap(); NAV.to = null; sfx.whoosh(); transition(ZONES[id].name, ZONES[id].sub, () => enterZone(id)); };
 }
 addEventListener('resize', () => { if (!$('#bigmap').hidden) drawBig(); });
@@ -3386,6 +3412,7 @@ async function warmUp(sc, ms) {
   let t0 = performance.now(); for (const t of tx) { if (!left()) break; try { renderer.initTexture(t); } catch (e) { } if (performance.now() - t0 > 12) { await nap(8); t0 = performance.now(); } }
 }
 function frame(now) {
+  if (NAV.auto && MODE !== 'world') setAuto(false);
   requestAnimationFrame(frame); if (HOLD) { last = now; PACE.pause(1); return; }
   const last0 = last, dt = Math.min(.05, (now - last) / 1000); last = now; const t = now / 1000;
   FADEU.uFade.value = 0;
@@ -3539,4 +3566,4 @@ PH = initPhoto({ $, seated: () => !!WP.sit, can: () => MODE === 'world' && playi
   look(dx, dy, P) { const k = .0052 * S.sens / (P.mode === 'view' ? P.zoom : 1); WP.yaw -= dx * k; WP.pitch = clamp(WP.pitch + dy * k, P.mode === 'view' ? -1.25 : -.4, 1.2); } });
 
 // test hooks (harmless in play)
-window.__lockedIn = { get PH() { return PH; }, get CST() { return CST; }, WPx: () => WP, ensureParty, acceptParty, partyStart, MEM, roomsFor, memRooms, memSong: () => A.want, walkStep, itemThumb, shadowState, trackState, blockedW, openShop, openGacha, gachaDraw, sellSpare, V3, get camera() { return camera; }, get renderer() { return renderer; }, trackSeek, MINI, eatTreat, getTreat, PEERS_: PEERS, SOC_: SOC, onDM_: onDM, openDaily, claimDaily, openEarly, earlyDue, earlyWin, openBind, shareDone, canShare, wearAll, expireTemps, openBag: () => openPocket(), _party: () => partyBar(), _spots: (mid, idx, seed) => { const R0 = R; R = buildMissionRoom(mid, idx, seed, {}); const old = [0, .9, -.9, 1.8].map(o => blocked(R.spawn.x + o, R.spawn.z)), nw = spawnSpots(4), f = freeFloor(), out = { old, now: nw.map(p => blocked(p[0], p[1])), at: nw.map(p => +Math.hypot(p[0] - R.spawn.x, p[1] - R.spawn.z).toFixed(1)), floor: f.length }; dispose(R.group); R = R0; CTX.R = R; return out; }, _build: (mid, idx, seed, cond, rot, see) => { const r = buildMissionRoom(mid, idx, seed, { ...(cond ? { cond } : {}), ...(rot ? { rot } : {}) }); const out = see ? see(r) : r.steps.map(s => s.res.mod + ":" + s.res.kind + ":" + s.res.ans); dispose(r.group); CTX.R = R; return out; }, MISSIONS, enterZone, openMission, startMission, act, drop, equip, hint, worldAct, newQuest, openPocket, sitOn, standUp, condAt, get calls() { return renderer.info.render.calls; }, get R() { return R; }, get MS() { return MS; }, finishMission, get Z() { return WORLD.Z; }, get MODE() { return MODE; }, PL, WP, S: () => S, SB, throwSnowball, PEERS, RIDE, setRide, NAV, setNav, owns, openMyGifts, tryInteract: id => { const it = R && R.inter.find(x => x.id === id); if (it) tryInteract(it); return !!it; }, play: () => $('#playB').click(), backToWorld, SOC, PAV, openMap, BMV };
+window.__lockedIn = { get PH() { return PH; }, get CST() { return CST; }, WPx: () => WP, ensureParty, acceptParty, partyStart, MEM, roomsFor, memRooms, memSong: () => A.want, walkStep, itemThumb, shadowState, trackState, blockedW, openShop, openGacha, gachaDraw, sellSpare, V3, get camera() { return camera; }, get renderer() { return renderer; }, trackSeek, MINI, eatTreat, getTreat, PEERS_: PEERS, SOC_: SOC, onDM_: onDM, openDaily, claimDaily, openEarly, earlyDue, earlyWin, openBind, shareDone, canShare, wearAll, expireTemps, openBag: () => openPocket(), _party: () => partyBar(), _spots: (mid, idx, seed) => { const R0 = R; R = buildMissionRoom(mid, idx, seed, {}); const old = [0, .9, -.9, 1.8].map(o => blocked(R.spawn.x + o, R.spawn.z)), nw = spawnSpots(4), f = freeFloor(), out = { old, now: nw.map(p => blocked(p[0], p[1])), at: nw.map(p => +Math.hypot(p[0] - R.spawn.x, p[1] - R.spawn.z).toFixed(1)), floor: f.length }; dispose(R.group); R = R0; CTX.R = R; return out; }, _build: (mid, idx, seed, cond, rot, see) => { const r = buildMissionRoom(mid, idx, seed, { ...(cond ? { cond } : {}), ...(rot ? { rot } : {}) }); const out = see ? see(r) : r.steps.map(s => s.res.mod + ":" + s.res.kind + ":" + s.res.ans); dispose(r.group); CTX.R = R; return out; }, MISSIONS, enterZone, openMission, startMission, act, drop, equip, hint, worldAct, newQuest, openPocket, sitOn, standUp, condAt, get calls() { return renderer.info.render.calls; }, get R() { return R; }, get MS() { return MS; }, finishMission, get Z() { return WORLD.Z; }, get MODE() { return MODE; }, PL, WP, S: () => S, SB, throwSnowball, PEERS, RIDE, setRide, NAV, setNav, setAuto, navRoute, AUTO, owns, openMyGifts, tryInteract: id => { const it = R && R.inter.find(x => x.id === id); if (it) tryInteract(it); return !!it; }, play: () => $('#playB').click(), backToWorld, SOC, PAV, openMap, BMV };

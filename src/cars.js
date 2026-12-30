@@ -132,7 +132,7 @@ export function addCars(Z, opt = {}) {
     for (const c of X) { const ph = t % 24; c.go = ph < 9 ? 0 : ph < 12 ? -1 : ph < 21 ? 1 : -1; c.amber = (ph > 7.5 && ph < 9) ? 0 : (ph > 19.5 && ph < 21) ? 1 : -1;
       for (const l of c.lamps) { const green = c.go === l.road, amber = c.amber === l.road; l.ls[0].color.copy(l.base[0]).multiplyScalar(!green ? 1 : .15); l.ls[1].color.copy(l.base[1]).multiplyScalar(amber ? 1 : .15); l.ls[2].color.copy(l.base[2]).multiplyScalar(green && !amber ? 1 : .15); } }
     // zebra crossings: cars green 15 s, amber 2.5 s, red 10 s (the green kitty for walkers, blinking at the end)
-    for (const c of P) { const ph = (t + c.off) % 27.5; c.go = ph < 17.5 ? 0 : -1; c.amb = ph >= 15 && ph < 17.5; const walk = ph >= 18 && ph < 27, blink = walk && ph > 24.5 && (ph * 3 % 1) < .5;
+    for (const c of P) { const ph = (t + c.off) % 27.5; c.go = ph < 17.5 ? 0 : -1; c.amb = ph >= 15 && ph < 17.5; const walk = ph >= 18 && ph < 27; c.ok = ph >= 18 && ph < 24.5; const blink = walk && ph > 24.5 && (ph * 3 % 1) < .5;
       for (const l of c.lamps) { const green = c.go === 0 && !c.amb; l.ls[0].color.copy(l.base[0]).multiplyScalar(c.go !== 0 ? 1 : .15); l.ls[1].color.copy(l.base[1]).multiplyScalar(c.amb ? 1 : .15); l.ls[2].color.copy(l.base[2]).multiplyScalar(green ? 1 : .15); }
       for (const w of c.walk) w.m.color.copy(w.b).multiplyScalar(walk && !blink ? 1 : .12); for (const w of c.wait) w.m.color.copy(w.b).multiplyScalar(walk ? .12 : 1);
       // the tick-tock of a crossing when it's your turn to walk (faster near the end), only when you're close by

@@ -2,6 +2,7 @@
 // roads with lane lines, buildings — and a route that follows the paths to where you want to go.
 // Drawing functions work in world metres: the caller sets the canvas transform (k = pixels per metre).
 import { blockedW } from './world.js';
+import { carBlocks } from './cars.js';
 
 export const MC = {
   grass: '#c4e8b0', tarmac: '#c9c6cf', plaza: '#f6e6d6', water: '#8fd0f2', waterEdge: '#6cb8e4', sand: '#f4e2b4',
@@ -135,32 +136,51 @@ export function drawRoute(g, pts, k, t = 0) {
   }
 }
 
-/* ---------- route finding on a 2 m grid: walk around buildings, prefer roads and paths ---------- */
-const CELL = 2;
+/* ---------- route finding on a 1 m grid: walk around buildings, prefer paths and pavements, cross the road at a zebra ---------- */
+const CELL = 1, CLEAR = .45;
 function grid(Z) {
   if (Z._nav) return Z._nav;
-  const b = Z.bounds, W = Math.ceil((b[1] - b[0]) / CELL), H = Math.ceil((b[3] - b[2]) / CELL), block = new Uint8Array(W * H), cost = new Float32Array(W * H).fill(1);
-  const onRect = (p, x, z) => { const c = Math.cos(p.ry || 0), s = Math.sin(p.ry || 0), dx = x - p.x, dz = z - p.z, lx = dx * c - dz * s, lz = dx * s + dz * c; return Math.abs(lx) <= p.w / 2 && Math.abs(lz) <= p.d / 2; };
+  const b = Z.bounds.slice(); for (const e of [Z.apron, Z.apron2]) if (e) { b[0] = Math.min(b[0], e[0]); b[1] = Math.max(b[1], e[1]); b[2] = Math.min(b[2], e[2]); b[3] = Math.max(b[3], e[3]); } // (with the race deck and the coaster platform)
+  const W = Math.ceil((b[1] - b[0]) / CELL), H = Math.ceil((b[3] - b[2]) / CELL), block = new Uint8Array(W * H), cost = new Float32Array(W * H).fill(1);
+  // the paths first, painted straight into the grid
+  for (const p of Z.paths || []) { if (p.kind !== 'road' && p.kind !== 'path' && p.kind !== 'deck') continue; const c = Math.cos(p.ry || 0), s = Math.sin(p.ry || 0), ex = (Math.abs(c) * p.w + Math.abs(s) * p.d) / 2, ez = (Math.abs(s) * p.w + Math.abs(c) * p.d) / 2;
+    for (let j = Math.max(0, Math.floor((p.z - ez - b[2]) / CELL)); j < H && b[2] + j * CELL < p.z + ez; j++) for (let i = Math.max(0, Math.floor((p.x - ex - b[0]) / CELL)); i < W && b[0] + i * CELL < p.x + ex; i++) { const dx = b[0] + (i + .5) * CELL - p.x, dz = b[2] + (j + .5) * CELL - p.z; if (Math.abs(dx * c - dz * s) <= p.w / 2 && Math.abs(dx * s + dz * c) <= p.d / 2) cost[j * W + i] = .55; } }
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     const x = b[0] + (i + .5) * CELL, z = b[2] + (j + .5) * CELL, n = j * W + i;
-    if (blockedW(x, z, .7)) { block[n] = 1; continue; }
-    for (const p of Z.paths || []) if ((p.kind === 'road' || p.kind === 'path' || p.kind === 'deck') && onRect(p, x, z)) { cost[n] = .55; break; }
+    if (blockedW(x, z, CLEAR, true)) { block[n] = 1; continue; } // (cars drive on: they are not walls)
     if (cost[n] === 1) for (const d of Z.discs || []) if ((x - d.x) ** 2 + (z - d.z) ** 2 < d.r * d.r) { cost[n] = .55; break; }
+    // where the cars drive: only to get across, and best at a zebra crossing
+    for (const R of Z.carRoads || []) { const dx = x - R.p.x, dz = z - R.p.z, a = dx * R.ux + dz * R.uz; if (Math.abs(dx * R.lx + dz * R.lz) > R.o + 2 || a < R.a0 - R.o - 3.5 || a > R.a1 + R.o + 3.5) continue; cost[n] = R.cross.some(k => k.c.ped && Math.abs(k.s - a) < k.c.half) ? .55 : 3; break; }
   }
+  // a little room beside walls looks more natural than brushing along them
+  for (let j = 1; j < H - 1; j++) for (let i = 1; i < W - 1; i++) { const n = j * W + i; if (!block[n] && (block[n - 1] || block[n + 1] || block[n - W] || block[n + W])) cost[n] += .3; }
   return (Z._nav = { W, H, block, cost, b });
 }
+// something is standing at (x, z) that the grid doesn't know about: go round it from now on
+export function routeBlock(Z, x, z) { const G = grid(Z), [i, j] = cellOf(G, x, z); G.block[j * G.W + i] = 1; }
 const cellOf = (G, x, z) => [Math.max(0, Math.min(G.W - 1, Math.floor((x - G.b[0]) / CELL))), Math.max(0, Math.min(G.H - 1, Math.floor((z - G.b[2]) / CELL)))];
-function nearestFree(G, i, j) { if (!G.block[j * G.W + i]) return [i, j]; for (let r = 1; r < 8; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) { const a = i + di, c = j + dj; if (a >= 0 && c >= 0 && a < G.W && c < G.H && !G.block[c * G.W + a]) return [a, c]; } return [i, j]; }
+// the open cell nearest to (x, z); from the player it must also be one you can step to (not the other side of a fence)
+function nearestFree(G, x, z, reach) {
+  const [i, j] = cellOf(G, x, z); if (!G.block[j * G.W + i]) return [i, j]; let best = [i, j], bd = 1e9;
+  for (let r = 1; r < 14 && (r - 1) * CELL < bd; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) { if (Math.max(Math.abs(di), Math.abs(dj)) !== r) continue; const a = i + di, c = j + dj; if (a < 0 || c < 0 || a >= G.W || c >= G.H || G.block[c * G.W + a]) continue;
+    const cx = G.b[0] + (a + .5) * CELL, cz = G.b[2] + (c + .5) * CELL; let d = Math.hypot(cx - x, cz - z); if (d >= bd) continue; if (reach) for (let q = 1; q < 8; q++) if (blockedW(x + (cx - x) * q / 8, z + (cz - z) * q / 8, .3, true)) { d += 6; break; } if (d < bd) { bd = d; best = [a, c]; } }
+  return best;
+}
 
-export function findRoute(Z, fx, fz, tx, tz) {
-  const G = grid(Z), W = G.W, [si, sj] = nearestFree(G, ...cellOf(G, fx, fz)), [ti, tj] = nearestFree(G, ...cellOf(G, tx, tz));
+// cars: also go round the cars standing about right now
+export function findRoute(Z, fx, fz, tx, tz, cars) {
+  const G0 = grid(Z); if (cars && Z.cars) { const block = G0.block.slice(); for (const c of Z.cars) { const o = c.box; if (!o || Math.hypot(o.x - fx, o.z - fz) > 14) continue; const [i, j] = cellOf(G0, o.x, o.z); for (let y = Math.max(0, j - 4); y <= Math.min(G0.H - 1, j + 4); y++) for (let x = Math.max(0, i - 4); x <= Math.min(G0.W - 1, i + 4); x++) if (carBlocks(Z, G0.b[0] + (x + .5) * CELL, G0.b[2] + (y + .5) * CELL, CLEAR)) block[y * G0.W + x] = 1; } return search(Z, { ...G0, block }, fx, fz, tx, tz); }
+  return search(Z, G0, fx, fz, tx, tz);
+}
+function search(Z, G, fx, fz, tx, tz) {
+  const W = G.W, [si, sj] = nearestFree(G, fx, fz, true), [ti, tj] = nearestFree(G, tx, tz);
   const N = W * G.H, gS = new Float32Array(N).fill(1e9), from = new Int32Array(N).fill(-1), closed = new Uint8Array(N);
   const heap = [], push = (n, f) => { heap.push([f, n]); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
   const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = i * 2 + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top[1]; };
   const s = sj * W + si, goal = tj * W + ti, h = n => Math.hypot(n % W - ti, (n / W | 0) - tj) * .55;
-  gS[s] = 0; push(s, h(s)); let found = false, guard = 0;
-  while (heap.length && guard++ < 40000) {
-    const n = pop(); if (closed[n]) continue; closed[n] = 1; if (n === goal) { found = true; break; }
+  gS[s] = 0; push(s, h(s)); let found = false, near = s, nd = h(s);
+  while (heap.length) {
+    const n = pop(); if (closed[n]) continue; closed[n] = 1; if (n === goal) { found = true; break; } { const q = h(n); if (q < nd) { nd = q; near = n; } }
     const i = n % W, j = n / W | 0;
     for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
       if (!di && !dj) continue; const a = i + di, c = j + dj; if (a < 0 || c < 0 || a >= W || c >= G.H) continue; const m = c * W + a; if (G.block[m] || closed[m]) continue;
@@ -168,10 +188,14 @@ export function findRoute(Z, fx, fz, tx, tz) {
       const ng = gS[n] + (di && dj ? 1.414 : 1) * (G.cost[n] + G.cost[m]) / 2; if (ng < gS[m]) { gS[m] = ng; from[m] = n; push(m, ng + h(m)); }
     }
   }
-  if (!found) return [[fx, fz], [tx, tz]];
-  const cells = []; for (let n = goal; n !== -1; n = from[n]) cells.push(n); cells.reverse();
-  const pts = [[fx, fz]]; let pd = null;
-  for (let q = 1; q < cells.length - 1; q++) { const n = cells[q], m = cells[q + 1], d = (m % W - n % W) + ',' + ((m / W | 0) - (n / W | 0)); if (d !== pd) { pts.push([G.b[0] + (n % W + .5) * CELL, G.b[2] + ((n / W | 0) + .5) * CELL]); pd = d; } }
+  // no way right up to it: as near as you can get
+  const cells = []; for (let n = found ? goal : near; n !== -1; n = from[n]) cells.push(n); cells.reverse();
+  // straight lines instead of staircases, where that is just as good
+  const line = (p, q) => { const x0 = p % W, y0 = p / W | 0, x1 = q % W, y1 = q / W | 0, L = Math.hypot(x1 - x0, y1 - y0), k = Math.ceil(L * 3); let c = 0; for (let e = 0; e <= k; e++) { const m = Math.round(y0 + (y1 - y0) * e / k) * W + Math.round(x0 + (x1 - x0) * e / k); if (G.block[m]) return 1e9; c += G.cost[m]; } return c / (k + 1) * L; };
+  const at = n => [G.b[0] + (n % W + .5) * CELL, G.b[2] + ((n / W | 0) + .5) * CELL], pts = [[fx, fz]];
+  let q = 0; while (q < cells.length - 1) { let k = q + 1; for (let e = Math.min(cells.length - 1, q + 45); e > q + 1; e -= e - q > 12 ? 3 : 1) if (line(cells[q], cells[e]) <= (gS[cells[e]] - gS[cells[q]]) * 1.04 + .05) { k = e; break; } q = k; pts.push(at(cells[q])); }
+  if (!found) { pts.far = Math.hypot(pts[pts.length - 1][0] - tx, pts[pts.length - 1][1] - tz); if (pts.length < 2) pts.push(at(near)); return pts; }
+  { const [x, z] = pts[pts.length - 1]; for (let e = 1; e <= 12; e++) if (blockedW(x + (tx - x) * e / 12, z + (tz - z) * e / 12, .36, true)) { pts.cut = true; break; } } // (the place itself is solid, like a fountain: you stop beside it)
   pts.push([tx, tz]); return pts;
 }
 
