@@ -461,7 +461,7 @@ function setPrompt(n) {
   p.hidden = false; setTimeout(placePrompt); $('#pKey').textContent = TOUCH ? 'Tap' : 'E';
   if (n.kind === 'mission') { const m = MISSIONS[n.m.id], d = DIFF[m.diff]; $('#pTxt').textContent = 'Enter the room'; $('#pSub').textContent = `${m.name} · ${d.name} · ${roomRange(d)}`; }
   else if (n.kind === 'vault') { $('#pTxt').textContent = 'Enter the Wonder Vault'; $('#pSub').textContent = 'Premium outfits for golden fish'; }
-  else if (n.kind === 'fw') { const c = Math.ceil(fwCool()); $('#pTxt').textContent = c ? `Fireworks recharging… ${c}s` : 'Launch the fireworks!'; $('#pSub').textContent = online() ? `Everyone in ${ZONES[S.zone].name} will see it` : 'Sign in so other players can see your show'; }
+  else if (n.kind === 'fw') { const c = Math.ceil(fwCool()); $('#pTxt').textContent = c ? `Fireworks recharging… ${c}s` : 'Launch the fireworks!'; $('#pSub').textContent = linked() ? `Everyone in ${ZONES[S.zone].name} will see it` : 'Sign in so other players can see your show'; }
   else if (n.kind === 'seat') { $('#pTxt').textContent = n.st.label || (n.st.swing ? 'Sit on the swing' : 'Sit on the bench'); $('#pSub').textContent = n.st.seesaw ? 'Play the bounce game with a friend' : n.st.lie ? (condAt().night > .5 ? 'Look at the stars' : 'Soak up the sun') : ''; }
   else if (n.kind === 'wish') { $('#pTxt').textContent = 'Make a wish'; $('#pSub').textContent = 'Toss a coin into the fountain'; }
   else if (n.kind === 'treat') { $('#pTxt').textContent = `Get a ${TREAT[n.sp.item][0]}`; $('#pSub').textContent = 'Free for kitties!'; }
@@ -525,7 +525,7 @@ function slideBy() {
 // two pressed at the same moment: whoever was first goes on, the other one steps back down and is next
 function slideYield() {
   const A = WP.slideA, SL = WORLD.Z && WORLD.Z.slide; if (!A || !SL || (A.ph !== 'walk' && A.ph !== 'climb')) return;
-  for (const o of PEERS.values()) if (o.sl && o.z === S.zone && !o.m && performance.now() - o.slAt < 20000 && (o.sl < A.at || (o.sl === A.at && (o.u || '') < ((AUTH.user && AUTH.user.id) || '')))) {
+  for (const o of PEERS.values()) if (o.sl && o.z === S.zone && !o.m && performance.now() - o.slAt < 20000 && (o.sl < A.at || (o.sl === A.at && (o.u || '') < (netId() || '')))) {
     const [x, z] = SL.W(0, SL.zb - .9); WP.unsit = { x0: WP.pos.x, z0: WP.pos.z, x1: x, z1: z, y0: WP.slideY || 0, t: 0 }; WP.slideA = null; WP.slideY = 0; WP.slW = 1; mpPush(true); toast(`${o.name} was first. You are next!`); return; }
 }
 function slideGo() {
@@ -631,7 +631,7 @@ function wheelRiders() { return [...PEERS.values()].filter(o => o.fe && o.z === 
 // the cabin at the platform now, and how many are in it
 function wheelGate() { const W = WORLD.Z && WORLD.Z.wheel, c = W ? W.atGate() : -1; return { c, n: c < 0 ? 0 : 4 - wheelFree(c).length, who: c < 0 ? [] : wheelRiders().filter(o => o.fe[0] === c).map(o => o.name) }; }
 // which free seat to take: friends standing at the gate with me count too, so two who step in at the same moment never pick the same one
-function wheelPick(c) { const W = WORLD.Z.wheel, f = wheelFree(c), me = AUTH.user ? AUTH.user.id : ''; let r = 0; for (const o of PEERS.values()) if (!o.fe && o.z === S.zone && !o.m && o.u && o.u < me && Math.hypot(o.tgt.x - W.gate[0], o.tgt.z - W.gate[1]) < 5) r++; return f[r % (f.length || 1)]; }
+function wheelPick(c) { const W = WORLD.Z.wheel, f = wheelFree(c), me = netId(); let r = 0; for (const o of PEERS.values()) if (!o.fe && o.z === S.zone && !o.m && o.u && o.u < me && Math.hypot(o.tgt.x - W.gate[0], o.tgt.z - W.gate[1]) < 5) r++; return f[r % (f.length || 1)]; }
 function wheelAct() {
   if (WP.whT) return; const g = wheelGate(); if (g.n) { if (g.n > 3) toast('This cabin is full (4 of 4). Please wait, the next one is coming.', [], 3000); return wheelOn(); } // step in with whoever is in the cabin at the gate
   const rs = wheelRiders(), list = [...new Set(rs.map(o => o.fe[0]))].sort((a, b) => (wheelFree(b).length ? 1 : 0) - (wheelFree(a).length ? 1 : 0)).slice(0, 5); if (!list.length) return wheelOn();
@@ -664,7 +664,7 @@ function wheelOn(own = false) { const W = WORLD.Z && WORLD.Z.wheel; if (!W || WP
 // waiting at the gate for the next cabin with a free seat; and two kitties never keep the same seat
 function wheelTick() { const W = WORLD.Z && WORLD.Z.wheel; if (!W) { WP.whT = 0; return; }
   if (WP.whT) { if (WP.sit || WP.unsit || performance.now() > WP.whT || Math.hypot(WP.pos.x - W.gate[0], WP.pos.z - W.gate[1]) > 4) { WP.whT = 0; return; } const c = W.atGate(); if (c < 0 || WP.y > .01) return; const st = (!WP.whOwn || wheelFree(c).length === 4) && wheelPick(c); if (!st) return; WP.whT = 0; sitOn(st); if (WP.sit) wheelHint(); return; }
-  if (WP.sit && WP.sit.fe && AUTH.user) for (const o of PEERS.values()) if (o.fe && o.z === S.zone && !o.m && o.u && o.u < AUTH.user.id && o.fe[0] === WP.sit.fe[0] && o.fe[1] === WP.sit.fe[1]) { const n = wheelFree(o.fe[0])[0]; if (n) wheelGo(n); else { toast('That cabin is full (4 of 4). Please take the next one.'); wheelOff(); } break; }
+  if (WP.sit && WP.sit.fe && netId()) for (const o of PEERS.values()) if (o.fe && o.z === S.zone && !o.m && o.u && o.u < netId() && o.fe[0] === WP.sit.fe[0] && o.fe[1] === WP.sit.fe[1]) { const n = wheelFree(o.fe[0])[0]; if (n) wheelGo(n); else { toast('That cabin is full (4 of 4). Please take the next one.'); wheelOff(); } break; }
   if (WP.whK2) drawSeats(); }
 function wheelJoin(c) { if (!wheelFree(c).length) return toast('That cabin is full now.'); transition('Kitty Wheel', 'Going up…', () => { if (MODE !== 'world' || WP.sit) return; const st = wheelPick(c); if (!st) return toast('That cabin is full now.'); WP.y = 0; sitOn(st); WP.sitT = 1; WP.camD = 0; wheelHint(); }); }
 function wheelOff() { const st = WP.sit, W = WORLD.Z && WORLD.Z.wheel; if (!st || !st.fe || !W || WP.whOff) return; if (Math.abs(W.off(st.fe[0])) < .14) return standUp(); WP.whOff = 1; transition('Kitty Wheel', 'Back on the ground', () => { WP.whOff = 0; if (WP.sit === st) standUp(true); }); }
@@ -989,7 +989,7 @@ function say2(t) { chatSys(t); promptKey = ''; }
 function newQuest(fixed) {
   const last = S.lastQuest, pool = POEMS.filter(p => p.k !== last && (!S.quest || p.k !== S.quest.k)); const p = fixed ? QITEM[fixed] : pool[Math.floor(Math.random() * pool.length)];
   S.quest = { k: p.k, party: partyOn() ? SOC.party.pid : null }; save(); pushProgress(); sfx.talk(); promptKey = '';
-  if (S.quest.party) SOC.party.send({ k: 'sq', q: p.k, by: AUTH.profile.ign, from: AUTH.user.id });
+  if (S.quest.party) SOC.party.send({ k: 'sq', q: p.k, by: netName(), from: netId() });
   showPoem(true);
 }
 function showPoem(fresh) {
@@ -1005,7 +1005,7 @@ function questDone() {
   const q = S.quest; if (!q) return; const p = QITEM[q.k];
   putAway(); S.pocket = S.pocket.filter(k => k !== q.k); S.lastQuest = q.k; S.quest = null; addFish(QUEST_FISH); sfx.win(); promptKey = ''; pocketBtn();
   const sm = WORLD.Z && WORLD.Z.snowman; if (sm && PS.soft) for (let i = 0; i < 3; i++) setTimeout(() => PS.soft && burstAt(sm.x, 3, sm.z), i * 250);
-  if (q.party && partyOn()) SOC.party.send({ k: 'sqr', q: q.k, by: AUTH.profile.ign, from: AUTH.user.id });
+  if (q.party && partyOn()) SOC.party.send({ k: 'sqr', q: q.k, by: netName(), from: netId() });
   modal(`<div class="win">${coinSvg()}<h3>Thank you, kitty!</h3><p>The snowman is so happy with his ${esc(p.n.toLowerCase())}.</p><p><b>+${QUEST_FISH} golden fish</b>${q.party && partyOn() ? ' for you and everyone in your party' : ''}. You now have <strong>${TESTER.on ? '∞' : S.tokens}</strong>.</p><div class="acts"><button class="pri" data-close>Yay!</button></div></div>`);
 }
 function burstAt(x, y, z) { const cols = [[1, .85, .3], [1, .6, .8], [.7, .9, 1], [1, 1, 1]]; for (let i = 0; i < 40; i++) { const a = Math.random() * PI * 2, u = Math.random() * 2 - 1, v = 3 + Math.random() * 3, r = Math.sqrt(1 - u * u); PS.add.emit({ x, y, z, vx: Math.cos(a) * r * v, vy: u * v + 2, vz: Math.sin(a) * r * v, color: cols[i % 4], life: 1.4 + Math.random() * .6, size: .25 + Math.random() * .2, tile: [2, 1, 3][i % 3], g: -6, drag: 1.5, spin: 3 }); } }
@@ -1169,11 +1169,11 @@ setInterval(() => { expireTemps(); dayBtn(); }, 30000);
 api.questFound = k => {
   if (!S.pocket.includes(k)) S.pocket.push(k); save(); pushProgress(); pocketBtn();
   say(`I found the ${QITEM[k].n.toLowerCase()} for the snowman! It's in my bag.`);
-  if (S.quest && S.quest.party && SOC.party) SOC.party.send({ k: 'sqf', q: k, by: AUTH.profile.ign, from: AUTH.user.id });
+  if (S.quest && S.quest.party && SOC.party) SOC.party.send({ k: 'sqf', q: k, by: netName(), from: netId() });
 };
 function questFor(mid) { const q = S.quest; return q && QITEM[q.k].m === mid && !S.pocket.includes(q.k) ? q.k : null; }
 function onQuestEv(p) {
-  if (!QITEM[p.q] || (AUTH.user && p.from === AUTH.user.id)) return; const by = safeStr(p.by, 16) || 'Your friend', it = QITEM[p.q];
+  if (!QITEM[p.q] || p.from === netId()) return; const by = safeStr(p.by, 16) || 'Your friend', it = QITEM[p.q];
   if (p.k === 'sq') { S.quest = { k: p.q, party: SOC.party.pid }; save(); promptKey = ''; pocketBtn(); toast(`☃️ <b>${esc(by)}</b> got a riddle from the snowman for your party: find the <b>${esc(it.n.toLowerCase())}</b>.`, [['Read it', () => showPoem(false), 'pri'], ['Later', () => { }]], 15000, 'party'); }
   else if (p.k === 'sqf') { if (S.quest && S.quest.k === p.q) toast(`☃️ <b>${esc(by)}</b> found the ${esc(it.n.toLowerCase())}! Now give it to a snowman.`, [], 8000, 'party'); }
   else if (p.k === 'sqr') { if (!S.quest || S.quest.k !== p.q) return; if (WP.hold === p.q) putAway(); S.pocket = S.pocket.filter(k => k !== p.q); S.lastQuest = p.q; S.quest = null; addFish(QUEST_FISH); sfx.win(); promptKey = ''; pocketBtn(); toast(`☃️ <b>${esc(by)}</b> gave the snowman the ${esc(it.n.toLowerCase())}. <b>+${QUEST_FISH} golden fish</b> for you too!`, [], 10000, 'party'); }
@@ -1214,7 +1214,7 @@ function launchFireworks(sp) {
   const id = TAB + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36), at = Date.now();
   sp.press = .3; sfx.click(); FW.mine = { id, at, z: S.zone }; WP.yaw = Math.atan2(sp.x - sp.cx, sp.z - sp.cz); WP.pitch = -.5; startShow(id, at); mpPush(true);
   const hol = holidayAt(at), what = hol ? `${hol.name} fireworks` : 'fireworks';
-  chatSys(online() ? `You launched ${what}! Everyone in ${ZONES[S.zone].name} can see them.` : `You launched ${what}!`);
+  chatSys(linked() ? `You launched ${what}! Everyone in ${ZONES[S.zone].name} can see them.` : `You launched ${what}!`);
 }
 function updateFireworks(dt) {
   for (let i = FW.shows.length - 1; i >= 0; i--) { FW.shows[i].update(dt); if (FW.shows[i].done) FW.shows.splice(i, 1); }
@@ -1861,7 +1861,7 @@ function enterRoom(idx) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   camera.near = .05; camera.far = 60; camera.fov = 70; camera.updateProjectionMatrix();
   PL.pos.set(R.spawn.x, 0, R.spawn.z); PL.yaw = R.spawn.yaw; PL.pitch = -.05; PL.goto = null; PL.phase = 0;
-  { const i = MS.party && SOC.party ? clamp(SOC.members.findIndex(m => m.u === AUTH.user.id), 0, 3) : 0, p = spawnSpots(i + 1)[i]; PL.pos.x = p[0]; PL.pos.z = p[1]; } // party members stand side by side, each on free floor
+  { const i = MS.party && SOC.party ? clamp(SOC.members.findIndex(m => m.u === netId()), 0, 3) : 0, p = spawnSpots(i + 1)[i]; PL.pos.x = p[0]; PL.pos.z = p[1]; } // party members stand side by side, each on free floor
   MODE = 'room'; clearSnowballs(); showHud();
   const mis = MISSIONS[MS.mid], d = DIFF[mis.diff];
   $('#rname').textContent = mis.name; $('#rroom').textContent = `${d.name} · Room ${idx + 1}/${MS.n}${R.place ? ' · ' + R.place : ''}`; updProg();
@@ -2026,8 +2026,13 @@ $('#travelB').onclick = openTravel; $('#profB').onclick = openProfile; $('#howB'
 /* ================= accounts, start screen, character creator ================= */
 // AUTH.user / AUTH.profile are set when signed in to Supabase. Guests play solo with a local name and look.
 // form: the sign-in form was asked for; wait: this device has a sign-in that is still being checked, so don't offer guest play first
-const AUTH = { user: null, profile: null, guest: false, tab: 'in', busy: false, form: false, wait: (() => { try { return !!localStorage.getItem('lockedin.auth') || /access_token=/.test(location.hash); } catch (e) { return false; } })() };
+const AUTH = { user: null, profile: null, guest: false, tab: 'in', busy: false, form: false, gid: '', wait: (() => { try { return !!localStorage.getItem('lockedin.auth') || /access_token=/.test(location.hash); } catch (e) { return false; } })() };
 const online = () => !!(AUTH.user && AUTH.profile);
+// who I am to the other players: my account, or (opened from a friend's link) a guest with a made-up id. A guest can walk, race, ride and
+// escape with friends, but has no typed chat, friends list, gifts or payments. Account names never have a space, so nobody can pass as "Guest Mochi" or the other way round.
+const linked = () => online() || !!AUTH.gid, isGuest = u => typeof u === 'string' && u.startsWith('g_');
+const netId = () => AUTH.user ? AUTH.user.id : AUTH.gid || '', guestName = n => 'Guest ' + ((n || '').replace(/^Guest /, '').replace(/[^A-Za-z0-9_]/g, '').slice(0, 10) || 'Kitty');
+const netName = () => !online() && AUTH.gid ? guestName(myName()) : myName();
 function myName() { return (online() ? AUTH.profile.ign : (S.name || '').trim()) || 'Player'; }
 function myLook() { return ownedOnly(online() ? cleanLook(AUTH.profile.look) : cleanLook(S.lk)); }
 function rebuildMe() { if (!scene) return; dropTreat(); if (WP.av) { scene.remove(WP.av.g); dispose(WP.av.g); } WP.av = makeAvatar(myLook(), { lowShells: gq().fur }); scene.add(WP.av.g); WP.av.g.visible = MODE === 'world' && playing; WP.holdM = null; attachHeld(); }
@@ -2040,7 +2045,7 @@ function showStart() {
   hideStartHud(); startMusic();
   const needAuth = NETCFG && !online() && !AUTH.guest;
   $('#vAuth').hidden = !needAuth; $('#vReady').hidden = needAuth;
-  const first = needAuth && !AUTH.form && !AUTH.wait && !INV; $('#start').classList.toggle('first', first); $('#vFirst').hidden = !first; if (first) firstScreen();
+  const first = needAuth && !AUTH.form && !AUTH.wait; $('#start').classList.toggle('first', first); $('#vFirst').hidden = !first; if (first) firstScreen();
   if (needAuth) { setTab(AUTH.tab); if (AUTH.wait) authMsg('Signing you in…', true); }
   else {
     $('#helloName').textContent = online() ? AUTH.profile.ign : (S.name || 'Guest');
@@ -2054,7 +2059,7 @@ function showStart() {
   updLockMsg();
 }
 // the very first screen: play straight away, or say you have an account. Opened from a friend's link it shows who is waiting
-const INV = (() => { try { const q = new URLSearchParams(location.search), w = q.get('world'), f = q.get('from') || ''; return w ? { w: cleanWorld(w), f: IGN_RE.test(f) ? f : '' } : null; } catch (e) { return null; } })();
+const INV = (() => { try { const q = new URLSearchParams(location.search), w = q.get('world'), f = q.get('from') || '', z = q.get('at'); return w ? { w: cleanWorld(w), f: IGN_RE.test(f) ? f : '', z: Object.hasOwn(ZONES, z) ? z : '' } : null; } catch (e) { return null; } })();
 function firstScreen() {
   const i = INV, back = !i && guestHas(S); $('#fPic').src = 'pics/start-' + (i ? 'invite' : 'home') + '.webp'; $('#fSay').hidden = !i;
   $('#fT').innerHTML = i ? `${i.f ? `<em>${esc(i.f)}</em>` : 'Your friend'} is waiting for you!` : back ? `Welcome back, <em>${esc(S.name || 'kitty')}</em>!` : 'Can you escape with your kitty?';
@@ -2096,7 +2101,22 @@ $('#aForgot').onclick = async () => {
   authMsg(r.error || `If ${email} has an account, a reset link is on its way. Open it on this device.`, !r.error);
 };
 $('#guestB').onclick = () => { AUTH.guest = true; showStart(); };
-$('#playNow').onclick = () => { AUTH.guest = true; CC.later = true; showStart(); $('#playB').click(); };
+$('#playNow').onclick = () => { AUTH.guest = true; CC.later = true; showStart(); if (INV && sb) guestJoin(); $('#playB').click(); };
+// opened from a friend's link: go online as a guest, in their world and (if the link says so) the place they were in
+function guestJoin() {
+  AUTH.gid = 'g_' + DEV.slice(0, 10); if (!S.name.trim()) S.name = 'Kitty' + (100 + Math.floor(Math.random() * 900)); S.world = INV.w; save();
+  if (INV.z && INV.z !== S.zone && MODE === 'world') enterZone(INV.z);
+  mpConnect(); socialStart(); let n = 0, told = false; const f = INV.f; if (!f) return;
+  const iv = setInterval(() => {
+    if (online() || !AUTH.gid || ++n > 120) return clearInterval(iv); if (n < 3 || !playing || !ROOM || !ROOM.connected()) return;
+    const a = SOC.online.find(o => o.n === f && !isGuest(o.u)), h = a && cleanWorld(a.w) === S.world ? a : null;
+    if (a && !told && SOC.online.some(o => o.u === netId())) { told = true; SOC.lobby.dm(a.u, { k: 'came', w: S.world }); } // let them know straight away
+    if (n < 5 || overlayOpen() || MODE !== 'world') return; clearInterval(iv); // (my own message waits until the first windows are closed)
+    if (!h) toast(`<b>${esc(f)}</b> ${a ? 'has gone to another world' : "isn't online right now"}. Look around while you wait!`, [], 9000, 'world');
+    else if (ZONES[h.z] && h.z !== S.zone) toast(`<b>${esc(f)}</b> is at <b>${esc(ZONES[h.z].name)}</b>.`, [['Go there', () => joinWorld(S.world, h.z), 'pri'], ['Later', () => { }]], 20000, 'world');
+    else toast(`You're in <b>${esc(f)}</b>'s world. Have fun together!`, [], 7000, 'world');
+  }, 1000);
+}
 $('#haveAcc').onclick = () => { AUTH.form = true; AUTH.tab = 'in'; showStart(); $('#start').scrollTop = 0; }; $('#fGift').onclick = () => { AUTH.form = true; AUTH.tab = 'up'; showStart(); $('#start').scrollTop = 0; };
 $('#backB').onclick = () => { AUTH.form = AUTH.wait = false; showStart(); $('#start').scrollTop = 0; };
 // ---- Google / Facebook / Discord sign-in: the page goes there and comes back here, signed in ----
@@ -2163,7 +2183,7 @@ $('#wcode').onchange = e => { e.target.value = cleanWorld(e.target.value); };
 $('#lookB').onclick = () => openCreator();
 
 async function afterSignIn(user) {
-  AUTH.user = user; AUTH.guest = false;
+  AUTH.user = user; AUTH.guest = false; AUTH.gid = '';
   const r = await getProfile(user.id);
   if (r.error) { authMsg(r.error); return; }
   if (!r.data) { openCreator(true); return; } // first time: pick a name and look (guest progress comes along)
@@ -2190,7 +2210,7 @@ function useProfile(p) {
 }
 function onSignedOut() {
   socialStop(); TESTER.on = false;
-  AUTH.user = AUTH.profile = null; AUTH.guest = AUTH.form = AUTH.wait = false; ntLoad();
+  AUTH.user = AUTH.profile = null; AUTH.guest = AUTH.form = AUTH.wait = false; AUTH.gid = ''; ntLoad();
   if (ROOM && ROOM.close) ROOM.close(); ROOM = null; clearPeers(); PEERS.clear(); $('#onlTxt').textContent = 'Offline'; $('#onl').classList.add('off');
   clearTimeout(progT); progT = 0; restoreGuest();
   rebuildMe(); showStart();
@@ -2622,6 +2642,8 @@ let ROOM = null; const PEERS = new Map(); let chatMine = null, lastPush = 0, las
 function chatLine(name, text, cls = '') { const log = $('#chatLog'); const d = document.createElement('div'); if (cls === 'sys') { d.className = 'sys'; d.textContent = text; } else { const b = document.createElement('b'); b.textContent = name + ': '; d.append(b, document.createTextNode(text)); } log.append(d); while (log.children.length > 7) log.firstChild.remove(); setTimeout(() => { d.style.opacity = .55; }, 15000); }
 const chatSys = t => chatLine('', t, 'sys');
 function sendChat() {
+  // typed chat is for accounts (13 and older): an invited guest plays along without it
+  if (AUTH.gid) { $('#chatIn').value = ''; $('#chatIn').blur(); return toast('Chat is for players with a free account (13 and older).', [['Make an account', () => bindEmail('up'), 'pri'], ['Later', () => { }]]); }
   const v = $('#chatIn').value.replace(BADCH, '').trim().slice(0, 80); $('#chatIn').value = ''; $('#chatIn').blur(); wantLock();
   if (!v) return; chatMine = { text: v, until: performance.now() / 1000 + 7, at: Date.now() }; chatLine(myName(), v); sfx.talk(); mpPush(true);
 }
@@ -2639,7 +2661,7 @@ function myVel(now) {
 function mpPush(force) {
   if (!ROOM) return; const now = performance.now(); if (!force && now - lastPush < 120) return;
   const inRoom = MODE === 'room' && MS;
-  const st = { v: 4, u: AUTH.user ? AUTH.user.id : '', n: myName().slice(0, 16), L: packLook(myLook()), z: playing ? S.zone : '', m: inRoom ? MISSIONS[MS.mid].name : MODE === 'mini' ? MINI.name() : null, k: MODE === 'mini' ? MINI.live() : 0, c: MODE === 'mini' ? MINI.ride() : 0, p: WP.sit && (WP.sit.fe || WP.sit.off) ? [Math.round(WP.sit.x * 100) / 100, Math.round(WP.sit.z * 100) / 100, Math.round(WP.sit.ry * 100) / 100] : [Math.round(WP.pos.x * 10) / 10, Math.round(WP.pos.z * 10) / 10, Math.round(WP.ry * 100) / 100], fe: WP.sit && WP.sit.fe || 0, sl: WP.slideA ? WP.slideA.at : 0, w: myVel(now), mv: WP.speed > .3 ? 1 : 0, si: WP.sit ? (WP.sit.lie ? 3 : WP.sit.y != null ? 2 : 1) : WP.slideA && (WP.slideA.ph === 'sit' || WP.slideA.ph === 'slide') ? 2 : 0, sy: WP.slideA ? Math.round((WP.slideY || 0) * 10) / 10 : WP.sit && WP.sit.off ? Math.round((WP.sit.y - .09) * 100) / 100 : 0, ss: WP.sit && WP.sit.seesaw ? [WP.sit.idx, SG ? SG.hits : 0] : 0, s: chatMine ? chatMine.text : null, st: chatMine ? chatMine.at : 0, fw: FW.mine && FW.mine.z === S.zone && Date.now() - FW.mine.at < 20000 ? [FW.mine.id, FW.mine.at] : 0, wi: WISH.mine && WISH.mine.z === S.zone && Date.now() - WISH.mine.at < 8000 ? [WISH.mine.id, WISH.mine.at, WISH.mine.b] : 0, sb: SB.out.length && Date.now() - SB.out[SB.out.length - 1][7] < 2500 ? SB.out : 0, rd: RIDE.on && MODE === 'world' && RIDE.sc ? RIDE.sc.design : 0, tr: WP.treat ? [WP.treatK === 'boba' ? 2 : 1, WP.treatN, WP.eatId] : 0, sa: CST ? CST.sig() : 0, po: PH && PH.on && PH.pose || 0, ph: PH && PH.call ? [PH.call, PH.timer] : 0 };
+  const st = { v: 4, u: netId(), n: netName().slice(0, 16), L: packLook(myLook()), z: playing ? S.zone : '', m: inRoom ? MISSIONS[MS.mid].name : MODE === 'mini' ? MINI.name() : null, k: MODE === 'mini' ? MINI.live() : 0, c: MODE === 'mini' ? MINI.ride() : 0, p: WP.sit && (WP.sit.fe || WP.sit.off) ? [Math.round(WP.sit.x * 100) / 100, Math.round(WP.sit.z * 100) / 100, Math.round(WP.sit.ry * 100) / 100] : [Math.round(WP.pos.x * 10) / 10, Math.round(WP.pos.z * 10) / 10, Math.round(WP.ry * 100) / 100], fe: WP.sit && WP.sit.fe || 0, sl: WP.slideA ? WP.slideA.at : 0, w: myVel(now), mv: WP.speed > .3 ? 1 : 0, si: WP.sit ? (WP.sit.lie ? 3 : WP.sit.y != null ? 2 : 1) : WP.slideA && (WP.slideA.ph === 'sit' || WP.slideA.ph === 'slide') ? 2 : 0, sy: WP.slideA ? Math.round((WP.slideY || 0) * 10) / 10 : WP.sit && WP.sit.off ? Math.round((WP.sit.y - .09) * 100) / 100 : 0, ss: WP.sit && WP.sit.seesaw ? [WP.sit.idx, SG ? SG.hits : 0] : 0, s: chatMine ? chatMine.text : null, st: chatMine ? chatMine.at : 0, fw: FW.mine && FW.mine.z === S.zone && Date.now() - FW.mine.at < 20000 ? [FW.mine.id, FW.mine.at] : 0, wi: WISH.mine && WISH.mine.z === S.zone && Date.now() - WISH.mine.at < 8000 ? [WISH.mine.id, WISH.mine.at, WISH.mine.b] : 0, sb: SB.out.length && Date.now() - SB.out[SB.out.length - 1][7] < 2500 ? SB.out : 0, rd: RIDE.on && MODE === 'world' && RIDE.sc ? RIDE.sc.design : 0, tr: WP.treat ? [WP.treatK === 'boba' ? 2 : 1, WP.treatN, WP.eatId] : 0, sa: CST ? CST.sig() : 0, po: PH && PH.on && PH.pose || 0, ph: PH && PH.call ? [PH.call, PH.timer] : 0 };
   const sig = JSON.stringify(st); if (sig === lastSig) return; lastSig = sig; lastPush = now;
   ROOM.presence(st).catch(() => { });
 }
@@ -2653,7 +2675,7 @@ function peersChanged(list) {
     const pr = p.presence || {}; if (pr.v !== 4) continue;
     seen.add(p.peer);
     let o = PEERS.get(p.peer);
-    const name = safeStr(pr.n, 16) || 'Player', look = cleanLook(pr.L), lk = packLook(look).join(',');
+    const name = isGuest(pr.u) ? guestName(safeStr(pr.n, 16)) : safeStr(pr.n, 16) || 'Player', look = cleanLook(pr.L), lk = packLook(look).join(',');
     if (!o) { o = { name, look, lk, av: null, tgt: new V3(), ry: 0, mv: 0, say: null, sayUntil: 0, st: 0, z: '', m: null, guest: !!p.guest }; PEERS.set(p.peer, o); }
     if (o.av && o.lk !== lk) { scene.remove(o.av.g); dispose(o.av.g); o.av = null; o.trG = o.eat = o.eo = null; }
     o.name = name; if (o.lk !== lk) o.look = look; o.lk = lk; /* the same clothes stay the same object */ o.u = safeStr(pr.u, 64); o.z = safeStr(pr.z, 12); o.m = pr.m ? safeStr(pr.m, 60) : null; { const q = Array.isArray(pr.k) && pr.k.length >= 8 && pr.k.length <= 18 && !(pr.k.length % 2) && pr.k.every(v => Number.isFinite(v)) ? pr.k : null, j = q ? q.join() + pr._t : ''; if (j !== (o.kj || '')) { o.kj = j; o.k = q && q.map((v, i) => i === 0 ? clamp(v | 0, 0, 2) : i === 3 ? clamp(v, 0, 50) : i === 2 || (i > 8 && i % 2) ? clamp(v, -12, 12) : i === 5 ? clamp(v | 0, 0, 5) : i === 6 ? clamp(v | 0, 0, 1e7) : i === 4 || i === 7 ? clamp(v | 0, 0, 7) : clamp(v, -80, 1e4)); o.kAt = performance.now(); } } // racing a kart: where on the track (see race.js live)
@@ -2672,7 +2694,7 @@ function peersChanged(list) {
     if (Array.isArray(pr.sb) && o.z === S.zone && !o.m) for (const e of pr.sb.slice(0, 4)) remoteSnowball(o, e);
     { const q = Array.isArray(pr.tr) ? pr.tr : [0, 0, 0], k = [null, 'icecream', 'boba'][q[0]] || null, n = Math.round(fin(q[1], 0, BITES)), id = fin(q[2], 0, 1e6); // the treat they hold, and each bite of it
       if (k !== (o.trK || null)) { if (o.trG) { if (o.eat && o.av) eatEnd(o.av, null); o.trG.removeFromParent(); dispose(o.trG); o.trG = null; } o.eat = null; o.trK = k; o.trN = n; o.trId = id; } else if (k && id && id !== o.trId) { o.trId = id; o.trN = n; o.eat = { k, t: 0, n }; } else if (k && !o.eat) { if (n !== o.trN && o.trG) setLeft(o.trG, n); o.trN = n; } }
-    const st = fin(pr.st, 0, 1e15); if (pr.s && st !== o.st) { o.st = st; o.say = safeStr(pr.s, 80); o.sayUntil = performance.now() / 1000 + 7; if (o.z === S.zone && o.say) chatLine(o.name, o.say); }
+    const st = fin(pr.st, 0, 1e15); if (pr.s && !AUTH.gid && !isGuest(pr.u) && st !== o.st) { o.st = st; o.say = safeStr(pr.s, 80); o.sayUntil = performance.now() / 1000 + 7; if (o.z === S.zone && o.say) chatLine(o.name, o.say); }
   }
   for (const [k, o] of PEERS) if (!seen.has(k)) { if (o.av) { scene.remove(o.av.g); dispose(o.av.g); } if (o.sc) { scene.remove(o.sc.g); o.sc.dispose(); } PEERS.delete(k); if (CST) CST.gone(k); }
   $('#onlTxt').textContent = ROOM && ROOM.connected() ? `${Math.max(1, online)} online` : 'Offline';
@@ -2711,9 +2733,10 @@ function updatePeers(dt) {
 function hidePeers() { for (const o of PEERS.values()) { if (o.av) o.av.g.visible = false; if (o.sc) o.sc.g.visible = false; } }
 function clearPeers() { for (const o of PEERS.values()) { if (o.av) { scene.remove(o.av.g); dispose(o.av.g); o.av = null; o.trG = o.eat = o.eo = null; } if (o.sc) { scene.remove(o.sc.g); o.sc.dispose(); o.sc = null; } } }
 $('#onl').onclick = () => {
-  const btns = o => { if (!online() || !o.u || o.u === AUTH.user.id) return ''; const f = SOC.friends.find(x => x.uid === o.u); return `<span class="acts2">${!f ? `<button class="ghost sm" data-af="${esc(o.u)}" data-n="${esc(o.name)}">Add friend</button>` : f.status === 'pending' ? `<small style="color:var(--mute)">${f.incoming ? 'Wants to be friends' : 'Request sent'}</small>` : ''}${inMyParty(o.u) ? '<small class="crown">In your party</small>' : `<button class="pri sm" data-ip="${esc(o.u)}">Invite to party</button>`}</span>`; };
+  const btns = o => { if (!linked() || !o.u || o.u === netId()) return ''; const f = SOC.friends.find(x => x.uid === o.u); return `<span class="acts2">${!online() || isGuest(o.u) ? '' : !f ? `<button class="ghost sm" data-af="${esc(o.u)}" data-n="${esc(o.name)}">Add friend</button>` : f.status === 'pending' ? `<small style="color:var(--mute)">${f.incoming ? 'Wants to be friends' : 'Request sent'}</small>` : ''}${inMyParty(o.u) ? '<small class="crown">In your party</small>' : `<button class="pri sm" data-ip="${esc(o.u)}">Invite to party</button>`}</span>`; };
   const rows = [...PEERS.values()].map(o => `<div style="flex-wrap:wrap"><i style="background:${TOP_COLS[o.look.tc]}"></i><span>${esc(o.name)}${o.guest ? ' (guest)' : ''}</span><span style="margin-left:auto;color:var(--mute)">${o.m ? 'in ' + esc(o.m) : o.z && ZONES[o.z] ? esc(ZONES[o.z].name) : 'on the start screen'}</span>${btns(o)}</div>`).join('');
-  modal(`<h3>Who's online</h3>${ROOM ? `<div class="pl"><div><i style="background:${TOP_COLS[myLook().tc]}"></i><b>${esc(myName())} (you)</b><span style="margin-left:auto;color:var(--mute)">${MODE === 'room' && MS ? 'in ' + esc(MISSIONS[MS.mid].name) : esc(ZONES[S.zone].name)}</span></div>${rows || '<p style="color:var(--mute)">Nobody else is here right now. Share the game with friends and you\'ll see them walking around.</p>'}</div><p style="font-size:13px;color:var(--mute)">${NETCFG ? `World code <b>${esc(S.world)}</b>. Everyone in this world sees your name, shirt, position and chat while you play. Nothing is stored.` : 'Everyone who has this page open sees your name, shirt, position and chat messages while you play. Nothing is stored.'}</p>${NETCFG ? `<p style="margin:8px 0 4px;font-weight:800">Invite friends to this world</p><div style="display:flex;gap:8px"><input id="invL" readonly style="flex:1;min-width:0" value="${esc(inviteLink())}"><button class="ghost" id="invC">Copy</button></div>` : ''}` : '<p>Multiplayer isn\'t available in this view, so you\'re playing solo. Your golden fish and notebook are still saved on this device.</p>'}<div class="acts"><button class="pri" data-close>Close</button></div>`);
+  modal(`<h3>Who's online</h3>${ROOM ? `<div class="pl"><div><i style="background:${TOP_COLS[myLook().tc]}"></i><b>${esc(myName())} (you)</b><span style="margin-left:auto;color:var(--mute)">${MODE === 'room' && MS ? 'in ' + esc(MISSIONS[MS.mid].name) : esc(ZONES[S.zone].name)}</span></div>${rows || '<p style="color:var(--mute)">Nobody else is here right now. Share the game with friends and you\'ll see them walking around.</p>'}</div><p style="font-size:13px;color:var(--mute)">${NETCFG ? `World code <b>${esc(S.world)}</b>. Everyone in this world sees your name, shirt, position and chat while you play. Nothing is stored.` : 'Everyone who has this page open sees your name, shirt, position and chat messages while you play. Nothing is stored.'}</p>${NETCFG ? `<p style="margin:8px 0 4px;font-weight:800">Invite friends to this world</p><div style="display:flex;gap:8px"><input id="invL" readonly style="flex:1;min-width:0" value="${esc(inviteLink())}"><button class="ghost" id="invC">Copy</button></div>` : ''}` : '<p>Multiplayer isn\'t available in this view, so you\'re playing solo. Your golden fish and notebook are still saved on this device.</p>'}<div class="acts">${!online() && SOC.party ? '<button class="ghost" id="gLeave">Leave party</button>' : ''}<button class="pri" data-close>Close</button></div>`);
+  const gl = $('#gLeave'); if (gl) gl.onclick = () => { closeModal(); leaveParty(); };
   $('#mdBody').onclick = async e => {
     const a = e.target.closest('[data-af]'), ip = e.target.closest('[data-ip]');
     if (a) { a.disabled = true; a.textContent = 'Sending…'; const m = await addFriend(a.dataset.af, a.dataset.n); a.textContent = /sent|now friends/i.test(m) ? 'Request sent' : 'Add friend'; toast(esc(m)); }
@@ -2721,7 +2744,7 @@ $('#onl').onclick = () => {
   };
   const c = $('#invC'); if (c) c.onclick = () => { const l = $('#invL'); l.select(); (navigator.clipboard ? navigator.clipboard.writeText(l.value) : Promise.reject()).then(() => { c.textContent = 'Copied!'; }, () => { document.execCommand && document.execCommand('copy'); c.textContent = 'Copied!'; }); };
 };
-function inviteLink() { return location.origin + location.pathname + '?world=' + encodeURIComponent(S.world); }
+function inviteLink() { return location.origin + location.pathname + '?world=' + encodeURIComponent(S.world) + (online() ? '&from=' + encodeURIComponent(AUTH.profile.ign) : '') + '&at=' + S.zone; }
 function attachRoom() {
   ROOM.onPeers(ch => peersChanged(ch.peers), () => { ROOM = null; $('#onlTxt').textContent = 'Offline'; $('#onl').classList.add('off'); });
   ROOM.onConnection(c => { $('#onl').classList.toggle('off', !c); if (c) { lastSig = ''; mpPush(true); } $('#onlTxt').textContent = c ? `${Math.max(1, ROOM.peers().filter(p => p.kind === 'viewer').length)} online` : 'Connecting…'; });
@@ -2753,8 +2776,8 @@ async function bumped(same) {
 function mpConnect() {
   if (ROOM && ROOM.close) ROOM.close(); ROOM = null;
   clearPeers(); PEERS.clear(); lastSig = '';
-  if (!online() || !sb) { $('#onlTxt').textContent = 'Offline'; $('#onl').classList.add('off'); return; }
-  try { ROOM = connectSupabase(sb, S.world, AUTH.user.id.slice(0, 13) + '-' + TAB); } catch (e) { console.error(e); ROOM = null; return; }
+  if (!linked() || !sb) { $('#onlTxt').textContent = 'Offline'; $('#onl').classList.add('off'); return; }
+  try { ROOM = connectSupabase(sb, S.world, netId().slice(0, 13) + '-' + TAB); } catch (e) { console.error(e); ROOM = null; return; }
   $('#onlTxt').textContent = 'Connecting…'; attachRoom();
 }
 async function mpInit() {
@@ -2768,12 +2791,12 @@ async function mpInit() {
 
 /* ================= friends, parties, notifications ================= */
 const SOC = { lobby: null, online: [], friends: [], party: null, members: [], lastLobby: '', pendingStart: null };
-const meRef = () => ({ id: AUTH.user.id, ign: AUTH.profile.ign });
-const inMyParty = uid => !!(uid && SOC.party && SOC.members.some(m => m.u === uid && uid !== AUTH.user.id));
+const meRef = () => ({ id: netId(), ign: netName() });
+const inMyParty = uid => !!(uid && SOC.party && SOC.members.some(m => m.u === uid && uid !== netId()));
 const isFriend = uid => SOC.friends.some(f => f.uid === uid && f.status === 'accepted');
 const onlineOf = uid => SOC.online.find(o => o.u === uid);
 const leaderOf = () => SOC.members[0] || null;
-const iLead = () => !SOC.party || (leaderOf() && leaderOf().u === AUTH.user.id);
+const iLead = () => !SOC.party || (leaderOf() && leaderOf().u === netId());
 function socialStart() {
   socialStop(); startGuard();
   SOC.lobby = joinLobby(meRef(), TAB, { change: l => { SOC.online = l; friendsBadge(); if (!$('#md').hidden && $('#mdBody .fr')) renderFriends(); }, dm: onDM });
@@ -2901,7 +2924,7 @@ $('#chatIn').addEventListener('blur', () => { if (TOUCH) setTimeout(() => window
 function socialStop() { stopGuard(); if (SOC.party) leaveParty(true); if (SOC.lobby) SOC.lobby.close(); SOC.lobby = null; SOC.online = []; SOC.friends = []; friendsBadge(); $('#friB').hidden = true; }
 function lobbyPush() {
   if (!SOC.lobby) return;
-  const st = { n: AUTH.profile.ign, w: S.world, z: playing ? S.zone : '', m: MODE === 'room' && MS ? MISSIONS[MS.mid].name : MODE === 'mini' ? MINI.name() : null, pt: SOC.party ? SOC.party.pid : null, ps: SOC.members.length };
+  const st = { n: netName(), w: S.world, z: playing ? S.zone : '', m: MODE === 'room' && MS ? MISSIONS[MS.mid].name : MODE === 'mini' ? MINI.name() : null, pt: SOC.party ? SOC.party.pid : null, ps: SOC.members.length };
   const sig = JSON.stringify(st); if (sig === SOC.lastLobby) return; SOC.lastLobby = sig; SOC.lobby.track(st);
 }
 async function refreshFriends(quiet) {
@@ -2989,13 +3012,20 @@ function toast(html, btns = [], ttl = 8000, kind = '') {
   $('#toasts').prepend(el); while ($('#toasts').children.length > 4) $('#toasts').lastChild.remove();
   sfx.pop(); if (ttl) setTimeout(kill, ttl); return kill;
 }
+// a friend came in through my link: say so, with the party one tap away (once each)
+const CAME = new Set();
+function guestCame(u, w) {
+  const o = onlineOf(u); if (!online() || CAME.has(u) || CAME.size > 30 || !o) return; CAME.add(u); const name = esc(guestName(safeStr(o.n, 16))), here = cleanWorld(w) === S.world;
+  notify(`<b>${name}</b> used your link and is ${here ? 'here' : `in world <b>${esc(cleanWorld(w))}</b>`}!`, { ic: 'friend', kind: 'friend', ttl: 30000, btns: [...(inMyParty(u) ? [] : [['Invite to party', () => inviteToParty(u), 'pri']]), ['Later', () => { }]] });
+}
 // --- direct messages ---
 function onDM(p) {
   const n = safeStr(p.n, 16) || 'Someone';
   if (p.k === 'party_inv' && typeof p.pid === 'string' && /^[a-z0-9]{6,20}$/.test(p.pid)) {
     if (SOC.party && SOC.party.pid === p.pid) return;
-    notify(`<b>${esc(n)}</b> invited you to a party`, { ic: 'party', kind: 'party', ttl: 60000, btns: [['Join', () => acceptParty(p.pid, p.from, n, cleanWorld(p.w), ZONES[p.z] ? p.z : null), 'pri'], ['Decline', () => SOC.lobby && SOC.lobby.dm(p.from, { k: 'party_no', n: AUTH.profile.ign })]] });
-  } else if (p.k === 'party_no') toast(`${esc(n)} declined your party invite.`);
+    notify(`<b>${esc(n)}</b> invited you to a party`, { ic: 'party', kind: 'party', ttl: 60000, btns: [['Join', () => acceptParty(p.pid, p.from, n, cleanWorld(p.w), ZONES[p.z] ? p.z : null), 'pri'], ['Decline', () => SOC.lobby && SOC.lobby.dm(p.from, { k: 'party_no', n: netName() })]] });
+  } else if (p.k === 'came' && isGuest(p.from)) guestCame(p.from, p.w);
+  else if (p.k === 'party_no') toast(`${esc(n)} declined your party invite.`);
   else if (p.k === 'world_inv' && typeof p.w === 'string') {
     const w = cleanWorld(p.w), z = ZONES[p.z] ? p.z : null; if (w === S.world) return;
     notify(`<b>${esc(n)}</b> invited you to their world <b>${esc(w)}</b>`, { ic: 'world', kind: 'world', act: { k: 'world', w, z }, ttl: 60000, btns: [['Go there', () => joinWorld(w, z), 'pri'], ['Not now', () => { }]] });
@@ -3064,7 +3094,7 @@ function joinWorld(w, zone) {
 }
 // hop to the kart garage or ski hut where a friend is waiting
 function raceTravel(w, z, k, then) {
-  if (!online() || !playing) return toast('Sign in and press Play first, then tap the invite again.');
+  if (!linked() || !playing) return toast('Sign in and press Play first, then tap the invite again.');
   if (MODE === 'room') return toast('Finish (or give up) this room first, then join the race.', [['Try again', () => raceTravel(w, z, k, then), 'pri']], 20000);
   if (MODE === 'mini') return MINI.exit(() => raceTravel(w, z, k, then));
   if (k === 'ski' && !condAt().winter) return toast('The snow has melted, so the ski slope is closed.');
@@ -3073,18 +3103,18 @@ function raceTravel(w, z, k, then) {
   sfx.whoosh(); transition(GAMES[k], ZONES[z].name, () => { if (z !== S.zone) enterZone(z); put(); setTimeout(() => { if (MODE === 'world') then(); }, 1000); }); lobbyPush();
 }
 function inviteToWorld(uid) {
-  if (!SOC.lobby) return; SOC.lobby.dm(uid, { k: 'world_inv', n: AUTH.profile.ign, w: S.world, z: S.zone });
+  if (!SOC.lobby) return; SOC.lobby.dm(uid, { k: 'world_inv', n: netName(), w: S.world, z: S.zone });
   const o = onlineOf(uid); toast(`World invite sent${o ? ` to <b>${esc(safeStr(o.n, 16))}</b>` : ''}.`, [], 4000, 'world');
 }
 // --- party ---
-function ensureParty() { if (!SOC.party) { SOC.party = joinParty(newPartyId(), meRef(), TAB, { members: onMembers, ev: onPartyEv }); SOC.members = [{ u: AUTH.user.id, n: AUTH.profile.ign, j: Date.now() }]; partyBar(); lobbyPush(); } return SOC.party; }
+function ensureParty() { if (!SOC.party) { SOC.party = joinParty(newPartyId(), meRef(), TAB, { members: onMembers, ev: onPartyEv }); SOC.members = [{ u: netId(), n: netName(), j: Date.now() }]; partyBar(); lobbyPush(); } return SOC.party; }
 function inviteToParty(uid) {
   if (!SOC.lobby) return; if (SOC.party && SOC.members.length >= PARTY_MAX) return toast('Your party is full (4 players).');
-  const p = ensureParty(); SOC.lobby.dm(uid, { k: 'party_inv', pid: p.pid, n: AUTH.profile.ign, w: S.world, z: S.zone });
+  const p = ensureParty(); SOC.lobby.dm(uid, { k: 'party_inv', pid: p.pid, n: netName(), w: S.world, z: S.zone });
   const o = onlineOf(uid); toast(`Party invite sent${o ? ` to <b>${esc(safeStr(o.n, 16))}</b>` : ''}.`);
 }
 function acceptParty(pid, fromUid, fromName, w, zone) {
-  if (!online()) return; if (SOC.party) leaveParty(true);
+  if (!linked()) return; if (SOC.party) leaveParty(true);
   SOC.party = joinParty(pid, meRef(), TAB, { members: onMembers, ev: onPartyEv }); SOC.members = [];
   toast(`You joined <b>${esc(fromName)}</b>'s party.`); joinWorld(w, zone); partyBar(); lobbyPush();
 }
@@ -3094,11 +3124,11 @@ function leaveParty(quiet) {
 }
 let lastMembers = [];
 function onMembers(list) {
-  const mine = list.findIndex(m => m.u === AUTH.user.id);
+  const mine = list.findIndex(m => m.u === netId());
   if (mine >= PARTY_MAX) { leaveParty(true); toast('That party is already full.'); return; }
   const before = new Set(lastMembers.map(m => m.u));
-  for (const m of list) if (!before.has(m.u) && m.u !== AUTH.user.id && lastMembers.length) toast(`<b>${esc(safeStr(m.n, 16))}</b> joined the party.`, [], 4000, 'party');
-  for (const m of lastMembers) if (!list.some(x => x.u === m.u) && m.u !== AUTH.user.id) { toast(`${esc(safeStr(m.n, 16))} left the party.`, [], 4000); removePartyAvatar(m.u); }
+  for (const m of list) if (!before.has(m.u) && m.u !== netId() && lastMembers.length) toast(`<b>${esc(safeStr(m.n, 16))}</b> joined the party.`, [], 4000, 'party');
+  for (const m of lastMembers) if (!list.some(x => x.u === m.u) && m.u !== netId()) { toast(`${esc(safeStr(m.n, 16))} left the party.`, [], 4000); removePartyAvatar(m.u); }
   lastMembers = list; SOC.members = list.length ? list : SOC.members; partyBar(); lobbyPush();
   if (!$('#md').hidden && $('#mdBody .fr')) renderFriends();
 }
@@ -3125,11 +3155,11 @@ addEventListener('orientationchange', () => setTimeout(() => { resize(); layoutH
 if (window.visualViewport) visualViewport.addEventListener('resize', () => { AVOID.dirty = true; });
 function partyBar() {
   const el = $('#partyBar'); layoutHud(); if (!SOC.party || SOC.members.length < 2) { el.hidden = true; placePrompt(); return; }
-  el.hidden = false; el.innerHTML = `<b>Party</b>${SOC.members.map((m, i) => `<span class="pm${m.u === (AUTH.user || {}).id ? ' me' : ''}">${i === 0 ? '<i aria-label="leader">★</i>' : ''}${esc(safeStr(m.n, 16))}</span>`).join('')}`; placePrompt();
+  el.hidden = false; el.innerHTML = `<b>Party</b>${SOC.members.map((m, i) => `<span class="pm${m.u === netId() ? ' me' : ''}">${i === 0 ? '<i aria-label="leader">★</i>' : ''}${esc(safeStr(m.n, 16))}</span>`).join('')}`; placePrompt();
 }
 // leader starts a mission for everyone
 function partyStart(mid) {
-  const seed = (Math.random() * 1e9) >>> 0, cond = condAt().cond, rot = cleanRot(S.pz); SOC.party.send({ k: 'start', mid, seed, cond, rot, by: AUTH.profile.ign, from: AUTH.user.id });
+  const seed = (Math.random() * 1e9) >>> 0, cond = condAt().cond, rot = cleanRot(S.pz); SOC.party.send({ k: 'start', mid, seed, cond, rot, by: netName(), from: netId() });
   startMission(mid, null, { seed, cond, rot, party: SOC.party.pid });
 }
 function onPartyEv(p) {
@@ -3151,7 +3181,7 @@ function onPartyEv(p) {
   if (p.k === 'pos') return partyPos(p);
   if (p.k === 'r' && Number.isInteger(p.r)) { if (p.r > MS.idx || !R) { (MS.queue = MS.queue || []).push(p); return; } if (p.r === MS.idx) applyRemote(p); }
 }
-api.sync = (t, d) => { if (!MS || !MS.party || !SOC.party) return; SOC.party.send({ k: 'r', s: MS.seed, r: MS.idx, t, d, by: AUTH.profile.ign }); };
+api.sync = (t, d) => { if (!MS || !MS.party || !SOC.party) return; SOC.party.send({ k: 'r', s: MS.seed, r: MS.idx, t, d, by: netName() }); };
 function applyRemote(p) {
   if (!R) return; const by = safeStr(p.by, 16) || 'Your friend', d = p.d || {}, find = id => R.inter.find(x => x.id === id);
   if (p.t === 'step') { const st = R.steps[d.i]; if (st && !st.done && st.open) st.open(by); }
@@ -3167,7 +3197,7 @@ function flushQueue() { if (!MS || !MS.queue) return; const q = MS.queue; MS.que
 // party members inside rooms
 const PAV = new Map(); let posT = 0, lastPos = '';
 function partyPos(p) {
-  if (typeof p.u !== 'string' || p.u === AUTH.user.id) return;
+  if (typeof p.u !== 'string' || p.u === netId()) return;
   let o = PAV.get(p.u); const lk = Array.isArray(p.L) ? p.L.join(',') : '';
   if (o && o.lk !== lk) { scene.remove(o.av.g); dispose(o.av.g); PAV.delete(p.u); o = null; }
   if (!o) { o = { av: makeAvatar(cleanLook(p.L), { shells: 16, lowShells: 8 }), lk, tgt: new V3(), ry: 0, n: '', r: -1, t: 0 }; o.av.g.scale.setScalar(.92); scene.add(o.av.g); PAV.set(p.u, o); }
@@ -3177,7 +3207,7 @@ function updatePartyRoom(dt) {
   if (!SOC.party || !MS || !MS.party) return;
   // send where I am: up to 4 times a second while moving, every 2 s when standing still, less often in a bigger party (keeps well inside Supabase's message limits)
   const now = performance.now(), since = (now - posT) / 1000; const x = Math.round(PL.pos.x * 100) / 100, z = Math.round(PL.pos.z * 100) / 100, y = Math.round(PL.yaw * 20) / 20, sig = x + ',' + z + ',' + y + ',' + MS.idx;
-  if (since > 2 || (since > Math.max(.25, .13 * SOC.members.length) && sig !== lastPos)) { posT = now; lastPos = sig; SOC.party.send({ k: 'pos', s: MS.seed, r: MS.idx, u: AUTH.user.id, n: AUTH.profile.ign, x, z, y, L: packLook(myLook()) }); }
+  if (since > 2 || (since > Math.max(.25, .13 * SOC.members.length) && sig !== lastPos)) { posT = now; lastPos = sig; SOC.party.send({ k: 'pos', s: MS.seed, r: MS.idx, u: netId(), n: netName(), x, z, y, L: packLook(myLook()) }); }
   for (const [u, o] of PAV) {
     const show = MODE === 'room' && o.r === MS.idx && performance.now() - o.t < 6000 && !MEM.hides(o.av.g.position) && Math.hypot(o.tgt.x - PL.pos.x, o.tgt.z - PL.pos.z) > .6; o.av.g.visible = show; if (!show) continue; // hidden when standing inside the camera
     const g = o.av.g, dd = g.position.distanceTo(o.tgt); if (dd > 3) g.position.copy(o.tgt); else g.position.lerp(o.tgt, Math.min(1, dt * 6));
@@ -3393,15 +3423,15 @@ function updateFx(dt) {
 
 /* ================= Shoot the Fish, Kitty Kart and Kitty Ski ================= */
 const MINI = initMini({
-  $, S: () => S, uid: () => AUTH.user ? AUTH.user.id : '', name: () => myName(), look: () => myLook(), safe: safeStr, tab: TAB, online, winter: () => condAt().winter, save: () => save(), coin: () => coinSvg(), addFish: n => addFish(n), toast, modal, closeModal, transition, busy: () => overlayOpen(),
+  $, S: () => S, uid: netId, name: () => netName(), look: () => myLook(), safe: safeStr, tab: TAB, online: linked, winter: () => condAt().winter, save: () => save(), coin: () => coinSvg(), addFish: n => addFish(n), toast, modal, closeModal, transition, busy: () => overlayOpen(),
   WP, PS, joy: JOY, keys, touch: TOUCH, calm: RM, canvas: cvEl, el: $('#game'), q: () => S.q, get scene() { return scene; }, get camera() { return camera; }, signIn: () => canBind() ? bindEmail('up') : openBind('settings'), dm: (u, m) => SOC.lobby && SOC.lobby.dm(u, m), travel: raceTravel,
-  track: () => WORLD.Z && WORLD.Z.track, coaster: () => WORLD.Z && WORLD.Z.coaster, riders, myKey: () => AUTH.user ? AUTH.user.id.slice(0, 13) + '-' + TAB : 'me', sun: (x, y, z) => { if (WORLD.Z) { camera.updateMatrixWorld(); sunFollow(WORLD.Z, SUNP.set(x, y, z), camera); } },
+  track: () => WORLD.Z && WORLD.Z.track, coaster: () => WORLD.Z && WORLD.Z.coaster, riders, myKey: () => netId() ? netId().slice(0, 13) + '-' + TAB : 'me', sun: (x, y, z) => { if (WORLD.Z) { camera.updateMatrixWorld(); sunFollow(WORLD.Z, SUNP.set(x, y, z), camera); } },
   fog: f => { scene.fog = new THREE.Fog(...f); },
   // a course that isn't on screen yet: the same light, fog and reflections as in the race, so what is prepared here fits there
   async warm(C) { const s = new THREE.Scene(); s.environment = ENV; s.fog = new THREE.Fog(...C.fog); C.sun.castShadow = !shadowState.lite; s.add(C.group, new THREE.PointLight('#ffffff', 0, 220, 1.3)); await warmUp(s, 8000); if (C.group.parent === s) s.remove(C.group); },
   async ready() { HOLD = true; try { await warmUp(scene, 8000); } finally { HOLD = false; } $('#fade').dataset.quick = 1; let n = 0, l = performance.now(); const e = l + 2500; while (n < 3 && l < e) { await new Promise(r => requestAnimationFrame(r)); const t = performance.now(); n = t - l < 90 ? n + 1 : 0; l = t; } },
   // who can be invited: friends, party members and anyone in this area, as long as they are online
-  friends() { const m = new Map(), me = AUTH.user && AUTH.user.id, put = (id, name) => { const o = id && id !== me && !m.has(id) && onlineOf(id); if (o) m.set(id, { id, name: safeStr(name, 16) || 'Kitty', where: where(o) }); }; for (const p of SOC.members) put(p.u, p.n); for (const f of SOC.friends) if (f.status === 'accepted') put(f.uid, f.ign); for (const o of PEERS.values()) if (o.z === S.zone) put(o.u, o.name); return [...m.values()]; },
+  friends() { const m = new Map(), me = netId(), put = (id, name) => { const o = id && id !== me && !m.has(id) && onlineOf(id); if (o) m.set(id, { id, name: safeStr(name, 16) || 'Kitty', where: where(o) }); }; for (const p of SOC.members) put(p.u, p.n); for (const f of SOC.friends) if (f.status === 'accepted') put(f.uid, f.ign); for (const o of PEERS.values()) if (o.z === S.zone) put(o.u, o.name); return [...m.values()]; },
   // the city makes room for the game
   stage(k) {
     if (k === 'kart' || k === 'coaster') { // the track is part of the map: everything stays, only your own kitty climbs into a kart
