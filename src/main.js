@@ -1,5 +1,6 @@
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { preloadArt, loadSkies, skyEnv } from './art.js';
+import { preloadArt, loadSkies, skyEnv, skiesIn } from './art.js';
+import { makeTopbar } from './topbar.js';
 import { drawLayers, drawRoute, findRoute, drawPic, drawPins, drawBadge, landmark, MAP_PAD } from './mapdraw.js';
 import { THREE, CTX, api, PI, V3, clamp, ease, esc, mkRng, fx, dispose, softTex } from './core.js';
 import { memoryPuzzle } from './memory.js';
@@ -196,6 +197,7 @@ function resize() {
 }
 addEventListener('resize', resize);
 const render = () => renderer.render(scene, camera);
+let TOPBAR = null; // the strip behind the clock on iPhones
 
 /* ================= modes ================= */
 let MODE = 'none'; // 'world' | 'room'
@@ -2045,7 +2047,7 @@ function showStart() {
   hideStartHud(); startMusic();
   const needAuth = NETCFG && !online() && !AUTH.guest;
   $('#vAuth').hidden = !needAuth; $('#vReady').hidden = needAuth;
-  const first = needAuth && !AUTH.form && !AUTH.wait; $('#start').classList.toggle('first', first); $('#vFirst').hidden = !first; if (first) firstScreen();
+  const first = needAuth && !AUTH.form; $('#start').classList.toggle('first', first); $('#vFirst').hidden = !first; if (first) firstScreen();
   if (needAuth) { setTab(AUTH.tab); if (AUTH.wait) authMsg('Signing you in…', true); }
   else {
     $('#helloName').textContent = online() ? AUTH.profile.ign : (S.name || 'Guest');
@@ -2064,8 +2066,11 @@ function firstScreen() {
   const i = INV, back = !i && guestHas(S); $('#fPic').src = 'pics/start-' + (i ? 'invite' : 'home') + '.webp'; $('#fSay').hidden = !i;
   $('#fT').innerHTML = i ? `${i.f ? `<em>${esc(i.f)}</em>` : 'Your friend'} is waiting for you!` : back ? `Welcome back, <em>${esc(S.name || 'kitty')}</em>!` : 'Can you escape with your kitty?';
   $('#fP').textContent = i ? 'Explore a cute Singapore and escape puzzle rooms together.' : 'Solve cute escape rooms and explore Singapore, alone or with friends.';
-  $('#playNow span').textContent = i ? 'Join friend' : back ? 'Keep playing' : 'Play now';
-  $('#fGift').hidden = !earlyOn(); if (earlyOn()) $('#fGift').innerHTML = `${giftBox()}<span><b>Free gift</b> if you make an account before <span style="white-space:nowrap">1 January</span></span>`;
+  $('#playNow span').textContent = $('#playNow').classList.contains('busy') ? 'Opening the city…' : i ? 'Join friend' : back ? 'Keep playing' : 'Play now';
+  // signed in on this device: one moment while that is checked (after a few seconds the other ways in show up too)
+  const wait = AUTH.wait, slow = wait && performance.now() - (AUTH.waitAt = AUTH.waitAt || performance.now()) > 6000; if (wait && !slow) setTimeout(() => { if (AUTH.wait && !online() && !$('#vFirst').hidden) firstScreen(); }, 6100);
+  if (wait && !i) $('#fT').textContent = 'Welcome back!'; if (wait) { $('#fP').textContent = 'Signing you in…'; } $('#playNow').hidden = $('#fNote').hidden = wait; $('#fWait').hidden = !wait; $('#haveAcc').hidden = wait && !slow;
+  $('#fGift').hidden = wait || !earlyOn(); if (earlyOn()) $('#fGift').innerHTML = `${giftBox()}<span><b>Free gift</b> if you make an account before <span style="white-space:nowrap">1 January</span></span>`;
 }
 function setTab(t) {
   AUTH.tab = t; const up = t === 'up';
@@ -2185,7 +2190,7 @@ $('#lookB').onclick = () => openCreator();
 async function afterSignIn(user) {
   AUTH.user = user; AUTH.guest = false; AUTH.gid = '';
   const r = await getProfile(user.id);
-  if (r.error) { authMsg(r.error); return; }
+  if (r.error) { if (AUTH.wait) { AUTH.wait = false; AUTH.form = true; AUTH.user = null; showStart(); } authMsg(r.error); return; }
   if (!r.data) { openCreator(true); return; } // first time: pick a name and look (guest progress comes along)
   const hadGuest = !S.guestSave && guestHas(S);
   useProfile(r.data);
@@ -2484,7 +2489,7 @@ async function authInit() {
     if (ev === 'PASSWORD_RECOVERY') setTimeout(passwordRecovery, 300);
     if (ev === 'SIGNED_OUT' && AUTH.user) onSignedOut();
   });
-  const s = await currentSession();
+  const s = await currentSession(); if ((s && s.user) || OAUTH.got) await CITY; // (without a saved sign-in the first screen needs no city)
   if (s && s.user) { authMsg('Signing you in…', true); await afterSignIn(s.user); linkResult(); }
   else {
     AUTH.wait = false; if (OAUTH.got) AUTH.form = true;
@@ -3387,15 +3392,16 @@ function frame(now) {
   if (MODE === 'world') { updateWorld(dt, t); updatePeers(dt); miniT += dt; if (miniT > .1) { miniT = 0; drawMini(); } lodT += dt; if (lodT > .25) { lodT = 0; lodTick(); if (WORLD.Z) thinCasters(WORLD.Z, WP.pos); } }
   else if (MODE === 'room') updateRoom(dt, t);
   else if (MODE === 'mini') { MINI.update(t); if (MINI.town()) { townTick(dt, t); updateFireworks(dt); shadeTick(dt, now); } mpPush(); }
+  const covered = !playing && !$('#start').hidden && ++WARM > 6; if (!covered && playing) WARM = 0;
   if (MODE !== 'none' && !GL_LOST && !overlayOpen()) { PACE.tick((now - last0) / 1000); fpsShow(now); } lookTick(dt);
   MINI.tick();
   if (CST && inTown()) CST.tick(dt);
-  if (MODE === 'world') { updateFireworks(dt); shadeTick(dt, now); watchSpeed((now - last0) / 1000, WORLD.Z); }
+  if (covered) PACE.pause(1); else if (MODE === 'world') { updateFireworks(dt); shadeTick(dt, now); watchSpeed((now - last0) / 1000, WORLD.Z); }
   updateFx(dt);
   updateLabels(t);
   if (MODE === 'world' && playing) mpPush(false);
   lobbyT += dt; if (lobbyT > 1) { lobbyT = 0; lobbyPush(); layoutHud(); }
-  if (MODE !== 'none' && !GL_LOST && !GCH.show && !vaultOpen()) { render(); if (PH) PH.tick(); } // the gacha show and the Wonder Vault cover the whole screen
+  if (MODE !== 'none' && !GL_LOST && !covered && !GCH.show && !vaultOpen()) { render(); if (PH) PH.tick(); if (TOPBAR) TOPBAR.tick(now); } else if (TOPBAR) TOPBAR.cover(); // the gacha show and the Wonder Vault cover the whole screen
 }
 
 // kitties nearby and their scooters: shadows from the street lamps, and right under their paws and wheels
@@ -3452,19 +3458,48 @@ const MINI = initMini({
 }), SUNP = new V3();
 
 /* ================= boot ================= */
+// The start screen comes first and the city is built behind it. A tap on Play before the city is there waits for it (READY), then goes on by itself.
+let READY = false, TAP = null, WARM = 0, cityUp; const CITY = new Promise(r => { cityUp = r; });
+const EARLY_OK = '#haveAcc,#fGift,#backB,#tabIn,#tabUp,#aShow'; // these need no city
+for (const ev of ['click', 'submit']) $('#start').addEventListener(ev, e => {
+  if (READY) return; const b = ev === 'submit' ? $('#aGo') : e.target.closest('button'); if (!b || b.matches(EARLY_OK)) return;
+  e.preventDefault(); e.stopPropagation(); if (TAP) TAP.classList.remove('busy'); TAP = b; b.classList.add('busy'); if (b.id === 'playNow') b.lastElementChild.textContent = 'Opening the city…';
+}, true);
+function cityReady() { READY = true; cityUp(); const b = TAP; TAP = null; if (b) { b.classList.remove('busy'); if (b.id === 'playNow') firstScreen(); if (b.isConnected && b.offsetParent) b.click(); } }
+// the first pictures of the city, made behind the start screen in small bites so its buttons keep answering: programs, textures, then each kind of thing drawn once
+async function cityWarm() {
+  const seen = new Set(), list = [], all = [], gl = renderer.getContext(), t0 = performance.now(), late = () => performance.now() - t0 > 12000;
+  scene.traverseVisible(o => { if (!o.material) return; all.push(o); let nw = false; for (const x of [].concat(o.material)) { const k = x.uuid + !!o.receiveShadow + !!o.isInstancedMesh + !!o.isSkinnedMesh; if (!seen.has(k)) { seen.add(k); nw = true; } } if (nw) list.push(o); });
+  const part = l => ({ traverse: f => l.forEach(f), traverseVisible: f => l.forEach(o => { if (!o.isLight) f(o); }) });
+  if (gl.getExtension('KHR_parallel_shader_compile')) await Promise.race([renderer.compileAsync(part(list), camera, scene), nap(4000)]); // all at once, side by side
+  else { let had = 0; for (let i = 0; i < list.length && !late(); i += 6) { renderer.compile(part(list.slice(i, i + 6)), camera, scene); const p = renderer.info.programs; if (p.length > had) { for (; had < p.length; had++) p[had].getUniforms(); await nap(0); } } }
+  const mask = all.map(o => o.layers.mask); let n = 8;
+  renderer.setScissor(0, 0, 4, 4); renderer.setScissorTest(true); // (only a dot is painted: this is about the first use of each thing)
+  try {
+  for (let i = 0; i < list.length && !late();) {
+    const now = new Set(list.slice(i, i + n)), t = performance.now(); i += n; if (GL_LOST) return;
+    all.forEach((o, k) => { o.layers.mask = now.has(o) ? mask[k] : 0; }); const fc = [...now].map(o => o.frustumCulled); now.forEach(o => { o.frustumCulled = false; });
+    try { render(); } finally { all.forEach((o, k) => { o.layers.mask = mask[k]; }); let q = 0; now.forEach(o => { o.frustumCulled = fc[q++]; }); }
+    n = performance.now() - t > 25 ? Math.max(2, n >> 1) : Math.min(40, n + 6); await nap(0);
+  }
+  } finally { renderer.setScissorTest(false); }
+}
+const nextPaint = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
 async function boot() {
-  const bar = $('#loadBar'), msg = $('#loadSub');
+  $('#load').hidden = true; showStart(); if (NETCFG) mpInit(); preloadArt(); await nextPaint();
   // signs are painted once, so the fonts must be here first. The font list itself loads late (media=print), and asking before it arrives finds nothing
   try { const fl = document.querySelector('link[rel=stylesheet][href*="fonts.googleapis"]'), t0 = Date.now(); while (fl && fl.media === 'print' && Date.now() - t0 < 3500) await new Promise(r => setTimeout(r, 40)); } catch (e) { }
   try { await Promise.race([Promise.all(['700 40px Caveat', '600 40px Caveat', '40px "Special Elite"', '700 40px Fredoka', '600 40px Fredoka', '800 20px Nunito'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 2500))]); } catch (e) { }
   CTX.DOT = softTex(64, [[0, 255, 255, 255, 1], [.4, 255, 255, 255, .4], [1, 255, 255, 255, 0]]);
   initGL();
-  if (glOK) { msg.textContent = 'Planting the Supertrees…'; bar.style.width = '96%'; await new Promise(r => setTimeout(r, 30)); enterZone(S.zone); }
-  $('#load').hidden = true;
-  if (!glOK) { $('#start').hidden = false; $('#playB').disabled = true; $('.sc>p').textContent = "This browser couldn't start 3D graphics, so the city can't open here. Try a recent Chrome, Edge, Safari or Firefox."; return; }
-  showStart();
-  requestAnimationFrame(frame);
-  mpInit();
+  if (glOK) { await nextPaint(); enterZone(S.zone); await nextPaint(); }
+  if (!glOK) { $('#start').hidden = false; $('#playB').disabled = true; $('.sc>p').textContent = "This browser couldn't start 3D graphics, so the city can't open here. Try a recent Chrome, Edge, Safari or Firefox."; cityReady(); if (!NETCFG) mpInit(); return; }
+  // let the phone prepare all its drawing programs side by side, while the start screen stays quick to the touch
+  // the light of the sky first: when it came later, every drawing program was made a second time
+  await Promise.race([skiesIn(), new Promise(r => setTimeout(r, 2500))]); { const ph = condAt().phase; scene.environment = skyEnv(ph === 'night' ? 'night' : ph === 'day' ? 'day' : 'sunset') || scene.environment; }
+  try { await cityWarm(); } catch (e) { console.error(e); }
+  TOPBAR = makeTopbar(renderer); requestAnimationFrame(frame); await nextPaint(); await nextPaint();
+  cityReady(); if (!NETCFG) mpInit();
 }
 boot();
 

@@ -1,0 +1,4 @@
+# the address of the game file changes with every update (?v=...), so phones may keep it
+/game.js
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable

@@ -80,6 +80,7 @@ export function loadSkies(renderer) {
   });
 }
 export const skyEnv = k => ENVS[k] || null;
+export const skiesIn = () => Promise.all(['day', 'sunset', 'night'].map(k => new Promise(r => onImage('sky_' + k + '.jpg', () => r())))); // (ask after loadSkies: then the lights are made too)
 
 // Kitty pictures: fine hair detail and the iris
 export function furDetail(cb) { onImage('fur.jpg', cb); }

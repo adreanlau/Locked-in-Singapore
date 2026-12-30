@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="d1c5c44744"><head><meta charset="utf-8">
+<html lang="en" data-build="bb9ad1bcc1"><head><meta charset="utf-8">
 <script>
 // www.lockedinsg.com and lockedinsg.com are two addresses, each with its own saves. Google sign-in always comes back to
 // the one without www, so play there from the start and take the guest save along (once, or its fish could be moved twice).
@@ -114,7 +114,7 @@ body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,
 #cv{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none}
 /* --st: how far the top buttons sit from the top edge. iPhones held upright blur a strip along the top of the page, so they sit lower there */
 :root{--st:max(10px,env(safe-area-inset-top))}
-@media(pointer:coarse) and (orientation:portrait) and (max-width:720px){:root{--st:max(26px,calc(env(safe-area-inset-top) + 8px))}}
+@media(pointer:coarse) and (orientation:portrait) and (max-width:720px){:root{--st:max(26px,calc(env(safe-area-inset-top) + 18px))}}
 /* no see-through blur on the buttons: a phone had to blur the moving picture again behind every one of them, for every frame */
 .glass{background:#0b1714e0;color:#f1ede2;border:1px solid #ffffff22;border-radius:12px}
 .hud-top{position:absolute;top:var(--st);left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));display:flex;gap:8px;align-items:center;flex-wrap:wrap;pointer-events:none}
@@ -548,7 +548,11 @@ button.tk{border:0;font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlig
 #start .sc>h1,#start .sc>h1+p{text-align:center}
 
 /* first screen: a picture from the game and one big button; signing in is one tap further */
-#start.first{padding:0;align-items:start}#start.first .sc{width:100%;max-width:none;gap:0}#start.first .sc>h1,#start.first .sc>h1+p,#start.first .who,#start.first .rankp{display:none}
+#start.first{padding:0;align-items:start}
+/* the page colour under the picture is what iPhones tint the clock strip with; the pink look lies on top of it */
+@media(max-width:799px),(max-height:479px){#start.first{background:radial-gradient(120% 90% at 15% 10%,#ffe3ef 0,#0000 60%),radial-gradient(110% 90% at 90% 90%,#e6defe 0,#0000 60%),linear-gradient(#fff3f9,#fff3f9),#7c94d0}}
+#start button.busy{animation:busy 1s ease-in-out infinite alternate;pointer-events:none}@keyframes busy{to{opacity:.55}}
+#fWait{width:46px;height:46px;border-radius:50%;border:6px solid #ffd3e3;border-top-color:#ff5c96;animation:spin 1s linear infinite;justify-self:center}#fWait[hidden]{display:none}@keyframes spin{to{transform:rotate(1turn)}}#start.first .sc{width:100%;max-width:none;gap:0}#start.first .sc>h1,#start.first .sc>h1+p,#start.first .who,#start.first .rankp{display:none}
 #vFirst{display:grid;justify-items:center;text-align:center}
 .fh{position:relative;width:100%;height:min(42vh,400px);height:min(42svh,400px);overflow:hidden;border-radius:0 0 34px 34px;box-shadow:0 5px 0 #ffc2da,0 16px 30px -18px #a0406a88;background:#8fc4ff}
 .fh img{width:100%;height:100%;object-fit:cover;object-position:50% 78%;display:block}
@@ -1226,7 +1230,7 @@ window.__hold = (function () {
     <div><b style="font-size:14px">Help us improve</b><button class="ghost" id="fbB" type="button" style="width:100%;margin-top:4px">Feedback / Report a problem</button></div>
     <div id="setAcct" hidden><b style="font-size:14px">Account</b><p class="verl" id="setWho" style="margin:2px 0 0"></p><div id="gbSet" class="oauth" hidden></div><button class="ghost" id="setOut" type="button" style="width:100%;margin-top:4px">Sign out</button></div>
     <p class="verl"><a class="legal" href="how-to-play" target="_blank" rel="noopener">How to play</a> · <a class="legal" href="faq" target="_blank" rel="noopener">Questions</a> · <a class="legal" href="news" target="_blank" rel="noopener">What's new</a> · <a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a></p>
-    <p class="verl">Locked In: Singapore <span class="ver" data-ver="long">Version 3.46.0 · build d1c5c44</span></p>
+    <p class="verl">Locked In: Singapore <span class="ver" data-ver="long">Version 3.46.1 · build bb9ad1b</span></p>
     <button class="pri" id="setDone">Done</button>
   </div>
   <div id="help" hidden><div class="glass"><h3>How to play</h3><ul id="helpList"></ul><button class="pri" id="helpOk">Let's go</button></div></div>
@@ -1238,7 +1242,8 @@ window.__hold = (function () {
     <div class="fh"><img id="fPic" src="pics/start-home.webp" alt="Three kitties waving at Gardens by the Bay" width="1210" height="1080"><div class="lg" aria-hidden="true">Locked In:<span>Singapore</span></div><div class="say" id="fSay" hidden>Come play!</div></div>
     <div class="fb"><h2 id="fT"></h2><p class="fl" id="fP"></p>
       <button class="pri go" id="playNow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.6v14.8c0 1.2 1.3 1.9 2.3 1.3l11.6-7.4c.9-.6.9-2 0-2.6L9.3 3.3C8.300 2.700 7 3.400 7 4.600z" fill="#fff"/></svg><span></span></button>
-      <p class="fn">Free · No account needed · No download</p>
+      <div id="fWait" hidden role="status" aria-label="Signing you in"></div>
+      <p class="fn" id="fNote">Free · No account needed · No download</p>
       <button class="fgift" id="fGift" hidden></button>
       <button class="ghost light" id="haveAcc">I have an account</button></div>
   </div>
@@ -1276,7 +1281,7 @@ window.__hold = (function () {
   </div>
   <div class="rankp" id="rankp"></div>
   <p class="copy more"><a class="legal" href="how-to-play" target="_blank" rel="noopener">How to play</a> · <a class="legal" href="places" target="_blank" rel="noopener">Places</a> · <a class="legal" href="escape-rooms" target="_blank" rel="noopener">Escape rooms</a> · <a class="legal" href="faq" target="_blank" rel="noopener">Questions</a> · <a class="legal" href="news" target="_blank" rel="noopener">What's new</a> · <a class="legal" href="about" target="_blank" rel="noopener">About</a></p>
-  <p class="copy">© 2026 ZYNTEX. All rights reserved. · <a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a> · <span class="ver" data-ver="short">v3.46.0</span></p>
+  <p class="copy">© 2026 ZYNTEX. All rights reserved. · <a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a> · <span class="ver" data-ver="short">v3.46.1</span></p>
 </div></section>
 
 <section id="wv" hidden role="dialog" aria-modal="true" aria-labelledby="wvT"><div class="wvw">
@@ -1327,21 +1332,29 @@ window.__hold = (function () {
 <script>
 {
 const bar=document.getElementById('loadBar'),sub=document.getElementById('loadSub');
-let SRC='game.js?v='+Date.now();
+let SRC='game.js?v='+Date.now(),RUN='',want='';
+// the sign lettering and the first picture come in during the intro
+const fonts=()=>{const l=document.querySelector('link[href*="fonts.googleapis"]'),f=()=>['700 40px Caveat','600 40px Caveat','40px "Special Elite"','700 40px Fredoka','600 40px Fredoka','800 20px Nunito'].forEach(x=>document.fonts.load(x).catch(()=>{}));if(l&&l.media==='print')l.addEventListener('load',()=>setTimeout(f));else f();new Image().src='pics/start-'+(/[?&]world=/.test(location.search)?'invite':'home')+'.webp'};
 (async()=>{
   try{
     // always ask for the newest version stamp, then load that exact game file (an update never hides behind an old cached copy)
-    try{const j=window.__ver?await window.__ver:null;if(j==='reload')return;if(j&&/^[0-9a-f]{6,40}$/.test(j.v))SRC='game.js?v='+j.v}catch(e){}
-    const r=await fetch(SRC);const total=+r.headers.get('content-length')||0;
-    if(r.body&&r.body.getReader){const rd=r.body.getReader();let got=0;for(;;){const {done,value}=await rd.read();if(done)break;got+=value.length;bar.style.width=(total?Math.min(90,4+got/total*86):Math.min(90,4+got/1e6*60))+'%';sub.textContent=(got/1048576).toFixed(1)+' MB'+(total?' of '+(total/1048576).toFixed(1)+' MB':'')+' loaded'}}
+    try{const j=window.__ver?await window.__ver:null;if(j==='reload')return;if(j&&/^[0-9a-f]{6,40}$/.test(j.v)){SRC='game.js?v='+j.v;want=j.v}}catch(e){}
+    // the bytes that were just downloaded are the ones that run: handing the address to a script tag made phones download the whole game a second time
+    const get=async(o)=>{const r=await fetch(SRC,o);if(!r.ok)throw 0;const total=+r.headers.get('content-length')||0;
+    if(r.body&&r.body.getReader){const rd=r.body.getReader(),all=[];let got=0;for(;;){const {done,value}=await rd.read();if(done)return new Blob(all,{type:'text/javascript'});all.push(value);got+=value.length;bar.style.width=(total?Math.min(90,4+got/total*86):Math.min(90,4+got/1e6*60))+'%';sub.textContent=(got/1048576).toFixed(1)+' MB'+(total?' of '+(total/1048576).toFixed(1)+' MB':'')+' loaded'}}
+    return new Blob([await r.arrayBuffer()],{type:'text/javascript'})};
+    fonts();let b=await get();
+    // is it really the version we asked for? (just after an update a server may still hold the old one, and phones keep this file)
+    if(want&&window.crypto&&crypto.subtle){const h=[...new Uint8Array(await crypto.subtle.digest('SHA-1',await b.arrayBuffer()))].map(x=>x.toString(16).padStart(2,'0')).join('');if(!h.startsWith(want))b=await get({cache:'reload'})}
+    RUN=URL.createObjectURL(b);
   }catch(e){}
   // the game only starts once the intro is over: starting it during the intro froze the screen on the
   // TOPAZIQ logo while the ZYNTEX sound already played (the download above still happens during the intro)
   await new Promise(res=>{if(window.__introDone)return res();addEventListener('introdone',()=>setTimeout(res,600),{once:true})});
   bar.style.width='92%';sub.textContent='Setting up the 3D engine…';
   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))); // let "Setting up" show first
-  const s=document.createElement('script');s.type='module';s.src=SRC;
-  s.onerror=()=>{document.getElementById('loadMsg').textContent='The game files could not load. Try reloading the page.'};
+  const s=document.createElement('script');s.type='module';s.src=RUN||SRC;
+  s.onerror=()=>{if(RUN){RUN='';const t=document.createElement('script');t.type='module';t.src=SRC;t.onerror=s.onerror;document.body.appendChild(t);return}document.getElementById('loadMsg').textContent='The game files could not load. Try reloading the page.'};
   document.body.appendChild(s);
 })();
 }
