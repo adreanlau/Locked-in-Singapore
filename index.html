@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="4f14b49481"><head><meta charset="utf-8">
+<html lang="en" data-build="5f146a6513"><head><meta charset="utf-8">
 <script>
 // www.lockedinsg.com and lockedinsg.com are two addresses, each with its own saves. Google sign-in always comes back to
 // the one without www, so play there from the start and take the guest save along (once, or its fish could be moved twice).
@@ -546,6 +546,31 @@ button.tk{border:0;font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlig
    a black half on wide screens), with the sign-in box in the middle */
 #start{justify-items:center;background:radial-gradient(120% 90% at 15% 10%,#ffe3ef 0,#0000 60%),radial-gradient(110% 90% at 90% 90%,#e6defe 0,#0000 60%),#fff3f9}
 #start .sc>h1,#start .sc>h1+p{text-align:center}
+
+/* first screen: a picture from the game and one big button; signing in is one tap further */
+#start.first{padding:0;align-items:start}#start.first .sc{width:100%;max-width:none;gap:0}#start.first .sc>h1,#start.first .sc>h1+p,#start.first .who,#start.first .rankp{display:none}
+#vFirst{display:grid;justify-items:center;text-align:center}
+.fh{position:relative;width:100%;height:min(42vh,400px);height:min(42svh,400px);overflow:hidden;border-radius:0 0 34px 34px;box-shadow:0 5px 0 #ffc2da,0 16px 30px -18px #a0406a88;background:#8fc4ff}
+.fh img{width:100%;height:100%;object-fit:cover;object-position:50% 78%;display:block}
+.fh .lg{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top) + 14px);font:700 clamp(38px,11.4vw,58px)/.98 Fredoka,sans-serif;color:#fff;-webkit-text-stroke:9px #e8407f;paint-order:stroke fill;text-shadow:0 5px 0 #b52a62,0 12px 24px #3a1a5a55}
+.fh .lg span{display:block;color:#ffe27a;-webkit-text-stroke-color:#b4570a;text-shadow:0 5px 0 #8a3f00,0 12px 24px #3a1a5a55}
+.fh .say{position:absolute;left:62%;top:47%;background:#fff;color:#b0457a;font:700 17px/1.1 Fredoka,sans-serif;border:3px solid #ffc2da;border-radius:20px;padding:9px 14px;box-shadow:0 4px 0 #f6c9db}
+.fh .say::after{content:"";position:absolute;left:14px;bottom:-11px;width:15px;height:15px;background:#fff;border:solid #ffc2da;border-width:0 3px 3px 0;transform:rotate(45deg) skew(12deg,12deg)}
+.fb{width:min(420px,100%);padding:15px 22px 10px;display:grid;gap:10px;justify-items:stretch}
+.fb h2{font:700 26px/1.12 Fredoka,sans-serif;color:var(--ink);margin:0;overflow-wrap:anywhere}.fb h2 em{font-style:normal;color:var(--acc)}
+.fb .fl{margin:0;text-wrap:balance;font:700 17px/1.38 Nunito,sans-serif;color:#7a4a68}
+#playNow{font:700 26px/1 Fredoka,sans-serif;min-height:68px;border-radius:999px;display:flex;align-items:center;justify-content:center;gap:10px;max-width:100%}#playNow span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#playNow svg{width:24px;height:24px;flex:none}
+.fb .fn{margin:0;font:800 14px/1.3 Nunito,sans-serif;color:#9b5f86}
+#haveAcc{min-height:50px;font-size:16px}
+.fgift{display:flex;align-items:center;gap:8px;text-align:left;border:2px solid #ffd36a;background:linear-gradient(100deg,#fff3c4,#ffe0ee);border-radius:18px;padding:5px 14px 5px 6px;font:700 14px/1.3 Nunito,sans-serif;color:var(--ink);cursor:pointer;width:100%}.fgift .gbox{width:44px;height:44px;flex:none}.fgift b{color:#c0306a}
+#backB{justify-self:center}
+#start.first .copy{padding:0 18px;text-align:center;justify-self:center;max-width:none}
+@media(min-width:600px) and (min-height:480px) and (orientation:portrait){.fh{height:min(48vh,680px);height:min(48svh,680px)}.fh img{object-position:50% 60%}.fh .lg{font-size:72px;top:calc(env(safe-area-inset-top) + 26px)}.fb{width:500px;padding-top:30px;gap:16px}.fb h2{font-size:36px}.fb .fl{font-size:20px}}
+@media(min-width:800px) and (min-height:480px) and (orientation:landscape){#start.first{align-items:center;padding:24px}#start.first .sc{width:min(1060px,100%);gap:14px}#vFirst{grid-template-columns:1.12fr 1fr;align-items:center;background:#fffafc;border:3px solid #ffd6e6;border-radius:38px;box-shadow:0 7px 0 #f6c9db,0 30px 60px -34px #a0406a99;overflow:hidden}
+ .fh{height:min(72vh,600px);border-radius:0;box-shadow:none}.fh .lg{font-size:clamp(46px,5.6vw,68px);top:26px}.fh img{object-position:50% 60%}.fb{padding:24px 34px;gap:15px;justify-self:center}.fb h2{font-size:32px}.fb .fl{font-size:19px}}
+@media(max-height:479px) and (orientation:landscape){#vFirst{grid-template-columns:1fr 1fr;align-items:center}.fh{height:100vh;height:100svh;border-radius:0 30px 30px 0}.fh .lg{font-size:34px;-webkit-text-stroke-width:7px}
+ .fb{gap:8px;padding:6px max(18px,env(safe-area-inset-right)) 6px 18px;justify-self:center}.fb h2{font-size:21px}.fb .fl{font-size:14.5px;line-height:1.28}.fb .fn{font-size:13px}#playNow{min-height:54px;font-size:22px}#haveAcc{min-height:44px;padding-block:4px}.fgift{padding-block:3px;font-size:13px}.fgift .gbox{width:36px;height:36px}}
+@media(max-height:325px) and (orientation:landscape){.fb{gap:5px;padding-block:3px}.fb h2{font-size:18px}.fb .fl{font-size:13px}#playNow{min-height:46px;font-size:20px}.fgift .gbox{width:28px;height:28px}}
 
 /* notification bubbles: they pop in like soap bubbles, requests get an icon and a little thought-bubble tail */
 #toasts{gap:20px}
@@ -1201,7 +1226,7 @@ window.__hold = (function () {
     <div><b style="font-size:14px">Help us improve</b><button class="ghost" id="fbB" type="button" style="width:100%;margin-top:4px">Feedback / Report a problem</button></div>
     <div id="setAcct" hidden><b style="font-size:14px">Account</b><p class="verl" id="setWho" style="margin:2px 0 0"></p><div id="gbSet" class="oauth" hidden></div><button class="ghost" id="setOut" type="button" style="width:100%;margin-top:4px">Sign out</button></div>
     <p class="verl"><a class="legal" href="how-to-play" target="_blank" rel="noopener">How to play</a> · <a class="legal" href="faq" target="_blank" rel="noopener">Questions</a> · <a class="legal" href="news" target="_blank" rel="noopener">What's new</a> · <a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a></p>
-    <p class="verl">Locked In: Singapore <span class="ver" data-ver="long">Version 3.44.0 · build 4f14b49</span></p>
+    <p class="verl">Locked In: Singapore <span class="ver" data-ver="long">Version 3.45.0 · build 5f146a6</span></p>
     <button class="pri" id="setDone">Done</button>
   </div>
   <div id="help" hidden><div class="glass"><h3>How to play</h3><ul id="helpList"></ul><button class="pri" id="helpOk">Let's go</button></div></div>
@@ -1209,6 +1234,14 @@ window.__hold = (function () {
 </section>
 
 <section id="start" hidden><div class="sc">
+  <div id="vFirst" hidden>
+    <div class="fh"><img id="fPic" src="pics/start-home.webp" alt="Three kitties waving at Gardens by the Bay" width="1210" height="1080"><div class="lg" aria-hidden="true">Locked In:<span>Singapore</span></div><div class="say" id="fSay" hidden>Come play!</div></div>
+    <div class="fb"><h2 id="fT"></h2><p class="fl" id="fP"></p>
+      <button class="pri go" id="playNow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.6v14.8c0 1.2 1.3 1.9 2.3 1.3l11.6-7.4c.9-.6.9-2 0-2.6L9.3 3.3C8.300 2.700 7 3.400 7 4.600z" fill="#fff"/></svg><span></span></button>
+      <p class="fn">Free · No account needed · No download</p>
+      <button class="fgift" id="fGift" hidden></button>
+      <button class="ghost light" id="haveAcc">I have an account</button></div>
+  </div>
   <h1>Locked In: <span>Singapore</span></h1>
   <p>Walk around Singapore with everyone else who's online. Find the glowing golden fish, step inside, and escape room after room. Harder missions mean more rooms, a countdown and bigger rewards.</p>
   <div class="glass who">
@@ -1230,6 +1263,7 @@ window.__hold = (function () {
         <div class="row"><button class="pri go" id="aGo" type="submit">Sign in</button><button type="button" class="linkb" id="aForgot">Forgot password?</button></div>
         <p class="wnote legaln">By signing in or creating an account you agree to our <a href="legal.html#terms" target="_blank" rel="noopener">Terms</a> and <a href="legal.html#privacy" target="_blank" rel="noopener">Privacy Policy</a>. Accounts are for ages 13+.</p>
       </form>
+      <button type="button" class="linkb" id="backB">Back</button>
       <div class="or"><span>or</span></div>
       <button class="ghost light" id="guestB">Play as a guest <small>(solo, saved on this device only)</small></button>
     </div>
@@ -1242,7 +1276,7 @@ window.__hold = (function () {
   </div>
   <div class="rankp" id="rankp"></div>
   <p class="copy more"><a class="legal" href="how-to-play" target="_blank" rel="noopener">How to play</a> · <a class="legal" href="places" target="_blank" rel="noopener">Places</a> · <a class="legal" href="escape-rooms" target="_blank" rel="noopener">Escape rooms</a> · <a class="legal" href="faq" target="_blank" rel="noopener">Questions</a> · <a class="legal" href="news" target="_blank" rel="noopener">What's new</a> · <a class="legal" href="about" target="_blank" rel="noopener">About</a></p>
-  <p class="copy">© 2026 ZYNTEX. All rights reserved. · <a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a> · <span class="ver" data-ver="short">v3.44.0</span></p>
+  <p class="copy">© 2026 ZYNTEX. All rights reserved. · <a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a> · <span class="ver" data-ver="short">v3.45.0</span></p>
 </div></section>
 
 <section id="wv" hidden role="dialog" aria-modal="true" aria-labelledby="wvT"><div class="wvw">

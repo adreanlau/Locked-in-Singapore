@@ -2025,7 +2025,8 @@ function openTravel() {
 $('#travelB').onclick = openTravel; $('#profB').onclick = openProfile; $('#howB').onclick = openHow;
 /* ================= accounts, start screen, character creator ================= */
 // AUTH.user / AUTH.profile are set when signed in to Supabase. Guests play solo with a local name and look.
-const AUTH = { user: null, profile: null, guest: false, tab: 'in', busy: false };
+// form: the sign-in form was asked for; wait: this device has a sign-in that is still being checked, so don't offer guest play first
+const AUTH = { user: null, profile: null, guest: false, tab: 'in', busy: false, form: false, wait: (() => { try { return !!localStorage.getItem('lockedin.auth') || /access_token=/.test(location.hash); } catch (e) { return false; } })() };
 const online = () => !!(AUTH.user && AUTH.profile);
 function myName() { return (online() ? AUTH.profile.ign : (S.name || '').trim()) || 'Player'; }
 function myLook() { return ownedOnly(online() ? cleanLook(AUTH.profile.look) : cleanLook(S.lk)); }
@@ -2039,7 +2040,8 @@ function showStart() {
   hideStartHud(); startMusic();
   const needAuth = NETCFG && !online() && !AUTH.guest;
   $('#vAuth').hidden = !needAuth; $('#vReady').hidden = needAuth;
-  if (needAuth) setTab(AUTH.tab);
+  const first = needAuth && !AUTH.form && !AUTH.wait && !INV; $('#start').classList.toggle('first', first); $('#vFirst').hidden = !first; if (first) firstScreen();
+  if (needAuth) { setTab(AUTH.tab); if (AUTH.wait) authMsg('Signing you in…', true); }
   else {
     $('#helloName').textContent = online() ? AUTH.profile.ign : (S.name || 'Guest');
     $('#helloSub').textContent = online() ? 'Signed in as' : NETCFG ? 'Playing as a guest' : 'Welcome';
@@ -2050,6 +2052,15 @@ function showStart() {
   $('#egStart').hidden = online() || !NETCFG || !earlyOn(); if (!$('#egStart').hidden) $('#egStart').innerHTML = earlyAd();
   $('#rankp').innerHTML = rankPanel(); bindBtns();
   updLockMsg();
+}
+// the very first screen: play straight away, or say you have an account. Opened from a friend's link it shows who is waiting
+const INV = (() => { try { const q = new URLSearchParams(location.search), w = q.get('world'), f = q.get('from') || ''; return w ? { w: cleanWorld(w), f: IGN_RE.test(f) ? f : '' } : null; } catch (e) { return null; } })();
+function firstScreen() {
+  const i = INV, back = !i && guestHas(S); $('#fPic').src = 'pics/start-' + (i ? 'invite' : 'home') + '.webp'; $('#fSay').hidden = !i;
+  $('#fT').innerHTML = i ? `${i.f ? `<em>${esc(i.f)}</em>` : 'Your friend'} is waiting for you!` : back ? `Welcome back, <em>${esc(S.name || 'kitty')}</em>!` : 'Can you escape with your kitty?';
+  $('#fP').textContent = i ? 'Explore a cute Singapore and escape puzzle rooms together.' : 'Solve cute escape rooms and explore Singapore, alone or with friends.';
+  $('#playNow span').textContent = i ? 'Join friend' : back ? 'Keep playing' : 'Play now';
+  $('#fGift').hidden = !earlyOn(); if (earlyOn()) $('#fGift').innerHTML = `${giftBox()}<span><b>Free gift</b> if you make an account before <span style="white-space:nowrap">1 January</span></span>`;
 }
 function setTab(t) {
   AUTH.tab = t; const up = t === 'up';
@@ -2085,6 +2096,9 @@ $('#aForgot').onclick = async () => {
   authMsg(r.error || `If ${email} has an account, a reset link is on its way. Open it on this device.`, !r.error);
 };
 $('#guestB').onclick = () => { AUTH.guest = true; showStart(); };
+$('#playNow').onclick = () => { AUTH.guest = true; CC.later = true; showStart(); $('#playB').click(); };
+$('#haveAcc').onclick = () => { AUTH.form = true; AUTH.tab = 'in'; showStart(); $('#start').scrollTop = 0; }; $('#fGift').onclick = () => { AUTH.form = true; AUTH.tab = 'up'; showStart(); $('#start').scrollTop = 0; };
+$('#backB').onclick = () => { AUTH.form = AUTH.wait = false; showStart(); $('#start').scrollTop = 0; };
 // ---- Google / Facebook / Discord sign-in: the page goes there and comes back here, signed in ----
 let LOGINS = []; // which buttons are switched on in Supabase
 const PROV = Object.fromEntries($$('#oauthRow [data-prov]').map(b => [b.dataset.prov, { name: b.dataset.name, cls: b.className, svg: b.querySelector('svg').outerHTML }]));
@@ -2107,7 +2121,7 @@ async function oauthGo(prov, name, say) {
   if (AUTH.busy) return;
   if (IN_APP) {
     modal(`<h3>Open the game in your browser</h3><p>${esc(name)} doesn't allow sign-in inside another app's browser. Tap the <b>⋯</b> or share button and choose <b>Open in browser</b>, then sign in there.</p><p>Been playing as a guest here? Create an account with your <b>email</b> instead, right here, and everything you have comes with you.</p><div class="lvopt"><button class="pri" id="iaMail">Use my email</button><button class="ghost" data-close>Close</button></div>`);
-    $('#iaMail').onclick = () => { closeModal(); AUTH.guest = false; AUTH.tab = 'up'; showStart(); }; return;
+    $('#iaMail').onclick = () => { closeModal(); AUTH.guest = false; AUTH.tab = 'up'; AUTH.form = true; showStart(); }; return;
   }
   AUTH.busy = true; keepPlace(); saveNow(); say('Opening ' + name + '…', true);
   let r;
@@ -2141,7 +2155,7 @@ function linkResult() {
   setTimeout(() => toast(t, [], 9000), 1500);
 }
 addEventListener('pageshow', e => { if (e.persisted) { AUTH.busy = false; authMsg(''); } }); // pressed Back on Google's page
-$('#toAuth').onclick = () => { AUTH.guest = false; showStart(); };
+$('#toAuth').onclick = () => { AUTH.guest = false; AUTH.form = true; showStart(); };
 $('#setOut').onclick = async () => { if (!online()) { if (!$('#setp').hidden) setToggle(); if (canBind()) bindEmail('up'); else openBind('settings'); return; } const b = $('#setOut'); if (!b.dataset.arm) { b.dataset.arm = 1; b.textContent = 'Tap again to sign out'; b.className = 'pri sure'; return; }
   if ($('#setp').hidden === false) setToggle(); closeModal(); await flushProgress(); await signOut(); onSignedOut(); };
 $('#pname').oninput = e => { S.name = e.target.value.replace(BADCH, '').slice(0, 16); save(); $('#helloName').textContent = S.name || 'Guest'; };
@@ -2176,7 +2190,7 @@ function useProfile(p) {
 }
 function onSignedOut() {
   socialStop(); TESTER.on = false;
-  AUTH.user = AUTH.profile = null; AUTH.guest = false; ntLoad();
+  AUTH.user = AUTH.profile = null; AUTH.guest = AUTH.form = AUTH.wait = false; ntLoad();
   if (ROOM && ROOM.close) ROOM.close(); ROOM = null; clearPeers(); PEERS.clear(); $('#onlTxt').textContent = 'Offline'; $('#onl').classList.add('off');
   clearTimeout(progT); progT = 0; restoreGuest();
   rebuildMe(); showStart();
@@ -2407,7 +2421,7 @@ function guestNudge() {
   nudgeAt = Date.now(); openBind('nudge');
 }
 // Bind account: a guest makes an account (or signs in to theirs) and everything they have moves into it
-function bindEmail(tab) { closeModal(); if (MODE === 'room') { toast('Finish (or give up) this room first, then bind your account from Settings.', [], 5000); return; } AUTH.guest = false; AUTH.tab = tab; showStart(); }
+function bindEmail(tab) { closeModal(); if (MODE === 'room') { toast('Finish (or give up) this room first, then bind your account from Settings.', [], 5000); return; } AUTH.guest = false; AUTH.tab = tab; AUTH.form = true; showStart(); }
 function openBind(why) {
   if (online()) return;
   if (vaultOpen()) closeVault();
@@ -2453,7 +2467,9 @@ async function authInit() {
   const s = await currentSession();
   if (s && s.user) { authMsg('Signing you in…', true); await afterSignIn(s.user); linkResult(); }
   else {
+    AUTH.wait = false; if (OAUTH.got) AUTH.form = true;
     if (S.guestSave) { restoreGuest(); rebuildMe(); }
+    if (!OAUTH.got && !playing && !AUTH.guest) showStart();
     if (OAUTH.got) { // came back without an account: say so, and carry on as before
       if (OAUTH.link) { showStart(); authMsg('That link has expired or was already used. Please try again.'); return; }
       AUTH.guest = guestHas(S) || !!S.name; showStart(); resumeAfterPay();
