@@ -23,13 +23,12 @@ function drawBadge(cv) {
   g.fillStyle = '#ff5c96'; g.beginPath(); g.ellipse(128, 160, 54, 45, 0, 0, 7); g.fill(); for (const [x, y] of [[62, 102], [104, 66], [152, 66], [194, 102]]) { g.beginPath(); g.ellipse(x, y, 20, 25, 0, 0, 7); g.fill(); }
 }
 function rounded(w, h, r) { const s = new THREE.Shape(), x = -w / 2, y = -h / 2; s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r); s.lineTo(x + w, y + h - r); s.quadraticCurveTo(x + w, y + h, x + w - r, y + h); s.lineTo(x + r, y + h); s.quadraticCurveTo(x, y + h, x, y + h - r); s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y); return s; }
-// a kitty-eared frame with a curtain screen; (x, y, z) = middle of the screen on the door, w = its width
+// a frame with a curtain screen (the cupboard and the safe have the ears); (x, y, z) = middle of the screen on the door, w = its width
 export function doorScreen(parent, type, x, y, z, w, upd) {
   const h = w * 320 / 360, g = new THREE.Group(), skin = SKIN[type] || SKIN.safe, m = w * .045; g.position.set(x, y, z); parent.add(g);
   const pink = new THREE.MeshStandardMaterial({ color: type === 'cabinet' ? '#ffcf9a' : '#ff9cc4', emissive: type === 'cabinet' ? '#ffb870' : '#ff6fa8', emissiveIntensity: .32, roughness: .5 }), deep = new THREE.MeshStandardMaterial({ color: type === 'cabinet' ? '#c98a5a' : '#e0628f', roughness: .6 });
   const ex = (sh, d, mat, z0) => { const q = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: false, curveSegments: 6 }), mat); q.position.z = z0; q.castShadow = false; g.add(q); return q; };
   ex(rounded(w + m * 2.6, h + m * 2.6, m * 1.6), .008, deep, 0); ex(rounded(w + m * 1.9, h + m * 1.9, m * 1.3), .013, pink, 0);
-  for (const s of [-1, 1]) { const e = new THREE.Shape(), a = w * .11; e.moveTo(-a, 0); e.quadraticCurveTo(-a * .9, a * 1.15, -a * .55, a * 1.2); e.quadraticCurveTo(-a * .1, a * 1.1, a, 0); const q = ex(e, .012, pink, 0); q.position.set(s * w * .36, h / 2 + m * .5, 0); q.scale.x = s; q.material = pink.clone(); q.material.side = THREE.DoubleSide; }
   const cv = document.createElement('canvas'); cv.width = CW; cv.height = CH; drawCurtain(cv, type); const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
   const scr = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tx, toneMapped: false, fog: false })); scr.position.z = .0145; g.add(scr);
   const bc = document.createElement('canvas'); bc.width = bc.height = 256; drawBadge(bc); const bt = new THREE.CanvasTexture(bc); bt.colorSpace = THREE.SRGBColorSpace;
@@ -143,5 +142,5 @@ export function memoryPuzzle(env) {
   }
   pic$.addEventListener('pointerdown', tap); q('#mmG').onclick = start; q('#mmL').onclick = lookAgain; q('#mmQ').onclick = () => { sfx.click(); leave(false); };
   addEventListener('resize', () => { if (M.on) layout(); });
-  return { M, PICS, test(ch) { M.run++; M.ch = ch; M.found = new Set(); M.life = 9; marks.innerHTML = ''; draw({}); for (const i in ch) box(i, 1); draw(ch); for (const i in ch) box(i); M.ph = 'find'; }, open, close: () => leave(false),  kill, cam, hides, get busy() { return M.on || M.view; }, get on() { return M.on; } };
+  return { M, PICS, freeLock, back, pen, test(ch) { M.run++; M.ch = ch; M.found = new Set(); M.life = 9; marks.innerHTML = ''; draw({}); for (const i in ch) box(i, 1); draw(ch); for (const i in ch) box(i); M.ph = 'find'; }, open, close: () => leave(false),  kill, cam, hides, get busy() { return M.on || M.view; }, get on() { return M.on; } };
 }

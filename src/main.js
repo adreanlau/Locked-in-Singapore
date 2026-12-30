@@ -4,6 +4,9 @@ import { makeTopbar } from './topbar.js';
 import { drawLayers, drawRoute, findRoute, routeBlock, drawPic, drawPins, drawBadge, landmark, MAP_PAD } from './mapdraw.js';
 import { THREE, CTX, api, PI, V3, clamp, ease, esc, mkRng, fx, dispose, softTex } from './core.js';
 import { memoryPuzzle } from './memory.js';
+import { gearPuzzle } from './gears.js';
+import { closeUp } from './closeup.js';
+import { MIDI } from './radio.js';
 import { A, audioInit, unlockAudio, trackState, trackSeek, setVol, playSong, startAmb, stopAmb, sfx, setWeather } from './audio.js';
 import { condAt, updateWeather, condLabel } from './weather.js';
 import { SNOWU, FADEU, trackFeet, trackRide, onWater } from './snow.js';
@@ -295,7 +298,7 @@ const JOY = { x: 0, y: 0 };
   const let0 = () => { id = null; JOY.x = JOY.y = 0; k.style.transform = ''; }; addEventListener('blur', let0); document.addEventListener('visibilitychange', let0); }
 function moveInput() { let f = 0, s = 0; if (keys.KeyW || keys.ArrowUp) f += 1; if (keys.KeyS || keys.ArrowDown) f -= 1; if (keys.KeyA) s -= 1; if (keys.KeyD) s += 1; f -= JOY.y; s += JOY.x; const l = Math.hypot(f, s); if (l > 1) { f /= l; s /= l; } return [f, s]; }
 let PH = null, CST = null; // photo mode and the sand castles (made at the end, once everything they use is there)
-function overlayOpen() { return !!(PH && PH.on) || !!GCH.show || MEM.on || !$('#wv').hidden || !$('#md').hidden || !$('#bigmap').hidden || !$('#nb').hidden || !$('#help').hidden || !$('#start').hidden || $('#fade').classList.contains('on'); }
+function overlayOpen() { return !!(PH && PH.on) || !!GCH.show || CLOSE.on || !$('#wv').hidden || !$('#md').hidden || !$('#bigmap').hidden || !$('#nb').hidden || !$('#help').hidden || !$('#start').hidden || $('#fade').classList.contains('on'); }
 
 /* ================= WORLD ================= */
 const WP = { pos: new V3(), vy: 0, y: 0, yaw: 0, pitch: .32, ry: 0, dist: 5.2, speed: 0, av: null, near: null, stepAcc: 0, sit: null, hold: null, holdM: null };
@@ -1555,7 +1558,7 @@ function updateLabels(t) {
       if (p.say && t < p.sayUntil) { const ob = lab('pb' + k, 'bub'); if (ob.txt !== p.say) { ob.el.replaceChildren(); const b = document.createElement('b'); b.textContent = p.name; ob.el.append(b, document.createTextNode(p.say)); ob.txt = p.say; } place(ob, g.x, 2.55 + (p.up || 0), g.z, 40); }
     }
   }
-  if (MODE === 'room' && !MEM.on) for (const [u, pa] of PAV) { if (!pa.av.g.visible) continue; const g = pa.av.g.position; const o = lab('pa' + u, 'lbl pty'); if (o.txt !== pa.n) { o.el.textContent = '★ ' + pa.n; o.txt = pa.n; } place(o, g.x, 2.05, g.z, 30); }
+  if (MODE === 'room' && !CLOSE.on) for (const [u, pa] of PAV) { if (!pa.av.g.visible) continue; const g = pa.av.g.position; const o = lab('pa' + u, 'lbl pty'); if (o.txt !== pa.n) { o.el.textContent = '★ ' + pa.n; o.txt = pa.n; } place(o, g.x, 2.05, g.z, 30); }
   for (const [k, o] of LBL) if (o.f !== lblFrame) { o.el.remove(); LBL.delete(k); }
 }
 
@@ -1692,7 +1695,7 @@ function updatePlayer(dt) {
     }
   }
   camera.position.set(PL.pos.x, 1.62 + (RM ? 0 : Math.sin(PL.phase) * .035), PL.pos.z);
-  camera.rotation.set(PL.pitch, PL.yaw, 0); MEM.cam(dt); // up to the safe's door while its picture puzzle is open
+  camera.rotation.set(PL.pitch, PL.yaw, 0); CLOSE.cam(dt); // up to the safe's door while its picture puzzle is open
 }
 const ray = new THREE.Raycaster(); ray.layers.set(0);
 function pick(nx, ny) {
@@ -1706,7 +1709,7 @@ function pick(nx, ny) {
   return null;
 }
 function act(nx, ny) {
-  if (!R || R.done || MEM.busy || overlayOpen()) return;
+  if (!R || R.done || CLOSE.busy || overlayOpen()) return;
   if (R.held) return drop();
   const res = pick(nx, ny); if (!res) return;
   const { hit, it } = res;
@@ -1777,7 +1780,7 @@ function take(k) { R.inv = R.inv.filter(x => x !== k); if (R.eq === k) { R.eq = 
 let tipLast = '';
 function setTip(h) { if (h === tipLast) return; tipLast = h; $('#tip').hidden = !h; $('#tip').innerHTML = h; }
 function updateHover() {
-  if (!R || MEM.busy || overlayOpen()) { setTip(''); return; }
+  if (!R || CLOSE.busy || overlayOpen()) { setTip(''); return; }
   let nx = 0, ny = 0; if (!locked() && ptr.mouse && !TOUCH && lockBroken) [nx, ny] = ndc(ptr.mx, ptr.my);
   const res = R.held ? null : pick(nx, ny), it = res && res.it;
   if (it !== R.hover) { if (R.hover) R.hover.mats.forEach(x => x.m.emissive.copy(x.c)); R.hover = it; if (it) it.mats.forEach(x => x.m.emissive.copy(x.c).add(new THREE.Color(.16, .12, .05))); }
@@ -1794,7 +1797,7 @@ const updProg = () => { $('#rprog').innerHTML = Array.from({ length: MS.n }, (_,
 
 /* ================= modals, locks, morse ================= */
 let LK = null;
-function modal(html) { MEM.close(); $('#mdBody').onclick = null; for (const k in keys) keys[k] = false; JOY.x = JOY.y = 0; freeLock(); $('#mdBody').innerHTML = html; $('#md').hidden = false; $('#prompt').hidden = true; promptKey = '-'; const b = $('#mdBody').querySelector('.pri'); (b || $('#md .x')).focus(); updLockMsg(); }
+function modal(html) { CLOSE.close(); $('#mdBody').onclick = null; for (const k in keys) keys[k] = false; JOY.x = JOY.y = 0; freeLock(); $('#mdBody').innerHTML = html; $('#md').hidden = false; $('#prompt').hidden = true; promptKey = '-'; const b = $('#mdBody').querySelector('.pri'); (b || $('#md .x')).focus(); updLockMsg(); }
 function closeModal() {
   $('#md').hidden = true; LK = null; MV.open = false; cvEl.focus({ preventScroll: true }); updLockMsg();
   // the mission is over: closing its summary (×, tapping outside, Esc) takes you back out instead of leaving you in a finished room
@@ -1807,15 +1810,20 @@ function inspect(title, html, note) {
 }
 const FAILS = ["Nope. Didn't budge.", "Hmm, not that one.", "Ugh. Wrong again.", "Close? No idea. Something else.", "The lock just stares at me."];
 const CH = { d: '0123456789', a: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', c: 'RBGYPO' };
-function lock(title, sub, kind, len, ans, ok) {
-  LK = { kind, ch: CH[kind], v: Array(len).fill(0), c: 0, ans, ok };
+function lock(title, sub, kind, len, ans, ok, pk) {
+  LK = { kind, ch: pk ? '·123456789' : CH[kind], v: Array(len).fill(0), c: 0, ans, ok, pk };
   const d = DIFF[MISSIONS[MS.mid].diff];
-  const wh = kind === 'c' ? `<div class="cw" id="wheels">${LK.v.map((_, i) => `<div class="cdial wh" data-i="${i}"><button data-w="${i}" data-d="1" aria-label="Dial ${i + 1} next colour">▲</button><output data-c="${i}"></output><span></span><button data-w="${i}" data-d="-1" aria-label="Dial ${i + 1} previous colour">▼</button></div>`).join('')}</div>`
+  const wh = pk ? `<div class="pkTop"><div class="pkR"><canvas id="pkS" width="480" height="240" role="img" aria-label="The notes on the radio"></canvas><p id="pkT"></p></div><div class="wheels pkW" id="wheels">${LK.v.map((_, i) => `<div class="wh" data-i="${i}"><output data-c="${i}" aria-label="Note ${i + 1}"></output></div>`).join('')}</div></div><div class="pkK">${[...pk.num].sort((a, b) => a - b).map(k => `<button data-pk="${k}" aria-label="Key ${k}"><b>${k}</b></button>`).join('')}</div>` : kind === 'c' ? `<div class="cw" id="wheels">${LK.v.map((_, i) => `<div class="cdial wh" data-i="${i}"><button data-w="${i}" data-d="1" aria-label="Dial ${i + 1} next colour">▲</button><output data-c="${i}"></output><span></span><button data-w="${i}" data-d="-1" aria-label="Dial ${i + 1} previous colour">▼</button></div>`).join('')}</div>`
     : `<div class="wheels" id="wheels">${LK.v.map((_, i) => `<div class="wh" data-i="${i}"><button data-w="${i}" data-d="1" aria-label="Wheel ${i + 1} up">▲</button><output data-c="${i}"></output><button data-w="${i}" data-d="-1" aria-label="Wheel ${i + 1} down">▼</button></div>`).join('')}</div>`;
   const pen = d.jam ? `<p class="sub" style="font-size:13px;margin-top:-8px">${d.pen ? `Wrong code: +${d.pen}s. ` : ''}3 wrong in a row jams it for ${d.jam}s.</p>` : '';
-  modal(`<h3>${esc(title)}</h3><p class="sub">${sub} ${kind === 'c' ? 'Tap the arrows or type R B G Y P O.' : 'Roll the wheels or just type.'}</p>${pen}${wh}<p class="msg" id="lmsg" aria-live="polite"></p><div class="acts"><button class="ghost" data-close>Step back</button><button class="pri" id="try">Try it</button></div>`);
-  upd(); $('#try').onclick = tryLock; jamTick();
+  modal(`<h3>${esc(title)}</h3><p class="sub">${sub} ${pk ? 'Try them until they match the radio.' : kind === 'c' ? 'Tap the arrows or type R B G Y P O.' : 'Roll the wheels or just type.'}</p>${pen}${wh}<p class="msg" id="lmsg" aria-live="polite"></p><div class="acts"><button class="ghost" data-close>Step back</button><button class="pri" id="try">Try it</button></div>`);
+  upd(); $('#try').onclick = tryLock; jamTick(); if (pk) pianoLock(pk);
 }
+// the lock of the radio puzzle: its keys sound, and the radio's own screen shows above them
+function pianoLock(pk) {
+  const cv = $('#pkS'), g = cv.getContext('2d'); let v = -1; const f = () => { if (!cv.isConnected || !LK || LK.pk !== pk) return; requestAnimationFrame(f); if (pk.S.v === v) return; v = pk.S.v; if (pk.S.on) g.drawImage(pk.S.cv, 0, 0); cv.hidden = !pk.S.on; $('#pkT').textContent = pk.S.on ? (S.muted || S.vol.sfx < .05 ? 'Your sound is off. A higher dot is a higher note.' : 'On the radio now. A higher dot is a higher note.') : 'The radio is off. Switch it on to hear the notes.'; }; f();
+}
+function pianoKey(k) { const i = LK.pk.num.indexOf(+k); if (i < 0) return; sfx.note(MIDI[i], .5); LK.v[LK.c] = +k; LK.c = Math.min(LK.c + 1, LK.v.length - 1); upd(); const b = $(`[data-pk="${k}"]`); if (b) { b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); } }
 function upd() { $$('.wh').forEach((w, i) => { w.classList.toggle('cur', i === LK.c); const o = w.querySelector('output'), ch = LK.ch[LK.v[i]]; if (LK.kind === 'c') { o.style.background = P.CHEX[ch]; o.setAttribute('aria-label', P.CNAME[ch]); w.querySelector('span').textContent = P.CNAME[ch]; } else o.textContent = ch; }); }
 let jamI;
 function jamTick() { clearInterval(jamI); const f = () => { if (!LK || !$('#try')) return clearInterval(jamI); const left = Math.ceil((MS.jamUntil - Date.now()) / 1000); if (left > 0) { $('#try').disabled = true; $('#lmsg').textContent = `Jammed! Wait ${left}s…`; } else if ($('#try').disabled) { $('#try').disabled = false; $('#lmsg').textContent = 'It clicks free. Try again.'; clearInterval(jamI); } }; f(); if (MS.jamUntil > Date.now()) jamI = setInterval(f, 250); }
@@ -1832,6 +1840,7 @@ function tryLock() {
 }
 $('#md').addEventListener('click', e => {
   if (e.target === $('#md') || e.target.closest('[data-close]')) return closeModal();
+  const pk = e.target.closest('[data-pk]'); if (pk && LK) return pianoKey(pk.dataset.pk);
   const b = e.target.closest('[data-w]'); if (b && LK) { const i = +b.dataset.w, n = LK.ch.length; LK.v[i] = (LK.v[i] + +b.dataset.d + n) % n; LK.c = i; sfx.click(); upd(); }
   const o = e.target.closest('[data-c]'); if (o && LK) { LK.c = +o.dataset.c; upd(); }
 });
@@ -1859,7 +1868,12 @@ const roomSong = () => MEM.on ? 'crack' : MS ? DIFF[MISSIONS[MS.mid].diff].song 
 const MEM = memoryPuzzle({ $, S: () => S, save, RM, PL, get camera() { return camera; }, getR: () => R, timer: () => $('#timer').textContent, say, freeLock: () => { if (R && R.held) drop(); if (handModel) handModel.visible = false; for (const k in keys) keys[k] = false; JOY.x = JOY.y = 0; freeLock(); setTip(''); updLockMsg(); },
   song: () => playSong(S.muted || (MS && MS.finished) ? null : roomSong()), back: () => { if (handModel) handModel.visible = true; cvEl.focus({ preventScroll: true }); updLockMsg(); },
   pen: () => { const p = DIFF[MISSIONS[MS.mid].diff].pen; MS.wrong = (MS.wrong || 0) + 1; if (p) { MS.pen += p; api.sync('pen', { s: p }); } return p; } });
-Object.assign(api, { memory: o => MEM.open(o), memoryEnd: door => { if (MEM.on && MEM.M.o.door === door) MEM.close(); }, say, lock, inspect, give, take, jot: t => jot(t), openMorse, roomCleared, coinFound });
+// the planet gears, up close
+const GZ = gearPuzzle({ $, RM, PL, get camera() { return camera; }, getR: () => R, timer: () => $('#timer').textContent, freeLock: () => MEM.freeLock(), back: () => MEM.back(), pen: () => MEM.pen() });
+// the piano and the dice machine, up close
+const CU = closeUp({ $, RM, PL, get camera() { return camera; }, getR: () => R, timer: () => $('#timer').textContent, freeLock: () => MEM.freeLock(), back: () => MEM.back() });
+const UPS = [MEM, GZ, CU], CLOSE = { get on() { return UPS.some(u => u.on); }, get busy() { return UPS.some(u => u.busy); }, close() { for (const u of UPS) u.close(); }, kill() { for (const u of UPS) u.kill(); }, cam(dt) { for (const u of UPS) u.cam(dt); }, hides: p => UPS.some(u => u.hides(p)) };
+Object.assign(api, { closeUp: o => CU.open(o), closeUpEnd: id => { if (CU.on && CU.G.o.id === id) CU.close(); }, gears: o => GZ.open(o), gearsEnd: m => { if (GZ.on && GZ.G.o.m === m) GZ.close(); }, memory: o => MEM.open(o), memoryEnd: door => { if (MEM.on && MEM.M.o.door === door) MEM.close(); }, say, lock, inspect, give, take, jot: t => jot(t), openMorse, roomCleared, coinFound });
 
 /* ================= missions ================= */
 const COND_OK = ['day', 'night', 'rain', 'snow'];
@@ -1875,12 +1889,12 @@ function startMission(mid, resume, opts = {}) {
   transition(MISSIONS[mid].name, `${d.name} · Room ${MS.idx + 1} of ${MS.n}`, () => enterRoom(MS.idx));
 }
 let roomLamp = null;
-function leaveRoomScene() { MEM.kill(); if (roomLamp) { camera.remove(roomLamp); roomLamp.dispose(); roomLamp = null; } if (!R) return; scene.remove(R.group); dispose(R.group); R = null; CTX.R = null; if (handModel) { camera.remove(handModel); handModel = null; } if (uvSpot) uvSpot.visible = false; }
+function leaveRoomScene() { CLOSE.kill(); if (roomLamp) { camera.remove(roomLamp); roomLamp.dispose(); roomLamp = null; } if (!R) return; scene.remove(R.group); dispose(R.group); R = null; CTX.R = null; if (handModel) { camera.remove(handModel); handModel = null; } if (uvSpot) uvSpot.visible = false; }
 function enterRoom(idx) {
   if (WORLD.Z) { scene.remove(WORLD.Z.group); }
   if (WP.av) WP.av.g.visible = false; clearLabels(); hidePeers();
   leaveRoomScene();
-  MS.idx = idx; R = buildMissionRoom(MS.mid, idx, MS.seed, { cond: MS.cond, rot: MS.rot, quest: questFor(MS.mid) }); CTX.R = R; { const now = R.steps.map(x => x.res.mod); S.pz = cleanRot([...now, ...(S.pz || [])]); } R.hintKey = ''; R.hintLvl = 0; { const nx = idx + 1, mid = MS.mid, cd = MS.cond; if (nx < MS.n) setTimeout(() => warmRoom(mid, nx, cd), 6000); }
+  MS.idx = idx; R = buildMissionRoom(MS.mid, idx, MS.seed, { cond: MS.cond, rot: MS.rot, quest: questFor(MS.mid) }); CTX.R = R; { const now = R.steps.flatMap(x => x.res.sub ? [x.res.mod, x.res.sub] : [x.res.mod]); S.pz = cleanRot([...now, ...(S.pz || [])]); } R.hintKey = ''; R.hintLvl = 0; { const nx = idx + 1, mid = MS.mid, cd = MS.cond; if (nx < MS.n) setTimeout(() => warmRoom(mid, nx, cd), 6000); }
   if (R.cond === 'night') { scene.environmentIntensity = .12; roomLamp = new THREE.PointLight('#ffd9a0', 4, 6.5, 1.5); roomLamp.position.set(.25, -.1, 0); camera.add(roomLamp); } // night: the kitty's lantern
   wxSnd = ''; setWeather(R.cond === 'rain' ? .7 : 0, R.cond === 'snow' ? .5 : 0);
   scene.add(R.group); scene.environment = ENV; scene.environmentIntensity = R.cond === 'night' ? .12 : .35;
@@ -1916,7 +1930,7 @@ function hint() {
 $('#hint').onclick = hint;
 function coinFound() { MS.coins++; $('#luck').hidden = false; $('#luck').innerHTML = coinSvg() + ' ×' + MS.coins; say('A little golden fish! +1 fish when I get out.'); }
 function roomCleared() {
-  if (R.done) return; R.done = true; MEM.close(); if (R.held) drop();
+  if (R.done) return; R.done = true; CLOSE.close(); if (R.held) drop();
   if (!$('#md').hidden) closeModal(); // a keypad or note left open (say a party member opened the door first) must not linger over the finish
   say(MS.idx + 1 < MS.n ? "It's open! On to the next room." : "It's open! I'm out!");
   const piv = R.o.door; sfx.door(); const l = light(new THREE.PointLight('#fff2d0', 0, 12, 1.6), 0, 1.8, R.doorZ - .4);
@@ -2625,11 +2639,13 @@ document.addEventListener('keydown', e => {
   const typing = /INPUT|TEXTAREA/.test(e.target.tagName);
   if (PH && PH.on) return PH.key(e);
   if (e.key === 'Escape' && MODE === 'mini' && $('#md').hidden) { e.preventDefault(); return MINI.askLeave(); }
-  if (MEM.on) { if (e.key === 'Escape') { e.preventDefault(); MEM.close(); } return; }
+  if (GZ.on && e.key !== 'Escape') return GZ.key(e); if (CU.on && e.key !== 'Escape') return CU.key(e);
+  if (CLOSE.on) { if (e.key === 'Escape') { e.preventDefault(); CLOSE.close(); } return; }
   if (e.key === 'Escape') { if (!$('#wv').hidden) return closeVault(); if (!$('#bigmap').hidden) return closeMap(); if (!$('#nb').hidden) return nbClose(); if (!$('#md').hidden) return closeModal(); if (!$('#help').hidden) return $('#helpOk').click(); if (!$('#setp').hidden) return setToggle(); if (e.target === $('#chatIn')) { $('#chatIn').blur(); return; } }
   if (e.target === $('#chatIn')) { if (e.key === 'Enter') { sendChat(); e.preventDefault(); } return; }
   if (typing) return;
   if (LK && !$('#md').hidden && $('#nb').hidden) {
+    if (LK.pk && /^[1-9]$/.test(e.key)) { e.preventDefault(); return pianoKey(e.key); } if (LK.pk && /^Arrow(Up|Down)$/.test(e.key)) return e.preventDefault();
     const k = e.key.toUpperCase(), n = LK.ch.length, i = LK.ch.indexOf(k);
     if (k.length === 1 && i >= 0) { LK.v[LK.c] = i; LK.c = Math.min(LK.c + 1, LK.v.length - 1); sfx.click(); upd(); e.preventDefault(); }
     else if (e.key === 'Backspace' || e.key === 'ArrowLeft') { LK.c = Math.max(LK.c - 1, 0); upd(); e.preventDefault(); }
@@ -3239,7 +3255,7 @@ function updatePartyRoom(dt) {
   const now = performance.now(), since = (now - posT) / 1000; const x = Math.round(PL.pos.x * 100) / 100, z = Math.round(PL.pos.z * 100) / 100, y = Math.round(PL.yaw * 20) / 20, sig = x + ',' + z + ',' + y + ',' + MS.idx;
   if (since > 2 || (since > Math.max(.25, .13 * SOC.members.length) && sig !== lastPos)) { posT = now; lastPos = sig; SOC.party.send({ k: 'pos', s: MS.seed, r: MS.idx, u: netId(), n: netName(), x, z, y, L: packLook(myLook()) }); }
   for (const [u, o] of PAV) {
-    const show = MODE === 'room' && o.r === MS.idx && performance.now() - o.t < 6000 && !MEM.hides(o.av.g.position) && Math.hypot(o.tgt.x - PL.pos.x, o.tgt.z - PL.pos.z) > .6; o.av.g.visible = show; if (!show) continue; // hidden when standing inside the camera
+    const show = MODE === 'room' && o.r === MS.idx && performance.now() - o.t < 6000 && !CLOSE.hides(o.av.g.position) && Math.hypot(o.tgt.x - PL.pos.x, o.tgt.z - PL.pos.z) > .6; o.av.g.visible = show; if (!show) continue; // hidden when standing inside the camera
     const g = o.av.g, dd = g.position.distanceTo(o.tgt); if (dd > 3) g.position.copy(o.tgt); else g.position.lerp(o.tgt, Math.min(1, dt * 6));
     const tr = o.ry + PI; let dr = angN(tr - g.rotation.y); g.rotation.y += dr * Math.min(1, dt * 10); o.av.anim(dd > .03 ? 3 : 0, dt);
   }
@@ -3566,4 +3582,4 @@ PH = initPhoto({ $, seated: () => !!WP.sit, can: () => MODE === 'world' && playi
   look(dx, dy, P) { const k = .0052 * S.sens / (P.mode === 'view' ? P.zoom : 1); WP.yaw -= dx * k; WP.pitch = clamp(WP.pitch + dy * k, P.mode === 'view' ? -1.25 : -.4, 1.2); } });
 
 // test hooks (harmless in play)
-window.__lockedIn = { get PH() { return PH; }, get CST() { return CST; }, WPx: () => WP, ensureParty, acceptParty, partyStart, MEM, roomsFor, memRooms, memSong: () => A.want, walkStep, itemThumb, shadowState, trackState, blockedW, openShop, openGacha, gachaDraw, sellSpare, V3, get camera() { return camera; }, get renderer() { return renderer; }, trackSeek, MINI, eatTreat, getTreat, PEERS_: PEERS, SOC_: SOC, onDM_: onDM, openDaily, claimDaily, openEarly, earlyDue, earlyWin, openBind, shareDone, canShare, wearAll, expireTemps, openBag: () => openPocket(), _party: () => partyBar(), _spots: (mid, idx, seed) => { const R0 = R; R = buildMissionRoom(mid, idx, seed, {}); const old = [0, .9, -.9, 1.8].map(o => blocked(R.spawn.x + o, R.spawn.z)), nw = spawnSpots(4), f = freeFloor(), out = { old, now: nw.map(p => blocked(p[0], p[1])), at: nw.map(p => +Math.hypot(p[0] - R.spawn.x, p[1] - R.spawn.z).toFixed(1)), floor: f.length }; dispose(R.group); R = R0; CTX.R = R; return out; }, _build: (mid, idx, seed, cond, rot, see) => { const r = buildMissionRoom(mid, idx, seed, { ...(cond ? { cond } : {}), ...(rot ? { rot } : {}) }); const out = see ? see(r) : r.steps.map(s => s.res.mod + ":" + s.res.kind + ":" + s.res.ans); dispose(r.group); CTX.R = R; return out; }, MISSIONS, enterZone, openMission, startMission, act, drop, equip, hint, worldAct, newQuest, openPocket, sitOn, standUp, condAt, get calls() { return renderer.info.render.calls; }, get R() { return R; }, get MS() { return MS; }, finishMission, get Z() { return WORLD.Z; }, get MODE() { return MODE; }, PL, WP, S: () => S, SB, throwSnowball, PEERS, RIDE, setRide, NAV, setNav, setAuto, navRoute, AUTO, owns, openMyGifts, tryInteract: id => { const it = R && R.inter.find(x => x.id === id); if (it) tryInteract(it); return !!it; }, play: () => $('#playB').click(), backToWorld, SOC, PAV, openMap, BMV };
+window.__lockedIn = { get PH() { return PH; }, get CST() { return CST; }, WPx: () => WP, ensureParty, acceptParty, partyStart, MEM, GZ, CU, sfx, PUZZLES, buildMissionRoom, roomsFor, memRooms, memSong: () => A.want, walkStep, itemThumb, shadowState, trackState, blockedW, openShop, openGacha, gachaDraw, sellSpare, V3, get camera() { return camera; }, get renderer() { return renderer; }, trackSeek, MINI, eatTreat, getTreat, PEERS_: PEERS, SOC_: SOC, onDM_: onDM, openDaily, claimDaily, openEarly, earlyDue, earlyWin, openBind, shareDone, canShare, wearAll, expireTemps, openBag: () => openPocket(), _party: () => partyBar(), _spots: (mid, idx, seed) => { const R0 = R; R = buildMissionRoom(mid, idx, seed, {}); const old = [0, .9, -.9, 1.8].map(o => blocked(R.spawn.x + o, R.spawn.z)), nw = spawnSpots(4), f = freeFloor(), out = { old, now: nw.map(p => blocked(p[0], p[1])), at: nw.map(p => +Math.hypot(p[0] - R.spawn.x, p[1] - R.spawn.z).toFixed(1)), floor: f.length }; dispose(R.group); R = R0; CTX.R = R; return out; }, _build: (mid, idx, seed, cond, rot, see) => { const r = buildMissionRoom(mid, idx, seed, { ...(cond ? { cond } : {}), ...(rot ? { rot } : {}) }); const out = see ? see(r) : r.steps.map(s => s.res.mod + ":" + s.res.kind + ":" + s.res.ans); dispose(r.group); CTX.R = R; return out; }, MISSIONS, enterZone, openMission, startMission, act, drop, equip, hint, worldAct, newQuest, openPocket, sitOn, standUp, condAt, get calls() { return renderer.info.render.calls; }, get R() { return R; }, get MS() { return MS; }, finishMission, get Z() { return WORLD.Z; }, get MODE() { return MODE; }, PL, WP, S: () => S, SB, throwSnowball, PEERS, RIDE, setRide, NAV, setNav, setAuto, navRoute, AUTO, owns, openMyGifts, tryInteract: id => { const it = R && R.inter.find(x => x.id === id); if (it) tryInteract(it); return !!it; }, play: () => $('#playB').click(), backToWorld, SOC, PAV, openMap, BMV };

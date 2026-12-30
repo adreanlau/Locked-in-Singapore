@@ -3,7 +3,12 @@
 import { THREE, CTX, api, PI, V3, TX, rep, M, BRASS, IRON, mesh, box, cyl, sph, grp, plane, fx, glowSprite, ease, mkRng, goldFish } from './core.js';
 import { doorScreen } from './memory.js';
 import * as P from './tex.js';
-import { sfx } from './audio.js';
+import { sfx, duckMusic } from './audio.js';
+import { gearMachine, lampLit, clueSlip } from './gears.js';
+import { gearSet, GEARSETS } from './gearsets.js';
+import { radioModel, radioScreen, notePoster, nName, MIDI, pianoModel, pianoSheet } from './radio.js';
+import { diceBox } from './dicebox.js';
+import { BOXES, lockPlate } from './kittybox.js';
 import { QITEM, questModel } from './quest.js';
 import { orchidPlant, fernPlant, leafPlant } from './greenery.js';
 import { viewScreen, fallTex, fallColor, paneMaps, roofMat, preloadView } from './views.js';
@@ -247,7 +252,8 @@ function windowsOut(th, frames, view, cond, holes) {
     if (lit[1] > .6) light(new THREE.PointLight(lit[0], lit[1] * Math.min(1.4, ww * hh), 5.5, 1.6), sl.x + Math.sin(sl.ry) * .7, y0 + hh * .6, sl.z + Math.cos(sl.ry) * .7);
   }
 }
-function makeDoor(style, kind) {
+function makeDoor(style, res) {
+  const kind = res.kind;
   const z = D / 2, w = 1.05, h = 2.2;
   const mat = style === 'steel' ? { m: M('#fff', { map: TX(P.steelDoor()), metalness: .5, roughness: .4 }), side: M('#607d8b', { metalness: .6 }) } : style === 'heavy' ? { m: M('#fff', { map: TX(P.heavyDoor()), roughness: .6 }), side: M('#3a2414') } : { m: M('#fff', { map: TX(P.panelDoor('#6e4127')), roughness: .5 }), side: M('#4e2c18') };
   const frameM = M('#3a2414', { roughness: .6 });
@@ -258,20 +264,13 @@ function makeDoor(style, kind) {
   R.o.door = piv;
   const ex = TX(P.sign('EXIT', '#0f7a3a', '#e9ffe9', 256, 110, 70)); const exs = plane(.42, .18, new THREE.MeshStandardMaterial({ map: ex, emissive: '#fff', emissiveMap: ex, emissiveIntensity: 2 }), 0, 2.48, z - .02, PI); fx(exs);
   const pn = grp(.85, 1.25, z - .02, PI);
-  lockPanel(kind, pn, 0, 0, .012);
+  lockPlate(pn, 0, 0, 0, .25, kind, res.mod, String(res.ans || '').length);
   const door = { label: 'Exit door', noun: 'door', isOpen: false, g: piv };
   door.it = inter(piv, 'door', 'Exit door'); inter(pn, 'doorlock', kind === 'k' ? 'Door keyhole' : 'Door lock');
   door.its = [door.it, R.inter[R.inter.length - 1]];
   door.open = () => { door.isOpen = true; api.roomCleared(); };
   return door;
 }
-function lockPanel(kind, p, x, y, z) {
-  if (kind === 'd') { box(.13, .19, .03, M('#111', { metalness: .5 }), x, y - .095, z - .015, p); const t = TX(P.keypad('---')); plane(.12, .18, M('#fff', { map: t, emissive: '#fff', emissiveMap: t, emissiveIntensity: .5 }), x, y, z + .002, 0, p); }
-  else if (kind === 'a') { box(.3, .12, .04, M('#111', { metalness: .5 }), x, y - .06, z - .02, p); plane(.28, .1, M('#fff', { map: TX(P.letterLock()) }), x, y, z + .002, 0, p); }
-  else if (kind === 'c') { box(.3, .12, .04, M('#111', { metalness: .5 }), x, y - .06, z - .02, p); plane(.28, .1, M('#fff', { map: TX(colorLockTex()) }), x, y, z + .002, 0, p); }
-  else { const k = cyl(.04, .04, .02, BRASS(), x, y, z - .01, p); k.rotation.x = PI / 2; box(.012, .035, .01, M('#111'), x, y - .02, z + .002, p); }
-}
-function colorLockTex() { const c = document.createElement('canvas'); c.width = 256; c.height = 96; const g = c.getContext('2d'); g.fillStyle = '#1d1d1d'; g.fillRect(0, 0, 256, 96); ['#d0352b', '#2f6fd0', '#2f9e55', '#f0c419'].forEach((col, i) => { g.fillStyle = '#3c3c3c'; g.fillRect(18 + i * 58, 18, 46, 60); g.fillStyle = col; g.beginPath(); g.arc(41 + i * 58, 48, 17, 0, 7); g.fill(); }); return c; }
 
 /* ================= slots + spots ================= */
 function makeSlots() {
@@ -409,11 +408,11 @@ const PROPS = {
 
 /* ================= containers ================= */
 const CONT = {
-  safe: { label: 'Steel safe', noun: 'safe', need: 'lo', build(g) { const st = M('#59656b', { metalness: .7, roughness: .4 }); const z0 = .35; box(.66, .04, .55, st, 0, 0, z0, g); box(.66, .04, .55, st, 0, .62, z0, g); box(.04, .62, .55, st, -.31, .02, z0, g); box(.04, .62, .55, st, .31, .02, z0, g); box(.66, .62, .04, st, 0, .02, z0 - .25, g); const piv = grp(-.31, .04, z0 + .26, 0, g); box(.62, .58, .04, st, .31, 0, 0, piv); const knob = box(.08, .08, .03, M('#c9d1d3', { metalness: .9 }), .5, .25, .03, piv); return { piv, knob, panel: [piv, .31, .38, .025], spot: new V3(0, .07, z0 + .07), top: { y: .66, d: .5, off: z0 } }; }, open: (o, k) => o.piv.rotation.y = -1.8 * ease(k) },
-  chest: { label: 'Wooden chest', noun: 'chest', need: 'lo', build(g) { const m = M('#fff', { map: TX(P.chestTex()), roughness: .6 }); const z0 = .38; box(.9, .45, .55, m, 0, 0, z0, g); box(.84, .02, .49, M('#1a0f08'), 0, .44, z0, g); const piv = grp(0, .45, z0 - .275, 0, g); box(.9, .12, .55, m, 0, 0, .275, piv); return { piv, panel: [piv, 0, -.07, .556], spot: new V3(0, .46, z0), top: null }; }, open: (o, k) => o.piv.rotation.x = -1.9 * ease(k) },
-  cabinet: { label: 'Wooden cabinet', noun: 'cabinet', need: 'both', build(g) { const cw = M('#fff', { map: TX(P.wood('#5a3420', 1, 4, 256, 256, 12)), roughness: .5 }); const z0 = .27; box(.9, .03, .5, cw, 0, .15, z0, g); box(.9, .04, .52, cw, 0, 1.25, z0, g); box(.03, 1.1, .5, cw, -.44, .15, z0, g); box(.03, 1.1, .5, cw, .44, .15, z0, g); box(.9, 1.1, .02, cw, 0, .15, z0 - .24, g); box(.86, .02, .46, cw, 0, .7, z0, g); for (const x of [-.4, .4]) for (const z of [-.2, .2]) box(.04, .15, .04, cw, x, 0, z0 + z, g); const piv = grp(-.45, .15, z0 + .25, 0, g); box(.9, 1.1, .03, M('#fff', { map: TX(P.panelDoor('#5a3420')), roughness: .5 }), .45, 0, .015, piv); return { piv, panel: [piv, .72, .62, .032], spot: new V3(0, .72, z0), top: { y: 1.29, d: .45, off: z0 } }; }, open: (o, k) => o.piv.rotation.y = -1.9 * ease(k) },
-  locker: { label: 'Metal locker', noun: 'locker', need: 'both', build(g) { const m = M('#4f6f88', { metalness: .6, roughness: .4 }); const z0 = .27; box(.6, .04, .5, m, 0, 0, z0, g); box(.6, .04, .5, m, 0, 1.8, z0, g); box(.03, 1.8, .5, m, -.285, 0, z0, g); box(.03, 1.8, .5, m, .285, 0, z0, g); box(.6, 1.8, .02, m, 0, 0, z0 - .24, g); box(.55, .02, .46, m, 0, 1.15, z0, g); const piv = grp(-.3, .04, z0 + .25, 0, g); box(.6, 1.76, .03, m, .3, 0, .015, piv); for (let i = 0; i < 4; i++) box(.3, .015, .01, M('#2b3a46'), .3, 1.45 + i * .05, .033, piv); return { piv, panel: [piv, .45, 1.0, .032], spot: new V3(0, 1.17, z0), top: null }; }, open: (o, k) => o.piv.rotation.y = -1.9 * ease(k) },
-  desk: { label: 'Desk drawer', noun: 'drawer', need: 'lo', build(g) { const m = wd('#5c3720'); const z0 = .45; box(1.6, .05, .8, m, 0, .73, z0, g); box(.45, .73, .74, m, -.56, 0, z0, g); box(.45, .73, .74, m, .56, 0, z0, g); const dr = grp(0, .56, z0, 0, g); box(.62, .02, .66, m, 0, 0, 0, dr); box(.02, .12, .66, m, -.3, 0, 0, dr); box(.02, .12, .66, m, .3, 0, 0, dr); box(.62, .12, .02, m, 0, 0, -.32, dr); box(.66, .15, .03, M('#6e4429', { roughness: .45 }), 0, 0, .345, dr); return { piv: dr, panel: [dr, .2, .075, .362], spot: new V3(0, .58, z0 + .05), top: { y: .78, d: .7, off: z0 }, slide: z0 }; }, open: (o, k) => o.piv.position.z = o.slide + .4 * ease(k) }
+  safe: { label: 'Kitty safe', noun: 'safe', need: 'lo', build: BOXES.safe, open: (o, k) => o.piv.rotation.y = -1.8 * ease(k) },
+  chest: { label: 'Treasure chest', noun: 'chest', need: 'lo', build: BOXES.chest, open: (o, k) => o.piv.rotation.x = -1.9 * ease(k) },
+  cabinet: { label: 'Kitty cupboard', noun: 'cupboard', need: 'both', build: BOXES.cabinet, open: (o, k) => o.piv.rotation.y = -1.9 * ease(k) },
+  locker: { label: 'Kitty locker', noun: 'locker', need: 'both', build: BOXES.locker, open: (o, k) => o.piv.rotation.y = -1.9 * ease(k) },
+  desk: { label: 'Desk drawer', noun: 'drawer', need: 'lo', build: BOXES.desk, open: (o, k) => o.piv.position.z = o.slide + .4 * ease(k) }
 };
 function makeContainer(type) {
   const C = CONT[type]; const s = slot(C.need) || slot('lo'); if (!s) return null;
@@ -421,7 +420,7 @@ function makeContainer(type) {
   const label = C.label, c = { type, label, noun: C.noun, slot: s, isOpen: false, o, g, where: `${C.label.toLowerCase()} by ${wallName(s)}` };
   solid(g, .02);
   if (o.top) { const off = o.top.off; R.tops.push({ x: s.x + Math.sin(s.ry) * off, z: s.z + Math.cos(s.ry) * off, y: o.top.y, w: .45, d: .35, ry: s.ry, desc: `the top of the ${C.noun}` }); }
-  c.it = inter(o.piv, 'c' + R.conts.length, label);
+  c.it = inter(o.piv, 'c' + R.conts.length, label); g.userData.it = c.it; // a tap anywhere on it counts, not only on its door
   c.open = () => { c.isOpen = true; sfx.unlock(); anim(type === 'desk' ? .7 : 1, k => C.open(o, k)); };
   c.addContent = (obj) => { const n = c.contents = (c.contents || 0) + 1; obj.position.copy(o.spot); obj.position.x += (n - 1.5) * .17; (type === 'desk' ? o.piv : g).add(obj); if (type === 'desk') { obj.position.set((n - 1.5) * .17, .02, .05); } return obj; };
   R.conts.push(c);
@@ -894,12 +893,64 @@ const MOD = {
   },
   // the picture on the door: remember it, then tap what changed (src/memory.js plays it)
   memory(c) {
-    const t = c.target, at = { safe: [.285, .275, .021, .44], cabinet: [.45, .6, .031, .62] }[t.type]; if (R.memUsed || !at) return null; R.memUsed = 1;
-    const T = tName(t), n = { 1: 2, 2: 3, 3: 4, 4: 5 }[c.diff]; if (t.o.knob) { t.o.knob.position.x = .575; }
+    const t = c.target, at = { safe: [.285, .275, .021, .44], cabinet: [.45, .525, .0365, .62] }[t.type]; if (R.memUsed || !at) return null; R.memUsed = 1;
+    const T = tName(t), n = { 1: 2, 2: 3, 3: 4, 4: 5 }[c.diff]; if (t.o.knob) { t.o.knob.position.x = .582; t.o.knob.scale.setScalar(.5); }
     const door = doorScreen(t.o.piv, t.type, ...at, R.upd), self = { kind: 'p', ans: 'memory', door, n, lockMsg: '', play: opened => api.memory({ R: CTX.R, door, keep: t.g, noun: t.noun, type: t.type, diff: c.diff, pics: R.pics, get pic() { return self.pic; }, set pic(v) { self.pic = v; }, done: opened }),
       ptr: { short: `The ${T} has no keypad,\njust a picture. Remember it!`, html: `<p>The ${T} has no keypad. It has a <b>picture</b>.</p><p>You see it for 5 seconds, then <b>${n} things change</b>.</p><p style="opacity:.7">Tap the ones that changed and it opens.</p>`, jot: `${T}: tap the picture on its door. Remember it, then tap the ${n} things that changed.` },
       hints: [`The ${T} has a picture screen on its door. Tap it to play.`, `Go from left to right and say each thing with its colour, like "red lantern, white clock". Then check them the same way.`, `Look for things that are gone, turned around or a new colour. The ${n} changes are never right next to each other, and "Look again" shows the first picture one more time.`] };
     return self;
+  },
+  // the gear machine (src/gears.js plays it, src/gearsets.js has the themes): numbered notes ask for things, the poster shows where each one is
+  gears(c) {
+    if (R.gearsUsed) return null; const s = slot('hi'); if (!s) return null; R.gearsUsed = 1;
+    // the theme the player met longest ago (or never)
+    const age = k => { const i = R.rot.indexOf('g-' + k); return i < 0 ? 99 : i; }, ids = shuffle([...GEARSETS]).sort((a, b) => age(b) - age(a)), G = gearSet(ids[R.idx % 6 < 3 ? 0 : 1], { ri, pick, shuffle, diff: c.diff });
+    const T = tName(c.target), n = { 1: 2, 2: 3, 3: 3, 4: 4 }[c.diff], seq = []; while (seq.length < n) { const k = ri(G.N); if (!seq.includes(k)) seq.push(k); }
+    const m = gearMachine(s.g, 0, 1.98, .02, { set: G, order: shuffle([...G.names.keys()]), n, gears: c.diff >= 3 ? 4 : 3, upd: R.upd }), where = [];
+    seq.forEach((p, i) => { const q = G.clue(p, i), cv = clueSlip(i + 1, q), g = new THREE.Group(), pm = plane(.23, .1725, M('#fff', { map: TX(cv), transparent: true, alphaTest: .5, roughness: .8 }), 0, .004, 0, 0, g); pm.rotation.x = -PI / 2; flat(pm); let desc;
+      if (c.diff >= 3 && i < c.diff - 2) { const hd = hider(pick(['crate', 'boxes', 'barrel'])); if (hd) { hd.place(g); R.group.add(g); hd.build(); desc = `under ${hd.desc}`; } }
+      if (!desc) { const t = topSpot(.14); if (t) { g.position.set(t.x, t.y, t.z); desc = `on ${t.desc}`; } else { const sp = spotOr(.2); g.position.set(sp.x, 0, sp.z); desc = 'on the floor'; } R.group.add(g); } g.rotation.y = RND() * .8 - .4; where.push(desc);
+      inter(g, 'gnote' + (i + 1), `Gear note ${i + 1}`, { on: () => api.inspect(`Gear note ${i + 1} of ${n}`, `<p style="font-size:30px;text-align:center;margin:8px 0">${q}</p><p style="opacity:.7;text-align:center">Turn the big gear until this ${G.one} is in the pink ring.</p>`, `Gear note ${i + 1} of ${n}: ${q}`) }); });
+    const ps = slot('hi'); if (ps) poster(ps, G.poster(), .98, 'gposter', `Poster: ${G.ptitle}`, G.ptitle, G.foot);
+    const list = G.order.map((it, i) => `${G.names[it]} ${G.at(i)}`).join(', ');
+    let won = false; const self = { kind: 'p', sub: 'g-' + G.id, ans: 'gears', seq, m, set: G, lockMsg: `No keyhole and no keypad. Those gears must open it.`, won: () => { won = true; m.light(n); },
+      ptr: { short: `The gears open the ${T}.\nThe numbered notes say\nwhere to turn them.`, html: `<p>The <b>gears</b> open the ${T}.</p><p>${n} numbered notes in this room say which ${G.one} to turn to, in order.</p><p style="opacity:.7">Slide a gear until it is in the pink ring, then pull the lever.</p>`, jot: `${T}: gears. Find ${n} gear notes, turn each ${G.one} into the pink ring, pull the lever.` },
+      hints: [`The gears on ${wallName(s)} open the ${T}. Find the ${n} numbered notes: ${where.map((w, i) => `${i + 1} is ${w}`).join(', ')}.`, ps ? `The poster on ${wallName(ps)} shows them all in order. Slide any gear, and the big one turns too.` : `In order: ${list}.`, `In order: ${seq.map(it => `${G.names[it]} (${G.at(G.place(it))})`).join(', ')}. Pull the lever after each one.`] };
+    inter(m.g, 'gears', G.title, { on: () => won ? api.say('Every lamp is on. These gears are done.') : api.gears({ R: CTX.R, m, seq, diff: c.diff, noun: c.target.noun, done: () => self.onSolve && self.onSolve() }) });
+    return self;
+  },
+  // the radio plays a few notes, the poster gives each note a number, and the keys on the lock sound
+  radio(c) {
+    if (R.radioUsed) return null; const s = slot('hi'); if (!s) return null; R.radioUsed = 1;
+    const T = tName(c.target), np = c.diff === 1 ? 5 : 8, n = { 1: 3, 2: 4, 3: 4, 4: 5 }[c.diff], num = c.diff < 3 ? Array.from({ length: np }, (_, i) => i + 1) : shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, np), tune = []; for (let i = 0; i < n; i++) { let k = ri(np); while (tune.includes(k)) k = ri(np); tune.push(k); }
+    poster(s, notePoster(num), .98, 'notes', 'Poster: every note has a number', 'Every note has a number', c.diff >= 3 ? 'Careful: the numbers are not in order.' : '');
+    let desc; const t = topSpot(.24), g = new THREE.Group(); if (t) { g.position.set(t.x, t.y, t.z); desc = `on ${t.desc}`; } else { const sp = spotOr(.35); g.position.set(sp.x, 0, sp.z); cyl(.27, .27, .04, wd('#c98f62'), 0, .5, 0, g, 30); cyl(.035, .05, .5, wd('#c98f62'), 0, 0, 0, g, 12); cyl(.17, .19, .035, wd('#c98f62'), 0, 0, 0, g, 24); desc = 'on a little round table'; }
+    g.rotation.y = Math.atan2(-g.position.x, -g.position.z * .8 + .4) ; const rg = new THREE.Group(); rg.position.y = t ? 0 : .54; g.add(rg); const m = radioModel(rg); lampLit(rg, .2); R.group.add(g); if (!t) solid(g, .02);
+    const gap = { 1: .85, 2: .75, 3: .68, 4: .55 }[c.diff], loop = 1 + n * gap + 1.7, S = { on: false, np, tune, at: -1, lit: false, show: j => c.diff === 1 || (c.diff === 2 && j === 0), cv: m.cv, t: 0, num, seen: 0, once: false, again(once) { S.on = true; S.once = !!once; S.t = 0; S.at = -1; S.lit = false; draw(); }, off() { S.on = false; S.at = -1; m.paw.scale.setScalar(1); m.kn[1].rotation.z = -1.1; draw(); } }; R.radio = S;
+    const draw = () => { radioScreen(m.cv, S); m.tx.needsUpdate = true; S.v = (S.v || 0) + 1; if (S.at >= S.seen) S.seen = S.at + 1; }; draw();
+    R.upd.push(dt => { if (!S.on || R.done) return; duckMusic(); S.t += Math.min(dt, .1); if (S.once && S.t > .35 + n * gap + .15) return S.off(); const u = S.t % loop - .35, j = Math.floor(u / gap), now = u >= 0 && j < n ? j : u < 0 ? -1 : n - 1, lit = u >= 0 && j < n && u - j * gap < gap * .8; if (now !== S.at) { S.at = now; S.lit = lit; if (lit) sfx.note(MIDI[tune[now]], gap * .75); draw(); } else if (lit !== S.lit) { S.lit = lit; draw(); } const k = lit ? 1 + Math.sin((u - j * gap) / gap * PI) * .09 : 1; m.paw.scale.set(k, k, 1); m.kn[1].rotation.z = -1.1 + (S.on ? 1.5 : 0); });
+    inter(rg, 'radio', 'Kitty radio', { on: () => { sfx.switch(); if (S.on) { S.off(); return api.say('Radio off.'); } S.again(); m.kn[1].rotation.z = .4; api.say(`The radio plays ${n} notes, again and again. Which ones are they?`); } });
+    const pianoAt = c.diff < 3 ? kittyPiano(c.diff, np, S) : '';
+    const ans = tune.map(k => num[k]).join('');
+    return { kind: 'd', ans, keys: { np, num, S }, quit() { api.closeUpEnd('piano'); if (S.on) S.off(); }, ptr: { short: `The ${T} opens to the\n${n} notes on the radio.`, html: `<p>The ${T} opens to the <b>${n} notes on the radio</b>.</p><p>The poster says which number each note is.</p><p style="opacity:.7">${pianoAt ? 'Use the kitty piano to find the notes.' : 'The keys on the lock play too, so try them until they sound the same.'}</p>`, jot: `${T}: the ${n} radio notes, as numbers. The poster on ${wallName(s)} gives every note a number.` },
+      hints: [`Switch on the kitty radio ${desc}. The poster on ${wallName(s)} gives every note a number.`, `${pianoAt ? `Find the notes on the kitty piano ${pianoAt}. It can play the radio's tune too.` : 'Each key on the lock plays its note. Listen to the radio, then try keys until they sound the same.'} A higher dot is a higher note. The first note is ${nName(tune[0])}, number ${num[tune[0]]}.`, `The notes are ${tune.map(nName).join(', ')}. Code ${ans}.`] };
+  },
+  // the dice machine (src/dicebox.js): roll it n times, every roll is one digit. Reset starts again with the same numbers
+  roll(c) {
+    if (R.rollUsed) return null; const t = topSpot(.25); R.rollUsed = 1; const room = R;
+    const T = tName(c.target), n = { 1: 3, 2: 4, 3: 4, 4: 5 }[c.diff], two = c.diff >= 3, minus = i => c.diff === 4 && i % 2 === 1, d6 = () => 1 + ri(6), rolls = [], val = (r, i) => !two ? r[0] : minus(i) ? Math.abs(r[0] - r[1]) : r[0] + r[1];
+    while (rolls.length < n) { const i = rolls.length, r = two ? [d6(), d6()] : [d6()], v = val(r, i); if (v < 1 || v > 9 || (i && v === val(rolls[i - 1], i - 1))) continue; rolls.push(r); }
+    const ans = rolls.map(val).join(''), g = new THREE.Group(); let desc; if (t) { g.position.set(t.x, t.y, t.z); desc = `on ${t.desc}`; } else { const sp = spotOr(.35); g.position.set(sp.x, 0, sp.z); cyl(.29, .29, .04, wd('#c98f62'), 0, .5, 0, g, 30); cyl(.035, .05, .5, wd('#c98f62'), 0, 0, 0, g, 12); cyl(.17, .19, .035, wd('#c98f62'), 0, 0, 0, g, 24); desc = 'on a little round table'; }
+    g.rotation.y = Math.atan2(-g.position.x, -g.position.z * .8 + .4); if (t) g.rotation.y = Math.round(g.rotation.y / (PI / 2)) * PI / 2; const dg = new THREE.Group(); dg.position.y = t ? 0 : .54; dg.scale.setScalar(.92); g.add(dg); const m = diceBox(dg, { dice: two ? 2 : 1, n }); lampLit(dg, .24); R.group.add(g); if (!t) solid(g, .02);
+    const prev = c.i ? () => room.steps[c.i - 1] : null, awake = () => !prev || !prev() || prev().done, rule = i => !two ? '' : minus(i) ? 'big take away small' : 'add both dice'; let ui = null;
+    const sign = () => { m.awake = awake(); m.draw(!m.awake ? ['z z z', ''] : !m.done ? [`Roll ${n} times`, rule(0) || `pin for the ${c.target.noun}`] : [`Roll ${m.done} of ${n}`, m.done === n ? 'Forgot? Press Reset' : rule(m.done) ? `Next: ${rule(m.done)}` : '']); };
+    const told = () => { const k = m.done, r = rolls[k - 1]; if (!k) return `Press Roll ${n} times. Each time gives one number of the pin for the ${T}. Remember them in order!${two ? c.diff === 4 ? ' Add the two dice, then next time take the small one away from the big one, and so on.' : ' Add the two dice each time.' : ''}`; return `Roll ${k} of ${n}: ${two ? `${r[0]} and ${r[1]}. ${minus(k - 1) ? 'Big one take away small one.' : 'Add them.'}` : `it's a ${r[0]}.`}${k === n ? ` That's the whole pin for the ${T}. Forgot it? Press Reset.` : ''}`; };
+    const show = () => { sign(); if (ui) { ui.msg(told()); ui.btn('roll').disabled = m.done >= n || m.busy; ui.btn('reset').disabled = !m.done || m.busy; } };
+    const press = k => { if (m.busy || room.done) return; if (k === 'roll') { m.press(m.bR); if (m.done >= n) { sfx.click(); return ui && ui.msg(`You already rolled ${n} times. Forgot the pin? Press Reset, the same numbers come again.`); } sfx.switch(); m.roll(rolls[m.done], () => { m.done++; show(); }); if (ui) { ui.msg('Rolling…'); ui.btn('roll').disabled = ui.btn('reset').disabled = true; } } else { m.press(m.bZ); if (!m.done) return sfx.click(); sfx.switch(); m.done = 0; show(); if (ui) ui.msg(`Reset. Roll ${n} times again, the same numbers come in the same order.`); } };
+    sign(); let was = m.awake; R.upd.push(dt => { m.upd(Math.min(dt, .1), k => sfx.knock(k)); if (!was && awake()) { was = true; sign(); } });
+    inter(dg, 'roll', 'Dice machine', { on: () => { if (!awake()) return api.say(`The dice machine is asleep. It wakes up when the ${prev().target.noun} is open.`); if (room.steps[c.i].done) return api.say(`The ${c.target.noun} is open already.`); api.closeUp({ id: 'roll', R: room, g: dg, w: .42, h: .5, c: [0, .1, -.03], tilt: 1, max: 560, hit: m.hit, title: 'Dice machine', btns: [['reset', 'Reset'], ['roll', 'Roll', 1]], start: u => { ui = u; show(); }, end: () => { ui = null; }, tap: press, btn: press, key: e => { if (e.repeat) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); press('roll'); } else if (/^(r|Backspace)$/i.test(e.key)) press('reset'); } }); } });
+    return { kind: 'd', ans, rolls, box: m, quit() { api.closeUpEnd('roll'); }, ptr: { short: `The ${T} pin?\nRoll the dice ${n} times.${two ? c.diff === 4 ? '\nAdd. Take away. Add…' : '\nAdd both dice.' : ''}`, html: `<p>The dice machine makes the pin for the ${T}.</p><p>Roll <b>${n} times</b>. ${two ? c.diff === 4 ? 'First <b>add</b> the two dice. Next time <b>big take away small</b>. Then add again, and so on.' : '<b>Add</b> the two dice each time.' : 'Every roll is one number.'}</p><p style="opacity:.7">Forgot? Reset it, the same numbers come again.</p>`, jot: `${T}: roll the dice machine ${n} times${two ? c.diff === 4 ? ', add, take away, add…' : ' and add both dice' : ''}. Reset gives the same numbers.` },
+      hints: [`The dice machine is ${desc}. Roll it ${n} times.`, `${two ? c.diff === 4 ? 'Rolls 1, 3 and 5: add the dice. Rolls 2 and 4: big one take away small one.' : 'Add the two dice after every roll.' : 'Each roll is one number of the pin, in order.'} Write them in your notebook. Reset starts again with the same numbers.`, `The pin is ${ans}.`] };
   },
   key(c) {
     if (R.keyUsed) return null; R.keyUsed = 1;
@@ -910,20 +961,36 @@ const MOD = {
       hints: [`The ${T} needs a key, not a code.`, `Something heavy is hiding the key. Try dragging ${hd.desc} aside.`, `The key is under ${hd.desc}. Pick it up, hold it (press its number), then use it on the ${T}.`] };
   }
 };
+// the piano of the radio puzzle (Easy and Mid): it can play the radio's tune, and a sheet shows your notes next to the radio's
+function kittyPiano(diff, np, S) {
+  const s = slot('lo', ['N', 'W', 'E']), g = new THREE.Group(), n = S.tune.length, room = R; let desc; if (s) { g.position.z = .02; s.g.add(g); desc = `by ${wallName(s)}`; } else { const sp = spotOr(.6); g.position.set(sp.x, 0, sp.z); g.rotation.y = Math.atan2(-sp.x, -sp.z); R.group.add(g); desc = 'in the room'; }
+  const p = pianoModel(g, np), st = { np, tune: S.tune, seen: 0, show: S.show, you: [] }; lampLit(p.g, .22); solid(g, .02); let ui = null, was = false, over = false, clr = 0, v = -1;
+  const draw = () => { st.seen = S.seen; pianoSheet(p.cv, st); p.tx.needsUpdate = true; v = S.v; }; draw();
+  const press = k => {
+    p.press(k); if (S.on) S.off(); if (typeof k === 'string') return sfx.note(MIDI[+k.slice(1)] + 1, .5); sfx.note(MIDI[k], .55); if (over) return; if (!st.seen) return ui && ui.msg('Nice sound! Now press "Play the radio" and listen.');
+    if (diff === 1) { const j = st.you.filter((x, i) => x === S.tune[i]).length; st.you = S.tune.slice(0, j); st.you[j] = k; if (k === S.tune[j]) { if (j + 1 === n) return won(); ui && ui.msg(`Yes, note ${j + 1} is ${nName(k)}! Now find note ${j + 2}.`); } else ui && ui.msg(`That one is ${nName(k)}. Note ${j + 1} is ${k < S.tune[j] ? 'higher' : 'lower'}.`); }
+    else { if (st.you.length >= n) st.you = []; st.you.push(k); if (st.you.length === n) { const ok = st.you.filter((x, i) => x === S.tune[i]).length; if (ok === n) return won(); ui && ui.msg(`${ok} of ${n} are right (green). Play all ${n} again.`); } else ui && ui.msg(`Note ${st.you.length} of ${n}: ${nName(k)}. Keep going.`); } draw();
+  };
+  const won = () => { over = true; draw(); setTimeout(() => { if (CTX.R === room) sfx.tada(); }, 450); ui && ui.msg(done()); }, done = () => `That's the tune: ${S.tune.map(nName).join(', ')}! The poster says which number each note is.`;
+  R.upd.push(dt => { p.upd(Math.min(dt, .1)); if (v !== S.v) draw(); });
+  inter(g, 'piano', 'Kitty piano', { on: () => api.closeUp({ id: 'piano', R: room, g: p.g, w: p.w + .03, h: .8, c: [0, .8, .34], tilt: .78, slide: true, hit: p.hit, title: 'Kitty piano', btns: [['radio', 'Play the radio', 1]], start: u => { ui = u; was = S.on; if (S.on) S.off(); ui.msg(over ? done() : st.seen ? `Find the ${n} notes of the radio, in order. Green means right.` : `Press "Play the radio", then find its ${n} notes on the keys.`); }, end: () => { ui = null; if (was && !room.done) S.again(); else if (S.on) S.off(); }, tap: press, btn: () => { S.again(true); ui.msg(`Listen: ${n} notes. A higher dot is a higher note.`); }, key: e => { const i = +e.key - 1; if (!e.repeat && i >= 0 && i < np) press(i); } }) });
+  return desc;
+}
 const POOL = {
-  1: ['clock', 'books', 'roman', 'count', 'colors', 'symbols', 'key', 'calendar', 'anagram', 'xylo', 'tiles', 'train', 'paws', 'menu', 'oddone', 'dice', 'lamps', 'pairs'],
-  2: ['clock', 'books', 'roman', 'count', 'colors', 'symbols', 'key', 'formula', 'caesar', 'scraps', 'uv', 'morse', 'calendar', 'phone', 'shapemath', 'sequence', 'anagram', 'xylo', 'tiles', 'train', 'race', 'paws', 'menu', 'oddone', 'dice', 'lamps', 'sudoku', 'pairs'],
-  3: ['clock', 'books', 'roman', 'colors', 'symbols', 'formula', 'caesar', 'scraps', 'uv', 'morse', 'calendar', 'phone', 'shapemath', 'sequence', 'binary', 'grid', 'xylo', 'tiles', 'train', 'race', 'paws', 'menu', 'oddone', 'dice', 'lamps', 'sudoku', 'pairs']
+  1: ['clock', 'books', 'roman', 'count', 'colors', 'symbols', 'key', 'calendar', 'anagram', 'xylo', 'tiles', 'train', 'paws', 'menu', 'oddone', 'dice', 'lamps', 'pairs', 'gears', 'radio', 'roll'],
+  2: ['clock', 'books', 'roman', 'count', 'colors', 'symbols', 'key', 'formula', 'caesar', 'scraps', 'uv', 'morse', 'calendar', 'phone', 'shapemath', 'sequence', 'anagram', 'xylo', 'tiles', 'train', 'race', 'paws', 'menu', 'oddone', 'dice', 'lamps', 'sudoku', 'pairs', 'gears', 'radio', 'roll'],
+  3: ['clock', 'books', 'roman', 'colors', 'symbols', 'formula', 'caesar', 'scraps', 'uv', 'morse', 'calendar', 'phone', 'shapemath', 'sequence', 'binary', 'grid', 'xylo', 'tiles', 'train', 'race', 'paws', 'menu', 'oddone', 'dice', 'lamps', 'sudoku', 'pairs', 'gears', 'radio', 'roll']
 };
 // Extreme leaves the quick ones out
 POOL[4] = POOL[3].filter(t => !['clock', 'dice', 'paws', 'menu'].includes(t));
 // the picture puzzle has its own turn, because it needs a safe or a cabinet: twice in Extreme, once in Hard, and now and then in the small missions
 export function memRooms(mid, seed, rot = []) {
-  const d = MISSIONS[mid].diff, n = roomsFor(mid, seed), r = mkRng((seed * 61 + 5) >>> 0), ago = rot.indexOf('memory');
+  const d = MISSIONS[mid].diff, n = roomsFor(mid, seed), r = mkRng((seed * 61 + 5) >>> 0), ago = rot.filter(k => !k.startsWith('g-')).indexOf('memory');
   if (d === 4) return [Math.floor(r() * 3), 3 + Math.floor(r() * (n - 3))]; if (d === 3) return [Math.floor(r() * n)];
   return ago >= 0 && ago < 8 ? [] : [Math.floor(r() * n)];
 }
-export const PUZZLES = [...new Set(Object.values(POOL).flat()), 'memory'], NOT_ON_DOOR = ['xylo', 'tiles', 'lamps', 'pairs']; // these need something to unlock inside the room, not the way out
+// (the g- names are the themes of the gears: they are remembered too, so the next gears bring another theme)
+export const PUZZLES = [...new Set(Object.values(POOL).flat()), 'memory', ...GEARSETS.map(k => 'g-' + k)], NOT_ON_DOOR = ['xylo', 'tiles', 'lamps', 'pairs', 'gears']; // these need something to unlock inside the room, not the way out
 // The order a mission uses its puzzle types in. `rot` is what the player met lately (newest first): anything not
 // seen for a long time comes first, with a little shuffling so it never turns into a fixed loop. The weather then
 // moves one of its own puzzles to the front, if that one isn't fresh in memory. Same seed + cond + rot = same order,
@@ -941,7 +1008,7 @@ export function puzzleOrder(diff, seed, cond, rot = []) {
 export function buildMissionRoom(mid, idx, seed, opt = {}) {
   const mis = MISSIONS[mid], diff = mis.diff;
   RND = mkRng((seed * 131 + idx * 7919 + 17) >>> 0);
-  R = { group: new THREE.Group(), inter: [], cols: [], f: {}, o: {}, upd: [], anims: [], inv: [], eq: null, held: null, hover: null, steps: [], tops: [], spots: [], conts: [], remote: {}, coins: 0, morse: null, done: false };
+  R = { group: new THREE.Group(), inter: [], cols: [], f: {}, o: {}, upd: [], anims: [], inv: [], eq: null, held: null, hover: null, steps: [], tops: [], spots: [], conts: [], remote: {}, coins: 0, morse: null, done: false, rot: opt.rot || [], idx };
   CTX.R = R; CTX.g = R.group; uid = 0;
   const rm = mis.rooms[idx % mis.rooms.length], themeId = rm.th, th = THEMES[themeId]; R.themeId = themeId; R.place = rm.n; R.bg = th.bg; R.seedV = seed % 97;
   W = 7.4 + ri(4) * .5; D = 6.4 + ri(3) * .5; H = 3.1; R.dims = { W, D, H };
@@ -968,10 +1035,10 @@ export function buildMissionRoom(mid, idx, seed, opt = {}) {
     if (i === memAt) { res = MOD.memory({ diff, target }); if (res) res.mod = 'memory'; }
     for (let k = 0; k < pool.length && !res; k++) {
       const m = pool[k]; if (m === 'key' && (last && diff > 1)) continue; if (NOT_ON_DOOR.includes(m) && last) continue; if (m === 'uv' && i === 0 && RND() < .5) continue;
-      res = MOD[m]({ diff, target }); if (res) { pool.splice(k, 1); res.mod = m; }
+      res = MOD[m]({ diff, target, i }); if (res) { pool.splice(k, 1); res.mod = m; }
     }
     if (!res) { res = MOD.scraps({ diff, target }); res.mod = 'scraps'; }
-    if (last) target = makeDoor(th.door, res.kind);
+    if (last) target = makeDoor(th.door, res);
     results.push(res);
     const where = i === 0 ? 'open' : conts[i - 1];
     const step = { i, target, res, done: false, where };
@@ -1021,9 +1088,10 @@ function placeNoteFor(where, p, i) {
   return placeNote(where, p, i);
 }
 function attachLock(step) {
-  const { target, res } = step; const T = target.noun === 'door' ? 'door' : target.noun;
+  const { target, res } = step; if (target.o && target.o.panel && res.mod !== 'memory') lockPlate(...target.o.panel, res.kind, res.mod, String(res.ans || '').length, target.type !== 'desk'); // what opens it, on its door
+  const T = target.noun === 'door' ? 'door' : target.noun;
   // remote = a party member solved it: open it here too without telling the party again
-  const opened = remote => { if (step.done) return; step.done = true; if (remote && res.play) api.memoryEnd(res.door); target.open(); if (remote) { if (res.kind === 'k') api.take('key'); if (target.noun !== 'door') api.say(`${remote} opened the ${T}!`); } else { api.sync('step', { i: step.i }); if (target.noun !== 'door') api.say(`The ${T} is open! Let's see what's inside.`); } };
+  const opened = remote => { if (step.done) return; step.done = true; if (res.quit) res.quit(); if (remote && res.play) api.memoryEnd(res.door); if (res.won) { res.won(); if (remote) api.gearsEnd(res.m); } target.open(); if (remote) { if (res.kind === 'k') api.take('key'); if (target.noun !== 'door') api.say(`${remote} opened the ${T}!`); } else { api.sync('step', { i: step.i }); if (target.noun !== 'door') api.say(`The ${T} is open! Let's see what's inside.`); } };
   step.open = opened; if (res.kind === 'p') res.onSolve = () => opened();
   const sub = { d: `A ${res.ans.length}-digit keypad.`, a: `A word lock with ${res.ans.length} letter wheels.`, c: `Four colour dials.` }[res.kind];
   const lockFn = () => {
@@ -1031,7 +1099,7 @@ function attachLock(step) {
     if (res.kind === 'k') return api.say(`Locked. There's a little keyhole. I need a key for this ${T}.`);
     if (res.play) return res.play(opened);
     if (res.kind === 'p') return api.say(`The ${T} is locked. ${res.lockMsg || ''}`);
-    api.lock(target.label, sub, res.kind, res.ans.length, res.ans, opened);
+    api.lock(target.label, res.keys ? `${res.ans.length} notes. Every key plays a sound.` : sub, res.kind, res.ans.length, res.ans, opened, res.keys);
   };
   const its = target.its || [target.it];
   for (const it of its) { it.on = lockFn; if (res.kind === 'k') it.use = { key: () => { if (target.isOpen) return; api.take('key'); api.say('The key fits. Click!'); opened(); } }; }

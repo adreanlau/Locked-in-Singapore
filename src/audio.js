@@ -52,7 +52,7 @@ export function setVol() {
   if (!A.ctx) return;
   const t = A.ctx.currentTime;
   A.master.gain.setTargetAtTime(A.muted ? 0 : 1, t, .05);
-  A.mus.gain.setTargetAtTime(A.vol.music * .75, t, .1);
+  A.mus.gain.setTargetAtTime(A.vol.music * .75 * (A.duck ? .08 : 1), t, .1);
   if (A.trk) A.trk.gain.setTargetAtTime(A.vol.music * .62, t, .1); // the song files are mastered loud: sit them under the game sounds
   A.ambG.gain.setTargetAtTime(A.vol.sfx * .8, t, .1);
   A.fx.gain.setTargetAtTime(A.vol.sfx, t, .05);
@@ -234,7 +234,10 @@ export function playSong(name) {
   if (A.song === SONGS[name]) return;
   A.song = SONGS[name] || null; A.step = 0; A.next = A.ctx.currentTime + .15;                  // synthesised music (rooms, or a file that failed)
 }
+// a radio in the room: the music steps back while it plays (call it every frame)
+export function duckMusic() { if (!A.ctx) return; A.duckEnd = A.ctx.currentTime + .5; if (!A.duck) { A.duck = true; setVol(); } }
 function tick() {
+  if (A.duck && A.ctx && A.ctx.currentTime > A.duckEnd) { A.duck = false; setVol(); }
   trackTick();
   if (!A.ctx || !A.song || A.ctx.state !== 'running') return;
   const sd = 60 / A.song.bpm / 4;
@@ -284,6 +287,12 @@ const S0 = {
   step(t) { noiz(t, .06, { g: .09, f: 260 + Math.random() * 140, type: 'lowpass', q: 1.5 }); noiz(t, .03, { g: .015, f: 2500, type: 'bandpass' }); },
   pick(t) { tone(t, 660, .1, { type: 'triangle', g: .1, pluck: 1, out: A.fx }); tone(t + .07, 990, .16, { type: 'triangle', g: .09, pluck: 1, out: A.fx }); },
   drop(t) { noiz(t, .16, { g: .3, f: 170, type: 'lowpass' }); tone(t, 95, .15, { g: .18, pluck: 1, glide: 50, out: A.fx }); },
+  // a note of the radio puzzle: the radio and the lock keys sound the same, so they can be compared
+  note(t, n, d = .6) { const f = mf(n); tone(t, f, d, { type: 'triangle', g: .15, a: .008, r: .22, out: A.fx }); tone(t, f * 2, d * .6, { type: 'sine', g: .03, pluck: 1, out: A.fx }); },
+  gear(t) { noiz(t, .018, { g: .13, f: 2300, type: 'bandpass', q: 4 }); tone(t, 330, .03, { type: 'triangle', g: .03, pluck: 1, out: A.fx }); },
+  // a die knocking on the tray (k: how hard)
+  knock(t, k = 1) { noiz(t, .035, { g: .2 * k, f: 1500, type: 'bandpass', q: 2.5 }); tone(t, 420 + Math.random() * 90, .05, { type: 'triangle', g: .09 * k, pluck: 1, out: A.fx }); },
+  lever(t) { noiz(t, .05, { g: .16, f: 900, type: 'bandpass', q: 2 }); tone(t + .02, 170, .12, { type: 'triangle', g: .1, pluck: 1, out: A.fx }); noiz(t + .24, .03, { g: .2, f: 1700, type: 'bandpass', q: 3 }); },
   click(t) { noiz(t, .015, { g: .14, f: 3800, type: 'bandpass', q: 3 }); },
   wrong(t) { tone(t, 220, .14, { type: 'square', g: .05, lp: 900, out: A.fx }); tone(t + .16, 160, .28, { type: 'square', g: .05, lp: 700, out: A.fx }); },
   unlock(t) { noiz(t, .05, { g: .3, f: 900, type: 'bandpass' }); noiz(t + .08, .04, { g: .25, f: 600, type: 'bandpass' }); tone(t + .1, 880, .3, { type: 'triangle', g: .07, pluck: 1, out: A.fx }); tone(t + .18, 1320, .5, { type: 'triangle', g: .06, pluck: 1, out: A.fx }); },

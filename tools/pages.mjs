@@ -6,7 +6,7 @@ const read = f => readFileSync(new URL(f, ROOT), 'utf8');
 const PAGES = [
   ['how-to-play', 'How to play', 'How to Play', 'Controls for phone and computer, how a mission works, difficulty levels, hints, stars and golden fish in Locked In: Singapore.'],
   ['places', 'Places', 'Six Places to Explore', 'A guide to the six maps: Gardens by the Bay, Punggol, Ang Mo Kio Hub, East Coast Park, Changi Airport and the kitty island Poppiloo, with what to do in each.'],
-  ['escape-rooms', 'Escape rooms', 'Escape Rooms and Puzzles', 'All ten escape room missions, from Easy to Extreme, the kinds of puzzles inside and friendly solving tips. No answers given away.'],
+  ['escape-rooms', 'Escape rooms', 'Escape Rooms and Puzzles', 'All twelve escape room missions, from Easy to Extreme, the kinds of puzzles inside and friendly solving tips. No answers given away.'],
   ['rides', 'Rides and races', 'Roller Coaster, Races and Games', 'The Whisker Whoosh roller coaster, Kitty Kart, Kitty Ski, Shoot the Fish and all the small things to do between escape rooms.'],
   ['faq', 'Questions', 'Questions and Answers', 'Is it free? Can I play with friends? Does it work on iPhone? Answers to common questions about Locked In: Singapore.'],
   ['news', "What's new", "What's New", 'The latest updates to Locked In: Singapore: new puzzles, the kitty roller coaster, race tracks, outfits and fixes.'],

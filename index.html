@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="7265d20be8"><head><meta charset="utf-8">
+<html lang="en" data-build="c4b981aeef"><head><meta charset="utf-8">
 <script>
 // www.lockedinsg.com and lockedinsg.com are two addresses, each with its own saves. Google sign-in always comes back to
 // the one without www, so play there from the start and take the guest save along (once, or its fish could be moved twice).
@@ -1070,7 +1070,12 @@ body.memo #rhud,body.memo #thought,body.memo #partyBar,body.memo #tip,body.memo 
 @keyframes mmPop{from{transform:translate(-50%,-50%) scale(1.7);opacity:0}}@keyframes mmFade{60%{opacity:1}to{opacity:0}}
 .mmN{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 14px;height:46px;box-sizing:border-box}.mmN span{display:flex;gap:5px}.mmN svg{width:26px;height:26px;display:block}.mmN .mm-sec{font:600 26px/1 Fredoka,Nunito,sans-serif;color:var(--pinkd);min-width:1ch}.mmN .mm-bar{height:12px;flex:1;border-radius:9px;background:#ffd9e8;overflow:hidden}.mmN .mm-bar i{display:block;height:100%;background:var(--acc);border-radius:9px;transform-origin:0 50%}
 .mmX{display:flex;gap:10px;margin-top:12px}.mmX button{flex:1;min-height:50px;border-radius:99px;font-size:16px}.mmX .ghost{background:#fff;border:2px solid #f6c3d8;color:#a63a6e;box-shadow:0 3px 0 #f6c3d8}.mmX .ghost:active{transform:translateY(3px);box-shadow:none}.mmX button:disabled{opacity:.5}.mmX [hidden]{display:none}
-#memo.mm-side .mmT{top:max(22px,env(safe-area-inset-top))}#memo.mm-side .mmB{bottom:max(22px,env(safe-area-inset-bottom))}#memo.mm-side .mmS{min-height:4em;font-size:14px}
+#memo.mm-side .mmT,:is(#gearz,#cu).mm-side .mmT{top:max(22px,env(safe-area-inset-top))}#memo.mm-side .mmB,:is(#gearz,#cu).mm-side .mmB{bottom:max(22px,env(safe-area-inset-bottom))}#memo.mm-side .mmS,:is(#gearz,#cu).mm-side .mmS{min-height:4em;font-size:14px}
+:is(#gearz,#cu){position:absolute;inset:0;z-index:18;opacity:0;transition:opacity .2s;touch-action:none;user-select:none;-webkit-user-select:none;color:var(--ink);cursor:grab}:is(#gearz,#cu)[hidden]{display:none}:is(#gearz,#cu).mm-in{opacity:1}:is(#gearz,#cu):not(.mm-in){pointer-events:none}:is(#gearz,#cu).gz-go{cursor:grabbing}:is(#gearz,#cu) .mmX{margin-top:0}:is(#gearz,#cu) .mmT{cursor:default}#cu{cursor:pointer}#cu .mmX button{padding-inline:8px}
+.pkR{display:flex;gap:12px;align-items:center;justify-content:center;margin:0 0 12px;background:#f3ebff;border-radius:16px;padding:8px 12px}.pkR canvas{width:min(200px,46%);height:auto;border-radius:10px;border:3px solid #ff9cc4;box-sizing:border-box;flex:none}.pkR canvas[hidden]{display:none}.pkR p{margin:0;font-weight:700;font-size:15px;line-height:1.3}
+.pkW .wh{padding:2px}.pkW .wh output{height:46px;line-height:46px;padding:0}
+.pkK{display:flex;justify-content:center;gap:4px;background:#b98ae0;border:3px solid #8e63ba;border-radius:16px;padding:8px 8px 10px;margin:0 auto 8px;max-width:520px;touch-action:manipulation}.pkK button{flex:1 1 0;min-width:0;height:112px;border:0;border-radius:5px 5px 12px 12px;background:linear-gradient(#fff 72%,#ffe9f2);box-shadow:0 5px 0 #dcc3ea;display:flex;align-items:flex-end;justify-content:center;padding:0 0 10px;color:#6b4a94}.pkK button b{font:600 28px/1 Fredoka,Nunito,sans-serif}.pkK button:active,.pkK button.hit{animation:pkh .22s}@keyframes pkh{40%{transform:translateY(4px);background:#ffd0e2;box-shadow:0 1px 0 #dcc3ea}}
+@media(max-height:480px){#md:has(.pkTop) h3{font-size:19px;margin:0}#md:has(.pkTop) .sub{margin:0 0 3px!important;font-size:13px!important}.pkTop{display:flex;gap:12px;align-items:center;justify-content:center;margin:2px 0 8px}.pkTop .pkR{margin:0;padding:5px 9px;flex:1 1 0;min-width:0}.pkTop .pkW{margin:0;flex:none;flex-wrap:nowrap;gap:5px}.pkW .wh output{width:42px;height:42px;line-height:42px;font-size:28px}.pkR canvas{width:128px}.pkR p{font-size:13px}.pkK{margin-bottom:0;padding:6px 6px 9px;max-width:none}.pkK button{height:72px}.pkK~.msg{font-size:17px;min-height:1.3em}.pkK~.acts{margin-top:2px}}
 @media(prefers-reduced-motion:reduce){#memo *{transition-duration:.01s!important}.mmM .mm-ring{animation:none}}
 </style></head><body>
 <script>
@@ -1232,7 +1237,7 @@ window.__hold = (function () {
     <div><b style="font-size:14px">Help us improve</b><button class="ghost" id="fbB" type="button" style="width:100%;margin-top:4px">Feedback / Report a problem</button></div>
     <div id="setAcct" hidden><b style="font-size:14px">Account</b><p class="verl" id="setWho" style="margin:2px 0 0"></p><div id="gbSet" class="oauth" hidden></div><button class="ghost" id="setOut" type="button" style="width:100%;margin-top:4px">Sign out</button></div>
     <p class="verl"><a class="legal" href="how-to-play" target="_blank" rel="noopener">How to play</a> · <a class="legal" href="faq" target="_blank" rel="noopener">Questions</a> · <a class="legal" href="news" target="_blank" rel="noopener">What's new</a> · <a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a></p>
-    <p class="verl">Locked In: Singapore <span class="ver" data-ver="long">Version 3.47.0 · build 7265d20</span></p>
+    <p class="verl">Locked In: Singapore <span class="ver" data-ver="long">Version 3.48.0 · build c4b981a</span></p>
     <button class="pri" id="setDone">Done</button>
   </div>
   <div id="help" hidden><div class="glass"><h3>How to play</h3><ul id="helpList"></ul><button class="pri" id="helpOk">Let's go</button></div></div>
@@ -1283,7 +1288,7 @@ window.__hold = (function () {
   </div>
   <div class="rankp" id="rankp"></div>
   <p class="copy more"><a class="legal" href="how-to-play" target="_blank" rel="noopener">How to play</a> · <a class="legal" href="places" target="_blank" rel="noopener">Places</a> · <a class="legal" href="escape-rooms" target="_blank" rel="noopener">Escape rooms</a> · <a class="legal" href="faq" target="_blank" rel="noopener">Questions</a> · <a class="legal" href="news" target="_blank" rel="noopener">What's new</a> · <a class="legal" href="about" target="_blank" rel="noopener">About</a></p>
-  <p class="copy">© 2026 ZYNTEX. All rights reserved. · <a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a> · <span class="ver" data-ver="short">v3.47.0</span></p>
+  <p class="copy">© 2026 ZYNTEX. All rights reserved. · <a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a> · <span class="ver" data-ver="short">v3.48.0</span></p>
 </div></section>
 
 <section id="wv" hidden role="dialog" aria-modal="true" aria-labelledby="wvT"><div class="wvw">
