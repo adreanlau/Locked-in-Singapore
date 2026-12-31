@@ -1970,7 +1970,7 @@ function finishMission() {
   ${adsOn() ? `<button class="x2" id="x2" type="button"><span class="x2t">${coinSvg()}×2 fish: +${earned} more</span><small>${adFree() || TESTER.on ? 'Ad-free: instant' : '▶ Watch a short ad'}</small></button>` : ''}
   <p>You now have <strong id="winTok">${S.tokens}</strong> golden fish.</p>
   ${after > before ? `<div class="newrank">${badge(after)}<div><small>New rank unlocked</small><h3 style="margin:0;font-size:24px">${RANKS[after][1]}</h3><span>${RANKS[after][0]} golden fish</span></div></div>` : nextRankLine()}
-  <div class="acts" style="justify-content:center">${roomShare() ? `<button class="ghost" id="shareWin">${shareTxt()}</button>` : ''}<button class="ghost" id="again">Play again</button><button class="pri" id="back">Back to ${esc(ZONES[MS.returnZone || S.zone].name)}</button></div></div>`);
+  <div class="acts" style="justify-content:center"><button class="ghost" id="shareWin">${shareTxt()}</button><button class="ghost" id="again">Play again</button><button class="pri" id="back">Back to ${esc(ZONES[MS.returnZone || S.zone].name)}</button></div></div>`);
   mpPush(true);
   partyAgain(mid); $('#back').onclick = () => { closeModal(); backToWorld(); };
   if ($('#x2')) $('#x2').onclick = async () => { const b = $('#x2'); if (!b || b.disabled) return; b.disabled = true;
@@ -1979,7 +1979,7 @@ function finishMission() {
     const b2 = $('#x2'); if (!ok) { if (b2) { b2.disabled = false; b2.querySelector('small').textContent = '▶ Watch the whole ad to double'; } return; }
     addFish(earned); sfx.coin && sfx.coin(); const t = $('#winTok'); if (t) t.textContent = S.tokens;
     if (b2) { b2.classList.add('done'); b2.innerHTML = `<span class="x2t">${coinSvg()}Doubled! +${earned} fish</span>`; } };
-  if ($('#shareWin')) $('#shareWin').onclick = e => shareGame(`I escaped ${m.name} (${d.name}) in ${fmt(total)} and got ${'★'.repeat(newStars)}${'☆'.repeat(STAR_MAX - newStars)} in Locked In: Singapore 🐱🔐 Can you beat my time?`, e.currentTarget);
+  $('#shareWin').onclick = e => shareGame(`I escaped ${m.name} (${d.name}) in ${fmt(total)} and got ${'★'.repeat(newStars)}${'☆'.repeat(STAR_MAX - newStars)} in Locked In: Singapore 🐱🔐 Can you beat my time?`, e.currentTarget);
 }
 function failMission() {
   if (!MS || R.done) return; R.done = true; MS.finished = true; if (!$('#md').hidden) closeModal(); LK = null; const m = MISSIONS[MS.mid], mid = MS.mid; S.run = null; save();
@@ -2317,8 +2317,6 @@ async function collectFish() {
 // ---- going ad-free (S$2, bought like a fish pack): no ads, and ×2 fish after an escape is instant ----
 const adFree = () => packsBought().includes('noads');
 // ads (×2 fish with an ad, the Go ad-free button and card) stay hidden until real Google ads are set up in config.js (LOCKEDIN_CONFIG.ads.adsense)
-// the Share button after a room: hidden, on the website and in the app, until AdSense is set up in config.js (the user's wish, 31 Dec 2026)
-const adsId = () => /^ca-pub-\d{10,20}$/.test(String(((window.LOCKEDIN_CONFIG || {}).ads || {}).adsense || '')), roomShare = adsId;
 const adsOn = () => !PLAY && !!(window.LOCKEDIN_CONFIG && window.LOCKEDIN_CONFIG.ads && /^ca-pub-\d{10,20}$/.test(String(window.LOCKEDIN_CONFIG.ads.adsense || '')));
 function buyAdFree() {
   if (!adsOn()) return;
