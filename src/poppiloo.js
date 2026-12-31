@@ -56,6 +56,34 @@ export function kittyHead(b, x, y, z, s, col = '#ffffff', o = {}) {
   if (o.bow) { const bx = x + .62 * s, by = y + .72 * s, bz = z + .34 * s; for (const e of [-1, 1]) b.ball(.24 * s, o.bow, bx + e * .24 * s, by + e * .02 * s, bz, [1.15, .82, .5], [0, 0, -.35 + e * .3], 14); b.ball(.11 * s, '#fff3a8', bx, by, bz + .05 * s, [1, 1, .8], undefined, 12); }
 }
 
+// the orange tabby of the game icon, peeking over a board (its top edge is 1.04 s below the middle of the head). It has a face on both sides
+function tabbyPal(b, x, y, z, s) {
+  const O = '#ffc27f', DK = '#ec8c45', CR = '#fffaf0', D = '#5a2f3f', at = (u, v, k = 1) => .92 * Math.sqrt(Math.max(0, 1 - (u / 1.16) ** 2 - (v / .96) ** 2)) * k, P = (a, q, c) => [x + a * s, y + q * s, z + c * s];
+  const line = (pts, r, h) => { b.tube(pts, r * s, h, 10, false, 24); for (const e of [pts[0], pts[pts.length - 1]]) b.ball(r * s, h, ...e, undefined, undefined, 10); };
+  b.ball(s, O, x, y, z, [1.16, .96, .92], undefined, 40);
+  const soft = (r0, h) => { const q = []; for (let i = 0; i <= 18; i++) { const t = i / 18; q.push(new THREE.Vector2(r0 * (1 - t * .72) * Math.sqrt(1 - Math.pow(t, 7)) + 1e-4, h * t)); } return new THREE.LatheGeometry(q, 28); }; // an ear with a soft round tip
+  const e1 = soft(.46, .82), e2 = soft(.27, .56); for (const e of [-1, 1]) { b.add(e1, O, x + e * .62 * s, y + .5 * s, z, [0, 0, -e * .34], [s, s, s * .62]); for (const f of [1, -1]) b.add(e2, '#ffa3c2', x + e * .64 * s, y + .62 * s, z + f * .16 * s, [f * -.06, 0, -e * .34], [s, s, s * .5]); }
+  // stripes: three over the crown from one face to the other, two round each cheek
+  for (const [u, a0] of [[0, .62], [-.27, .86], [.27, .86]]) { const pts = [], w = Math.sqrt(1 - (u / 1.16) ** 2); for (let i = 0; i <= 14; i++) { const a = a0 + i / 14 * (PI - 2 * a0); pts.push(P(u * (1 + .1 * Math.sin(a)), .965 * w * Math.sin(a), .925 * w * Math.cos(a))); } line(pts, .062, DK); }
+  for (const e of [-1, 1]) for (const [v, a0] of [[.0, .95], [-.3, 1.0]]) { const pts = [], w = Math.sqrt(1 - (v / .96) ** 2); for (let i = 0; i <= 10; i++) { const a = a0 + i / 10 * (PI - 2 * a0); pts.push(P(e * 1.165 * w * Math.sin(a), v, .925 * w * Math.cos(a))); } line(pts, .052, DK); }
+  // a little tuft of hair
+  for (const [u, r, l] of [[0, 0, .2], [-.13, .6, .16], [.13, -.6, .16]]) b.ball(s, '#ffd9a0', x + u * s, y + (.94 + l * .5) * s, z, [.075, l, .075], [0, 0, r], 16);
+  for (const f of [1, -1]) {
+    b.ball(.4 * s, CR, x, y - .34 * s, z + f * .62 * s, [1.12, .74, .72], undefined, 26);
+    for (const e of [-1, 1]) { const ex = e * .45, ez = at(ex, .02); b.ball(.215 * s, D, x + ex * s, y + .03 * s, z + f * (ez - .035) * s, [.9, 1.12, .5], [0, f * e * .42, 0], 24); b.ball(.12 * s, '#b8683c', x + ex * s, y - .075 * s, z + f * (ez + .028) * s, [1, .72, .4], [0, f * e * .42, 0], 18);
+      b.ball(.078 * s, '#ffffff', x + (ex + f * .062) * s, y + .125 * s, z + f * (ez + .05) * s, [1, 1, .5], undefined, 14); b.ball(.036 * s, '#ffffff', x + (ex - f * .075) * s, y - .06 * s, z + f * (ez + .068) * s, [1, 1, .5], undefined, 10);
+      b.ball(.165 * s, '#ff8fae', x + e * .75 * s, y - .27 * s, z + f * (at(.75, -.27) - .02) * s, [1.1, .66, .36], [0, f * e * .7, 0], 16); b.torus(.085 * s, .024 * s, D, x + e * .085 * s, y - .33 * s, z + f * .905 * s, [0, 0, PI], PI, undefined, 8, 16); }
+    b.ball(.082 * s, '#f0628f', x, y - .225 * s, z + f * .885 * s, [1.3, .82, .6], undefined, 14);
+    // paws holding on to the board, with toes
+    for (const e of [-1, 1]) { b.ball(.3 * s, CR, x + e * 1.34 * s, y - .93 * s, z + f * .5 * s, [1.05, .8, .95], undefined, 26); for (const t of [-1, 1]) b.ball(.05 * s, '#e9b48f', x + (e * 1.34 + t * .1) * s, y - .98 * s, z + f * .755 * s, [.36, 1.7, .6], [f * -.12, 0, 0], 12); }
+    // a gold tag with a keyhole on a pink collar
+    b.cyl(.25 * s, .1 * s, '#ffcb4d', x, y - .93 * s, z + f * .82 * s, [PI / 2, 0, 0], 30); b.torus(.25 * s, .045 * s, '#ffe08a', x, y - .93 * s, z + f * .85 * s, undefined, PI * 2, undefined, 10, 34); b.cyl(.075 * s, .04 * s, D, x, y - .88 * s, z + f * .875 * s, [PI / 2, 0, 0], 18); b.cone(.085 * s, .2 * s, D, x, y - .97 * s, z + f * .868 * s, undefined, [1, 1, .25], 16);
+  }
+  b.torus(.72 * s, .1 * s, '#ff6f9f', x, y - .8 * s, z, [PI / 2, 0, 0], PI * 2, [1.05, 1, 1], 12, 44); b.ball(s, O, x, y - 1 * s, z, [.98, .3, .74], undefined, 30); for (const e of [-1, 1]) b.ball(s, O, x + e * 1.12 * s, y - .93 * s, z, [.46, .24, .52], undefined, 24);
+  // the tail, striped, curling up behind its paw
+  { const c = new THREE.CatmullRomCurve3([[1.9, -1.15, 0], [2.25, -.75, 0], [2.42, -.2, 0], [2.3, .34, 0], [1.98, .52, 0], [1.76, .3, 0]].map(p => new V3(...P(...p)))), n = 11; for (let i = 0; i < n; i++) { const a = []; for (let k = 0; k <= 4; k++) { const q = c.getPointAt(Math.min(1, (i + k / 4 * 1.08) / n)); a.push([q.x, q.y, q.z]); } b.tube(a, .16 * s, i === n - 1 ? CR : i % 3 === 1 ? DK : O, 16, false, 6); } const q = c.getPointAt(1); b.ball(.16 * s, CR, q.x, q.y, q.z, undefined, undefined, 18); }
+}
+
 /* ---------- shapes on the ground: a closed line you can't cross ---------- */
 function area(p) { let a = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; } return a / 2; }
 export function region(pts) {
@@ -180,8 +208,8 @@ export function buildPoppiloo(H) {
     b.mesh(GLOW, g); const w = kit(); // cloud feet
     for (const e of [-1, 1]) for (const [x, y, z, r] of [[8.9, .7, 0, 1.5], [7.3, .55, .5, 1.1], [10.6, .55, .4, 1.15], [8.1, .5, 1.1, .95], [9.9, .5, 1.0, .95], [8.2, .5, -1.1, 1], [9.9, .5, -1, 1], [6.5, .35, -.2, .7], [11.5, .35, -.2, .7], [9, 1.7, .2, .9]]) w.ball(r, '#ffffff', e * x, y, z, [1, .85, .9], undefined, 18);
     const BW = 17.2, BH = 4.9, BY = 7.5, n = 34; for (let i = 0; i < n; i++) { const a = i / n * PI * 2, cx = Math.cos(a), sy = Math.sin(a), k = 1 / Math.pow(Math.pow(Math.abs(cx), 5) + Math.pow(Math.abs(sy), 5), .2); w.ball(.78 + (i % 3) * .12, '#ffffff', cx * k * (BW / 2 - .2), BY + sy * k * (BH / 2 - .2), 0, [1, 1, .95], undefined, 18); } w.box(BW - .6, BH - .5, 1.5, '#ffffff', 0, BY, 0);
-    kittyHead(w, 0, BY + BH / 2 + 1.75, 0, 1.75, '#ffffff', { both: true }); for (const f of [1, -1]) for (const e of [-1, 1]) w.ball(.5, '#ffffff', e * 2.3, BY + BH / 2 + .1, f * .55, [1, .85, 1], undefined, 16);
-    for (const e of [-1, 1]) { w.ball(.62, '#ff7fb0', 1.05 + e * .62, BY + BH / 2 + 3.15, 0, [1.15, .85, .7], [0, 0, -.35 + e * .3], 16); } w.ball(.3, '#fff3a8', 1.05, BY + BH / 2 + 3.15, 0, [1, 1, 1.4], undefined, 14); w.mesh(PM, g);
+w.mesh(PM, g);
+    { const m = paint(.55), k = kit(); lit.push([m, .1, .5]); tabbyPal(k, 0, BY + BH / 2 + 1.82, 0, 1.75); const o = k.mesh(m, g); o.userData.noSnow = true; } // our orange tabby from the game icon, looking both ways
     for (const f of [1, -1]) { const s = new THREE.Group(); s.rotation.y = f > 0 ? 0 : PI; g.add(s); const pn = K(M('#fff0f7', { roughness: .6 })), sh = new THREE.Shape(), W2 = BW / 2 - .55, H2 = BH / 2 - .4, r = 1.1; sh.moveTo(-W2 + r, -H2); sh.lineTo(W2 - r, -H2); sh.quadraticCurveTo(W2, -H2, W2, -H2 + r); sh.lineTo(W2, H2 - r); sh.quadraticCurveTo(W2, H2, W2 - r, H2); sh.lineTo(-W2 + r, H2); sh.quadraticCurveTo(-W2, H2, -W2, H2 - r); sh.lineTo(-W2, -H2 + r); sh.quadraticCurveTo(-W2, -H2, -W2 + r, -H2);
       const pl = mesh(new THREE.ExtrudeGeometry(sh, { depth: .12, bevelEnabled: false }), pn, 0, BY, .72, s); pl.castShadow = false;
       signBoard('Welcome to', 0, BY + 1.32, .98, 0, 6.6, 1.25, '#ff8fc4', '#fff', .8, s);

@@ -25,6 +25,11 @@ const note = (fill, bar = fill) => `<path d="M9.6 17 V5.6 L19.6 3 V15" fill="non
   <ellipse cx="17" cy="15.4" rx="3.1" ry="2.4" transform="rotate(-20 17 15.4)" fill="${fill}" ${O}/>`;
 
 export const ICON = {
+  // another player: more, report, block. Settings: delete my account
+  more: svg(`<circle cx="5" cy="12" r="2.3" fill="#ff8fb8" ${O}/><circle cx="12" cy="12" r="2.3" fill="#ffd76a" ${O}/><circle cx="19" cy="12" r="2.3" fill="#8fd8f0" ${O}/>`),
+  flag: svg(`<path d="M6 21.200 V3.400" fill="none" stroke="${INK}" stroke-width="2" stroke-linecap="round"/><path d="M6.200 4.200 Q9.600 2.200 12.600 4 T19.400 4.200 L17.600 8.400 L19.400 12.800 Q15.800 14.600 12.600 12.800 T6.200 13 Z" fill="#ff8fb8" ${O}/><path d="M12.600 10.700 C10.200 9 10.700 7 11.800 7 C12.300 7 12.600 7.300 12.600 7.700 C12.600 7.300 12.900 7 13.400 7 C14.500 7 15 9 12.600 10.700Z" fill="#fff"/>`),
+  block: svg(`<path d="M3.600 12 L4.400 2.800 L9 6 Q12 5.200 15 6 L19.600 2.800 L20.400 12 Q20.400 20.800 12 20.800 Q3.600 20.800 3.600 12 Z" fill="#ffe0ec" ${O}/><path d="M6.800 10.800 Q8 9.400 9.200 10.800 M14.800 10.800 Q16 9.400 17.200 10.800" fill="none" ${O}/><rect x="6.400" y="13.800" width="11.200" height="3.200" rx="1.600" fill="#ff5c96" ${O}/>`),
+  trash: svg(`<path d="M5.600 7.600 H18.400 L17.400 19.200 Q17.200 21 15.400 21 H8.600 Q6.800 21 6.600 19.200 Z" fill="#d9ecff" ${O}/><path d="M4 7.400 H20 M9 7 V4.800 Q9 3.400 10.400 3.400 H13.600 Q15 3.400 15 4.800 V7" fill="none" ${O}/><path d="M12 17.200 C9.200 15.200 9.800 12.400 11.200 12.400 C11.700 12.400 12 12.800 12 13.200 C12 12.800 12.300 12.400 12.800 12.400 C14.200 12.400 14.800 15.200 12 17.200Z" fill="#ff8fb8"/>`),
   // a golden trophy with a heart: the leaderboard
   noads: svg(`<rect x="2.6" y="5" width="18.8" height="13" rx="3.2" fill="#c9f0ff" ${O}/><path d="M6.4 14.6 L8.2 9 L10 14.6 M6.9 13 H9.5 M12.2 9 V14.6 H13.6 Q16 14.6 16 11.8 Q16 9 13.6 9 Z" fill="none" ${O}/><path d="M4 20 L20 3.6" stroke="#ff5c96" stroke-width="2.4" stroke-linecap="round"/>`),
   trophy: svg(`<path d="M7 4.4 H4 Q2.4 4.4 2.6 6.4 Q3 10 7.6 11 M17 4.4 H20 Q21.6 4.4 21.4 6.4 Q21 10 16.4 11" fill="none" ${O}/><path d="M6.6 3 H17.4 V7.6 Q17.4 13.4 12 13.4 Q6.6 13.4 6.6 7.6 Z" fill="#ffd76a" ${O}/><path d="M8.4 4.6 V7.4 Q8.4 9.6 9.8 10.8" fill="none" stroke="#fff" stroke-width="1.3" stroke-linecap="round" opacity=".8"/><path d="M10.4 13.2 H13.6 L14.2 17 H9.8 Z" fill="#ffc23a" ${O}/><rect x="6.8" y="17" width="10.4" height="4" rx="1.4" fill="#ff9cc4" ${O}/>${heart(12, 8, .62, '#ff8fb8', false)}`),
@@ -35,7 +40,7 @@ export const ICON = {
     <circle cx="5.6" cy="19.2" r="2.4" fill="#fff4e6" ${O}/><circle cx="16.6" cy="19.2" r="2.4" fill="#fff4e6" ${O}/>
     <path d="M6.4 5.2 L7 7 L8.8 7.6 L7 8.2 L6.4 10 L5.8 8.2 L4 7.6 L5.8 7 Z" fill="#ffe08a" ${O}/>`),
   friends: svg(`<g transform="translate(10 2.6) scale(1.05)">${kitty('#ffe08a', '#ffb86b')}</g><g transform="translate(1.2 8) scale(1.15)">${kitty('#ffc4dc')}</g>`),
-  profile: svg(`<g transform="translate(2.4 3.6) scale(1.6)">${kitty('#fff4e6')}</g><path d="M15.6 4.4 L19.6 2.4 L19.4 6.6 Z M15.6 4.4 L12.2 2.2 L12.4 6.4 Z" fill="#ff8fb8" ${O}/><circle cx="15.6" cy="4.4" r="1.3" fill="#ff5c96" ${O}/>`),
+  profile: svg(`<g transform="translate(2.4 3.6) scale(1.6)">${kitty('#ffcf94')}<path d="M6 3.5 V5 M4.6 3.7 L4.8 4.8 M7.4 3.7 L7.2 4.8" fill="none" stroke="#e8894a" stroke-width=".75" stroke-linecap="round"/></g>`), // our orange tabby
   travel: svg(`<path d="M12 2.4 C6.6 2.4 4 6.4 4 10 C4 13.6 7.6 15.6 9.8 17.6 H14.2 C16.4 15.6 20 13.6 20 10 C20 6.4 17.4 2.4 12 2.4 Z" fill="#ffc4dc" ${O}/>
     <path d="M12 2.4 C9.6 4.6 9.2 13 9.8 17.6 H14.2 C14.8 13 14.4 4.6 12 2.4 Z" fill="#ffe08a" ${O}/>
     <path d="M9.9 17.6 L10.4 19.6 M14.1 17.6 L13.6 19.6" fill="none" ${O}/><rect x="9.4" y="19.4" width="5.2" height="3.2" rx="1" fill="#f0b47e" ${O}/>`),

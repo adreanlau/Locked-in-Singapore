@@ -1,7 +1,7 @@
 // The website pages around the game (how to play, places, news ...). Run: node tools/pages.mjs
 // Writes <page>.html, sitemap.xml and robots.txt in the project root. The words live in tools/pages/*.html.
 import { readFileSync, writeFileSync } from 'fs';
-const ROOT = new URL('../', import.meta.url), SITE = 'https://lockedinsg.com/', UPDATED = '2026-12-30';
+const ROOT = new URL('../', import.meta.url), SITE = 'https://lockedinsg.com/', UPDATED = '2026-12-31';
 const read = f => readFileSync(new URL(f, ROOT), 'utf8');
 const PAGES = [
   ['how-to-play', 'How to play', 'How to Play', 'Controls for phone and computer, how a mission works, difficulty levels, hints, stars and golden fish in Locked In: Singapore.'],
@@ -12,10 +12,14 @@ const PAGES = [
   ['news', "What's new", "What's New", 'The latest updates to Locked In: Singapore: new puzzles, the kitty roller coaster, race tracks, outfits and fixes.'],
   ['about', 'About', 'About and Contact', 'Who makes Locked In: Singapore, how the game is made, and how to reach us for help or feedback.']
 ];
+// pages that exist but stay out of the menu
+const QUIET = [['delete-account', 'Delete your account', 'Delete Your Account', 'How to delete your Locked In: Singapore account and what happens to your data.']];
 // width and height out of a webp file, so the page never jumps while pictures load
 const size = f => { const b = readFileSync(new URL(f, ROOT)), k = b.toString('latin1', 12, 16); if (k === 'VP8 ') return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff]; if (k === 'VP8X') return [b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1]; const v = b.readUInt32LE(21); return [(v & 0x3fff) + 1, (v >> 14 & 0x3fff) + 1]; };
 const css = read('tools/pages.css').trim(), year = UPDATED.slice(0, 4);
-for (const [slug, menu, title, desc] of PAGES) {
+// opened from the Android app: links keep saying so, so "Play" goes back to the app's version of the game
+const APP = `if(new URLSearchParams(location.search).get('app')==='play')document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href]');if(a&&a.origin===location.origin&&a.pathname!==location.pathname){const u=new URL(a.href);u.searchParams.set('app','play');a.href=u}},true)`;
+for (const [slug, menu, title, desc] of [...PAGES, ...QUIET]) {
   let n = 0; // {{pic name | alt | caption}}
   let body = read(`tools/pages/${slug}.html`).trim().replace(/\{\{pic ([\w-]+) \| ([^|}]+?) \| ([^}]+?)\}\}/g, (_, f, alt, cap) => { const [w, h] = size(`pics/${f}.webp`); return `<figure><img src="pics/${f}.webp" width="${w}" height="${h}" alt="${alt.trim()}"${n++ ? ' loading="lazy"' : ''} decoding="async"><figcaption>${cap.trim()}</figcaption></figure>`; });
   // on phones a table row becomes a small card, so every cell carries the name of its column
@@ -46,7 +50,8 @@ ${body}
 <div class="next"><a class="play" href="./">Play the game</a><a href="${nx[0]}">Next: ${nx[1]}</a></div>
 </main>
 <footer><p>${PAGES.map(p => `<a href="${p[0]}">${p[1]}</a>`).join(' · ')} · <a href="legal">Terms &amp; Privacy</a></p><p>© ${year} ZYNTEX, a TOPAZIQ brand. Made in Singapore. Real places appear as settings only. The game is not made or endorsed by any of them.</p></footer>
-<script>{const a=document.querySelector('.menu [aria-current]'),m=a.parentNode;m.scrollLeft=a.offsetLeft-m.offsetLeft-(m.clientWidth-a.offsetWidth)/2}</script>
+<script>${APP}
+{const a=document.querySelector('.menu [aria-current]'),m=a&&a.parentNode;if(a)m.scrollLeft=a.offsetLeft-m.offsetLeft-(m.clientWidth-a.offsetWidth)/2}</script>
 </body></html>
 `);
 }

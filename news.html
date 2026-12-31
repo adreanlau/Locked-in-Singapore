@@ -47,6 +47,13 @@ footer{text-align:center;color:var(--mute);font-size:14.5px;padding:0 16px calc(
 <h1>What's new</h1>
 <p class="lead">The game is updated often. These are the bigger changes, newest first. Your version number is shown at the bottom of the start screen.</p>
 <section>
+<h2>31 December 2026</h2>
+<h3>A new face for the game (3.49)</h3>
+<p>Locked In has a new icon: three kitten friends in front of the Kitty Wheel and the roller coaster. The orange tabby from the icon now also sits on top of the Poppiloo arch, with a golden keyhole tag.</p>
+<h3>Report, block and delete my account (3.49)</h3>
+<p>Tap a player's name in the chat, or the three dots next to their name in the Online list, to <b>report</b> or <b>block</b> them. A blocked player's kitty and chat disappear, and their invites, friend requests and gifts stop. Rude words in chat now turn into meows. You can also delete your account yourself, at the bottom of Settings.</p>
+</section>
+<section>
 <h2>30 December 2026</h2>
 <h3>Three new puzzles (3.48)</h3>
 <p><b>The gear machine:</b> slide any gear and they all turn. Bring the planet, zodiac animal, hawker dish or sea friend from each note into the pink ring, then pull the lever. <b>The kitty radio:</b> it plays a few notes, and a poster gives every note a number. On Easy and Mid there is a little piano to find them on. <b>The dice machine:</b> roll it a few times and the dice make the code. Forgot it? Press Reset and the same numbers come again.</p>
@@ -172,5 +179,6 @@ footer{text-align:center;color:var(--mute);font-size:14.5px;padding:0 16px calc(
 <div class="next"><a class="play" href="./">Play the game</a><a href="about">Next: About</a></div>
 </main>
 <footer><p><a href="how-to-play">How to play</a> · <a href="places">Places</a> · <a href="escape-rooms">Escape rooms</a> · <a href="rides">Rides and races</a> · <a href="faq">Questions</a> · <a href="news">What's new</a> · <a href="about">About</a> · <a href="legal">Terms &amp; Privacy</a></p><p>© 2026 ZYNTEX, a TOPAZIQ brand. Made in Singapore. Real places appear as settings only. The game is not made or endorsed by any of them.</p></footer>
-<script>{const a=document.querySelector('.menu [aria-current]'),m=a.parentNode;m.scrollLeft=a.offsetLeft-m.offsetLeft-(m.clientWidth-a.offsetWidth)/2}</script>
+<script>if(new URLSearchParams(location.search).get('app')==='play')document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href]');if(a&&a.origin===location.origin&&a.pathname!==location.pathname){const u=new URL(a.href);u.searchParams.set('app','play');a.href=u}},true)
+{const a=document.querySelector('.menu [aria-current]'),m=a&&a.parentNode;if(a)m.scrollLeft=a.offsetLeft-m.offsetLeft-(m.clientWidth-a.offsetWidth)/2}</script>
 </body></html>

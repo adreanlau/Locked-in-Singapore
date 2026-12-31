@@ -1,0 +1,31 @@
+import groovy.json.JsonSlurper
+plugins { id 'com.android.application' }
+
+// the app always carries the same version number as the website: 3.49.0 becomes build 34900
+def web = new JsonSlurper().parse(rootProject.file('../package.json')).version
+def n = web.tokenize('.')*.toInteger()
+
+// the signing key stays OUT of this folder and out of GitHub. key.properties (never committed) says where it is.
+def keyFile = new File(System.getenv('LIS_KEY') ?: rootProject.file('key.properties').path)
+def key = new Properties(); if (keyFile.exists()) keyFile.withInputStream { key.load(it) }
+
+android {
+    namespace 'com.lockedinsg.game'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'com.lockedinsg.game'
+        minSdk 24
+        targetSdk 36
+        versionCode n[0] * 10000 + n[1] * 100 + n[2]
+        versionName web
+    }
+    signingConfigs { release { if (key.file) { storeFile new File(keyFile.parentFile, key.file); storePassword key.password; keyAlias key.alias; keyPassword key.password } } }
+    buildTypes { release { minifyEnabled true; shrinkResources true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'); if (key.file) signingConfig signingConfigs.release } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_11; targetCompatibility JavaVersion.VERSION_11 }
+    dependenciesInfo { includeInApk false }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0'
+    implementation 'com.google.androidbrowserhelper:billing:1.2.0' // Google Play Billing 8.3
+}

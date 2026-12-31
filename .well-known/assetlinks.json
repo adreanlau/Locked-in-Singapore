@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.lockedinsg.game",
+      "sha256_cert_fingerprints": [
+        "23:00:3E:4A:C1:22:E8:B7:BD:91:55:78:9D:C0:56:FD:A5:0A:5B:58:74:35:F5:D0:8C:72:CC:F4:C0:91:67:8B"
+      ]
+    }
+  }
+]

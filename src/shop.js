@@ -2,6 +2,7 @@
 // main.js passes in a small ctx (balance, ownership, wearing, saving) so this file only does UI.
 import { THREE, PI, dispose, esc, CTX } from './core.js';
 import { ICON } from './icons.js';
+import { PLAY, playPays, playPrice } from './android.js';
 import { makeAvatar, cleanLook } from './avatar.js';
 import { SLOTS, SLOT_KEYS, ITEMS, FX_NAMES, PRICE, itemId, itemOf, SEASONS, seasonOpen, SETS, setOf, setLook } from './wardrobe.js';
 import { Particles, trail, T } from './sparkle.js';
@@ -366,12 +367,13 @@ function giftPanel(it) {
 function refresh() { balance(); if (V.tab === 'rs') { rides(); return; } if (V.tab === 'set') { V.arm = 0; sets(); return; } const keep = V.sel; setTab(V.tab); if (keep) { V.sel = keep; document.querySelectorAll('#wvGrid [data-id]').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === keep.id)); buildPreview(); detail(); } }
 // fish packs (and going ad-free), shared by the Wonder Vault's Fish tab and the quick shop on the fish counter
 export function packsHtml(ctx) {
+  if (PLAY && !playPays()) return '<p class="wvnote full">Fish packs aren\'t in the app yet. Escape rooms, races and the daily gift are the ways to get golden fish!</p>'; // no hint of another way to pay: Google Play's rule
   const cfg = !!(window.LOCKEDIN_CONFIG && window.LOCKEDIN_CONFIG.payments), signed = ctx.signedIn();
   const had = (ctx.packsBought && ctx.packsBought()) || [], fish = () => ctx.coin('#ffd76a', 'fish'), free = ctx.adFree && ctx.adFree();
   return PACKS.map(p => { const fb = !had.includes(p.id) ? firstFish(p) : 0; return `<div class="pack${fb ? ' fb' : ''}">${p.tag ? `<i class="ptag">${esc(p.tag)}</i>` : ''}${fb ? `<i class="pfirst">First buy +${p.first}%</i>` : ''}<div class="pile">${Array.from({ length: Math.min(9, 1 + p.art * 2) }, (_, i) => `<span style="--i:${i}">${fish()}</span>`).join('')}</div>
-    <b>${(p.fish + fb).toLocaleString()} fish</b>${fb ? `<em class="pbonus"><s>${p.fish.toLocaleString()}</s> + ${fb.toLocaleString()} bonus</em>` : ''}<small>${(n => n ? `enough for ${n} outfit piece${n === 1 ? '' : 's'}` : 'a head start on your next outfit')(Math.floor((p.fish + fb) / PRICE.plain))}</small><button class="pri" data-pack="${p.id}">${cfg && !signed ? '🔒 ' : ''}${esc(p.price)}</button></div>`; }).join('') +
+    <b>${(p.fish + fb).toLocaleString()} fish</b>${fb ? `<em class="pbonus"><s>${p.fish.toLocaleString()}</s> + ${fb.toLocaleString()} bonus</em>` : ''}<small>${(n => n ? `enough for ${n} outfit piece${n === 1 ? '' : 's'}` : 'a head start on your next outfit')(Math.floor((p.fish + fb) / PRICE.plain))}</small><button class="pri" data-pack="${p.id}">${cfg && !signed ? '🔒 ' : ''}${esc(PLAY ? playPrice(p.id) || 'Buy' : p.price)}</button></div>`; }).join('') +
     (ctx.adsOn && ctx.adsOn() ? `<div class="pack adfree${free ? ' own' : ''}"><div class="pile">${ICON.noads}</div><b>Ad-free</b><small>No ads, and ×2 fish after every escape is instant. Forever.</small><button class="pri" data-adfree ${free ? 'disabled' : ''}>${free ? 'You have it ✓' : ADFREE_PRICE}</button></div>` : '') +
-    `<p class="wvnote full">${!cfg ? 'Cash top-ups are coming soon. Until then, escape rooms are the way to earn golden fish!' : signed ? 'Payments open in a secure Stripe checkout page. Fish arrive in your account once the payment goes through. By buying you agree to our <a href="legal.html#terms" target="_blank" rel="noopener">Terms</a> and <a href="legal.html#refunds" target="_blank" rel="noopener">Refund Policy</a>. Under 18? Ask a parent first.' : '🔒 <b>Guests can\'t buy fish.</b> <button class="linkb" data-bind>Bind your account</button> first (free, and everything you have now comes with you), so what you buy is never lost.'}</p>`;
+    `<p class="wvnote full">${!cfg ? 'Cash top-ups are coming soon. Until then, escape rooms are the way to earn golden fish!' : signed ? (PLAY ? 'You pay with Google Play.' : 'Payments open in a secure Stripe checkout page.') + ' Fish arrive in your account once the payment goes through. By buying you agree to our <a href="legal.html#terms" target="_blank" rel="noopener">Terms</a> and <a href="legal.html#refunds" target="_blank" rel="noopener">Refund Policy</a>. Under 18? Ask a parent first.' : '🔒 <b>Guests can\'t buy fish.</b> <button class="linkb" data-bind>Bind your account</button> first (free, and everything you have now comes with you), so what you buy is never lost.'}</p>`;
 }
 export function packsClick(ctx, e) {
   if (e.target.closest('[data-bind]')) { if (ctx.bind) ctx.bind('buy'); return; }

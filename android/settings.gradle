@@ -1,0 +1,5 @@
+// the googleapis address is Google's own copy of Maven Central (Central limits how fast build machines may download)
+pluginManagement { repositories { google(); maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }; mavenCentral(); gradlePluginPortal() } }
+dependencyResolutionManagement { repositories { google(); maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }; mavenCentral() } }
+rootProject.name = 'LockedInSingapore'
+include ':app'

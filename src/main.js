@@ -25,7 +25,7 @@ import { SLOTS, SLOT_KEYS, itemId, itemOf, RIDE_IDS, ITEMS as WITEMS, SEASONS, s
 import { Particles, trail, T as PT_ } from './sparkle.js';
 import { makeScooter, DECK, RIDE_FW, DESIGNS, scooterSvg } from './scooter.js';
 import { carPush } from './cars.js';
-import { openVault, closeVault, vaultOpen, itemThumb, thumbFree, faceThumb, packsHtml, packsClick, ADFREE_PRICE } from './shop.js';
+import { PACKS, openVault, closeVault, vaultOpen, itemThumb, thumbFree, faceThumb, packsHtml, packsClick, ADFREE_PRICE } from './shop.js';
 import { rewardedAd, adsWarmUp } from './ads.js';
 import { gachaShow } from './gachafx.js';
 import { Show, COOLDOWN, holidayAt } from './fireworks.js';
@@ -34,6 +34,8 @@ import { initCastles } from './castles.js';
 import { initPhoto, posePhoto, poseOk } from './photo.js';
 import { GACHA_PRICE, TEN, TEN_PRICE, PITY, RANK, TIERS, tierOf, itemPct, sellOf, fmtPct, roll, poolOf } from './gacha.js';
 import { joinLobby, joinParty, newPartyId, PARTY_MAX, loadFriends, findPlayer, sendRequest, acceptRequest, removeFriendship, giftsFor, sendGiftRow, openGifts, sentTo, ownedBy, namesOf, isTester, topPlayers, aheadOf, LB_TOP, startCheckout, myPurchases, collectPurchase, guardAccount } from './social.js';
+import { isBlocked, blockedList, blocksFor, block, unblock, heard, saidBy, mild, nameOK, deleteAccount, forget } from './safety.js';
+import { PLAY, playPays, playPrices, playBuy, playFinish, backButton } from './android.js';
 import { sb, initSupa, pwChecks, pwOK, emailOK, IGN_RE, signUp, signIn, signInWith, linkWith, myLogins, dropEmpty, loginProviders, signOut, signOutHere, sendFeedback, sendReset, setPassword, currentSession, getProfile, ignTaken, createProfile, updateProfile } from './supa.js';
 import { ZONES, buildZone, blockedW, makeAvatar, SHIRTS, randomLook, updateNPCs, npcTalk, ROADS, routeTo } from './world.js';
 import { rideNow } from './coastpath.js';
@@ -1797,7 +1799,7 @@ const updProg = () => { $('#rprog').innerHTML = Array.from({ length: MS.n }, (_,
 
 /* ================= modals, locks, morse ================= */
 let LK = null;
-function modal(html) { CLOSE.close(); $('#mdBody').onclick = null; for (const k in keys) keys[k] = false; JOY.x = JOY.y = 0; freeLock(); $('#mdBody').innerHTML = html; $('#md').hidden = false; $('#prompt').hidden = true; promptKey = '-'; const b = $('#mdBody').querySelector('.pri'); (b || $('#md .x')).focus(); updLockMsg(); }
+function modal(html) { CLOSE.close(); $('#mdBody').onclick = null; for (const k in keys) keys[k] = false; JOY.x = JOY.y = 0; freeLock(); $('#mdBody').innerHTML = html; $('#md').hidden = false; $('#prompt').hidden = true; promptKey = '-'; const b = $('#mdBody').querySelector('.pri'); (b || $('#md .x')).focus({ preventScroll: true }); updLockMsg(); }
 function closeModal() {
   $('#md').hidden = true; LK = null; MV.open = false; cvEl.focus({ preventScroll: true }); updLockMsg();
   // the mission is over: closing its summary (×, tapping outside, Esc) takes you back out instead of leaving you in a finished room
@@ -2242,7 +2244,7 @@ function ownerCrown(p) {
   setTimeout(() => { if (AUTH.profile && AUTH.profile.id === p.id) toast(`${ICON.pc} The <b>Golden Dragon Crown</b> is yours! It is in your wardrobe.`, [['Wear it', () => wearItem(it.k, it.i), 'pri'], ['Later', () => { }]], 20000); }, 2500);
 }
 function useProfile(p) {
-  AUTH.profile = p; ntLoad();
+  AUTH.profile = p; ntLoad(); blocksFor(p.id, blocksChanged);
   // keep guest progress aside, then load the account's
   if (!S.guestSave) S.guestSave = { tokens: S.tokens, ms: S.ms, rank: S.rank || 0, own: S.own, earned: S.earned, quest: S.quest, pocket: S.pocket, daily: S.daily, temp: S.temp, dup: S.dup, pity: S.pity, shared: cleanDay(S.shared) };
   const pr = (p.progress && typeof p.progress === 'object') ? p.progress : {};
@@ -2254,7 +2256,7 @@ function useProfile(p) {
 }
 function onSignedOut() {
   socialStop(); TESTER.on = false;
-  AUTH.user = AUTH.profile = null; AUTH.guest = AUTH.form = AUTH.wait = false; AUTH.gid = ''; ntLoad();
+  AUTH.user = AUTH.profile = null; AUTH.guest = AUTH.form = AUTH.wait = false; AUTH.gid = ''; ntLoad(); blocksFor('', blocksChanged);
   if (ROOM && ROOM.close) ROOM.close(); ROOM = null; clearPeers(); PEERS.clear(); $('#onlTxt').textContent = 'Offline'; $('#onl').classList.add('off');
   clearTimeout(progT); progT = 0; restoreGuest();
   rebuildMe(); showStart();
@@ -2278,6 +2280,12 @@ const packsBought = () => { const f = AUTH.profile && AUTH.profile.progress && A
 const PURCH = { packs: [], busy: false, back: (() => { try { const u = new URL(location.href), v = u.searchParams.get('paid'); if (v !== null) { u.searchParams.delete('paid'); history.replaceState(null, '', u.pathname + u.search + u.hash); } return v; } catch (e) { return null; } })() };
 async function buyPack(pack) {
   if (!online()) { openBind('buy'); return; }
+  if (PLAY) { // the Android app: Google Play's own payment sheet, never Stripe
+    if (!playPays()) return;
+    const g = await playBuy(pack); if (g.error === 'cancel') return;
+    if (g.ok) { PURCH.back = '1'; afterCheckout(); } else toast(g.pending ? 'Google Play is still waiting for your payment. Your fish will arrive once it goes through.' : g.error === 'later' ? 'We could not check the payment just now. If you paid, your fish will arrive the next time you open the game.' : esc(g.error), [], 9000);
+    return;
+  }
   saveNow(); clearTimeout(progT); await updateProfile(AUTH.user.id, progressRow()); // nothing is lost while the player is on the payment page
   const r = await startCheckout(pack);
   if (r.error) { toast(esc(r.error), [], 6000); return; }
@@ -2309,7 +2317,7 @@ async function collectFish() {
 // ---- going ad-free (S$2, bought like a fish pack): no ads, and ×2 fish after an escape is instant ----
 const adFree = () => packsBought().includes('noads');
 // ads (×2 fish with an ad, the Go ad-free button and card) stay hidden until real Google ads are set up in config.js (LOCKEDIN_CONFIG.ads.adsense)
-const adsOn = () => !!(window.LOCKEDIN_CONFIG && window.LOCKEDIN_CONFIG.ads && /^ca-pub-\d{10,20}$/.test(String(window.LOCKEDIN_CONFIG.ads.adsense || '')));
+const adsOn = () => !PLAY && !!(window.LOCKEDIN_CONFIG && window.LOCKEDIN_CONFIG.ads && /^ca-pub-\d{10,20}$/.test(String(window.LOCKEDIN_CONFIG.ads.adsense || '')));
 function buyAdFree() {
   if (!adsOn()) return;
   if (adFree()) { toast("You're already ad-free. Thank you!"); return; }
@@ -2339,7 +2347,7 @@ function openFishShop() {
 // just back from a successful checkout: the payment can take a few seconds to reach us, so look a few times
 async function afterCheckout() {
   if (PURCH.back === '0') { PURCH.back = null; toast('Payment cancelled. No money was taken.', [], 5000); return; }
-  if (PURCH.back !== '1') { collectFish(); return; }
+  if (PURCH.back !== '1') { if (playPays()) await playFinish(); collectFish(); return; }
   PURCH.back = null; toast('Payment received! Your fish are on the way…', [], 5000);
   for (const ms of [0, 3000, 6000, 10000, 20000, 30000]) { await new Promise(r => setTimeout(r, ms)); if (await collectFish()) return; }
   toast('Your payment went through but the fish are taking longer than usual. They will appear the next time you open the game.', [], 12000);
@@ -2429,6 +2437,7 @@ let ignT;
 $('#ign').oninput = () => {
   const v = $('#ign').value.trim(), m = $('#ignMsg'); clearTimeout(ignT);
   if (!IGN_RE.test(v)) { m.textContent = v ? 'Use 3 to 16 letters, numbers or _ (no spaces).' : '3 to 16 letters, numbers or _'; m.className = 'wnote'; return; }
+  if (!(AUTH.profile && AUTH.profile.ign === v) && !nameOK(v)) { m.textContent = 'That name isn\'t allowed. Please pick a kinder one.'; m.className = 'amsg'; return; }
   m.textContent = 'Checking…'; m.className = 'wnote';
   ignT = setTimeout(async () => { const r = await ignTaken(v, AUTH.user && AUTH.user.id); if ($('#ign').value.trim() !== v) return; if (r.error) { m.textContent = ''; return; } m.textContent = r.data ? `"${v}" is taken. Try another.` : `"${v}" is available!`; m.className = 'amsg' + (r.data ? '' : ' good'); }, 400);
 };
@@ -2439,6 +2448,7 @@ $('#ccSave').onclick = async () => {
   if (!AUTH.user) { S.lk = look; S.kitty = 1; save(); closeCreator(); rebuildMe(); mpPush(true); if (CC.thenPlay) { CC.thenPlay = false; $('#playB').click(); } return; } // guest
   const ign = $('#ign').value.trim();
   if (!IGN_RE.test(ign)) { $('#ign').focus(); return msg('Pick an in-game name: 3 to 16 letters, numbers or _.'); }
+  if (!(AUTH.profile && AUTH.profile.ign === ign) && !nameOK(ign)) { $('#ign').focus(); return msg('That name isn\'t allowed. Please pick a kinder one.'); }
   $('#ccSave').disabled = true; msg('Saving…');
   if (CC.first) S.early = 0; // a new account hasn't opened its present yet
   const t = await ignTaken(ign, AUTH.user.id);
@@ -2555,7 +2565,7 @@ const FS = {
   can: () => !!(document.fullscreenEnabled || document.webkitFullscreenEnabled),
   app: () => matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone === true,
 };
-function fsUpd() { const on = !!FS.el(); hudBtn('#fsB', on ? ICON.unfull : ICON.full, on ? 'Exit full screen' : 'Full screen'); $('#fsB').hidden = FS.app() && !FS.can(); }
+function fsUpd() { const on = !!FS.el(); hudBtn('#fsB', on ? ICON.unfull : ICON.full, on ? 'Exit full screen' : 'Full screen'); $('#fsB').hidden = PLAY || (FS.app() && !FS.can()); }
 async function toggleFull() {
   const d = document.documentElement;
   if (FS.el()) { try { await (document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen()); } catch (e) { } return; }
@@ -2574,7 +2584,7 @@ fsUpd();
 const updMute = () => { for (const id of ['#mute', '#wmute']) $(id).setAttribute('aria-pressed', !S.muted); $('#mute').textContent = S.muted ? 'Muted' : 'Music'; hudBtn('#wmute', S.muted ? ICON.muted : ICON.music, S.muted ? 'Muted' : 'Music'); };
 $('#mute').onclick = toggleMute; $('#wmute').onclick = toggleMute; updMute();
 const setToggle = () => { const h = $('#setp').hidden = !$('#setp').hidden;
-  if (!h) { const on = online(), b = $('#setOut'); $('#setAcct').hidden = !on && !NETCFG; delete b.dataset.arm;
+  if (!h) { const on = online(), b = $('#setOut'); $('#setAcct').hidden = !on && !NETCFG; $('#delB').hidden = !on; delete b.dataset.arm;
     if (on) { $('#setWho').textContent = `Signed in as ${myName()}`; b.textContent = 'Sign out'; b.className = 'ghost'; }
     else { $('#setWho').innerHTML = '⚠️ Playing as a <b>guest</b>: your progress is saved only on this device.'; b.textContent = canBind() ? 'Use email instead' : 'Bind account'; b.className = canBind() ? 'ghost' : 'pri'; } bindBtns(); } document.body.classList.toggle('setopen', !h); $('#setb').setAttribute('aria-expanded', !h); $('#wset').setAttribute('aria-expanded', !h); };
 // any tap outside the settings panel (or its own Done button) closes it
@@ -2634,6 +2644,17 @@ const qBtns = () => { $$('#qSeg button').forEach(b => b.setAttribute('aria-press
 { const f = $('#fpsC'), set = () => { f.checked = !!S.fps; }; set(); f.onchange = () => { S.fps = f.checked ? 1 : 0; save(); if (!S.fps) $('#fpsB').hidden = true; }; }
 $('#qSeg').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; S.q = b.dataset.q; save(); qBtns(); applyQuality(); rebuildMe(); }); qBtns();
 
+// inside the Android app: Back closes what is open, asks before leaving a race or a room, and leaves the game on a second press
+if (PLAY) {
+  document.body.classList.add('playapp'); $('#fNote').textContent = 'Free · No account needed';
+  if (playPays()) playPrices(PACKS.map(p => p.id));
+  backButton(() => {
+    if (!$('#start').hidden) return false; const up = overlayOpen() || !$('#setp').hidden || document.activeElement === $('#chatIn');
+    if (up || MODE === 'mini') { (document.activeElement === $('#chatIn') ? $('#chatIn') : document).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return true; }
+    if (MODE === 'room') { $('#leave').click(); return true; } return false;
+  }, () => toast('Press Back again to leave the game.', [], 2800));
+}
+
 /* ================= keyboard ================= */
 document.addEventListener('keydown', e => {
   const typing = /INPUT|TEXTAREA/.test(e.target.tagName);
@@ -2685,12 +2706,12 @@ addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 /* ================= multiplayer (room capability) ================= */
 const BADCH = new RegExp('[\\u0000-\\u001f\\u007f-\\u009f\\u200b-\\u200f\\u2028-\\u202e\\u2060-\\u206f\\ufeff]', 'g');
 let ROOM = null; const PEERS = new Map(); let chatMine = null, lastPush = 0, lastSig = '';
-function chatLine(name, text, cls = '') { const log = $('#chatLog'); const d = document.createElement('div'); if (cls === 'sys') { d.className = 'sys'; d.textContent = text; } else { const b = document.createElement('b'); b.textContent = name + ': '; d.append(b, document.createTextNode(text)); } log.append(d); while (log.children.length > 7) log.firstChild.remove(); setTimeout(() => { d.style.opacity = .55; }, 15000); }
+function chatLine(name, text, cls = '', u = '') { const log = $('#chatLog'); const d = document.createElement('div'); if (cls === 'sys') { d.className = 'sys'; d.textContent = text; } else { const b = document.createElement('b'); b.textContent = name + ': '; if (u) { b.dataset.pu = u; b.dataset.pn = name; } d.append(b, document.createTextNode(text)); } log.append(d); while (log.children.length > 7) log.firstChild.remove(); setTimeout(() => { d.style.opacity = .55; }, 15000); }
 const chatSys = t => chatLine('', t, 'sys');
 function sendChat() {
   // typed chat is for accounts (13 and older): an invited guest plays along without it
   if (AUTH.gid) { $('#chatIn').value = ''; $('#chatIn').blur(); return toast('Chat is for players with a free account (13 and older).', [['Make an account', () => bindEmail('up'), 'pri'], ['Later', () => { }]]); }
-  const v = $('#chatIn').value.replace(BADCH, '').trim().slice(0, 80); $('#chatIn').value = ''; $('#chatIn').blur(); wantLock();
+  const v = mild($('#chatIn').value.replace(BADCH, '').trim()).slice(0, 80); $('#chatIn').value = ''; $('#chatIn').blur(); wantLock();
   if (!v) return; chatMine = { text: v, until: performance.now() / 1000 + 7, at: Date.now() }; chatLine(myName(), v); sfx.talk(); mpPush(true);
 }
 // how fast the kitty is really going over the ground (0 when it walks against a wall), so others can carry it on between two messages
@@ -2718,7 +2739,7 @@ function peersChanged(list) {
   for (const p of list) {
     if (p.kind !== 'viewer') continue; online++;
     if (p.isMe && p.sameTab) continue;
-    const pr = p.presence || {}; if (pr.v !== 4) continue;
+    const pr = p.presence || {}; if (pr.v !== 4) continue; if (isBlocked(pr.u)) { online--; continue; }
     seen.add(p.peer);
     let o = PEERS.get(p.peer);
     const name = isGuest(pr.u) ? guestName(safeStr(pr.n, 16)) : safeStr(pr.n, 16) || 'Player', look = cleanLook(pr.L), lk = packLook(look).join(',');
@@ -2740,7 +2761,7 @@ function peersChanged(list) {
     if (Array.isArray(pr.sb) && o.z === S.zone && !o.m) for (const e of pr.sb.slice(0, 4)) remoteSnowball(o, e);
     { const q = Array.isArray(pr.tr) ? pr.tr : [0, 0, 0], k = [null, 'icecream', 'boba'][q[0]] || null, n = Math.round(fin(q[1], 0, BITES)), id = fin(q[2], 0, 1e6); // the treat they hold, and each bite of it
       if (k !== (o.trK || null)) { if (o.trG) { if (o.eat && o.av) eatEnd(o.av, null); o.trG.removeFromParent(); dispose(o.trG); o.trG = null; } o.eat = null; o.trK = k; o.trN = n; o.trId = id; } else if (k && id && id !== o.trId) { o.trId = id; o.trN = n; o.eat = { k, t: 0, n }; } else if (k && !o.eat) { if (n !== o.trN && o.trG) setLeft(o.trG, n); o.trN = n; } }
-    const st = fin(pr.st, 0, 1e15); if (pr.s && !AUTH.gid && !isGuest(pr.u) && st !== o.st) { o.st = st; o.say = safeStr(pr.s, 80); o.sayUntil = performance.now() / 1000 + 7; if (o.z === S.zone && o.say) chatLine(o.name, o.say); }
+    const st = fin(pr.st, 0, 1e15); if (pr.s && !AUTH.gid && !isGuest(pr.u) && st !== o.st) { o.st = st; o.say = mild(safeStr(pr.s, 80)); heard(o.u, safeStr(pr.s, 80)); o.sayUntil = performance.now() / 1000 + 7; if (o.z === S.zone && o.say) chatLine(o.name, o.say, '', o.u); }
   }
   for (const [k, o] of PEERS) if (!seen.has(k)) { if (o.av) { scene.remove(o.av.g); dispose(o.av.g); } if (o.sc) { scene.remove(o.sc.g); o.sc.dispose(); } PEERS.delete(k); if (CST) CST.gone(k); }
   $('#onlTxt').textContent = ROOM && ROOM.connected() ? `${Math.max(1, online)} online` : 'Offline';
@@ -2779,17 +2800,86 @@ function updatePeers(dt) {
 function hidePeers() { for (const o of PEERS.values()) { if (o.av) o.av.g.visible = false; if (o.sc) o.sc.g.visible = false; } }
 function clearPeers() { for (const o of PEERS.values()) { if (o.av) { scene.remove(o.av.g); dispose(o.av.g); o.av = null; o.trG = o.eat = o.eo = null; } if (o.sc) { scene.remove(o.sc.g); o.sc.dispose(); o.sc = null; } } }
 $('#onl').onclick = () => {
-  const btns = o => { if (!linked() || !o.u || o.u === netId()) return ''; const f = SOC.friends.find(x => x.uid === o.u); return `<span class="acts2">${!online() || isGuest(o.u) ? '' : !f ? `<button class="ghost sm" data-af="${esc(o.u)}" data-n="${esc(o.name)}">Add friend</button>` : f.status === 'pending' ? `<small style="color:var(--mute)">${f.incoming ? 'Wants to be friends' : 'Request sent'}</small>` : ''}${inMyParty(o.u) ? '<small class="crown">In your party</small>' : `<button class="pri sm" data-ip="${esc(o.u)}">Invite to party</button>`}</span>`; };
+  const btns = o => { if (!linked() || !o.u || o.u === netId()) return ''; const f = SOC.friends.find(x => x.uid === o.u); return `<span class="acts2">${!online() || isGuest(o.u) ? '' : !f ? `<button class="ghost sm" data-af="${esc(o.u)}" data-n="${esc(o.name)}">Add friend</button>` : f.status === 'pending' ? `<small style="color:var(--mute)">${f.incoming ? 'Wants to be friends' : 'Request sent'}</small>` : ''}${inMyParty(o.u) ? '<small class="crown">In your party</small>' : `<button class="pri sm" data-ip="${esc(o.u)}">Invite to party</button>`}${moreBtn(o.u, o.name)}</span>`; };
   const rows = [...PEERS.values()].map(o => `<div style="flex-wrap:wrap"><i style="background:${TOP_COLS[o.look.tc]}"></i><span>${esc(o.name)}${o.guest ? ' (guest)' : ''}</span><span style="margin-left:auto;color:var(--mute)">${o.m ? 'in ' + esc(o.m) : o.z && ZONES[o.z] ? esc(ZONES[o.z].name) : 'on the start screen'}</span>${btns(o)}</div>`).join('');
   modal(`<h3>Who's online</h3>${ROOM ? `<div class="pl"><div><i style="background:${TOP_COLS[myLook().tc]}"></i><b>${esc(myName())} (you)</b><span style="margin-left:auto;color:var(--mute)">${MODE === 'room' && MS ? 'in ' + esc(MISSIONS[MS.mid].name) : esc(ZONES[S.zone].name)}</span></div>${rows || '<p style="color:var(--mute)">Nobody else is here right now. Share the game with friends and you\'ll see them walking around.</p>'}</div><p style="font-size:13px;color:var(--mute)">${NETCFG ? `World code <b>${esc(S.world)}</b>. Everyone in this world sees your name, shirt, position and chat while you play. Nothing is stored.` : 'Everyone who has this page open sees your name, shirt, position and chat messages while you play. Nothing is stored.'}</p>${NETCFG ? `<p style="margin:8px 0 4px;font-weight:800">Invite friends to this world</p><div style="display:flex;gap:8px"><input id="invL" readonly style="flex:1;min-width:0" value="${esc(inviteLink())}"><button class="ghost" id="invC">Copy</button></div>` : ''}` : '<p>Multiplayer isn\'t available in this view, so you\'re playing solo. Your golden fish and notebook are still saved on this device.</p>'}<div class="acts">${!online() && SOC.party ? '<button class="ghost" id="gLeave">Leave party</button>' : ''}<button class="pri" data-close>Close</button></div>`);
   const gl = $('#gLeave'); if (gl) gl.onclick = () => { closeModal(); leaveParty(); };
   $('#mdBody').onclick = async e => {
+    const pm = e.target.closest('[data-pu]'); if (pm) return openPlayer(pm.dataset.pu, pm.dataset.pn);
     const a = e.target.closest('[data-af]'), ip = e.target.closest('[data-ip]');
     if (a) { a.disabled = true; a.textContent = 'Sending…'; const m = await addFriend(a.dataset.af, a.dataset.n); a.textContent = /sent|now friends/i.test(m) ? 'Request sent' : 'Add friend'; toast(esc(m)); }
     if (ip) { ip.disabled = true; ip.textContent = 'Invited'; inviteToParty(ip.dataset.ip); }
   };
   const c = $('#invC'); if (c) c.onclick = () => { const l = $('#invL'); l.select(); (navigator.clipboard ? navigator.clipboard.writeText(l.value) : Promise.reject()).then(() => { c.textContent = 'Copied!'; }, () => { document.execCommand && document.execCommand('copy'); c.textContent = 'Copied!'; }); };
 };
+// ---------- another player: add, invite, report, block ----------
+const mdTop = () => { for (let e = $('#mdBody'); e && e !== document.body; e = e.parentElement) e.scrollTop = 0; };
+const moreBtn = (u, n) => u && u !== netId() ? `<button class="ghost sm more" data-pu="${esc(u)}" data-pn="${esc(n)}" aria-label="More about ${esc(n)}">${ICON.more}</button>` : '';
+$('#chatLog').addEventListener('click', e => { const b = e.target.closest('b[data-pu]'); if (b && b.dataset.pu !== netId()) openPlayer(b.dataset.pu, b.dataset.pn); });
+function blocksChanged() { if (ROOM && ROOM.peers) try { peersChanged(ROOM.peers()); } catch (e) { } const n = blockedList().length, b = $('#blkB'); b.hidden = !n; b.textContent = `Blocked players (${n})`; }
+function openPlayer(u, n) {
+  if (!u || u === netId()) return; const f = SOC.friends.find(x => x.uid === u), acc = online() && !isGuest(u), on = onlineOf(u);
+  modal(`<div class="pmenu"><h3 class="bagh">${ICON.profile}<span>${esc(n)}</span></h3>
+    <div class="pmb">${acc && !f && !isBlocked(u) ? `<button class="pri" id="pmAdd">${ICON.friends}<span>Add friend</span></button>` : ''}${linked() && on && !inMyParty(u) && !isBlocked(u) ? `<button class="ghost" id="pmInv">${ICON.gift}<span>Invite to party</span></button>` : ''}
+    <button class="ghost" id="pmRep">${ICON.flag}<span>Report</span></button><button class="ghost" id="pmBlk">${ICON.block}<span>${isBlocked(u) ? 'Unblock' : 'Block'}</span></button></div>
+    <p class="wnote">Blocking hides their kitty and chat, and stops their invites, friend requests and gifts. They aren't told.</p>
+    <div class="acts"><button class="ghost" data-close>Close</button></div></div>`);
+  const a = $('#pmAdd'), i = $('#pmInv');
+  if (a) a.onclick = async () => { a.disabled = true; const m = await addFriend(u, n); closeModal(); toast(esc(m)); };
+  if (i) i.onclick = () => { closeModal(); inviteToParty(u); };
+  $('#pmRep').onclick = () => openReport(u, n);
+  $('#pmBlk').onclick = async () => { if (isBlocked(u)) { await unblock(u); closeModal(); blocksChanged(); toast(`<b>${esc(n)}</b> is unblocked.`); } else { closeModal(); await blockPlayer(u, n); toast(`<b>${esc(n)}</b> is blocked. You can change this in Settings.`, [['Undo', async () => { await unblock(u); blocksChanged(); }]], 7000); } };
+}
+async function blockPlayer(u, n) {
+  if (inMyParty(u)) leaveParty(true); // no more shared missions either
+  const f = SOC.friends.find(x => x.uid === u), p = block(u, n); blocksChanged(); await p; $$('#chatLog b[data-pu]').forEach(b => { if (b.dataset.pu === u) b.parentNode.remove(); });
+  if (f) { await removeFriendship(f.id); if (SOC.lobby) SOC.lobby.dm(u, { k: 'friend_ref' }); await refreshFriends(true); }
+}
+function openReport(u, n) {
+  const WHY = ['Rude or hateful chat', 'Bullying or scary behaviour', 'A bad name', 'Cheating', 'Something else'], said = saidBy(u); let why = -1, busy = false;
+  modal(`<div class="fb"><h3 class="bagh">${ICON.flag}<span>Report ${esc(n)}</span></h3><p>What happened? We look at every report. They won't know it was you.</p>
+    <div class="seg fbk" id="rpK">${WHY.map((w, i) => `<button type="button" data-k="${i}" aria-pressed="false">${w}</button>`).join('')}</div>
+    <textarea id="rpMsg" maxlength="600" rows="3" placeholder="Tell us more (optional)"></textarea>
+    <label class="rpb"><input type="checkbox" id="rpBlk" checked> Also block ${esc(n)}</label>
+    <p class="wnote">We also send: their name${said.length ? ', their last chat messages' : ''}${online() ? ', your player name' : ''} and where you are in the game.</p>
+    <p class="wvmsg" id="rpNote" hidden></p><div class="acts"><button class="pri" id="rpGo">Send report</button><button class="ghost" data-close>Cancel</button></div></div>`);
+  mdTop();
+  $('#rpK').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; why = +b.dataset.k; $('#rpK').querySelectorAll('[data-k]').forEach(x => x.setAttribute('aria-pressed', x === b)); $('#rpNote').hidden = true; };
+  $('#rpGo').onclick = async () => {
+    const note = $('#rpNote'); if (why < 0) { note.hidden = false; note.textContent = 'Pick what happened first.'; return; }
+    if (busy) return; busy = true; $('#rpGo').disabled = true; $('#rpGo').textContent = 'Sending…';
+    const more = $('#rpMsg').value.trim(), alsoBlock = $('#rpBlk').checked, ver = (document.querySelector('.ver[data-ver]') || {}).textContent || '', where = MODE === 'room' && MS ? 'Room: ' + MISSIONS[MS.mid].name : (ZONES[S.zone] || {}).name || '';
+    const msg = `PLAYER REPORT\nPlayer: ${n} (${u})\nReason: ${WHY[why]}${more ? '\nDetails: ' + more : ''}${said.length ? '\nTheir last messages:\n' + said.map(x => '- ' + x).join('\n') : ''}`.slice(0, 2000);
+    const r = await sendFeedback({ user_id: online() ? AUTH.user.id : null, ign: online() ? AUTH.profile.ign : null, kind: 'other', message: msg, contact: null, version: ver.slice(0, 40), device: navigator.userAgent.slice(0, 280), place: where.slice(0, 80) }).catch(() => ({ error: 'x' }));
+    if (alsoBlock) await blockPlayer(u, n);
+    if (r && !r.error) { closeModal(); toast(`Thank you. Your report about <b>${esc(n)}</b> was sent${alsoBlock ? ', and they are blocked' : ''}.`, [], 7000); return; }
+    modal(`<div class="fb"><h3 class="bagh">${ICON.flag}<span>Almost there</span></h3><p>We couldn't send it from here${alsoBlock ? `, but <b>${esc(n)}</b> is blocked` : ''}. Please email it to us instead.</p><div class="acts"><a class="btn pri" href="${esc(`mailto:${SUPPORT}?subject=${encodeURIComponent('[Locked In] Player report')}&body=${encodeURIComponent(msg)}`)}">Open email</a><button class="ghost" data-close>Done</button></div></div>`);
+  };
+}
+function openBlocked() {
+  const L = blockedList(); modal(`<div class="fr"><h3>Blocked players</h3>${L.length ? L.map(x => `<div class="frow"><span><b>${esc(x.n)}</b></span><button class="ghost sm" data-ub="${esc(x.u)}">Unblock</button></div>`).join('') : '<p class="hint2">Nobody is blocked.</p>'}<div class="acts"><button class="pri" data-close>Close</button></div></div>`);
+  $('#mdBody').onclick = async e => { const b = e.target.closest('[data-ub]'); if (!b) return; b.disabled = true; await unblock(b.dataset.ub); blocksChanged(); openBlocked(); };
+}
+$('#blkB').onclick = () => { if (!$('#setp').hidden) setToggle(); openBlocked(); };
+// Settings: delete my account. Typing the name makes sure it is never an accident
+function openDelete() {
+  if (!online()) return; if (!$('#setp').hidden) setToggle(); freeLock(); const me = AUTH.profile.ign, id = AUTH.user.id; let busy = false;
+  modal(`<div class="fb"><h3 class="bagh">${ICON.trash}<span>Delete my account</span></h3>
+    <p>This removes <b>${esc(me)}</b> forever: your kitty, <b>${S.tokens.toLocaleString()} golden fish</b> (bought ones too), outfits, rides, stars, friends and gifts. <b>It can't be undone, and we can't bring it back.</b></p>
+    <label class="rpl" for="dlIn">Type your in-game name <b>${esc(me)}</b> to continue</label><input id="dlIn" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="16">
+    <p class="wvmsg" id="dlNote" hidden></p><div class="acts"><button class="pri" data-close>Keep my kitty</button><button class="ghost dgr" id="dlGo" disabled>Delete forever</button></div>
+    <p class="wnote">Payment records stay with the payment company, as the law requires. Need help instead? Email <b>${SUPPORT}</b>.</p></div>`);
+  mdTop();
+  $('#dlIn').oninput = e => { $('#dlGo').disabled = busy || e.target.value.trim() !== me; };
+  $('#dlGo').onclick = async () => {
+    if (busy || $('#dlIn').value.trim() !== me || !AUTH.user || AUTH.user.id !== id) return; busy = true; const b = $('#dlGo'); b.disabled = true; b.textContent = 'Deleting…'; clearTimeout(progT); progT = 0;
+    const r = await deleteAccount();
+    if (!r.ok) { busy = false; if (!$('#dlNote')) return; b.textContent = 'Delete forever'; b.disabled = false; $('#dlNote').hidden = false; $('#dlNote').innerHTML = r.error === 'offline' ? "Can't reach the game server. Check your internet and try again." : `That didn't work. Email <b>${SUPPORT}</b> from your account's email and we'll delete it for you.`; return; }
+    forget(id); closeModal(); await signOutHere(); if (AUTH.user) onSignedOut();
+    modal(`<h3>Your account is deleted</h3><p>Everything in it is gone. Thank you for playing with us. You're always welcome back.</p><div class="acts"><button class="pri" data-close>Close</button></div>`);
+  };
+}
+$('#delB').onclick = openDelete;
 function inviteLink() { return location.origin + location.pathname + '?world=' + encodeURIComponent(S.world) + (online() ? '&from=' + encodeURIComponent(AUTH.profile.ign) : '') + '&at=' + S.zone; }
 function attachRoom() {
   ROOM.onPeers(ch => peersChanged(ch.peers), () => { ROOM = null; $('#onlTxt').textContent = 'Offline'; $('#onl').classList.add('off'); });
@@ -2904,7 +2994,8 @@ async function profileCard(p, place) {
   return new Promise(ok => c.toBlob(b => ok(b), 'image/png'));
 }
 async function shareCard(p, place, me) {
-  modal(`<div class="pcard"><h3 class="bagh">${ICON.trophy}<span>${me ? 'Share my profile' : esc(p.ign)}</span></h3><div class="pcimg" id="pcImg"><p class="lbw">Drawing the card…</p></div><div class="acts"><button class="pri" id="pcShare" disabled>${shareTxt()}</button><button class="ghost" id="pcSave" disabled>Save picture</button><button class="ghost" id="pcBack">Back</button></div></div>`);
+  modal(`<div class="pcard"><h3 class="bagh">${ICON.trophy}<span>${me ? 'Share my profile' : esc(p.ign)}</span></h3><div class="pcimg" id="pcImg"><p class="lbw">Drawing the card…</p></div><div class="acts"><button class="pri" id="pcShare" disabled>${shareTxt()}</button><button class="ghost" id="pcSave" disabled>Save picture</button><button class="ghost" id="pcBack">Back</button></div>${me || !p.id ? '' : `<button class="linkb pmrep" data-pu="${esc(p.id)}" data-pn="${esc(p.ign)}">Report or block this player</button>`}</div>`);
+  { const q = $('#mdBody .pmrep'); if (q) q.onclick = () => openPlayer(p.id, p.ign); }
   $('#pcBack').onclick = () => openLeaderboard();
   const blob = await profileCard(p, place); if (!$('#pcImg')) return;
   if (!blob) { $('#pcImg').innerHTML = '<p class="lbw">Couldn’t draw the card on this device.</p>'; return; }
@@ -3066,6 +3157,7 @@ function guestCame(u, w) {
 }
 // --- direct messages ---
 function onDM(p) {
+  if (isBlocked(p.from)) return;
   const n = safeStr(p.n, 16) || 'Someone';
   if (p.k === 'party_inv' && typeof p.pid === 'string' && /^[a-z0-9]{6,20}$/.test(p.pid)) {
     if (SOC.party && SOC.party.pid === p.pid) return;
@@ -3092,6 +3184,7 @@ async function addFriendByName(name) {
   return addFriend(f.data.id, f.data.ign);
 }
 async function addFriend(uid, ign) {
+  if (isBlocked(uid)) return `You blocked ${ign}. Unblock them in Settings first.`;
   const ex = SOC.friends.find(x => x.uid === uid);
   if (ex && ex.status === 'accepted') return `${ign} is already your friend.`;
   if (ex && ex.incoming) { await acceptFriend(ex); return `You're now friends with ${ign}!`; }
@@ -3115,13 +3208,14 @@ function renderFriends() {
   <section class="myw"><h4>Your world</h4><form class="addf" id="wF"><input id="wIn" maxlength="24" value="${esc(S.world)}" autocapitalize="none" spellcheck="false" aria-label="World code"><button class="ghost">Switch</button><button type="button" class="ghost" data-a="copy">Copy link</button></form><p class="hint2">Friends with the same world code play together. Invite a friend below and they can hop straight in.</p></section>
   <form class="addf" id="addF"><input id="addIn" maxlength="16" placeholder="Add a friend by in-game name" autocapitalize="none" spellcheck="false" aria-label="Friend's in-game name"><button class="pri">Add</button></form><p class="msg" id="addMsg" aria-live="polite"></p>
   ${party}
-  ${inc.length ? `<section><h4>Friend requests</h4>${inc.map(f => `<div class="frow"><i class="dot${onlineOf(f.uid) ? ' on' : ''}"></i><span><b>${esc(f.ign)}</b> wants to be friends</span><button class="pri sm" data-a="acc" data-id="${f.id}">Accept</button><button class="ghost sm" data-a="dec" data-id="${f.id}">Decline</button></div>`).join('')}</section>` : ''}
-  <section><h4>Friends (${fr.length})</h4>${fr.length ? fr.map(f => { const o = onlineOf(f.uid); return `<div class="frow"><i class="dot${o ? ' on' : ''}"></i><span><b>${esc(f.ign)}</b><small>${where(o)}</small></span>${o && !inParty(f.uid) ? `<button class="pri sm" data-a="inv" data-u="${f.uid}">Invite to party</button>` : ''}${o && cleanWorld(o.w) !== S.world ? `<button class="ghost sm" data-a="wi" data-u="${f.uid}">Invite to my world</button><button class="ghost sm" data-a="go" data-u="${f.uid}">Join their world</button>` : ''}<button class="ghost sm x2" data-a="rm" data-id="${f.id}" aria-label="Remove ${esc(f.ign)}">Remove</button></div>`; }).join('') : '<p class="hint2">No friends yet. Add someone by their in-game name, or tap <b>Add friend</b> next to a player in the Online list.</p>'}</section>
+  ${inc.length ? `<section><h4>Friend requests</h4>${inc.map(f => `<div class="frow"><i class="dot${onlineOf(f.uid) ? ' on' : ''}"></i><span><b>${esc(f.ign)}</b> wants to be friends</span><button class="pri sm" data-a="acc" data-id="${f.id}">Accept</button><button class="ghost sm" data-a="dec" data-id="${f.id}">Decline</button>${moreBtn(f.uid, f.ign)}</div>`).join('')}</section>` : ''}
+  <section><h4>Friends (${fr.length})</h4>${fr.length ? fr.map(f => { const o = onlineOf(f.uid); return `<div class="frow"><i class="dot${o ? ' on' : ''}"></i><span><b>${esc(f.ign)}</b><small>${where(o)}</small></span>${o && !inParty(f.uid) ? `<button class="pri sm" data-a="inv" data-u="${f.uid}">Invite to party</button>` : ''}${o && cleanWorld(o.w) !== S.world ? `<button class="ghost sm" data-a="wi" data-u="${f.uid}">Invite to my world</button><button class="ghost sm" data-a="go" data-u="${f.uid}">Join their world</button>` : ''}<button class="ghost sm x2" data-a="rm" data-id="${f.id}" aria-label="Remove ${esc(f.ign)}">Remove</button>${moreBtn(f.uid, f.ign)}</div>`; }).join('') : '<p class="hint2">No friends yet. Add someone by their in-game name, or tap <b>Add friend</b> next to a player in the Online list.</p>'}</section>
   ${out.length ? `<section><h4>Sent requests</h4>${out.map(f => `<div class="frow"><i class="dot"></i><span><b>${esc(f.ign)}</b><small>Waiting for them to accept</small></span><button class="ghost sm" data-a="dec" data-id="${f.id}">Cancel</button></div>`).join('')}</section>` : ''}
   <div class="acts"><button class="pri" data-close>Close</button></div>`;
   if (keep) $('#addIn').value = keep; if (keepW !== null) { $('#wIn').value = keepW; $('#wIn').focus(); }
   $('#addF').onsubmit = async e => { e.preventDefault(); const m = $('#addMsg'); m.textContent = 'Looking…'; m.textContent = await addFriendByName($('#addIn').value); if (/sent|now friends/.test(m.textContent)) $('#addIn').value = ''; };
   box.onclick = async e => {
+    const pm = e.target.closest('[data-pu]'); if (pm) return openPlayer(pm.dataset.pu, pm.dataset.pn);
     const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a, f = SOC.friends.find(x => String(x.id) === b.dataset.id);
     if (a === 'acc' && f) acceptFriend(f); else if (a === 'dec' && f) declineFriend(f);
     else if (a === 'rm' && f) { if (b.dataset.sure) declineFriend(f); else { b.dataset.sure = 1; b.textContent = 'Sure?'; } }
@@ -3582,4 +3676,4 @@ PH = initPhoto({ $, seated: () => !!WP.sit, can: () => MODE === 'world' && playi
   look(dx, dy, P) { const k = .0052 * S.sens / (P.mode === 'view' ? P.zoom : 1); WP.yaw -= dx * k; WP.pitch = clamp(WP.pitch + dy * k, P.mode === 'view' ? -1.25 : -.4, 1.2); } });
 
 // test hooks (harmless in play)
-window.__lockedIn = { get PH() { return PH; }, get CST() { return CST; }, WPx: () => WP, ensureParty, acceptParty, partyStart, MEM, GZ, CU, sfx, PUZZLES, buildMissionRoom, roomsFor, memRooms, memSong: () => A.want, walkStep, itemThumb, shadowState, trackState, blockedW, openShop, openGacha, gachaDraw, sellSpare, V3, get camera() { return camera; }, get renderer() { return renderer; }, trackSeek, MINI, eatTreat, getTreat, PEERS_: PEERS, SOC_: SOC, onDM_: onDM, openDaily, claimDaily, openEarly, earlyDue, earlyWin, openBind, shareDone, canShare, wearAll, expireTemps, openBag: () => openPocket(), _party: () => partyBar(), _spots: (mid, idx, seed) => { const R0 = R; R = buildMissionRoom(mid, idx, seed, {}); const old = [0, .9, -.9, 1.8].map(o => blocked(R.spawn.x + o, R.spawn.z)), nw = spawnSpots(4), f = freeFloor(), out = { old, now: nw.map(p => blocked(p[0], p[1])), at: nw.map(p => +Math.hypot(p[0] - R.spawn.x, p[1] - R.spawn.z).toFixed(1)), floor: f.length }; dispose(R.group); R = R0; CTX.R = R; return out; }, _build: (mid, idx, seed, cond, rot, see) => { const r = buildMissionRoom(mid, idx, seed, { ...(cond ? { cond } : {}), ...(rot ? { rot } : {}) }); const out = see ? see(r) : r.steps.map(s => s.res.mod + ":" + s.res.kind + ":" + s.res.ans); dispose(r.group); CTX.R = R; return out; }, MISSIONS, enterZone, openMission, startMission, act, drop, equip, hint, worldAct, newQuest, openPocket, sitOn, standUp, condAt, get calls() { return renderer.info.render.calls; }, get R() { return R; }, get MS() { return MS; }, finishMission, get Z() { return WORLD.Z; }, get MODE() { return MODE; }, PL, WP, S: () => S, SB, throwSnowball, PEERS, RIDE, setRide, NAV, setNav, setAuto, navRoute, AUTO, owns, openMyGifts, tryInteract: id => { const it = R && R.inter.find(x => x.id === id); if (it) tryInteract(it); return !!it; }, play: () => $('#playB').click(), backToWorld, SOC, PAV, openMap, BMV };
+window.__lockedIn = { get ROOM_() { return ROOM; }, peers_: l => peersChanged(l), openPlayer, openDelete, openBlocked, openReport, PLAY, get PH() { return PH; }, get CST() { return CST; }, WPx: () => WP, ensureParty, acceptParty, partyStart, MEM, GZ, CU, sfx, PUZZLES, buildMissionRoom, roomsFor, memRooms, memSong: () => A.want, walkStep, itemThumb, shadowState, trackState, blockedW, openShop, openGacha, gachaDraw, sellSpare, V3, get camera() { return camera; }, get renderer() { return renderer; }, trackSeek, MINI, eatTreat, getTreat, PEERS_: PEERS, SOC_: SOC, onDM_: onDM, openDaily, claimDaily, openEarly, earlyDue, earlyWin, openBind, shareDone, canShare, wearAll, expireTemps, openBag: () => openPocket(), _party: () => partyBar(), _spots: (mid, idx, seed) => { const R0 = R; R = buildMissionRoom(mid, idx, seed, {}); const old = [0, .9, -.9, 1.8].map(o => blocked(R.spawn.x + o, R.spawn.z)), nw = spawnSpots(4), f = freeFloor(), out = { old, now: nw.map(p => blocked(p[0], p[1])), at: nw.map(p => +Math.hypot(p[0] - R.spawn.x, p[1] - R.spawn.z).toFixed(1)), floor: f.length }; dispose(R.group); R = R0; CTX.R = R; return out; }, _build: (mid, idx, seed, cond, rot, see) => { const r = buildMissionRoom(mid, idx, seed, { ...(cond ? { cond } : {}), ...(rot ? { rot } : {}) }); const out = see ? see(r) : r.steps.map(s => s.res.mod + ":" + s.res.kind + ":" + s.res.ans); dispose(r.group); CTX.R = R; return out; }, MISSIONS, enterZone, openMission, startMission, act, drop, equip, hint, worldAct, newQuest, openPocket, sitOn, standUp, condAt, get calls() { return renderer.info.render.calls; }, get R() { return R; }, get MS() { return MS; }, finishMission, get Z() { return WORLD.Z; }, get MODE() { return MODE; }, PL, WP, S: () => S, SB, throwSnowball, PEERS, RIDE, setRide, NAV, setNav, setAuto, navRoute, AUTO, owns, openMyGifts, tryInteract: id => { const it = R && R.inter.find(x => x.id === id); if (it) tryInteract(it); return !!it; }, play: () => $('#playB').click(), backToWorld, SOC, PAV, openMap, BMV };
