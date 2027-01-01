@@ -158,17 +158,23 @@ export function addCoaster(H) {
   const carS = i => ((CARS - 1) / 2 - i) * PITCH, seatX = s => (s % 2 ? -1 : 1) * SX; // seats 0, 1: the front row
   const side = -(S.o[0] * P.at(0, Q).sx + S.o[1] * Q.sz) > 0 ? 1 : -1; // which side of the train the platform is on
   // where a kitty waits for its row, from the middle of its car
-  const gate = s => [side * 2.72, FL - P.base, s % 2 ? -.42 : .42];
+  const gate = s => [side * 2.72, FL - P.base, s % 2 ? -.56 : .56], inner = s => seatX(s) * side < 0; // inner: the seat away from the platform
+  // the ride a kitty belongs to: one still sitting in the train after its ride keeps its seat in the next one, so nobody is put on its lap
+  const rideOf = o => o.c[0] + (now - o.c[0] * GAP >= RIDE ? 2 : 0);
 
   /* ---------- the kitties on it ---------- */
   const RID = new Map(); let made = 0; const cast = (() => { const r = mkRng(id.length * 131 + id.charCodeAt(0)), n = LO ? 1 : 3; return [0, 1].map(j => Array.from({ length: n }, (_, i) => ({ key: `~${j}${i}`, look: randomLook(r), j, i, npc: 1 }))); })();
   function kitty(o) { if (made) return null; made = 1; const av = makeAvatar(o.look || {}, o.me ? { shells: 16, lowShells: 8 } : { shells: 0, lowShells: 6 }); av.g.scale.setScalar(KS); if (!o.me && av.simple) av.simple(true, true); if (LO) av.g.traverse(m => { m.castShadow = false; }); av.g.userData.noSnow = true; const r = { key: o.key, av, tag: o.npc || o.me ? null : nameTag(o.name, T.acc), k: 0, h: 0, npc: o.npc, me: o.me, ph: Math.random() * 6, y0: 0 }; if (r.tag) { r.tag.visible = false; G.add(r.tag); av.g.updateMatrixWorld(true); av.head.getWorldPosition(wv); r.top = clamp(wb.setFromObject(av.head).max.y - wv.y, .8, 1.9) + .04; /* clear of tall hats and crowns */ } RID.set(o.key, r); return r; }
   function lose(key) { const r = RID.get(key); if (!r) return; RID.delete(key); r.av.g.removeFromParent(); dispose(r.av.g); if (r.tag) { G.remove(r.tag); dispose(r.tag); } }
   // everyone works the seats out the same way, so two kitties who pick the same one never sit on top of each other
-  function seats(list) { const by = new Map(); for (const o of list) (by.get(o.c[0]) || by.set(o.c[0], []).get(o.c[0])).push(o); for (const l of by.values()) { const t = new Set(); l.sort((a, b) => a.key < b.key ? -1 : 1); l.length = Math.min(l.length, SEATS + 6); for (const o of l) { let s = o.c[1]; for (let i = 0; i < SEATS && t.has(s); i++) s = (s + 1) % SEATS; o.seat = t.has(s) ? -1 : s; t.add(s); } } return by; }
+  function seats(list) { const by = new Map(); for (const o of list) { const n = rideOf(o); (by.get(n) || by.set(n, []).get(n)).push(o); } for (const l of by.values()) { const t = new Set(); l.sort((a, b) => a.c[0] - b.c[0] || (a.key < b.key ? -1 : 1)); l.length = Math.min(l.length, SEATS + 6); for (const o of l) { let s = o.c[1]; for (let i = 0; i < SEATS && t.has(s); i++) s = (s + 1) % SEATS; o.seat = t.has(s) ? -1 : s; t.add(s); } } return by; }
   function sit(r, seat, tr, dt, t, dist, up, wait) {
-    const car = tr && tr.cars[seat >> 1], av = r.av, gp = gate(seat); let y = 0;
-    if (car && !wait) { if (av.g.parent !== car.g) car.g.add(av.g); const T0 = tr.st.t, late = T0 > -1.2 || T0 < -STAY; r.k = late || r.npc ? 1 : Math.min(1, r.k + dt / .75); const k = ease(r.k); av.g.position.set(gp[0] + (seatX(seat) - gp[0]) * k, gp[1] + (FLOOR + SY - gp[1]) * k + Math.sin(k * PI) * .75, gp[2] + (SZ - gp[2]) * k); av.g.rotation.set(0, -side * PI / 2 * (1 - k), 0); av.seated = r.k > .55; if (r.k >= 1) av.seatK = 1; }
+    const car = tr && tr.cars[seat >> 1], av = r.av, gp = gate(seat); r.tr = tr; r.seat = seat;
+    if (car && !wait) { const same = av.g.parent === car.g, sx = seatX(seat); if (!same) car.g.add(av.g); const T0 = tr.st.t, late = T0 > -1.2 || T0 < -STAY; let by = null; for (const q of RID.values()) if (q !== r && q.tr === tr && q.seat === (seat ^ 1) && q.av.g.parent === car.g) by = q;
+      // the one on the far seat gets on first; if the near seat is taken already, it is a big hop over the neighbour
+      if (r.k === 0) r.over = inner(seat) && !!by && by.k > .3; const hold = !inner(seat) && by && by.k < .75; r.k = late || r.npc ? 1 : hold ? 0 : Math.min(1, r.k + dt / (r.over ? 1 : .75)); const k = ease(r.k);
+      if (!same || r.k < 1 || r.px == null) { r.px = sx; r.hop = 0; } else if (Math.abs(sx - r.px) > .01) { r.px += clamp(sx - r.px, -dt * 3, dt * 3); r.hop = Math.sin(clamp(Math.abs(sx - r.px) / (2 * SX), 0, 1) * PI) * .8; } else { r.px = sx; r.hop = 0; }
+      av.g.position.set(gp[0] + (r.px - gp[0]) * k, gp[1] + (FLOOR + SY - gp[1]) * k + (r.over ? Math.pow(Math.sin(k * PI), .6) * 2.7 : Math.sin(k * PI) * .75) + r.hop, gp[2] + (SZ - gp[2]) * k); av.g.rotation.set(0, -side * PI / 2 * (1 - k), 0); av.seated = r.k > .55; if (r.k >= 1) av.seatK = 1; }
     else { if (av.g.parent !== G) G.add(av.g); const q = P.at(carS(seat >> 1), Q); av.g.position.set(q.x + q.sx * gp[0] + q.tx * gp[2], FL, q.z + q.sz * gp[0] + q.tz * gp[2]); av.g.rotation.set(0, face, 0); r.k = 0; av.seated = false; av.seatK = 0; }
     r.h += ((up && r.k >= 1 ? 1 : 0) - r.h) * Math.min(1, dt * 7); if (dist > (LO ? 60 : 110) && !r.me) return; av.anim(0, dt, r.k > 0); if (r.k < .9) { if (up) { av.armR.rotation.x = -2.7; av.armR.rotation.z = -.3 - Math.sin(t * 6 + r.ph) * .35; } return; }
     const q = car.q, h = r.h, v = tr.v, lean = clamp((q.kh || 0) * v * v / 9.8 * .12, -.3, .3), w = Math.sin(t * 7 + r.ph) * .16 * h; av.armL.rotation.set(-1.3 - 1.5 * h, 0, .1 + .28 * h + w); av.armR.rotation.set(-1.3 - 1.5 * h, 0, -.1 - .28 * h + w); av.legL.rotation.x = av.legR.rotation.x = -1.4; av.head.rotation.set(clamp(-q.ty * .25, -.2, .2), 0, -lean + Math.sin(t * 23 + r.ph) * .012 * Math.min(1, v / 14));
@@ -197,6 +203,6 @@ export function addCoaster(H) {
     if (NEAR && (brdT += dt) > .25) { brdT = 0; const [x, z] = W(-19, 5); if (Math.hypot(x - cam.x, z - cam.z) < 80) drawBoard(); }
   }
   const CYCLEMAX = 70; setClockOnce();
-  return { P, S, G, front: (x, z) => P.uv(x, z)[1] > DECK_V - .2, trains, RID, cast, update, face, side, gate, carS, seatX, FL, lights, seats, topS, get now() { return now; }, tick() { now = rideNow(); return now; }, get me() { return me; }, set me(v) { me = v; }, clear() { for (const k of [...RID.keys()]) lose(k); }, busy: (n, list) => { const l = list.filter(o => o.c[0] === n); seats(l); return l; } };
+  return { P, S, G, front: (x, z) => P.uv(x, z)[1] > DECK_V - .2, trains, RID, cast, update, face, side, gate, carS, seatX, FL, lights, seats, topS, get now() { return now; }, tick() { now = rideNow(); return now; }, get me() { return me; }, set me(v) { me = v; }, clear() { for (const k of [...RID.keys()]) lose(k); }, inner, busy: (n, list) => { const l = list.filter(o => rideOf(o) === n && now - o.c[0] * GAP < RIDE + STAY - 3); seats(l); return l; } };
 }
 let clocked = 0; function setClockOnce() { if (clocked++) return; setClock(); }

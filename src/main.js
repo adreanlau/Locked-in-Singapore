@@ -1823,7 +1823,7 @@ function lock(title, sub, kind, len, ans, ok, pk) {
 }
 // the lock of the radio puzzle: its keys sound, and the radio's own screen shows above them
 function pianoLock(pk) {
-  const cv = $('#pkS'), g = cv.getContext('2d'); let v = -1; const f = () => { if (!cv.isConnected || !LK || LK.pk !== pk) return; requestAnimationFrame(f); if (pk.S.v === v) return; v = pk.S.v; if (pk.S.on) g.drawImage(pk.S.cv, 0, 0); cv.hidden = !pk.S.on; $('#pkT').textContent = pk.S.on ? (S.muted || S.vol.sfx < .05 ? 'Your sound is off. A higher dot is a higher note.' : 'On the radio now. A higher dot is a higher note.') : 'The radio is off. Switch it on to hear the notes.'; }; f();
+  const cv = $('#pkS'), g = cv.getContext('2d'); let v = -1; const f = () => { if (!cv.isConnected || !LK || LK.pk !== pk) return; requestAnimationFrame(f); if (pk.S.v === v) return; v = pk.S.v; if (pk.S.on) g.drawImage(pk.S.cv, 0, 0); cv.hidden = !pk.S.on; $('#pkT').textContent = pk.S.on ? (S.muted || S.vol.sfx < .05 ? 'Your sound is off. A higher dot is a higher note.' : pk.S.high() ? 'On the radio now. A higher dot is a higher note.' : 'On the radio now. The piano helps you find the notes.') : 'The radio is off. Switch it on to hear the notes.'; }; f();
 }
 function pianoKey(k) { const i = LK.pk.num.indexOf(+k); if (i < 0) return; sfx.note(MIDI[i], .5); LK.v[LK.c] = +k; LK.c = Math.min(LK.c + 1, LK.v.length - 1); upd(); const b = $(`[data-pk="${k}"]`); if (b) { b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); } }
 function upd() { $$('.wh').forEach((w, i) => { w.classList.toggle('cur', i === LK.c); const o = w.querySelector('output'), ch = LK.ch[LK.v[i]]; if (LK.kind === 'c') { o.style.background = P.CHEX[ch]; o.setAttribute('aria-label', P.CNAME[ch]); w.querySelector('span').textContent = P.CNAME[ch]; } else o.textContent = ch; }); }
@@ -1875,7 +1875,7 @@ const GZ = gearPuzzle({ $, RM, PL, get camera() { return camera; }, getR: () => 
 // the piano and the dice machine, up close
 const CU = closeUp({ $, RM, PL, get camera() { return camera; }, getR: () => R, timer: () => $('#timer').textContent, freeLock: () => MEM.freeLock(), back: () => MEM.back() });
 const UPS = [MEM, GZ, CU], CLOSE = { get on() { return UPS.some(u => u.on); }, get busy() { return UPS.some(u => u.busy); }, close() { for (const u of UPS) u.close(); }, kill() { for (const u of UPS) u.kill(); }, cam(dt) { for (const u of UPS) u.cam(dt); }, hides: p => UPS.some(u => u.hides(p)) };
-Object.assign(api, { closeUp: o => CU.open(o), closeUpEnd: id => { if (CU.on && CU.G.o.id === id) CU.close(); }, gears: o => GZ.open(o), gearsEnd: m => { if (GZ.on && GZ.G.o.m === m) GZ.close(); }, memory: o => MEM.open(o), memoryEnd: door => { if (MEM.on && MEM.M.o.door === door) MEM.close(); }, say, lock, inspect, give, take, jot: t => jot(t), openMorse, roomCleared, coinFound });
+Object.assign(api, { soundOff: () => S.muted || S.vol.sfx < .05, closeUp: o => CU.open(o), closeUpEnd: id => { if (CU.on && CU.G.o.id === id) CU.close(); }, gears: o => GZ.open(o), gearsEnd: m => { if (GZ.on && GZ.G.o.m === m) GZ.close(); }, memory: o => MEM.open(o), memoryEnd: door => { if (MEM.on && MEM.M.o.door === door) MEM.close(); }, say, lock, inspect, give, take, jot: t => jot(t), openMorse, roomCleared, coinFound });
 
 /* ================= missions ================= */
 const COND_OK = ['day', 'night', 'rain', 'snow'];

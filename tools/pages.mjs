@@ -1,7 +1,7 @@
 // The website pages around the game (how to play, places, news ...). Run: node tools/pages.mjs
 // Writes <page>.html, sitemap.xml and robots.txt in the project root. The words live in tools/pages/*.html.
 import { readFileSync, writeFileSync } from 'fs';
-const ROOT = new URL('../', import.meta.url), SITE = 'https://lockedinsg.com/', UPDATED = '2026-12-31';
+const ROOT = new URL('../', import.meta.url), SITE = 'https://lockedinsg.com/', UPDATED = '2027-01-01';
 const read = f => readFileSync(new URL(f, ROOT), 'utf8');
 const PAGES = [
   ['how-to-play', 'How to play', 'How to Play', 'Controls for phone and computer, how a mission works, difficulty levels, hints, stars and golden fish in Locked In: Singapore.'],

@@ -10,11 +10,12 @@ export function makeRide(H, o) {
   const el = document.createElement('div'); el.id = 'ride'; el.innerHTML = `<div class="co-rt"><b></b><span></span></div><div class="co-big" aria-live="polite"></div><div class="co-end" hidden><h3>Wheee! Again?</h3><p></p><div class="acts"><button class="ghost" type="button" data-a="off">Get off</button><button class="pri" type="button" data-a="on">Ride again</button></div></div><div class="co-bar"><button type="button" data-a="view" aria-label="Change the view"><i>View</i><b></b></button><button type="button" data-a="up" class="co-up" aria-pressed="false">Paws up!</button><button type="button" data-a="off">Get off</button></div>`; H.el.append(el);
   const $ = s => el.querySelector(s), big = $('.co-big'), end = $('.co-end'); let bigS = '';
   const shout = s => { if (s === bigS) return; bigS = s; big.textContent = s; big.classList.remove('go'); if (s) { void big.offsetWidth; big.classList.add('go'); } };
-  // the front row first, but next to a friend if one is already on this ride
-  function choose() { const now = C.tick(); n = Math.ceil((now + 3.4) / GAP); const l = C.busy(n, o.list()).filter(q => q.key !== me.key), tk = new Set(l.map(q => q.seat)); let s = -1; for (const q of l) if (q.seat >= 0 && !tk.has(q.seat ^ 1)) { s = q.seat ^ 1; break; } for (let i = 0; s < 0 && i < SEATS; i++) if (!tk.has(i)) s = i; if (s < 0) { n++; s = 0; } me.c = [n, s, 0]; up = 0; end.hidden = true; set('wait'); press(); }
+  // the front row first (the far seat first, so the next one does not have to climb over), but next to a friend if one is already on this ride. Riding again: the same seat
+  const order = Array.from({ length: SEATS / 2 }, (_, i) => C.inner(i * 2) ? [i * 2, i * 2 + 1] : [i * 2 + 1, i * 2]).flat();
+  function choose(keep) { const now = C.tick(); n = Math.ceil((now + 3.4) / GAP); const l = C.busy(n, o.list()).filter(q => q.key !== me.key), tk = new Set(l.map(q => q.seat)); let s = keep && !tk.has(me.c[1]) ? me.c[1] : -1; if (s < 0) for (const q of l) if (q.seat >= 0 && !tk.has(q.seat ^ 1)) { s = q.seat ^ 1; break; } for (const i of order) if (s < 0 && !tk.has(i)) s = i; if (s < 0) { n++; s = order[0]; } me.c = [n, s, 0]; up = 0; end.hidden = true; set('wait'); press(); }
   function set(p) { if (p === phase) return; if (p !== 'end') { from = phase ? { p: cam.position.clone(), q: cam.quaternion.clone() } : null; bl = phase ? 0 : 1; } phase = p; el.dataset.p = p; }
   function press() { me.c = [me.c[0], me.c[1], up]; const b = $('.co-up'); b.classList.toggle('on', !!up); b.setAttribute('aria-pressed', !!up); b.textContent = up ? 'Hold on' : 'Paws up!'; $('[data-a=view] b').textContent = VIEWS[view]; me.hide = view === 1 && phase === 'ride'; }
-  function act(a) { if (gone) return; if (a === 'off') { leave(); } else if (a === 'on') { H.sfx.click(); choose(); } else if (a === 'view') { H.sfx.click(); view = (view + 1) % VIEWS.length; yaw = pit = 0; press(); } else if (a === 'up') { up = up ? 0 : 1; H.sfx.click(); press(); if (up && phase === 'ride') H.sfx.coWhee(.8, 2); } }
+  function act(a) { if (gone) return; if (a === 'off') { leave(); } else if (a === 'on') { H.sfx.click(); choose(C.now - n * GAP < RIDE + STAY - 3.4); } else if (a === 'view') { H.sfx.click(); view = (view + 1) % VIEWS.length; yaw = pit = 0; press(); } else if (a === 'up') { up = up ? 0 : 1; H.sfx.click(); press(); if (up && phase === 'ride') H.sfx.coWhee(.8, 2); } }
   function leave() { if (gone) return; gone = true; H.sfx.click(); H.onExit(); }
   el.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) { act(b.dataset.a); b.blur(); } });
   // drag to look around; it swings back by itself
@@ -34,9 +35,9 @@ export function makeRide(H, o) {
     else { const l = Math.hypot(q.tx, q.tz) || 1, sx = q.tz / l * -C.side, sz = -q.tx / l * -C.side, d = cam.aspect < .8 ? 13 : 10.5; P.at(s + C.carS(seat >> 1) * .8, q2); eye.set(q2.x + sx * d + q2.tx * 5, Math.max(q2.y + 3.4, C.FL + 2.2), q2.z + sz * d + q2.tz * 5); look.set(q2.x, q2.y + 1, q2.z); upv.copy(wup); }
   }
   function update() {
-    const pn = performance.now(), dt = Math.min(.05, (pn - last) / 1000); last = pn; const now = C.tick(), a = now - n * GAP; C.me = me;
+    const pn = performance.now(), dt = Math.min(.05, (pn - last) / 1000); last = pn; const now = C.tick(), a = now - n * GAP; C.me = me; if (me.seat >= 0 && me.seat !== me.c[1] && phase !== 'end') me.c[1] = me.seat; /* two picked the same seat: this is mine now */
     if (gone) { H.motor(0); } else if (phase === 'wait' && a > -STAY + 1.35) { set('ride'); press(); H.sfx.coBar(); }
-    if (!gone && a >= RIDE + 1 && phase !== 'end') { set('end'); up = 0; press(); end.hidden = false; H.sfx.tada(); const w = C.busy(n, o.list()).filter(k => k.key !== me.key && k.name).map(k => k.name); $('.co-end p').innerHTML = w.length ? 'You rode with ' + esc(w.slice(0, 3).join(', ')) + '.' : `One ride on ${COASTER} done.`; }
+    if (!gone && a >= RIDE + 1 && phase !== 'end') { set('end'); up = 0; press(); end.hidden = false; H.sfx.tada(); const w = o.list().filter(k => k.c[0] === n).filter(k => k.key !== me.key && k.name).map(k => k.name); $('.co-end p').innerHTML = w.length ? 'You rode with ' + esc(w.slice(0, 3).join(', ')) + '.' : `One ride on ${COASTER} done.`; }
     if (phase === 'end' && a > RIDE + STAY - 3.6) leave();
     const s = a <= 0 ? 0 : P.sAt(a), v = a <= 0 || a >= RIDE ? 0 : P.vAt(a);
     // the words on the screen
