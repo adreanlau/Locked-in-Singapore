@@ -33,7 +33,9 @@ import { ICON } from './icons.js';
 import { initCastles } from './castles.js';
 import { initPhoto, posePhoto, poseOk } from './photo.js';
 import { GACHA_PRICE, TEN, TEN_PRICE, PITY, RANK, TIERS, tierOf, itemPct, sellOf, fmtPct, roll, poolOf } from './gacha.js';
-import { joinLobby, joinParty, newPartyId, PARTY_MAX, loadFriends, findPlayer, sendRequest, acceptRequest, removeFriendship, giftsFor, sendGiftRow, openGifts, sentTo, ownedBy, namesOf, isTester, topPlayers, aheadOf, LB_TOP, startCheckout, myPurchases, collectPurchase, guardAccount } from './social.js';
+import { joinLobby, joinParty, newPartyId, PARTY_MAX, loadFriends, findPlayer, sendRequest, acceptRequest, removeFriendship, giftsFor, sendGiftRow, openGifts, sentTo, ownedBy, namesOf, isTester, topPlayers, kartTop, aheadOf, LB_TOP, startCheckout, myPurchases, collectPurchase, guardAccount } from './social.js';
+import { cleanKr, bestKr } from './kartboard.js';
+import { clock as raceClock } from './race.js';
 import { isBlocked, blockedList, blocksFor, block, unblock, heard, saidBy, mild, nameOK, deleteAccount, forget } from './safety.js';
 import { PLAY, playPays, playPrices, playBuy, playFinish, backButton } from './android.js';
 import { sb, initSupa, pwChecks, pwOK, emailOK, IGN_RE, signUp, signIn, signInWith, linkWith, myLogins, dropEmpty, loginProviders, signOut, signOutHere, sendFeedback, sendReset, setPassword, currentSession, getProfile, ignTaken, createProfile, updateProfile } from './supa.js';
@@ -2246,9 +2248,9 @@ function ownerCrown(p) {
 function useProfile(p) {
   AUTH.profile = p; ntLoad(); blocksFor(p.id, blocksChanged);
   // keep guest progress aside, then load the account's
-  if (!S.guestSave) S.guestSave = { tokens: S.tokens, ms: S.ms, rank: S.rank || 0, own: S.own, earned: S.earned, quest: S.quest, pocket: S.pocket, daily: S.daily, temp: S.temp, dup: S.dup, pity: S.pity, shared: cleanDay(S.shared) };
+  if (!S.guestSave) S.guestSave = { kr: S.kr, tokens: S.tokens, ms: S.ms, rank: S.rank || 0, own: S.own, earned: S.earned, quest: S.quest, pocket: S.pocket, daily: S.daily, temp: S.temp, dup: S.dup, pity: S.pity, shared: cleanDay(S.shared) };
   const pr = (p.progress && typeof p.progress === 'object') ? p.progress : {};
-  S.tokens = Math.max(0, p.tokens | 0); S.ms = (pr.ms && typeof pr.ms === 'object') ? pr.ms : {}; S.own = cleanOwn(pr.own); S.earned = pr.earned > 0 || pr.gf ? pr.earned | 0 : S.tokens; S.rank = Math.max(pr.rank | 0, rankOf(S.earned)); S.quest = cleanQuest(pr.sq); S.pocket = cleanPocket(pr.pk); S.daily = cleanDaily(pr.dl); const mended = claimMend(); S.temp = cleanTemp(pr.tmp); S.dup = cleanDup(pr.dp); fixDup(); S.pity = cleanPity(pr.gp); S.shared = cleanDay(pr.sh); S.early = pr.gf ? 1 : 0; putAway(); save(); dayBtn(); pocketBtn(); if (mended) pushProgress();
+  S.tokens = Math.max(0, p.tokens | 0); S.ms = (pr.ms && typeof pr.ms === 'object') ? pr.ms : {}; S.own = cleanOwn(pr.own); S.earned = pr.earned > 0 || pr.gf ? pr.earned | 0 : S.tokens; S.rank = Math.max(pr.rank | 0, rankOf(S.earned)); S.quest = cleanQuest(pr.sq); S.pocket = cleanPocket(pr.pk); S.daily = cleanDaily(pr.dl); const mended = claimMend(); S.temp = cleanTemp(pr.tmp); S.dup = cleanDup(pr.dp); fixDup(); S.pity = cleanPity(pr.gp); S.shared = cleanDay(pr.sh); S.early = pr.gf ? 1 : 0; S.kr = cleanKr(pr.kr); const krNew = krSeed(p.id); putAway(); save(); dayBtn(); pocketBtn(); if (mended || krNew) pushProgress();
   rebuildMe(); mpConnect(); socialStart(); afterCheckout();
   TESTER.on = OWNER_IGNS.includes(String(p.ign || '').toLowerCase()); if (TESTER.on) ownerCrown(p); renderTok(); if (!TESTER.on) isTester(p.id).then(v => { if (AUTH.profile === p || (AUTH.profile && AUTH.profile.id === p.id)) { TESTER.on = TESTER.on || v; renderTok(); } }); setTimeout(openMyGifts, 1500);
   if ($('#start').hidden) { mpPush(true); } else { showStart(); resumeAfterPay(); }
@@ -2263,7 +2265,7 @@ function onSignedOut() {
 }
 // back to the progress made without an account (kept aside while signed in)
 function restoreGuest() {
-  if (S.guestSave) { S.tokens = S.guestSave.tokens; S.ms = S.guestSave.ms; S.rank = S.guestSave.rank; S.own = cleanOwn(S.guestSave.own); S.earned = S.guestSave.earned > 0 ? S.guestSave.earned | 0 : S.tokens; S.quest = cleanQuest(S.guestSave.quest); S.pocket = cleanPocket(S.guestSave.pocket); S.daily = cleanDaily(S.guestSave.daily); S.temp = cleanTemp(S.guestSave.temp); S.dup = cleanDup(S.guestSave.dup); fixDup(); S.pity = cleanPity(S.guestSave.pity); S.shared = cleanDay(S.guestSave.shared); S.early = 0; putAway(); delete S.guestSave; }
+  if (S.guestSave) { S.tokens = S.guestSave.tokens; S.ms = S.guestSave.ms; S.rank = S.guestSave.rank; S.own = cleanOwn(S.guestSave.own); S.earned = S.guestSave.earned > 0 ? S.guestSave.earned | 0 : S.tokens; S.quest = cleanQuest(S.guestSave.quest); S.pocket = cleanPocket(S.guestSave.pocket); S.daily = cleanDaily(S.guestSave.daily); S.temp = cleanTemp(S.guestSave.temp); S.dup = cleanDup(S.guestSave.dup); fixDup(); S.pity = cleanPity(S.guestSave.pity); S.shared = cleanDay(S.guestSave.shared); S.early = 0; S.kr = cleanKr(S.guestSave.kr); putAway(); delete S.guestSave; }
   claimMend(); save(); dayBtn(); pocketBtn();
 }
 let progT;
@@ -2353,7 +2355,7 @@ async function afterCheckout() {
   toast('Your payment went through but the fish are taking longer than usual. They will appear the next time you open the game.', [], 12000);
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) collectFish(); });
-const progressRow = () => ({ tokens: S.tokens, progress: { ms: S.ms, rank: S.rank || 0, own: S.own, earned: lifetime(), sq: S.quest, pk: S.pocket, dl: S.daily, tmp: S.temp, dp: S.dup, gp: S.pity, sh: cleanDay(S.shared), gf: S.early ? 1 : 0, fp: packsBought(), st: starTotal(S.ms), sc: roomsCleared(S.ms) } });
+const progressRow = () => ({ tokens: S.tokens, progress: { ms: S.ms, rank: S.rank || 0, own: S.own, earned: lifetime(), sq: S.quest, pk: S.pocket, dl: S.daily, tmp: S.temp, dp: S.dup, gp: S.pity, sh: cleanDay(S.shared), gf: S.early ? 1 : 0, fp: packsBought(), st: starTotal(S.ms), sc: roomsCleared(S.ms), kr: bestKr(S.kr, AUTH.profile && AUTH.profile.progress && AUTH.profile.progress.kr) } });
 
 // --- creator ---
 const CC = { open: false, first: false, look: null, rend: null, scene: null, cam: null, av: null, yaw: .5, zoom: 0, drag: null, raf: 0 };
@@ -3057,6 +3059,35 @@ async function openLeaderboard() {
   } else { const me = $('#lbL .lbr.me'), L = $('#lbL'); if (me && myPos > 4) L.scrollTop = me.offsetTop - (L.clientHeight - me.offsetHeight) / 2; } // scroll only the list, so Close stays in view
   lbFaces(n);
 }
+// ---------- the kart leaderboard that stands by every track (kartboard.js) ----------
+const KB = { z: '', at: -1e9, n: 0, rows: [], busy: false, faces: 0, near: false, fin: new Map() };
+// race times made on this phone before the board existed go to the first account that signs in here (once)
+function oldTimes() { const o = {}; for (const z in ZONES) { const t = (S.race || {})['kart2-' + z]; if (t) o[z] = [t, 0, 0]; } return o; }
+function krSeed(id) { if (S.krSeed) return false; S.krSeed = id; const a = JSON.stringify(cleanKr(S.kr)); S.kr = bestKr(S.kr, oldTimes()); return JSON.stringify(S.kr) !== a; }
+const myKr = z => (online() ? cleanKr(S.kr) : bestKr(S.kr, oldTimes()))[z] || null;
+function kartTime(z, time, laps) {
+  const old = (S.kr || {})[z], n = [time, laps ? Math.min(...laps) : 0, laps ? laps[0] : 0]; S.kr = bestKr(S.kr, { [z]: n }); save(); if (online()) pushProgress();
+  if (old && old[1] && n[1] && n[1] < old[1] && !(time < old[0])) setTimeout(() => toast(`New best lap: <b>${raceClock(n[1])}</b>!`, [], 5000), 2600); KB.at = -1e9; kbShow();
+}
+function kbShow() {
+  const Z = WORLD.Z, b = Z && Z.track && Z.track.board; if (!b) return; const z = Z.id, me = myKr(z), on = online(), id = on ? AUTH.user.id : 'me';
+  const l = (KB.z === z && on ? KB.rows : []).filter(p => p.id !== id && !isBlocked(p.id)).map(p => ({ id: p.id, name: p.ign, look: p.look, t: p.kr })); if (me) l.push({ id, name: on ? AUTH.profile.ign : 'You', look: myLook(), t: me, me: true }); l.sort((a, b) => a.t[0] - b.t[0] || (a.name < b.name ? -1 : 1));
+  const my = l.findIndex(p => p.me) + 1; b.list = l.slice(0, 5); b.set({ wait: on && KB.z !== z, rows: b.list.map(p => ({ name: p.name, t: p.t, me: !!p.me, face: KFACE.get(JSON.stringify(p.look || {})) || null })), foot: !on ? me ? 'Sign in to race for a place on the board' : 'Sign in, race 3 laps and get on the board!' : my > 5 ? `You: ${my > 29 && KB.rows.length > 29 ? 'not in the top 30 yet' : 'place ' + my} · ${raceClock(me[0])}` : my ? my === 1 ? 'You are the fastest kitty here!' : `${l[my - 2].name} is ${(me[0] - l[my - 2].t[0]).toFixed(1)} s faster. Catch up!` : '3 laps. Come and race!' });
+}
+const KFACE = new Map(); // look -> a little picture of that kitty's face, drawn once
+function kbFace() { // one face at a time, with a rest in between, so walking stays smooth
+  const Z = WORLD.Z, b = Z && Z.track && Z.track.board, q = b && (b.list || []).find(p => !KFACE.has(JSON.stringify(p.look || {}))); if (!q) { if (KB.faces) { KB.faces = 0; thumbFree(); } return; }
+  const k = JSON.stringify(q.look || {}), u = faceThumb(q.look || {}, 128, true); KB.faces = 1; KFACE.set(k, null); if (KFACE.size > 120) KFACE.delete(KFACE.keys().next().value); if (!u) return; const im = new Image(); im.onload = () => { KFACE.set(k, im); kbShow(); }; im.src = u;
+}
+async function kbLoad(z) {
+  if (KB.busy) return; KB.busy = true; KB.at = performance.now(); const r = await kartTop(z).catch(() => ({ error: 1 })); KB.busy = false; if (r.error || !WORLD.Z || WORLD.Z.id !== z) return; KB.z = z; KB.rows = r.data.map(p => ({ ...p, kr: cleanKr({ [z]: p.kr })[z] })).filter(p => p.kr); kbShow();
+}
+setInterval(() => {
+  const Z = WORLD.Z, b = Z && Z.track && Z.track.board; if (!b || !playing || MODE !== 'world' || document.hidden) return; const d = Math.hypot(WP.pos.x - b.x, WP.pos.z - b.z); if (d > 55) { KB.near = false; if (KB.faces) { KB.faces = 0; thumbFree(); } return; }
+  if (!KB.near || KB.id !== Z.id + online()) { KB.near = true; KB.id = Z.id + online(); kbShow(); }
+  for (const [k, o] of PEERS) if (o.z === S.zone && o.k && o.k[0] === 2 && KB.fin.get(k) !== 2) { KB.fin.set(k, 2); KB.at = Math.min(KB.at, performance.now() - 84000); } else if (!o.k || o.k[0] !== 2) KB.fin.delete(k); // somebody here just finished a race: look again soon
+  if (online() && performance.now() - KB.at > (KB.z === Z.id ? 90000 : 4000)) kbLoad(Z.id); else if (d < 34) kbFace();
+}, 700);
 $('#chatIn').addEventListener('blur', () => { if (TOUCH) setTimeout(() => window.scrollTo(0, 0), 50); });
 function socialStop() { stopGuard(); if (SOC.party) leaveParty(true); if (SOC.lobby) SOC.lobby.close(); SOC.lobby = null; SOC.online = []; SOC.friends = []; friendsBadge(); $('#friB').hidden = true; }
 function lobbyPush() {
@@ -3566,7 +3597,7 @@ function updateFx(dt) {
 
 /* ================= Shoot the Fish, Kitty Kart and Kitty Ski ================= */
 const MINI = initMini({
-  $, S: () => S, uid: netId, name: () => netName(), look: () => myLook(), safe: safeStr, tab: TAB, online: linked, winter: () => condAt().winter, save: () => save(), coin: () => coinSvg(), addFish: n => addFish(n), toast, modal, closeModal, transition, busy: () => overlayOpen(),
+  $, S: () => S, uid: netId, kartTime, name: () => netName(), look: () => myLook(), safe: safeStr, tab: TAB, online: linked, winter: () => condAt().winter, save: () => save(), coin: () => coinSvg(), addFish: n => addFish(n), toast, modal, closeModal, transition, busy: () => overlayOpen(),
   WP, PS, joy: JOY, keys, touch: TOUCH, calm: RM, canvas: cvEl, el: $('#game'), q: () => S.q, get scene() { return scene; }, get camera() { return camera; }, signIn: () => canBind() ? bindEmail('up') : openBind('settings'), dm: (u, m) => SOC.lobby && SOC.lobby.dm(u, m), travel: raceTravel,
   track: () => WORLD.Z && WORLD.Z.track, coaster: () => WORLD.Z && WORLD.Z.coaster, riders, myKey: () => netId() ? netId().slice(0, 13) + '-' + TAB : 'me', sun: (x, y, z) => { if (WORLD.Z) { camera.updateMatrixWorld(); sunFollow(WORLD.Z, SUNP.set(x, y, z), camera); } },
   fog: f => { scene.fog = new THREE.Fog(...f); },

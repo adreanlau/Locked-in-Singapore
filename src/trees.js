@@ -108,7 +108,7 @@ function canopy(p, cx, cy, cz, rx, ry, rz, n, size, R, m) {
 // leaf: 'green' | 'lime' | 'pink' (trumpet tree in bloom) | 'gold' (yellow flame)
 export function leafyTree(x, z, s = 1, R = Math.random, o = {}, parent) {
   const K = mats(), kind = o.kind || 'round', leaf = o.leaf || 'green';
-  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = R() * PI * 2; (parent || CTX.g).add(g);
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = R() * PI * 2; g.userData.leafy = true; (parent || CTX.g).add(g);
   const H = (kind === 'rain' ? 2.6 : kind === 'tall' ? 3.6 : 2.3) * s, tr = (kind === 'rain' ? .34 : .26) * s;
   const lean = new THREE.Vector3((R() - .5) * .3 * s, H, (R() - .5) * .3 * s);
   // flared base + trunk

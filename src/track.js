@@ -11,14 +11,18 @@ import { batchStatic, bakeColors } from './town.js';
 import { rbox } from './props.js';
 import { kit, paintSnow, paint, kittyHead, RAINBOW } from './poppiloo.js';
 import { led, strip, archPts } from './led.js';
+import { makeBoard } from './kartboard.js';
 import * as P from './tex.js';
 
 const checker = () => { const c = document.createElement('canvas'); c.width = 96; c.height = 64; const g = c.getContext('2d'); for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) { g.fillStyle = (i + j) % 2 ? '#ffffff' : '#6e4a66'; g.fillRect(i * 16, j * 16, 16, 16); } return c; };
 // lay a big flat piece of ground really low, so it can never show through the road above it
 export const low = m => { m.material.polygonOffsetFactor = -1; m.material.polygonOffsetUnits = -2; m.renderOrder = 0; };
 // the trees outside the old edge that stand where the road, the deck or the stands will be go (called before the trees are joined into one mesh)
-export function clearTrack(Z, id) {
+export function clearTrack(Z, id, town) {
   const B = Z.bounds, L = PLACE[id], path = kartPath(id); for (const g of [Z.treeG, Z.flowerG]) if (g) for (const o of [...g.children]) { const { x, z } = o.position; if ((!x && !z) || (x > B[0] && x < B[1] && z > B[2] && z < B[3])) continue; const u = (x - L.at[0]) * L.m[0] + (z - L.at[1]) * L.m[2], v = (x - L.at[0]) * L.n[0] + (z - L.at[1]) * L.n[1]; if ((u > L.deck[0] - 14 && u < L.deck[1] + 14 && v > -32 && v < 32) || path.find(x, z).dist < 20) g.remove(o); }
+  // no tree right in front of the leaderboard
+  const ED = Math.abs((L.n[0] ? L.at[0] : L.at[1]) - L.edge), hides = (x, z) => { const u = (x - L.at[0]) * L.m[0] + (z - L.at[1]) * L.m[2], v = (x - L.at[0]) * L.n[0] + (z - L.at[1]) * L.n[1]; return Math.abs(u - L.brd) < 6.5 && v > 12 && v < ED + 9; };
+  for (const g of [Z.treeG, town]) if (g) for (const o of [...g.children]) { const { x, z } = o.position; if (!o.userData.leafy || !hides(x, z)) continue; g.remove(o); for (const k of ['circs', 'canopy']) { const l = Z[k] || [], i = l.findIndex(c => Math.hypot((c.x ?? c[0]) - x, (c.z ?? c[1]) - z) < .05); if (i >= 0) l.splice(i, 1); } }
 }
 // cars turn round well before the fence
 export const offTrack = id => { const p = kartPath(id); return (x, z) => p.find(x, z).dist < 28; };
@@ -77,6 +81,8 @@ export function addTrack(H) {
     const n = 90, len = cv.getLength(), P0 = [], U0 = [], I0 = []; for (let i = 0; i <= n; i++) { const p = cv.getPointAt(i / n), t = cv.getTangentAt(i / n), k = (n - i) / n * len / 3; for (let e = -2; e <= 2; e++) { P0.push(p.x - t.z * e * .75, .058, p.z + t.x * e * .75); U0.push((e + 2) / 4, -k); } if (i < n) for (let e = 0; e < 4; e++) { const a = i * 5 + e; I0.push(a, a + 5, a + 1, a + 1, a + 5, a + 6); } }
     const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(P0, 3)); cg.setAttribute('uv', new THREE.Float32BufferAttribute(U0, 2)); cg.setIndex(I0); cg.computeVertexNormals(); if (cg.attributes.normal.getY(0) < 0) { cg.setIndex(I0.map((v, i) => I0[i - i % 3 + 2 - i % 3])); cg.computeVertexNormals(); } const cr = new THREE.Mesh(cg, cm); cr.receiveShadow = true; cr.renderOrder = 1; cr.userData.live = true; g0.add(cr); }
 
+  // the leaderboard: the fastest players of this track, next to the way in
+  const board = (([x, z]) => makeBoard({ Z, x, z, ry: away, acc: T.acc, acc2: T.acc2, track: C.name, lit: C.lit, parent: g0, addBox }))(at(L.brd, ED - 4.6));
   // a town road that used to run on: striped barriers and cones close it off
   if (L.stop) { const [u, v, wd] = L.stop, [x, z] = at(u, v), g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = away; g0.add(g); const sm = M('#ffffff', { map: TX(P.stripes(T.acc, '#ffffff', 10)), roughness: .55 }), n = Math.round(wd / 3.3), bw = wd / n;
     for (let i = 0; i < n; i++) { const X = (i + .5) * bw - wd / 2; rbox(bw - .35, .55, .16, .07, sm, X, .62, 0, g); for (const e of [-1, 1]) { rbox(.16, 1.2, .16, .05, W, X + e * (bw / 2 - .45), 0, 0, g); rbox(.2, .1, .9, .04, W, X + e * (bw / 2 - .45), 0, 0, g); } mesh(new THREE.SphereGeometry(.13, 12, 8), mat(T.acc2), X, 1.28, 0, g); }
@@ -142,5 +148,5 @@ export function addTrack(H) {
     for (const r of KARTS.values()) move(r, dt, t, cam);
     if ((scT += dt) > .8 && near) { scT = 0; if (!live.length) screen(C.name, [], '3 laps · Come and race!'); else { const l = [...KARTS.values()].sort((a, b) => b.k.prog - a.k.prog); screen(l.some(r => r.ph === 1) ? 'LIVE RACE' : l.some(r => r.ph === 2) ? 'FINISH!' : 'GET READY', l.map(r => ({ name: r.name, col: r.col, t: r.ph === 0 ? 'Ready' : r.k.prog >= LEN * 3 ? 'Finished' : 'Lap ' + clamp(Math.floor(r.k.prog / LEN) + 1, 1, 3) }))); } }
   }
-  return { C, front: (x, z) => uv(x, z)[1] < FE + 1, ground: C.groundY, update, screen, karts: KARTS, mid, join: ju, gate: gu, scr: su, at, deck: [d0, d1], ED, FE, uv, clear() { for (const k of [...KARTS.keys()]) drop(k); } };
+  return { C, board, front: (x, z) => uv(x, z)[1] < FE + 1, ground: C.groundY, update, screen, karts: KARTS, mid, join: ju, gate: gu, scr: su, at, deck: [d0, d1], ED, FE, uv, clear() { for (const k of [...KARTS.keys()]) drop(k); } };
 }

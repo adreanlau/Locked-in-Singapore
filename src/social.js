@@ -129,6 +129,11 @@ export async function topPlayers() {
   if (x.error) return x;
   return { data: (x.data || []).map(p => ({ id: p.id, ign: String(p.ign || '').slice(0, 16), look: p.look, ms: p.ms && typeof p.ms === 'object' ? p.ms : {}, fish: num(p.earned) })).filter(p => p.ign) };
 }
+// ---------- the kart leaderboard of one track: the fastest whole races. progress.kr = { map: [race, best lap, first lap] } ----------
+export async function kartTop(zone, n = 30) {
+  if (!/^[a-z]+$/.test(zone)) return { data: [] }; const k = `progress->kr->${zone}`, x = await r(sb.from('profiles').select(`id,ign,look,kr:${k}`).not(`${k}->0`, 'is', null).order(`${k}->0`, { ascending: true }).order('ign').limit(n));
+  return x.error ? x : { data: (x.data || []).map(p => ({ id: p.id, ign: String(p.ign || '').slice(0, 16), look: p.look, kr: p.kr })).filter(p => p.ign) };
+}
 // how many players are ahead of these stars and cleared rooms (your place is that + 1)
 export async function aheadOf(st, sc) {
   st |= 0; sc |= 0;

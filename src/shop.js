@@ -149,12 +149,12 @@ export function itemThumb(id, look, size = 360, view = null) { // view: { y, d, 
   finally { if (obj) { V.tscene.remove(obj); dispose(obj); } if (V.trend) V.trend.setSize(200, 200, false); }
 }
 // a head-and-shoulders picture of any player's kitty (their look as saved on their profile), for the leaderboard
-export function faceThumb(look, size = 128) {
+export function faceThumb(look, size = 128, all = false) { // all: a step back, with the ears and the whole hat
   if (!thumbScene()) return null; let obj;
   try {
     V.trend.setSize(size, size, false);
     const av = makeAvatar(cleanLook(look), { shells: 12, lowShells: 12 }); CTX.pose = 2; av.anim(0, .016); CTX.pose = null; obj = av.g; obj.rotation.y = -.22;
-    V.tscene.add(obj); V.tcam.position.set(0, FACE[0] + .1, FACE[1]); V.tcam.lookAt(0, FACE[0], 0);
+    V.tscene.add(obj); const y = FACE[0] + (all ? .16 : 0); V.tcam.position.set(0, y + .1, FACE[1] * (all ? 1.42 : 1)); V.tcam.lookAt(0, y, 0);
     V.trend.render(V.tscene, V.tcam); return V.trend.domElement.toDataURL('image/png');
   } catch (e) { console.warn('face picture', e); return null; }
   finally { if (obj) { V.tscene.remove(obj); dispose(obj); } if (V.trend) V.trend.setSize(200, 200, false); }

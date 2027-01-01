@@ -964,7 +964,7 @@ export function buildZone(id) {
   const town = dressTown({ Z, RND, lotClear, addBox, addCirc, flowers, id });
   cutify(Z.group);
   addVenues({ Z, lotClear, addBox, addCirc, blockedW, onRoad, town, id });
-  clearTrack(Z, id); clearCoaster(Z, id);
+  clearTrack(Z, id, town); clearCoaster(Z, id);
   // no tree stands in front of an escape room's door (its trunk's collider goes with it)
   for (const g of [Z.treeG, Z.group]) if (g) for (const o of [...g.children]) { if (g === Z.group && !o.userData.tree) continue; const { x, z } = o.position; if (!x && !z) continue;
     if (!Z.missions.some(m => { const s = Math.sin(m.ry), c = Math.cos(m.ry), dx = x - m.x, dz = z - m.z, f = dx * s + dz * c, w = Math.abs(dx * c - dz * s); return f > -1.6 && f < 15 && w < 3.2 + f * .16; })) continue;
