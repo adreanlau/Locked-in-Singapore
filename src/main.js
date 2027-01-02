@@ -33,7 +33,7 @@ import { ICON } from './icons.js';
 import { initCastles } from './castles.js';
 import { initPhoto, posePhoto, poseOk } from './photo.js';
 import { GACHA_PRICE, TEN, TEN_PRICE, PITY, RANK, TIERS, tierOf, itemPct, sellOf, fmtPct, roll, poolOf } from './gacha.js';
-import { joinLobby, joinParty, newPartyId, PARTY_MAX, loadFriends, findPlayer, sendRequest, acceptRequest, removeFriendship, giftsFor, sendGiftRow, openGifts, sentTo, ownedBy, namesOf, isTester, topPlayers, kartTop, aheadOf, LB_TOP, startCheckout, myPurchases, collectPurchase, guardAccount } from './social.js';
+import { joinLobby, joinParty, newPartyId, PARTY_MAX, loadFriends, findPlayer, sendRequest, acceptRequest, removeFriendship, giftsFor, sendGiftRow, openGifts, fishGifts, openFishGift, sentTo, ownedBy, namesOf, isTester, topPlayers, kartTop, aheadOf, LB_TOP, startCheckout, myPurchases, collectPurchase, guardAccount } from './social.js';
 import { cleanKr, bestKr } from './kartboard.js';
 import { clock as raceClock } from './race.js';
 import { isBlocked, blockedList, blocksFor, block, unblock, heard, saidBy, mild, nameOK, deleteAccount, forget } from './safety.js';
@@ -1487,6 +1487,26 @@ async function openMyGifts() {
   } finally { giftBusy = false; }
 }
 setInterval(() => { if (online() && !document.hidden) openMyGifts(); }, 45000);
+// golden fish sent by the owner: wait until the player stands in the town with nothing open, then show the present
+const FG = { rows: [], who: '', busy: false, off: false, t: 0 };
+async function fishGiftTick() {
+  if (!online() || document.hidden || FG.busy || FG.off) return; const me = AUTH.user.id;
+  if (FG.who !== me) { FG.who = me; FG.rows = []; FG.t = 0; }
+  const calm = () => playing && MODE === 'world' && !overlayOpen() && !$('#fade').classList.contains('on');
+  FG.busy = true;
+  try {
+    if (!FG.rows.length) { if (Date.now() - FG.t < 120000) return; FG.t = Date.now(); const q = await fishGifts(me); if (q.missing) { FG.off = true; return; } if (FG.who === me) FG.rows = q.data || []; }
+    if (!FG.rows.length || !calm()) return;
+    const rows = FG.rows; FG.rows = []; let got = 0; const from = [];
+    for (const g of rows) { const f = await openFishGift(g.id); if (f > 0 && AUTH.user && AUTH.user.id === me) { got += f; S.tokens += f; const n = safeStr(g.from_name, 24) || 'A friend'; if (!from.includes(n)) from.push(n); } }
+    if (!got) return;
+    saveNow(); clearTimeout(progT); const u = await updateProfile(me, progressRow()); if (u.data) AUTH.profile = u.data; else pushProgress(); renderTok(); // saved to the account at once
+    const who = `<b>${from.map(esc).join('</b> and <b>')}</b>`, n = got.toLocaleString();
+    notify(`🎁 ${who} sent you <b>${n} golden fish</b>!`, { ic: 'fish', quiet: calm() }); sfx.buy(); if (!calm()) return;
+    freeLock(); modal(`<div class="egift win"><h3>A present for you, ${esc(AUTH.profile.ign)}!</h3>${giftBox()}<p>${who} sent you</p><p class="fgn">${coinSvg()}<b>+${n}</b></p><p>golden fish. You now have <b>${S.tokens.toLocaleString()}</b>.</p><div class="acts"><button class="pri big" data-close>Thank you!</button></div></div>`);
+  } finally { FG.busy = false; }
+}
+setInterval(fishGiftTick, 4000);
 
 function wearItem(k, i) { wearAll({ [k]: i }); }
 // put on (or take off, with 0) several things at once: { slot: item number }

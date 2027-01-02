@@ -114,6 +114,9 @@ const missing = e => /gifts|testers/i.test(e || '') && /exist|could not find|sch
 const rr = async p => { const x = await r(p); if (x.error && missing(x.error)) x.missing = true; if (x.error && /gifts_item_check|check constraint/i.test(x.error)) x.oldCheck = true; return x; };
 export const giftsFor = myId => rr(sb.from('gifts').select('id,sender,item').eq('recipient', myId).order('id').limit(50));
 export const sendGiftRow = (myId, toId, item) => rr(sb.from('gifts').insert({ sender: myId, recipient: toId, item }));
+// golden fish as a present from the owner (see supabase/fish-gifts.sql). Opening one works only once: -1 means it was open already, or it failed
+export const fishGifts = myId => rr(sb.from('fish_gifts').select('id,fish,from_name').eq('recipient', myId).eq('claimed', false).order('id').limit(20));
+export async function openFishGift(id) { const x = await r(sb.from('fish_gifts').update({ claimed: true }).eq('id', id).eq('claimed', false).select('id,fish')); return x.data && x.data[0] ? x.data[0].fish | 0 : -1; }
 export const openGifts = ids => rr(sb.from('gifts').delete().in('id', ids));
 export const sentTo = (myId, toId) => rr(sb.from('gifts').select('item').eq('sender', myId).eq('recipient', toId));
 export async function ownedBy(uid) { const x = await r(sb.from('profiles').select('progress').eq('id', uid).maybeSingle()); const p = x.data && x.data.progress; return Array.isArray(p && p.own) ? p.own : []; }
