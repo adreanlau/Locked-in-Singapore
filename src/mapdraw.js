@@ -48,7 +48,7 @@ export function drawLayers(g, Z, k) {
 
 /* ---------- the picture maps: each zone drawn from above in the game's own world (tools/mapshot.js) ---------- */
 export const MAP_PAD = 60; // metres shown past the zone's bounds on every side (must match the tool)
-const PICS = {}, VER = 2;
+const PICS = {}, VER = 3;
 // kind 'map' leans buildings back so you see their fronts (big map); 'top' is straight down (the turning minimap)
 export function mapPic(zone, kind = 'map') {
   const k = kind + '_' + zone; let p = PICS[k];

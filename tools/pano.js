@@ -26,7 +26,7 @@ const CAMS = JSON.parse(fs.readFileSync(__dirname + '/pano-cams.json', 'utf8'));
           const L = __lockedIn, r = L.renderer, Z = L.Z, V3 = L.V3, scene = Z.group.parent, cam = L.camera.clone(), N = 24, SS = 2, sw = Math.round(W / N);
           const cv = document.createElement('canvas'); cv.width = sw * N; cv.height = H; const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high';
           const old = [r.domElement.width, r.domElement.height], vis = []; const hide = o => { if (o && o.visible) { o.visible = false; vis.push(o); } };
-          hide(L.WP.av.g); hide(Z.wx.rain); hide(Z.wx.snow); for (const m of Z.missions) hide(m.tok); for (const n of c.hide || []) for (const o of Z[n] || []) hide(o.g || o);
+          hide(L.WP.av.g); hide(Z.wx.rain); hide(Z.wx.snow); for (const m of Z.missions) hide(m.tok); for (const n of Z.npcs) hide(n.av.g); if (Z.shoot) hide(Z.shoot.G); // kitties walk about and shooting stars pass: not in a still picture for (const n of c.hide || []) for (const o of Z[n] || []) hide(o.g || o);
           { const q = new V3(); scene.traverse(o => { if (o.isSprite && o.getWorldPosition(q).distanceTo(new V3(...c.pos)) < 16) hide(o); }); } // a big glow this near would show the joins between the strips
           if (c.clear) scene.traverse(o => { // you are standing in it: leave out the tower the camera is in
             if (!o.isMesh || o === Z.sky || o.isInstancedMesh) return; const bb = (o.geometry.boundingBox || (o.geometry.computeBoundingBox(), o.geometry.boundingBox)).clone().applyMatrix4(o.matrixWorld);

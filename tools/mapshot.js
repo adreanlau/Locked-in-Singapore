@@ -12,7 +12,8 @@ const PAD = 60, CELL = 32; // PAD must match src/mapdraw.js
   await p.evaluate(() => { document.getElementById('guestB').click(); const S = __lockedIn.S(); S.kitty = 1; S.help.world = true; S.q = 'high'; document.querySelector('#qSeg [data-q=high]').click(); __lockedIn.play(); }); await w(1200);
   for (const z of zones.split(',')) {
     await p.evaluate(z => __lockedIn.enterZone(z), z); await w(3500);
-    for (const [kind, PPM, TILT] of [['map', 8, .36], ['top', 5, 0]]) {
+    // (the first picture after the size changes can come out black, so that one is taken twice)
+    for (const [kind, PPM, TILT] of [['map', 8, .36], ['map', 8, .36], ['top', 5, 0]]) {
     const url = await p.evaluate(({ PPM, PAD, TILT, CELL }) => {
       const L = __lockedIn, r = L.renderer, Z = L.Z, scene = Z.group.parent, cam = L.camera.clone(), B = Z.bounds, x0 = B[0] - PAD, x1 = B[1] + PAD, z0 = B[2] - PAD, z1 = B[3] + PAD, SS = 2;
       const hide = o => { if (o) { o.visible = false; } }, W = Z.wx;

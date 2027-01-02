@@ -17,6 +17,7 @@ import { vehMesh, deeper } from './vehicles.js';
 import { rbox } from './props.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { addTrack, clearTrack, low, offTrack } from './track.js';
+import { addBayView } from './bayview.js';
 import { addCoaster, clearCoaster, coasterCap } from './coaster.js';
 import { addEdge, deckBoxes } from './edge.js';
 import { buildPoppiloo, kit, paint, paintSnow, RAINBOW } from './poppiloo.js';
@@ -367,7 +368,7 @@ const BUILD = {
     patch(PAVE('#d8c8ff', '#fff6fb'), 0, 54, 6, 72, [1, 12]); // (all the way to the race track's viewing deck)
     patch(PAVE('#d8c8ff', '#fff6fb'), -30, 22, 60, 5, [10, 1], .021);
     pawPath(0, 76, 0, 22, 22, '#ff9ec4');
-    water(0, -150, 600, 170, '#3a9fe0', .18); box(600, .6, 1, M('#4a4a52'), 0, 0, -63);
+    water(0, -95, 660, 60, '#3a9fe0', .18); { const q = M('#f3e4f0'); q.userData.keep = true; box(600, .6, 1, q, 0, 0, -63); }
     // Supertrees with a light show
     const trees = [[0, -18, 30], [16, -6, 25], [-17, -8, 27], [10, -30, 22], [-12, -32, 24], [24, -24, 18], [-26, -22, 19], [4, 4, 17], [-6, -46, 21]];
     const pts = [];
@@ -405,35 +406,9 @@ const BUILD = {
     for (const a of [.9, 2.4, 4]) { const w = mesh(new THREE.CircleGeometry(.45, 20), M('#bfe6ff', { roughness: .2 }), Math.sin(a) * 3.02, 1.7, Math.cos(a) * 3.02, hut); w.rotation.y = a; }
     addCirc(20, 8, 3.3); camCyl(20, 8, 3.1, 3); camCyl(20, 8, 3.6, 3.8, 3); strawberry(26, 3, .8); strawberry(14.5, 13.5, .55); mushroom(24, 14, 1.1); mushroom(11, 4, .8);
     missionDoor('hut', 20 + Math.sin(-.6) * 3.15, 8 + Math.cos(-.6) * 3.15, -.6, '#ff8fb8', .62); // the round roof bulges out: the sign floats in front of it
-    // Marina Bay skyline
-    const mbs = grp(70, 0, -120, -.25); const twr = ['#ffd6e6', '#e2d6ff', '#d6f0ff'];
-    for (let i = 0; i < 3; i++) { const t = box(11, 70, 18, M('#fff', { map: TX(P.cuteFacade(twr[i], '#ffffff', '#fff1c0', 6, 24, i + 3), 1, 1), emissive: '#fff', emissiveMap: TX(P.emissiveWindows({ cols: 6, rows: 24, lit: .25, s: i + 3 })), emissiveIntensity: .35, roughness: .7 }), -26 + i * 26, 0, 0, mbs); t.rotation.z = (i - 1) * .02; t.material.userData.keep = true; }
-    const deck = M('#ffffff', { roughness: .6 }); deck.userData.keep = true; const sb = mesh(new THREE.CapsuleGeometry(4, 92, 8, 16), deck, 8, 72, 0, mbs); sb.rotation.z = PI / 2; sb.scale.z = 1.6;
-    const city = ['#ffd6e6', '#e2d6ff', '#d6f0ff', '#d8f5d8', '#fff0c8'];
-    for (let i = 0; i < 16; i++) { const h = 30 + RND() * 60, c = city[i % 5]; const b = box(12 + RND() * 10, h, 12, M('#fff', { map: TX(P.cuteFacade(c, '#ffffff', '#fff1c0', 4, Math.round(h / 4), 20 + i), 1, 1), roughness: .8 }), -160 + i * 20, 0, -175 - RND() * 30); b.material.userData.keep = true; const top = sph(7, M(c), b.position.x, h, b.position.z, null, 16, 8); top.scale.y = .5; }
-    // Singapore Flyer: twin rims on a hub, spokes hub-to-rim only, pastel capsules outside the rim, A-frame legs, terminal
-    {
-      const fl = grp(-90, 0, -120, .35), HY = 36, RR = 26; const keep = m => (m.userData.keep = true, m);
-      const steel = keep(M('#f4f1f8', { metalness: .3, roughness: .45 })), rimM = keep(new THREE.MeshStandardMaterial({ color: '#eef6ff', emissive: '#7fd8ff', emissiveIntensity: .9, roughness: .4 }));
-      const wheel = grp(0, HY, 0, 0, fl);
-      for (const z of [-1.3, 1.3]) mesh(new THREE.TorusGeometry(RR, .42, 8, 90), rimM, 0, 0, z, wheel);
-      const hub = mesh(new THREE.CylinderGeometry(1.7, 1.7, 3.6, 20), steel, 0, 0, 0, wheel); hub.rotation.x = PI / 2;
-      const NS = 28;
-      for (let i = 0; i < NS; i++) { const a = i / NS * PI * 2; for (const z of [-1.3, 1.3]) { const sp = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, RR - 1.6, 4), steel); sp.position.set(Math.cos(a) * (RR / 2 + .8), Math.sin(a) * (RR / 2 + .8), z * .8); sp.rotation.z = a - PI / 2; wheel.add(sp); } }
-      for (let i = 0; i < NS; i++) { const a = i / NS * PI * 2; const tie = new THREE.Mesh(new THREE.BoxGeometry(.2, .2, 2.6), steel); tie.position.set(Math.cos(a) * RR, Math.sin(a) * RR, 0); wheel.add(tie); }
-      const pods = ['#ffd6e6', '#e2d6ff', '#d6f0ff', '#d8f5d8', '#fff0c8'], glass = keep(new THREE.MeshStandardMaterial({ color: '#c8ecff', emissive: '#bfe8ff', emissiveIntensity: .55, roughness: .15, metalness: .1 }));
-      for (let i = 0; i < NS; i++) { const a = (i + .5) / NS * PI * 2, r = RR + 1.55; const pod = new THREE.Group(); pod.position.set(Math.cos(a) * r, Math.sin(a) * r, 0); wheel.add(pod);
-        const body = new THREE.Mesh(new THREE.CapsuleGeometry(1.05, 2.2, 6, 14), keep(M(pods[i % 5], { roughness: .5 }))); body.rotation.x = PI / 2; pod.add(body);
-        const win = new THREE.Mesh(new THREE.CapsuleGeometry(1.08, 1.9, 6, 14), glass); win.rotation.x = PI / 2; pod.add(win);
-        const arm = new THREE.Mesh(new THREE.BoxGeometry(.18, 1.3, .18), steel); arm.position.set(-Math.cos(a) * .9, -Math.sin(a) * .9, 0); arm.rotation.z = a - PI / 2; pod.add(arm); }
-      // A-frame legs from the ground up to the hub, two each side
-      const leg = (x0, z0, z1) => { const a = new V3(x0, 0, z0), b = new V3(0, HY, z1), d = b.clone().sub(a), L = d.length(); const m = new THREE.Mesh(new THREE.CylinderGeometry(.55, .8, L, 12), steel); m.position.copy(a).addScaledVector(d, .5); m.quaternion.setFromUnitVectors(new V3(0, 1, 0), d.normalize()); fl.add(m); };
-      for (const s of [-1, 1]) { leg(-11, s * 6, s * 2.4); leg(11, s * 6, s * 2.4); }
-      const axle = mesh(new THREE.CylinderGeometry(.6, .6, 7, 12), steel, 0, HY, 0, fl); axle.rotation.x = PI / 2;
-      // terminal building with a soft pastel roof
-      const term = box(34, 6, 14, keep(M('#fff7fb', { roughness: .7 })), 0, 0, 2, fl); const roofT = mesh(new THREE.CapsuleGeometry(7, 22, 6, 16), keep(M('#ffc2da', { roughness: .6 })), 0, 6, 2, fl); roofT.rotation.z = PI / 2; roofT.scale.set(.32, 1, 1);
-      Z.upd.push(dt => { wheel.rotation.z -= dt * .02; });
-    }
+    // Marina Bay across the water: the far shore, the hotel with the garden ship, the city and the big wheel (bayview.js)
+    for (let i = 0; i < 48; i++) RND(); // (the old skyline used 48 throws of the dice: everything after it stays where it was)
+    addBayView(Z, { grass: SURF(GRASS('#7fcf8f'), 1 / 1.7, 1 / 1.7) });
     // lamps, benches, flowers
     for (let i = 0; i < 8; i++) lamp(-3.5, 24 + i * 8, '#ffd9a8'), lamp(3.5, 20 + i * 8, '#ffd9a8');
     for (let i = 0; i < 6; i++) bench(-6, 26 + i * 9, PI / 2);
