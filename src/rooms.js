@@ -15,10 +15,10 @@ import { viewScreen, fallTex, fallColor, paneMaps, roofMat, preloadView } from '
 
 /* ================= difficulty + missions ================= */
 export const DIFF = {
-  1: { key: 'easy', name: 'Easy', rooms: [1, 2], color: '#3fb56b', hints: Infinity, parRoom: 240, first: 3, repeat: 1, fast: 1, nohint: 1, jam: 0, pen: 0, hintPen: 0, song: 'study' },
-  2: { key: 'mid', name: 'Mid', rooms: [2, 3], color: '#e9aa1f', hints: 6, parRoom: 300, first: 8, repeat: 3, fast: 3, nohint: 2, jam: 10, pen: 0, hintPen: 0, song: 'lab' },
-  3: { key: 'hard', name: 'Hard', rooms: [4, 5], color: '#ff6a3d', hints: 4, limitRoom: 480, parRoom: 300, first: 18, repeat: 7, fast: 8, nohint: 4, jam: 20, pen: 10, hintPen: 20, song: 'light' },
-  4: { key: 'extreme', name: 'Extreme', rooms: [6, 6], color: '#c040ff', hints: 4, limit: 50 * 60, par: 32 * 60, lightning: 21 * 60, first: 45, repeat: 18, fast: 15, lightningBonus: 15, nohint: 10, jam: 30, pen: 20, hintPen: 30, song: 'tense' }
+  1: { key: 'easy', name: 'Easy', rooms: [1, 2], color: '#3fb56b', hints: Infinity, parRoom: 240, room: [1, 1], first: 3, repeat: 1, fast: 1, nohint: 1, jam: 0, pen: 0, hintPen: 0, song: 'study' },
+  2: { key: 'mid', name: 'Mid', rooms: [2, 3], color: '#e9aa1f', hints: 6, parRoom: 300, room: [2, 1], first: 8, repeat: 3, fast: 3, nohint: 2, jam: 10, pen: 0, hintPen: 0, song: 'lab' },
+  3: { key: 'hard', name: 'Hard', rooms: [4, 5], color: '#ff6a3d', hints: 4, limitRoom: 480, parRoom: 300, room: [2, 1], first: 18, repeat: 7, fast: 8, nohint: 4, jam: 20, pen: 10, hintPen: 20, song: 'light' },
+  4: { key: 'extreme', name: 'Extreme', rooms: [6, 6], color: '#c040ff', hints: 4, limit: 50 * 60, par: 32 * 60, lightning: 21 * 60, room: [4, 2], first: 45, repeat: 18, fast: 15, lightningBonus: 15, nohint: 10, jam: 30, pen: 20, hintPen: 30, song: 'tense' }
 };
 export const MISSIONS = {
   hut: { zone: 'gardens', name: 'Supertree Maintenance Hut', diff: 1, view: 'supertrees', blurb: 'The gardeners lock their tools, and a few secrets, in a little hut under the tallest Supertree.', rooms: [

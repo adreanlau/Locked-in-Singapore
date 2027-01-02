@@ -83,6 +83,8 @@ try { const w = new URLSearchParams(location.search).get('world'); if (w) S.worl
 S.world = cleanWorld(S.world);
 // Wonder Vault: items bought (ids like 'pc3') and lifetime fish (rank never drops when you spend)
 // the day (like 2026-12-24) something was last done; anything else, like the old one-time share mark, counts as never
+// fish already given for cleared rooms today: { d: day, m: { mission: [which rooms, as bits, fish] } }
+const cleanRf = v => { const o = { d: cleanDay(v && v.d), m: {} }; if (o.d && v.m && typeof v.m === 'object') for (const k in MISSIONS) { const a = v.m[k]; if (Array.isArray(a)) o.m[k] = [clamp(a[0] | 0, 0, 511), clamp(a[1] | 0, 0, 40)]; } return o; };
 const cleanDay = v => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) ? v : '';
 const cleanOwn = v => Array.isArray(v) ? [...new Set(v.filter(id => typeof id === 'string' && itemOf(id)).map(id => itemOf(id).id))] : [];
 // golden fish earned in total (sets the rank title). Spending never lowers it, and selling spares or buying fish never raises it.
@@ -1650,7 +1652,8 @@ function openMission(id) {
   <p style="margin:0;color:var(--mute)">${esc(m.blurb)}</p>
   <div class="mfacts"><div><b>${roomRange(d)}</b><span>to escape in a row</span></div><div><b>${ru.limit}</b><span>time limit</span></div><div><b>${d.hints === Infinity ? '∞' : d.hints}</b><span>hints${d.hintPen ? `, +${d.hintPen}s each` : ''}</span></div><div><b>${d.jam ? (d.pen ? `+${d.pen}s` : 'Jams') : 'None'}</b><span>wrong-code penalty</span></div></div>
   <b>Rewards</b><ul class="rew">${rewardRows(d).map(([a, b]) => `<li><span>${a}</span><b>+${b} golden fish</b></li>`).join('')}</ul>
-  ${d.limit || d.limitRoom ? `<div class="warn">The clock counts down. Run out of time and the mission fails with no golden fish. Wrong codes ${d.pen ? `add ${d.pen} seconds and ` : ''}jam the lock after 3 tries in a row.</div>` : d.jam ? `<div class="warn">Guess wrong 3 times in a row and the lock jams for ${d.jam} seconds.</div>` : ''}
+  ${d.rooms[1] > 1 ? `<p class="roomf">${coinSvg()}<span><b>+${roomFish(id)} for each room you clear without a hint</b>, yours to keep even if you don't finish (once a day). Escape the last room to get all the rest.</span></p>` : ''}
+  ${d.limit || d.limitRoom ? `<div class="warn">The clock counts down. Run out of time and the mission ends: you only keep the fish from the rooms you cleared. Wrong codes ${d.pen ? `add ${d.pen} seconds and ` : ''}jam the lock after 3 tries in a row.</div>` : d.jam ? `<div class="warn">Guess wrong 3 times in a row and the lock jams for ${d.jam} seconds.</div>` : ''}
   ${(() => { const c = condAt(), q = questFor(id); return `<p class="wxline">${WX_ICON[c.cond === 'snow' ? 'snow' : c.cond === 'rain' ? 'rain' : c.phase]} <b>${esc(condLabel(c))}</b> right now: ${{ night: 'the rooms are dark (you carry a lantern), and a light puzzle may be waiting.', rain: 'rain on the roof, and a reading puzzle may be waiting.', snow: 'snow drifts inside, and a number puzzle may be waiting.', day: 'bright rooms, and a gadget puzzle may be waiting.' }[c.cond]}</p>${q ? `<p class="wxline">☃️ The snowman's <b>${esc(QITEM[q].n.toLowerCase())}</b> is hidden in the first room.</p>` : ''}`; })()}
   ${(() => { const b = starBits(id, st); return `<div class="mstar"><div class="msh">${starRow(starsOf(id, st), 'stars big')}<span>${st ? `<b>Your best: ${fmt(st.best)}</b><small>Escaped ${st.clears}× · beat it to set a new record</small>` : '<b>Not escaped yet</b><small>Earn up to 3 stars for the leaderboard</small>'}</span></div><ul>${[[1, 'Escape'], [2, `Beat the expected time (${d.par ? fmt(d.par) : `${fmt(d.parRoom)} per room`})`], [4, 'Use no hints']].map(([k, t]) => `<li class="${b & k ? 'got' : ''}"><i>★</i>${t}</li>`).join('')}</ul></div>`; })()}
   <p style="margin:8px 0 0;color:var(--mute);font-size:14px">Codes change every run.</p>
@@ -1914,21 +1917,44 @@ function enterRoom(idx) {
   hintLabel(); hotbar(); resize();
   say(idx === 0 ? `${R.intro} ${MS.n > 1 ? `${MS.n} rooms to get through.` : 'One room. Find the way out.'}` : `Room ${idx + 1} of ${MS.n}. ${R.intro}`);
   playSong(S.muted ? null : d.song); startAmb(['bunker', 'boat', 'tower', 'ship'].includes(R.themeId) ? 'light' : ['store', 'baggage', 'control', 'kitchen'].includes(R.themeId) ? 'lab' : 'study');
-  if (MS.party) S.run = null; else S.run = { mid: MS.mid, seed: MS.seed, cond: MS.cond, rot: MS.rot, idx: MS.idx, n: MS.n, elapsed: MS.elapsed, pen: MS.pen, hints: MS.hints, coins: MS.coins, wrong: MS.wrong, returnZone: MS.returnZone, returnAt: MS.returnAt }; save();
+  keepRun(MS.idx); save();
   if (!S.help.room) showHelp('room');
   mpPush(true); flushQueue(); lobbyPush();
   if (MS.party && SOC.members.length > 1) say(`${R.intro} Your party is in here with you.`);
 }
+// the run that "Resume" brings back, from room idx on
+function keepRun(idx) { S.run = MS.party ? null : { mid: MS.mid, seed: MS.seed, cond: MS.cond, rot: MS.rot, idx, n: MS.n, elapsed: MS.elapsed, pen: MS.pen, hints: MS.hints, coins: MS.coins, wrong: MS.wrong, got: MS.got || 0, hr: MS.hr, returnZone: MS.returnZone, returnAt: MS.returnAt }; }
+// Every room but the last gives a part of the escape reward straight away, and that fish is kept even after a give up or
+// time up. It is never extra: escaping pays the rest, so a whole run is worth the same as always. S.rf remembers, for
+// today, which rooms of each mission already paid and how much; those rooms pay again after an escape or tomorrow.
+// A room opened with the help of a hint gives nothing early (MS.hr = the last room where a hint was used).
+const roomFish = mid => DIFF[MISSIONS[mid].diff].room[S.ms[mid] ? 1 : 0];
+function rfOf(mid) { if (!S.rf || !S.rf.m || !S.rf.d || S.rf.d < todayKey()) S.rf = { d: todayKey(), m: {} }; return S.rf.m[mid] || [0, 0]; }
+const paidAhead = () => Math.max(MS.got || 0, rfOf(MS.mid)[1]);
+const willPay = () => MS.idx + 1 < MS.n && !(rfOf(MS.mid)[0] & 1 << MS.idx);
+function payRoom() {
+  const mid = MS.mid, [rooms, fish] = rfOf(mid), n = willPay() && MS.hr !== MS.idx ? roomFish(mid) : 0;
+  if (n) { S.rf.m[mid] = [rooms | 1 << MS.idx, fish + n]; MS.got = (MS.got || 0) + n; S.tokens += n; S.earned = lifetime() + n; S.rank = Math.max(S.rank || 0, rankOf(lifetime())); }
+  keepRun(MS.idx + 1); save(); if (n) { pushProgress(); renderTok(); } return n; // saved together with the next room number, so one room can never pay twice
+}
+const fishN = n => `${n} golden fish`;
 function limitOf() { const d = DIFF[MISSIONS[MS.mid].diff]; return d.limit || (d.limitRoom ? d.limitRoom * MS.n : 0); }
 function hintLabel() { const d = DIFF[MISSIONS[MS.mid].diff]; const left = d.hints === Infinity ? '' : ` (${Math.max(0, d.hints - MS.hints)}<span class="lft"> left</span>)`; $('#hint').innerHTML = 'Hint' + left; }
-function hint() {
+// the first hint in a room costs that room's fish: ask before it is gone
+function askHint() {
+  const n = roomFish(MS.mid), d = DIFF[MISSIONS[MS.mid].diff]; freeLock();
+  modal(`<h3>Use a hint?</h3><p class="roomf">${coinSvg()}<span>You will <b>not get the +${n} golden fish</b> for clearing this room.${MS.hints ? '' : ` The +${d.nohint} bonus for using no hints is gone too.`}</span></p>${MS.party ? '<p>This counts for everyone in your party.</p>' : ''}<div class="lvopt"><button class="ghost" id="hYes">Use hint</button><button class="pri" id="hNo">Keep trying</button></div>`);
+  $('#hYes').onclick = () => { closeModal(); hint(true); wantLock(); }; $('#hNo').onclick = () => { closeModal(); wantLock(); };
+}
+function hint(sure) {
   if (!R || R.done || !MS) return;
   const d = DIFF[MISSIONS[MS.mid].diff];
   if (d.hints !== Infinity && MS.hints >= d.hints) return say("No hints left. I'm on my own now. Think!");
-  const h = hintFor(R); if (!h) return;
+  const h = hintFor(R); if (!h) return; if (sure !== true && MS.hr !== MS.idx && willPay()) return askHint();
   if (h.key !== R.hintKey) { R.hintKey = h.key; R.hintLvl = 0; }
   const lvl = Math.min(R.hintLvl, h.list.length - 1);
-  MS.hints++; if (d.hintPen) MS.pen += d.hintPen; api.sync('hint', { s: d.hintPen || 0 });
+  MS.hints++; MS.hr = MS.idx; if (d.hintPen) MS.pen += d.hintPen; api.sync('hint', { s: d.hintPen || 0 });
+  keepRun(MS.idx); save(); // closing the game and coming back does not wipe a hint away
   say(h.list[lvl] + (d.hintPen ? ` (+${d.hintPen}s)` : '')); R.hintLvl++; hintLabel();
 }
 $('#hint').onclick = hint;
@@ -1936,18 +1962,19 @@ function coinFound() { MS.coins++; $('#luck').hidden = false; $('#luck').innerHT
 function roomCleared() {
   if (R.done) return; R.done = true; CLOSE.close(); if (R.held) drop();
   if (!$('#md').hidden) closeModal(); // a keypad or note left open (say a party member opened the door first) must not linger over the finish
-  say(MS.idx + 1 < MS.n ? "It's open! On to the next room." : "It's open! I'm out!");
+  const more = MS.idx + 1 < MS.n, paid = more ? payRoom() : 0;
+  say(more ? `It's open!${paid ? ` +${fishN(paid)}.` : ''} On to the next room.` : "It's open! I'm out!"); if (paid) setTimeout(() => sfx.coin(), 450);
   const piv = R.o.door; sfx.door(); const l = light(new THREE.PointLight('#fff2d0', 0, 12, 1.6), 0, 1.8, R.doorZ - .4);
   anim(1.3, k => { piv.rotation.y = -1.7 * ease(k); l.intensity = 30 * k; });
   $('#flash').style.opacity = .9; setTimeout(() => $('#flash').style.opacity = 0, 900);
   setTimeout(() => {
     if (!MS || MODE !== 'room') return;
-    if (MS.idx + 1 < MS.n) { const d = DIFF[MISSIONS[MS.mid].diff]; sfx.whoosh(); transition(`Room ${MS.idx + 1} cleared`, `${fmt(MS.elapsed + MS.pen)} so far · Room ${MS.idx + 2} of ${MS.n} next`, () => enterRoom(MS.idx + 1)); }
+    if (MS.idx + 1 < MS.n) { const d = DIFF[MISSIONS[MS.mid].diff]; sfx.whoosh(); transition(`Room ${MS.idx + 1} cleared`, `${fmt(MS.elapsed + MS.pen)} so far · Room ${MS.idx + 2} of ${MS.n} next`, () => enterRoom(MS.idx + 1), paid); }
     else finishMission();
   }, 1500);
 }
-function transition(title, sub, fn) {
-  freeLock(); $('#fadeT').textContent = title; $('#fadeS').textContent = sub; const f = $('#fade'); f.classList.add('on');
+function transition(title, sub, fn, fish = 0) {
+  freeLock(); $('#fadeT').textContent = title; $('#fadeS').textContent = sub; $('#fadeF').hidden = !fish; $('#fadeF').innerHTML = fish ? `${coinSvg()}<b>+${fish}</b>` : ''; const f = $('#fade'); f.classList.add('on');
   // fn may give back a promise: the curtain stays down until that is ready (12 seconds at most)
   setTimeout(async () => { try { await Promise.race([fn(), new Promise(r => setTimeout(r, 12000))]); } catch (e) { console.error(e); } setTimeout(() => { f.classList.remove('on'); updLockMsg(); }, f.dataset.quick ? 250 : 900); delete f.dataset.quick; }, 380);
 }
@@ -1959,8 +1986,8 @@ function finishMission() {
   if (d.lightning && total <= d.lightning) lines.push([`Lightning run (under ${fmt(d.lightning)})`, d.lightningBonus]);
   if (!MS.hints) lines.push(['No hints used', d.nohint]);
   if (MS.coins) lines.push([`Lucky fish ×${MS.coins}`, MS.coins]);
-  const earned = lines.reduce((a, l) => a + l[1], 0), before = rankOf(lifetime());
-  S.tokens += earned; S.earned = lifetime() + earned; const runBits = 1 | (total <= expected ? 2 : 0) | (!MS.hints ? 4 : 0), oldStars = starsOf(mid, prev);
+  const earned = lines.reduce((a, l) => a + l[1], 0), had = Math.min(earned, paidAhead()), before = rankOf(lifetime() - (MS.got || 0)); delete S.rf.m[mid];
+  S.tokens += earned - had; S.earned = lifetime() + earned - had; const runBits = 1 | (total <= expected ? 2 : 0) | (!MS.hints ? 4 : 0), oldStars = starsOf(mid, prev);
   S.ms[mid] = { clears: (prev ? prev.clears : 0) + 1, best: prev ? Math.min(prev.best, total) : total, sb: starBits(mid, prev) | runBits }; S.run = null;
   const newStars = starsOf(mid, S.ms[mid]), newBest = !prev || total < prev.best;
   const after = rankOf(lifetime()); S.rank = Math.max(S.rank || 0, after); save(); pushProgress(); MS.finished = true; LK = null;
@@ -1968,7 +1995,7 @@ function finishMission() {
   modal(`<div class="win">${coinSvg(d.color)}<h3>Mission complete!</h3><p>${esc(m.name)} · <span class="dtag" style="--dc:${d.color}">${d.name}</span></p>
   <div class="winst">${starRow(newStars, 'stars big')}<span>${newStars > oldStars ? `${newStars - oldStars} new star${newStars - oldStars > 1 ? 's' : ''}!` : newStars === STAR_MAX ? 'All 3 stars!' : starHelp(mid)}${newBest && prev ? ' · New best time!' : ''}</span></div>
   <div class="stats"><div><b>${MS.n}</b><span>rooms</span></div><div><b>${fmt(total)}</b><span>time${MS.pen ? ` (incl. +${MS.pen}s)` : ''}</span></div><div><b>${MS.hints}</b><span>hints</span></div></div>
-  <ul class="earn">${lines.map(([a, b]) => `<li><span>${a}</span><b>+${b}</b></li>`).join('')}<li class="tot"><span>Golden fish earned</span><b>+${earned}</b></li></ul>
+  <ul class="earn">${lines.map(([a, b]) => `<li><span>${a}</span><b>+${b}</b></li>`).join('')}<li class="tot"><span>Golden fish earned</span><b>+${earned}</b></li>${had ? `<li class="had"><span>${had} of these you already got in the rooms</span></li>` : ''}</ul>
   ${adsOn() ? `<button class="x2" id="x2" type="button"><span class="x2t">${coinSvg()}×2 fish: +${earned} more</span><small>${adFree() || TESTER.on ? 'Ad-free: instant' : '▶ Watch a short ad'}</small></button>` : ''}
   <p>You now have <strong id="winTok">${S.tokens}</strong> golden fish.</p>
   ${after > before ? `<div class="newrank">${badge(after)}<div><small>New rank unlocked</small><h3 style="margin:0;font-size:24px">${RANKS[after][1]}</h3><span>${RANKS[after][0]} golden fish</span></div></div>` : nextRankLine()}
@@ -1983,10 +2010,19 @@ function finishMission() {
     if (b2) { b2.classList.add('done'); b2.innerHTML = `<span class="x2t">${coinSvg()}Doubled! +${earned} fish</span>`; } };
   $('#shareWin').onclick = e => shareGame(`I escaped ${m.name} (${d.name}) in ${fmt(total)} and got ${'★'.repeat(newStars)}${'☆'.repeat(STAR_MAX - newStars)} in Locked In: Singapore 🐱🔐 Can you beat my time?`, e.currentTarget);
 }
+// what a player keeps when a run ends early, and the most that was still waiting behind the last door
+function leftPay() {
+  const d = DIFF[MISSIONS[MS.mid].diff], t = MS.elapsed + MS.pen;
+  return Math.max(0, (S.ms[MS.mid] ? d.repeat : d.first) - paidAhead()) + (t <= (d.par || d.parRoom * MS.n) ? d.fast : 0) + (d.lightning && t <= d.lightning ? d.lightningBonus : 0) + (MS.hints ? 0 : d.nohint) + MS.coins;
+}
+function keptMsg(miss) {
+  const g = MS.got || 0, left = leftPay(), r = MS.idx;
+  return `<ul class="earn kept">${g ? `<li><span>You keep, from the rooms you cleared</span><b>+${g}</b></li>` : ''}${left ? `<li class="miss"><span>${miss}</span><b>up to +${left}</b></li>` : ''}</ul>${r && !g ? '<p class="kept0">No room fish this time: a room gives fish once a day, and only without a hint. Escape the last room to earn more.</p>' : ''}`;
+}
 function failMission() {
   if (!MS || R.done) return; R.done = true; MS.finished = true; if (!$('#md').hidden) closeModal(); LK = null; const m = MISSIONS[MS.mid], mid = MS.mid; S.run = null; save();
   stopAmb(); playSong(null); sfx.jam();
-  modal(`<div class="win"><h3>Time's up!</h3><p>${esc(m.name)}: you got through ${MS.idx} of ${MS.n} rooms.</p><p style="color:var(--mute)">No golden fish this time. The codes will be different on your next try.</p><div class="acts" style="justify-content:center"><button class="ghost" id="back">Back to the city</button><button class="pri" id="again">Try again</button></div></div>`);
+  modal(`<div class="win"><h3>Time's up!</h3><p>${esc(m.name)}: you got through ${MS.idx} of ${MS.n} rooms.</p>${keptMsg('You missed the escape reward')}<p style="color:var(--mute)">The codes will be different on your next try.</p><div class="acts" style="justify-content:center"><button class="ghost" id="back">Back to the city</button><button class="pri" id="again">Try again</button></div></div>`);
   partyAgain(mid); $('#back').onclick = () => { closeModal(); backToWorld(); };
 }
 function partyAgain(mid) {
@@ -2002,14 +2038,14 @@ function backToWorld() {
 // Leave = give up, like a real escape room: walk out and the mission starts over next time
 function leaveNow() {
   closeModal();
-  if (MS && R && !R.done) { if (S.run && S.run.mid === MS.mid) S.run = null; save(); toast('You gave up. Next time this mission starts fresh from room 1.', [], 4000); }
+  if (MS && R && !R.done) { if (S.run && S.run.mid === MS.mid) S.run = null; save(); toast(`You gave up.${MS.got ? ` You keep your ${fishN(MS.got)}.` : ''} Next time this mission starts fresh from room 1.`, [], 4000); }
   backToWorld();
 }
 $('#leave').onclick = () => {
   if (!(MS && R && !R.done)) return backToWorld();
   const party = !!MS.party;
   modal(`<h3>Give up and leave?</h3>
-    <p>${party ? 'Your party carries on without you.' : 'Your time and clues in here will be lost.'} Next time, this mission <b>starts over from room 1</b>.</p>
+    <p>${party ? 'Your party carries on without you.' : 'Your time and clues in here will be lost.'} Next time, this mission <b>starts over from room 1</b>.</p>${keptMsg('You would miss the escape reward')}
     <div class="lvopt"><button class="lvquit" id="lvQuit">Give up &amp; exit</button><button class="pri" id="lvStay">Keep playing</button></div>`);
   $('#lvQuit').onclick = leaveNow;
   $('#lvStay').onclick = () => { closeModal(); wantLock(); };
@@ -2248,9 +2284,9 @@ function ownerCrown(p) {
 function useProfile(p) {
   AUTH.profile = p; ntLoad(); blocksFor(p.id, blocksChanged);
   // keep guest progress aside, then load the account's
-  if (!S.guestSave) S.guestSave = { kr: S.kr, tokens: S.tokens, ms: S.ms, rank: S.rank || 0, own: S.own, earned: S.earned, quest: S.quest, pocket: S.pocket, daily: S.daily, temp: S.temp, dup: S.dup, pity: S.pity, shared: cleanDay(S.shared) };
+  if (!S.guestSave) S.guestSave = { kr: S.kr, tokens: S.tokens, ms: S.ms, rank: S.rank || 0, own: S.own, earned: S.earned, quest: S.quest, pocket: S.pocket, daily: S.daily, temp: S.temp, dup: S.dup, pity: S.pity, shared: cleanDay(S.shared), rf: cleanRf(S.rf) };
   const pr = (p.progress && typeof p.progress === 'object') ? p.progress : {};
-  S.tokens = Math.max(0, p.tokens | 0); S.ms = (pr.ms && typeof pr.ms === 'object') ? pr.ms : {}; S.own = cleanOwn(pr.own); S.earned = pr.earned > 0 || pr.gf ? pr.earned | 0 : S.tokens; S.rank = Math.max(pr.rank | 0, rankOf(S.earned)); S.quest = cleanQuest(pr.sq); S.pocket = cleanPocket(pr.pk); S.daily = cleanDaily(pr.dl); const mended = claimMend(); S.temp = cleanTemp(pr.tmp); S.dup = cleanDup(pr.dp); fixDup(); S.pity = cleanPity(pr.gp); S.shared = cleanDay(pr.sh); S.early = pr.gf ? 1 : 0; S.kr = cleanKr(pr.kr); const krNew = krSeed(p.id); putAway(); save(); dayBtn(); pocketBtn(); if (mended || krNew) pushProgress();
+  S.tokens = Math.max(0, p.tokens | 0); S.ms = (pr.ms && typeof pr.ms === 'object') ? pr.ms : {}; S.own = cleanOwn(pr.own); S.earned = pr.earned > 0 || pr.gf ? pr.earned | 0 : S.tokens; S.rank = Math.max(pr.rank | 0, rankOf(S.earned)); S.quest = cleanQuest(pr.sq); S.pocket = cleanPocket(pr.pk); S.daily = cleanDaily(pr.dl); const mended = claimMend(); S.temp = cleanTemp(pr.tmp); S.dup = cleanDup(pr.dp); fixDup(); S.pity = cleanPity(pr.gp); S.shared = cleanDay(pr.sh); S.rf = cleanRf(pr.rf); S.early = pr.gf ? 1 : 0; S.kr = cleanKr(pr.kr); const krNew = krSeed(p.id); putAway(); save(); dayBtn(); pocketBtn(); if (mended || krNew) pushProgress();
   rebuildMe(); mpConnect(); socialStart(); afterCheckout();
   TESTER.on = OWNER_IGNS.includes(String(p.ign || '').toLowerCase()); if (TESTER.on) ownerCrown(p); renderTok(); if (!TESTER.on) isTester(p.id).then(v => { if (AUTH.profile === p || (AUTH.profile && AUTH.profile.id === p.id)) { TESTER.on = TESTER.on || v; renderTok(); } }); setTimeout(openMyGifts, 1500);
   if ($('#start').hidden) { mpPush(true); } else { showStart(); resumeAfterPay(); }
@@ -2265,7 +2301,7 @@ function onSignedOut() {
 }
 // back to the progress made without an account (kept aside while signed in)
 function restoreGuest() {
-  if (S.guestSave) { S.tokens = S.guestSave.tokens; S.ms = S.guestSave.ms; S.rank = S.guestSave.rank; S.own = cleanOwn(S.guestSave.own); S.earned = S.guestSave.earned > 0 ? S.guestSave.earned | 0 : S.tokens; S.quest = cleanQuest(S.guestSave.quest); S.pocket = cleanPocket(S.guestSave.pocket); S.daily = cleanDaily(S.guestSave.daily); S.temp = cleanTemp(S.guestSave.temp); S.dup = cleanDup(S.guestSave.dup); fixDup(); S.pity = cleanPity(S.guestSave.pity); S.shared = cleanDay(S.guestSave.shared); S.early = 0; S.kr = cleanKr(S.guestSave.kr); putAway(); delete S.guestSave; }
+  if (S.guestSave) { S.tokens = S.guestSave.tokens; S.ms = S.guestSave.ms; S.rank = S.guestSave.rank; S.own = cleanOwn(S.guestSave.own); S.earned = S.guestSave.earned > 0 ? S.guestSave.earned | 0 : S.tokens; S.quest = cleanQuest(S.guestSave.quest); S.pocket = cleanPocket(S.guestSave.pocket); S.daily = cleanDaily(S.guestSave.daily); S.temp = cleanTemp(S.guestSave.temp); S.dup = cleanDup(S.guestSave.dup); fixDup(); S.pity = cleanPity(S.guestSave.pity); S.shared = cleanDay(S.guestSave.shared); S.rf = cleanRf(S.guestSave.rf); S.early = 0; S.kr = cleanKr(S.guestSave.kr); putAway(); delete S.guestSave; }
   claimMend(); save(); dayBtn(); pocketBtn();
 }
 let progT;
@@ -2355,7 +2391,7 @@ async function afterCheckout() {
   toast('Your payment went through but the fish are taking longer than usual. They will appear the next time you open the game.', [], 12000);
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) collectFish(); });
-const progressRow = () => ({ tokens: S.tokens, progress: { ms: S.ms, rank: S.rank || 0, own: S.own, earned: lifetime(), sq: S.quest, pk: S.pocket, dl: S.daily, tmp: S.temp, dp: S.dup, gp: S.pity, sh: cleanDay(S.shared), gf: S.early ? 1 : 0, fp: packsBought(), st: starTotal(S.ms), sc: roomsCleared(S.ms), kr: bestKr(S.kr, AUTH.profile && AUTH.profile.progress && AUTH.profile.progress.kr) } });
+const progressRow = () => ({ tokens: S.tokens, progress: { ms: S.ms, rank: S.rank || 0, own: S.own, earned: lifetime(), sq: S.quest, pk: S.pocket, dl: S.daily, tmp: S.temp, dp: S.dup, gp: S.pity, sh: cleanDay(S.shared), rf: cleanRf(S.rf), gf: S.early ? 1 : 0, fp: packsBought(), st: starTotal(S.ms), sc: roomsCleared(S.ms), kr: bestKr(S.kr, AUTH.profile && AUTH.profile.progress && AUTH.profile.progress.kr) } });
 
 // --- creator ---
 const CC = { open: false, first: false, look: null, rend: null, scene: null, cam: null, av: null, yaw: .5, zoom: 0, drag: null, raf: 0 };
@@ -3362,7 +3398,7 @@ function applyRemote(p) {
   else if ((p.t === 'lamp' || p.t === 'uv') && R.remote && R.remote[p.t]) R.remote[p.t](by);
   else if (p.t === 'qitem') { const it = find(d.id); if (it) { removeIt(it); const k = String(d.id || '').slice(6); if (QITEM[k]) say(`${by} found the snowman's ${QITEM[k].n.toLowerCase()}.`); } }
   else if (p.t === 'pen') { MS.pen += clamp(+d.s || 0, 0, 60); }
-  else if (p.t === 'hint') { MS.hints++; MS.pen += clamp(+d.s || 0, 0, 60); hintLabel(); }
+  else if (p.t === 'hint') { if (MS.hr !== MS.idx && willPay()) say(`${by} used a hint, so there is no fish for this room.`); MS.hints++; MS.hr = MS.idx; keepRun(MS.idx); MS.pen += clamp(+d.s || 0, 0, 60); hintLabel(); }
 }
 function flushQueue() { if (!MS || !MS.queue) return; const q = MS.queue; MS.queue = q.filter(p => p.r > MS.idx); for (const p of q) if (p.r === MS.idx) applyRemote(p); }
 // party members inside rooms

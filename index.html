@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="303586a9e7"><head><meta charset="utf-8">
+<html lang="en" data-build="caed022550"><head><meta charset="utf-8">
 <script>
 // www.lockedinsg.com and lockedinsg.com are two addresses, each with its own saves. Google sign-in always comes back to
 // the one without www, so play there from the start and take the guest save along (once, or its fish could be moved twice).
@@ -207,7 +207,7 @@ body.setopen #nbBtn{visibility:hidden}
 .stats div{display:grid}.stats b{font:700 26px Fredoka,monospace}.stats span{font-size:14px;color:var(--mute)}
 .earn{list-style:none;padding:0;margin:10px auto;max-width:320px;text-align:left}
 .earn li{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px dashed var(--line)}
-.earn li b{white-space:nowrap}.earn .tot{border:0;font-size:20px}
+.earn li b,.rew li b{flex:none}.earn li b{white-space:nowrap}.earn .had{border:0;font-size:14px;color:var(--mute);padding-top:0}.kept0{font-size:14px;color:var(--mute);margin:6px 0}.roomf{display:flex;align-items:center;gap:10px;margin:10px 0 0;padding:9px 12px;border-radius:14px;background:#fff4dc;font-size:14px;line-height:1.35}.roomf svg{width:30px;height:30px;flex:none}.roomf b{color:#c47a05}.kept .miss{color:var(--mute)}.kept .miss b{font-weight:700}.earn .tot{border:0;font-size:20px}
 .newrank{background:#10241f;color:#f3efe2;border-radius:14px;padding:12px;display:flex;gap:12px;align-items:center;text-align:left;margin-top:12px}
 .newrank .badge{width:60px;height:70px;flex:none;animation:pop .8s}
 /* notebook */
@@ -293,7 +293,7 @@ body.setopen #nbBtn{visibility:hidden}
 #jumpB{position:absolute;right:calc(max(14px,env(safe-area-inset-right)) + 100px);bottom:calc(max(18px,env(safe-area-inset-bottom)) + 98px);width:60px;height:60px;border-radius:50%;border:2px solid #ffffff55;background:#0b1714c4;color:#fff;font:800 13px Nunito,sans-serif}
 #fade{position:absolute;inset:0;background:#05080a;opacity:0;pointer-events:none;transition:opacity .35s;display:grid;place-items:center;color:#f1ede2;text-align:center;z-index:3}
 #fade.on{opacity:1;pointer-events:auto}
-#fade h2{font-size:clamp(26px,4vw,40px)}#fade p{color:#a9c1b8;margin:8px 0 0}
+#fade h2{font-size:clamp(26px,4vw,40px)}#fadeF:not([hidden]){display:inline-flex;align-items:center;gap:8px;margin-top:14px;padding:8px 20px 8px 14px;border-radius:99px;background:#fff;border:3px solid #ffb3d0;font-size:26px;color:#d98a0b;box-shadow:0 6px 18px #ff8fb855}#fade.on #fadeF{animation:fadeF .5s .25s cubic-bezier(.3,1.5,.5,1) both}@keyframes fadeF{from{transform:scale(.3);opacity:0}}#fadeF svg{width:34px;height:34px}#fade p{color:#a9c1b8;margin:8px 0 0}
 #start{position:fixed;inset:0;z-index:12;display:grid;align-items:center;justify-items:start;padding:max(4vw,16px);overflow:auto;background:linear-gradient(90deg,#05080ae6 0,#05080a99 46%,#05080a00 80%)}
 .sc{width:min(560px,100%);color:#f1ede2;display:grid;gap:16px}
 .sc h1{font-size:clamp(38px,6vw,64px);color:#fff}
@@ -1237,11 +1237,11 @@ window.__hold = (function () {
     <div><b style="font-size:14px">Help us improve</b><button class="ghost" id="fbB" type="button" style="width:100%;margin-top:4px">Feedback / Report a problem</button></div>
     <div id="setAcct" hidden><b style="font-size:14px">Account</b><p class="verl" id="setWho" style="margin:2px 0 0"></p><div id="gbSet" class="oauth" hidden></div><button class="ghost" id="setOut" type="button" style="width:100%;margin-top:4px">Sign out</button><button class="ghost" id="blkB" type="button" style="width:100%;margin-top:6px" hidden>Blocked players</button><button class="linkb" id="delB" type="button" hidden>Delete my account</button></div>
     <p class="verl"><a class="legal" href="how-to-play" target="_blank" rel="noopener">How to play</a> · <a class="legal" href="faq" target="_blank" rel="noopener">Questions</a> · <a class="legal" href="news" target="_blank" rel="noopener">What's new</a> · <a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a></p>
-    <p class="verl">Locked In: Singapore <span class="ver" data-ver="long">Version 3.51.0 · build 303586a</span></p>
+    <p class="verl">Locked In: Singapore <span class="ver" data-ver="long">Version 3.52.0 · build caed022</span></p>
     <button class="pri" id="setDone">Done</button>
   </div>
   <div id="help" hidden><div class="glass"><h3>How to play</h3><ul id="helpList"></ul><button class="pri" id="helpOk">Let's go</button></div></div>
-  <div id="fade"><div><h2 id="fadeT"></h2><p id="fadeS"></p></div></div>
+  <div id="fade"><div><h2 id="fadeT"></h2><p id="fadeS"></p><div id="fadeF" hidden></div></div></div>
 </section>
 
 <section id="start" hidden><div class="sc">
@@ -1288,7 +1288,7 @@ window.__hold = (function () {
   </div>
   <div class="rankp" id="rankp"></div>
   <p class="copy more"><a class="legal" href="how-to-play" target="_blank" rel="noopener">How to play</a> · <a class="legal" href="places" target="_blank" rel="noopener">Places</a> · <a class="legal" href="escape-rooms" target="_blank" rel="noopener">Escape rooms</a> · <a class="legal" href="faq" target="_blank" rel="noopener">Questions</a> · <a class="legal" href="news" target="_blank" rel="noopener">What's new</a> · <a class="legal" href="about" target="_blank" rel="noopener">About</a></p>
-  <p class="copy">© 2026 ZYNTEX. All rights reserved. · <a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a> · <span class="ver" data-ver="short">v3.51.0</span></p>
+  <p class="copy">© 2026 ZYNTEX. All rights reserved. · <a class="legal" href="legal.html" target="_blank" rel="noopener">Terms &amp; Privacy</a> · <span class="ver" data-ver="short">v3.52.0</span></p>
 </div></section>
 
 <section id="wv" hidden role="dialog" aria-modal="true" aria-labelledby="wvT"><div class="wvw">
