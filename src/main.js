@@ -2683,6 +2683,7 @@ const qBtns = () => { $$('#qSeg button').forEach(b => b.setAttribute('aria-press
 $('#qSeg').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; S.q = b.dataset.q; save(); qBtns(); applyQuality(); rebuildMe(); }); qBtns();
 
 // inside the Android app: Back closes what is open, asks before leaving a race or a room, and leaves the game on a second press
+if (TOUCH) { $('#chatIn').placeholder = 'Tap to chat'; $('#vSensT').textContent = 'Look speed'; } // no Enter key and no mouse on a phone
 if (PLAY) {
   document.body.classList.add('playapp'); $('#fNote').textContent = 'Free · No account needed';
   if (playPays()) playPrices(PACKS.map(p => p.id));
